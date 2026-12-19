@@ -47,6 +47,7 @@ export interface ScreenCollectionToolbarProps {
   showRowSizeToggle?: boolean;
   onExport?: () => void | Promise<void>;
   exportTooltip?: string;
+  onPrint?: () => void;
   extraTrailingControls?: React.ReactNode;
   activeChips?: ActiveFilterChip[];
   onResetAllFilters?: () => void;
@@ -79,6 +80,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
   showRowSizeToggle = true,
   onExport,
   exportTooltip,
+  onPrint,
   extraTrailingControls,
   activeChips = [],
   onResetAllFilters,
@@ -350,6 +352,7 @@ export const ScreenCollectionToolbar: React.FC<ScreenCollectionToolbarProps> = R
               podId={podBridge?.podId ?? null}
               canResetFilters={canResetFilters}
               onResetAllFilters={handleResetAllFilters}
+              onPrint={onPrint}
               showRowDensity={showRowSizeToggle}
             />
           </div>

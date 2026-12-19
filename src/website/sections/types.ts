@@ -36,6 +36,7 @@ export interface SiteSubmissionPayload {
   selectedCatalogItemId?: string;
   selectedCatalogTitle?: string;
   voucherCode?: string;
+  consentGiven?: boolean;
   items?: SiteCartItem[];
   extra?: Record<string, string>;
 }
@@ -154,6 +155,7 @@ export interface SiteRenderContext {
   previewDevice?: 'desktop' | 'tablet' | 'mobile';
   onJumpToCatalog?: (sectionKind?: SiteSectionKind, moduleId?: string) => void;
   onFillSectionSample?: (sectionKind: SiteSectionKind, moduleId: string) => void;
+  onOpenLegalModal?: (doc: 'privacy' | 'terms') => void;
 }
 
 export function pickLocalized(

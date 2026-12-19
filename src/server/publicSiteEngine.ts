@@ -14,7 +14,12 @@ import {
   getCategoryWebsiteTemplate,
 } from '../utils/categoryContextRegistry';
 import { ensureAccessibleAccent, ensureAccessibleInk } from '../website/resources/themePresets';
-import { renderModularPublicSiteHtml } from './publicSiteSsrRenderer';
+import {
+  renderModularPublicSiteHtml,
+  renderPublicLegalPageHtml,
+} from './publicSiteSsrRenderer';
+
+export { renderPublicLegalPageHtml };
 
 const publicSiteStore = new Map<string, BusinessSiteRecord>(); // keyed by siteId
 const slugToSiteId = new Map<string, string>();
@@ -763,7 +768,7 @@ export function createPublicSiteSubmission(
   if (!name || name.length < 2 || !phone || phone.length < 6) {
     return { ok: false, statusCode: 400, error: 'INVALID_CONTACT_FIELDS' };
   }
-  if (input.consentGiven === false) {
+  if (input.consentGiven !== true) {
     return { ok: false, statusCode: 400, error: 'CONSENT_REQUIRED' };
   }
 
@@ -912,6 +917,9 @@ export function createPublicSiteSubmission(
       voucherId,
       voucherCode: voucherCodeApplied,
       voucherDiscountCentimes,
+      consentGiven: true,
+      consentAt: nowIso,
+      consentPolicyVersion: 'v1',
     },
     computedSubtotalCentimes: subtotalCentimes,
     deliveryFeeCentimes,
@@ -971,7 +979,7 @@ export async function createPublicSiteSubmissionAsync(
   if (!name || name.length < 2 || !phone || phone.length < 6) {
     return { ok: false, statusCode: 400, error: 'INVALID_CONTACT_FIELDS' };
   }
-  if (input.consentGiven === false) {
+  if (input.consentGiven !== true) {
     return { ok: false, statusCode: 400, error: 'CONSENT_REQUIRED' };
   }
   if (input.idempotencyKey) {

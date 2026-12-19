@@ -338,6 +338,12 @@ export function AppShell({
         data-focus={focusMode ? 'true' : undefined}
         data-expanded={sidebarOpen ? '' : undefined}
       >
+        <a
+          href={`#${mainId}`}
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[9999] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[var(--pri)] focus:text-[var(--on-pri)] focus:font-semibold focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[var(--focus-ring)]"
+        >
+          Skip to main content
+        </a>
         <div ref={side} className={s.side} aria-hidden={focusMode || undefined}>{sidebar}</div>
         <div ref={content} className={s.content}>
           <div className={s.slot}>

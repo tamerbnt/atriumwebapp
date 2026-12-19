@@ -13,6 +13,8 @@
     "jsx": "react-jsx",
     "resolveJsonModule": true,
     "allowJs": true,
+    "strict": false,
+    "strictNullChecks": true,
     "types": ["vitest/globals", "node", "vite/client", "vite-plugin-pwa/client"],
     "paths": {
       "@/*": ["./src/*"]

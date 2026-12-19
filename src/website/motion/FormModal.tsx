@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import type { WebsiteLanguage } from '../../types';
 import { ALGERIAN_WILAYAS } from '../../utils/algerianWilayas';
 import { formatMoney, getWebsiteStrings } from '../resources/i18n';
+import { getFormConsentStrings } from '../../config/legalPolicies';
 import type { OpenFormModalOptions, SiteSubmissionPayload } from '../sections/types';
 import type { SiteCartItem } from './CartDrawer';
 import { FloatingField } from './FloatingField';
@@ -18,6 +19,8 @@ interface FormModalProps {
   cart: SiteCartItem[];
   wilayaFees?: Record<string, number>;
   defaultWilayaCode?: number;
+  siteSlug?: string;
+  onOpenLegalModal?: (doc: 'privacy' | 'terms') => void;
   onClose: () => void;
   onSubmitForm: (payload: SiteSubmissionPayload) => Promise<{
     ok: boolean;
@@ -39,11 +42,14 @@ export const FormModal: React.FC<FormModalProps> = ({
   cart,
   wilayaFees,
   defaultWilayaCode,
+  siteSlug,
+  onOpenLegalModal,
   onClose,
   onSubmitForm,
   onSubmitted,
 }) => {
   const s = getWebsiteStrings(lang);
+  const cs = getFormConsentStrings(lang);
   const panelRef = useRef<HTMLDivElement | null>(null);
   useDialogFocusTrap(open, panelRef, onClose);
 
@@ -63,6 +69,7 @@ export const FormModal: React.FC<FormModalProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [invalidField, setInvalidField] = useState<'name' | 'phone' | null>(null);
   const [shakingField, setShakingField] = useState<'name' | 'phone' | null>(null);
+  const [consentChecked, setConsentChecked] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'loading' | 'done'>('idle');
 
   useEffect(() => {
@@ -70,6 +77,7 @@ export const FormModal: React.FC<FormModalProps> = ({
     setErrorMsg('');
     setInvalidField(null);
     setShakingField(null);
+    setConsentChecked(false);
     setSubmitStatus('idle');
     setDateFrom(options.dateFrom || '');
     setDateTo(options.dateTo || '');
@@ -123,6 +131,10 @@ export const FormModal: React.FC<FormModalProps> = ({
       triggerInvalid('phone', `${s.phoneInputLabel} — ${s.requiredFieldsError}`);
       return;
     }
+    if (!consentChecked) {
+      setErrorMsg(cs.errorRequired);
+      return;
+    }
 
     setErrorMsg('');
     setInvalidField(null);
@@ -159,6 +171,7 @@ export const FormModal: React.FC<FormModalProps> = ({
       selectedCatalogItemId: options.itemId || undefined,
       selectedCatalogTitle: options.itemTitle || cartSummaryLabel || undefined,
       notes: notes.trim() || undefined,
+      consentGiven: true,
       items: options.includeCart && cart.length > 0 ? cart : undefined,
       extra: Object.keys(extra).length > 0 ? extra : undefined,
     });
@@ -375,6 +388,39 @@ export const FormModal: React.FC<FormModalProps> = ({
             onChange={setNotes}
             multiline
           />
+
+          <label className="flex items-start gap-2.5 text-xs leading-relaxed cursor-pointer">
+            <input
+              type="checkbox"
+              checked={consentChecked}
+              onChange={(e) => {
+                setConsentChecked(e.target.checked);
+                if (e.target.checked && errorMsg === cs.errorRequired) setErrorMsg('');
+              }}
+              required
+              aria-invalid={errorMsg === cs.errorRequired ? 'true' : undefined}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--a)]"
+            />
+            <span>
+              {cs.checkboxPrefix}
+              <a
+                href={siteSlug ? `/s/${encodeURIComponent(siteSlug)}/privacy?lang=${lang}` : '#footer'}
+                onClick={(e) => {
+                  if (onOpenLegalModal) {
+                    e.preventDefault();
+                    onOpenLegalModal('privacy');
+                  }
+                }}
+                target={onOpenLegalModal || !siteSlug ? undefined : '_blank'}
+                rel={onOpenLegalModal || !siteSlug ? undefined : 'noopener noreferrer'}
+                className="underline font-semibold"
+                style={{ color: 'inherit' }}
+              >
+                {cs.privacyLinkLabel}
+              </a>
+              {cs.checkboxSuffix}
+            </span>
+          </label>
 
           {errorMsg && (
             <div className="er text-center" role="alert">

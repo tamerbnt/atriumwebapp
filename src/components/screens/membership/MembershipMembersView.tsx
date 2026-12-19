@@ -73,6 +73,11 @@ import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabT
 import { SkeletonCollectionScreen, SkeletonTable, SkeletonCardGrid } from '../../ui/skeleton/StructuralSkeletons';
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
+import {
+  buildStructuredPrintTableHtml,
+  emitPrintFallbackEvent,
+  executePrintHtml,
+} from '../../../utils/printEngine';
 import { Button } from '@/atrium/core';
 import {
   ScreenHeaderBar,
@@ -1144,6 +1149,50 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
     );
   }, [language, branchesById, currentBranch, crmCredentials]);
 
+  const handlePrintMembers = useCallback(() => {
+    const list = displayMembersRef.current;
+    const title =
+      language === 'ar'
+        ? 'قائمة المشتركين'
+        : language === 'fr'
+        ? 'Liste des adhérents'
+        : 'Members Directory';
+    const headers = [
+      language === 'ar' ? 'الاسم الكامل' : language === 'fr' ? 'Nom complet' : 'Full Name',
+      language === 'ar' ? 'المعرف' : language === 'fr' ? 'ID Carte' : 'Card ID',
+      language === 'ar' ? 'الباقة' : language === 'fr' ? 'Formule' : 'Plan',
+      language === 'ar' ? 'الحالة' : language === 'fr' ? 'Statut' : 'Status',
+      language === 'ar' ? 'الفرع' : language === 'fr' ? 'Branche' : 'Branch',
+      language === 'ar' ? 'الهاتف' : language === 'fr' ? 'Téléphone' : 'Phone',
+      language === 'ar' ? 'تاريخ الانتهاء' : language === 'fr' ? 'Expiration' : 'Expiration',
+    ];
+    const rows = list.map((m) => [
+      m.fullName || '—',
+      m.cardId || m.cardNumber || '—',
+      m.membershipPlanName || (language === 'ar' ? 'القياسية' : 'Standard'),
+      localizeStatus(m.status, language),
+      resolveRecordBranch(m, branchesById, currentBranch, language).name || '—',
+      m.phoneNumber || '—',
+      m.expirationDate || '—',
+    ]);
+    const html = buildStructuredPrintTableHtml({
+      title,
+      businessName: currentBusiness?.name || undefined,
+      headers,
+      rows,
+      language,
+    });
+    const res = executePrintHtml(html);
+    if (res.isEmbedded || !res.printed || res.error) {
+      emitPrintFallbackEvent({
+        title,
+        htmlDocument: res.htmlDocument,
+        format: 'a4',
+        language,
+      });
+    }
+  }, [language, branchesById, currentBranch, currentBusiness?.name]);
+
   const handleToggleKpiStatusFilter = useCallback((targetStatus: 'Active' | 'Expiring') => {
     setStatusFilter((prev) => (prev === targetStatus ? 'All' : targetStatus));
   }, []);
@@ -1862,6 +1911,7 @@ export const MembershipMembersView: React.FC<any> = React.memo(({ onAddMember, o
           onViewTransitionSettle={viewTransition.notifySettled}
           onExport={handleExportCSV}
           exportTooltip={t('members_export_csv', language)}
+          onPrint={handlePrintMembers}
           extraTrailingControls={
             (() => {
               const renewCount = autoRenewalCandidates.length + expiringCount;

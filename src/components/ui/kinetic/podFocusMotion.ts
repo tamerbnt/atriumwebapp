@@ -1,7 +1,12 @@
 import { Spring } from '../../../atrium/motion/spring';
 import { Body, wake, unschedule } from '../../../atrium/motion/loop';
 import { motion } from '../../../atrium/motion/env';
-import { emitPrintFallbackEvent, executePrintElement } from '../../../utils/printEngine';
+import {
+  buildStructuredPrintTableHtml,
+  emitPrintFallbackEvent,
+  executePrintElement,
+  executePrintHtml,
+} from '../../../utils/printEngine';
 
 const f2 = (n: number): string => (Math.round(n * 100) / 100).toString();
 const f3 = (n: number): string => (Math.round(n * 1000) / 1000).toString();
@@ -249,9 +254,71 @@ export function buildCollapseGhostClone(
   return clone;
 }
 
+function extractCleanText(el: Element | null | undefined): string {
+  if (!el) return '';
+  return (el.textContent || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tryBuildCollectionTableHtml(
+  target: HTMLElement,
+  docTitle: string,
+  language: 'fr' | 'en' | 'ar'
+): string | null {
+  if (typeof target.querySelectorAll !== 'function') return null;
+  const stage = target.querySelector?.('.atr-collection-stage');
+  if (!stage) return null;
+
+  const headerButtons = Array.from(stage.querySelectorAll('.th button[data-k], .th > span'));
+  const headers = headerButtons
+    .map((btn) => {
+      const labelEl = btn.querySelector?.('.truncate') || btn;
+      return extractCleanText(labelEl);
+    })
+    .filter(Boolean);
+
+  if (headers.length === 0) return null;
+
+  const rowEls = Array.from(stage.querySelectorAll('.rows .row'));
+  const cellSelectors = ['.c-who', '.c-fm', '.c-st', '.c-dt', '.c-sd'];
+  const rows = rowEls.map((rowEl) => {
+    const cells = cellSelectors.slice(0, headers.length).map((sel) => {
+      const cell = rowEl.querySelector(sel);
+      if (!cell) return '';
+      if (sel === '.c-who') {
+        const nameEl = cell.querySelector('.nm');
+        const subEl = cell.querySelector('small');
+        const name = extractCleanText(nameEl);
+        const sub = extractCleanText(subEl);
+        if (name && sub) return `${name} (${sub})`;
+        return name || extractCleanText(cell);
+      }
+      if (sel === '.c-dt') {
+        const primary = extractCleanText(cell.querySelector('b'));
+        const secondary = extractCleanText(cell.querySelector('small'));
+        if (primary && secondary) return `${primary} · ${secondary}`;
+        return primary || extractCleanText(cell);
+      }
+      return extractCleanText(cell);
+    });
+    return cells;
+  });
+
+  if (rows.length === 0) return null;
+
+  return buildStructuredPrintTableHtml({
+    title: docTitle,
+    headers,
+    rows,
+    language,
+  });
+}
+
 /**
- * Prints a single list pod via the isolated hidden iframe print engine so
- * AppShell height clipping, dark-mode tokens, and sibling pods never affect output.
+ * Prints a single list pod as a clean paginated A4 ledger table when printing
+ * a kinetic collection stage, or via the isolated hidden iframe print engine
+ * (with data-bearing button labels preserved) for non-collection pods.
  */
 export function printPodElement(podEl?: HTMLElement | null): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -264,18 +331,22 @@ export function printPodElement(podEl?: HTMLElement | null): void {
   if (!target) return;
 
   const docTitle =
-    target.querySelector('h1, h2, h3')?.textContent?.trim() ||
+    target.querySelector?.('h1, h2, h3')?.textContent?.trim() ||
     document.title ||
     'Atrium List';
 
   const language = ((document.documentElement.lang || 'fr').slice(0, 2) as 'fr' | 'en' | 'ar');
-  const res = executePrintElement(target, {
-    title: docTitle,
-    format: 'a4',
-    language,
-    direction: document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr',
-    inlineStylesForExport: true,
-  });
+  const structuredTableHtml = tryBuildCollectionTableHtml(target, docTitle, language);
+  const res = structuredTableHtml
+    ? executePrintHtml(structuredTableHtml)
+    : executePrintElement(target, {
+        title: docTitle,
+        format: 'a4',
+        language,
+        direction: document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr',
+        inlineStylesForExport: true,
+        preserveDataButtons: true,
+      });
 
   if (res.isEmbedded || !res.printed || res.error) {
     emitPrintFallbackEvent({

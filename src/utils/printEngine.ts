@@ -56,6 +56,7 @@ export interface PrintJobOptions {
   accentColor?: string;
   includeAppStyles?: boolean;
   inlineStylesForExport?: boolean;
+  preserveDataButtons?: boolean;
   onBeforePrint?: () => void;
   onAfterPrint?: () => void;
 }
@@ -234,7 +235,11 @@ function collectDocumentStyles(inlineForExport: boolean): string {
   return chunks.join('\n');
 }
 
-function syncCloneInteractiveNodes(sourceRoot: HTMLElement, cloneRoot: HTMLElement): void {
+function syncCloneInteractiveNodes(
+  sourceRoot: HTMLElement,
+  cloneRoot: HTMLElement,
+  preserveDataButtons = false
+): void {
   // Convert live canvases (QR/barcode previews if any) to static images
   const srcCanvases = sourceRoot.querySelectorAll('canvas');
   const dstCanvases = cloneRoot.querySelectorAll('canvas');
@@ -276,14 +281,30 @@ function syncCloneInteractiveNodes(sourceRoot: HTMLElement, cloneRoot: HTMLEleme
     }
   });
 
-  // Strip explicitly hidden interactive controls so paper stays clean
+  // Strip explicitly hidden interactive controls and scripts so paper stays clean
   cloneRoot
-    .querySelectorAll(
-      'button, [data-no-print="true"], .no-print, .print\\:hidden, [data-print-hide="true"], script'
-    )
+    .querySelectorAll('[data-no-print="true"], .no-print, .print\\:hidden, [data-print-hide="true"], script')
     .forEach((node) => {
       node.remove();
     });
+
+  cloneRoot.querySelectorAll('button').forEach((btn) => {
+    if (
+      preserveDataButtons &&
+      btn.getAttribute('role') !== 'checkbox' &&
+      !btn.closest('[data-guide-target="toolbar-root"]') &&
+      !btn.closest('.act') &&
+      (btn.matches('.nm') || btn.closest('.th')) &&
+      (btn.textContent || '').trim().length > 0
+    ) {
+      const span = cloneRoot.ownerDocument.createElement('span');
+      span.className = btn.className;
+      span.textContent = (btn.textContent || '').trim();
+      btn.parentNode?.replaceChild(span, btn);
+      return;
+    }
+    btn.remove();
+  });
 }
 
 function buildIsolatedPrintCss(format: PrintPaperFormat, accentColor?: string): string {
@@ -453,7 +474,7 @@ export function buildStandaloneHtmlFromElement(
   const lang = options.language || 'fr';
   const dir = options.direction || (lang === 'ar' ? 'rtl' : 'ltr');
   const clone = element.cloneNode(true) as HTMLElement;
-  syncCloneInteractiveNodes(element, clone);
+  syncCloneInteractiveNodes(element, clone, Boolean(options.preserveDataButtons));
 
   // Force printable container layout cleanly
   clone.style.maxHeight = 'none';
@@ -537,16 +558,16 @@ export function buildStructuredPrintTableHtml(params: {
   const headerCells = params.headers
     .map(
       (h) =>
-        `<th style="text-align:start;padding:7px 8px;border-bottom:2px solid ${escapePrintHtml(accent)};background:#f6f3ee;font-size:11px;font-weight:700;color:#1b1917;">${escapePrintHtml(h)}</th>`
+        `<th style="text-align:start;padding:8px 9px;border-bottom:2px solid ${escapePrintHtml(accent)};background:#f4f1ec;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;color:#1b1917;white-space:nowrap;">${escapePrintHtml(h)}</th>`
     )
     .join('');
   const bodyRows = params.rows
     .map(
-      (row) =>
-        `<tr>${row
+      (row, rowIdx) =>
+        `<tr style="background:${rowIdx % 2 === 1 ? '#faf8f5' : '#ffffff'};">${row
           .map(
             (cell) =>
-              `<td style="padding:6px 8px;border-bottom:1px solid rgba(23,19,15,0.1);font-size:11px;color:#1b1917;font-variant-numeric:tabular-nums;">${escapePrintHtml(cell)}</td>`
+              `<td style="padding:7px 9px;border-bottom:1px solid rgba(23,19,15,0.1);font-size:11px;line-height:1.35;color:#1b1917;font-variant-numeric:tabular-nums;vertical-align:top;word-break:break-word;">${escapePrintHtml(cell)}</td>`
           )
           .join('')}</tr>`
     )
@@ -557,24 +578,24 @@ export function buildStructuredPrintTableHtml(params: {
   );
 
   return wrapRawHtmlForPrint(
-    `<article style="font-family:system-ui,-apple-system,sans-serif;color:#1b1917;" dir="${dir}">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid ${escapePrintHtml(accent)};padding-bottom:10px;margin-bottom:12px;">
+    `<article style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans Arabic',Arial,sans-serif;color:#1b1917;" dir="${dir}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid ${escapePrintHtml(accent)};padding-bottom:10px;margin-bottom:14px;">
         <div>
-          <h1 style="margin:0;font-size:18px;font-weight:800;color:#1b1917;">${escapePrintHtml(params.title)}</h1>
-          ${params.subtitle ? `<p style="margin:3px 0 0;font-size:12px;color:#5e5852;">${escapePrintHtml(params.subtitle)}</p>` : ''}
-          ${params.legalSummary ? `<p style="margin:4px 0 0;font-size:10px;color:#6f6861;">${escapePrintHtml(params.legalSummary)}</p>` : ''}
+          <h1 style="margin:0;font-size:19px;font-weight:800;letter-spacing:-0.01em;color:#1b1917;">${escapePrintHtml(params.title)}</h1>
+          ${params.subtitle ? `<p style="margin:3px 0 0;font-size:11.5px;color:#5e5852;">${escapePrintHtml(params.subtitle)}</p>` : ''}
+          ${params.legalSummary ? `<p style="margin:4px 0 0;font-size:10px;color:#6b6157;">${escapePrintHtml(params.legalSummary)}</p>` : ''}
         </div>
-        <div style="text-align:end;font-size:11px;color:#5e5852;">
-          ${params.businessName ? `<div style="font-weight:700;color:#1b1917;">${escapePrintHtml(params.businessName)}</div>` : ''}
+        <div style="text-align:end;font-size:10.5px;line-height:1.45;color:#5e5852;white-space:nowrap;">
+          ${params.businessName ? `<div style="font-size:12px;font-weight:700;color:#1b1917;">${escapePrintHtml(params.businessName)}</div>` : ''}
           <div>${escapePrintHtml(generatedAt)}</div>
           <div>${params.rows.length} ${lang === 'ar' ? 'سجل' : lang === 'en' ? 'rows' : 'lignes'}</div>
         </div>
       </div>
       <table style="width:100%;border-collapse:collapse;">
         <thead><tr>${headerCells}</tr></thead>
-        <tbody>${bodyRows || `<tr><td colspan="${Math.max(1, params.headers.length)}" style="padding:18px;text-align:center;color:#6f6861;font-size:12px;">—</td></tr>`}</tbody>
+        <tbody>${bodyRows || `<tr><td colspan="${Math.max(1, params.headers.length)}" style="padding:18px;text-align:center;color:#6b6157;font-size:12px;">—</td></tr>`}</tbody>
       </table>
-      ${params.footerNote ? `<p style="margin:14px 0 0;padding-top:8px;border-top:1px solid rgba(23,19,15,0.12);font-size:10px;color:#6f6861;">${escapePrintHtml(params.footerNote)}</p>` : ''}
+      ${params.footerNote ? `<p style="margin:14px 0 0;padding-top:8px;border-top:1px solid rgba(23,19,15,0.12);font-size:10px;color:#6b6157;">${escapePrintHtml(params.footerNote)}</p>` : ''}
     </article>`,
     { title: params.title, format: 'a4', language: lang, direction: dir, accentColor: accent }
   );
@@ -664,7 +685,8 @@ export function executePrintHtml(htmlDocument: string, options?: { onAfterPrint?
     };
 
     let printError: string | undefined;
-    // Wait a tick for stylesheets and images to parse before invoking print
+    // Wait for stylesheets, images, and webfonts to finish decoding in the iframe
+    // before invoking print() so Chromium never snapshots blank text glyphs.
     window.setTimeout(() => {
       const waitImages = Array.from(frameDoc.images || []).map((img) =>
         img.complete
@@ -672,16 +694,32 @@ export function executePrintHtml(htmlDocument: string, options?: { onAfterPrint?
           : new Promise<void>((resolve) => {
               img.addEventListener('load', () => resolve(), { once: true });
               img.addEventListener('error', () => resolve(), { once: true });
-              window.setTimeout(resolve, 600);
+              window.setTimeout(resolve, 800);
             })
       );
+      const waitFonts: Promise<unknown> =
+        frameDoc.fonts && frameDoc.fonts.ready
+          ? frameDoc.fonts.ready.catch(() => undefined)
+          : Promise.resolve();
+      const waitFrame = () =>
+        new Promise<void>((resolve) => {
+          if (typeof frameWindow.requestAnimationFrame === 'function') {
+            frameWindow.requestAnimationFrame(() =>
+              frameWindow.requestAnimationFrame(() => resolve())
+            );
+          } else {
+            window.setTimeout(resolve, 32);
+          }
+        });
       void Promise.race([
-        Promise.all(waitImages),
-        new Promise<void>((resolve) => window.setTimeout(resolve, 800)),
-      ]).then(() => {
-        printError = triggerFramePrint();
-      });
-    }, 80);
+        Promise.all([waitFonts, ...waitImages]),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
+      ])
+        .then(waitFrame)
+        .then(() => {
+          printError = triggerFramePrint();
+        });
+    }, 100);
 
     return {
       attempted: true,
@@ -801,14 +839,36 @@ export function createPrintableHtmlBlobUrl(htmlDocument: string): string {
 }
 
 export function buildCsvContent(headers: string[], rows: string[][]): string {
+  const docLang =
+    typeof document !== 'undefined' ? String(document?.documentElement?.lang || '').trim() : '';
+  const navLang =
+    typeof navigator !== 'undefined' ? String(navigator.language || '').trim() : '';
+  const useSemicolon =
+    /^(fr|ar|de|es|it|pt|nl|ru|pl|tr|uk|ro|cs|sk|hu|el|sv|da|fi|nb|no|ca|vi|id)\b/i.test(
+      docLang
+    ) ||
+    /^(fr|ar|de|es|it|pt|nl|ru|pl|tr|uk|ro|cs|sk|hu|el|sv|da|fi|nb|no|ca|vi|id)\b/i.test(
+      navLang
+    );
+  const delimiter = useSemicolon ? ';' : ',';
   const esc = (cell: unknown) => {
     const str = String(cell ?? '');
-    if (/[",\n\r;]/.test(str)) {
-      return `"${str.replace(/"/g, '""')}"`;
+    const trimmedLeading = str.replace(/^[\s\uFEFF]+/, '');
+    const isSafeSigned =
+      /^\+\d{1,4}[\s.\-]?(?:\d[\s.\-]?){5,15}$/.test(str.trim()) ||
+      /^-\d+(?:[.,]\d+)?$/.test(str.trim());
+    const isFormulaRisk =
+      (/^[=+\-@\t\r]/.test(trimmedLeading) || /^[\t\r]/.test(str)) && !isSafeSigned;
+    const neutralized = isFormulaRisk ? `'${str}` : str;
+    if (/[",\n\r;]/.test(neutralized) || isFormulaRisk) {
+      return `"${neutralized.replace(/"/g, '""')}"`;
     }
-    return str;
+    return neutralized;
   };
-  return [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
+  return [
+    headers.map(esc).join(delimiter),
+    ...rows.map((r) => r.map(esc).join(delimiter)),
+  ].join('\r\n');
 }
 
 export function downloadCsvFile(headers: string[], rows: string[][], filenameBase: string): void {

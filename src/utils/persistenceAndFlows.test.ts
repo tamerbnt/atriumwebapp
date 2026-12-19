@@ -785,6 +785,7 @@ test('Websites across all 16 verticals: live price/stock sync, Accept-only stock
     paymentMethod: 'cod',
     items: [{ catalogItemId: catItemId, quantity: 2 }],
     utmSource: 'instagram',
+    consentGiven: true,
     idempotencyKey: 'idem_web_1',
   });
   assert.equal(subRes.ok, true);

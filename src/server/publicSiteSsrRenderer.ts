@@ -9,9 +9,15 @@ import type {
 } from '../types';
 import { ALGERIAN_WILAYAS } from '../utils/algerianWilayas';
 import {
+  buildLocalStorageDisclosure,
+  buildTenantPrivacyPolicySections,
+  buildTenantTermsSections,
+  extractConfiguredTenantLegalIds,
+  getFormConsentStrings,
+} from '../config/legalPolicies';
+import {
   escapeHtml,
   extractConfiguredSocialLinks,
-  getNeutralPrivacyNotice,
   sanitizePublicHref,
 } from '../utils/categoryContextRegistry';
 import {
@@ -207,6 +213,11 @@ const SELF_HOSTED_FONTS_CSS = `
 const SSR_LAYOUT_CSS = `
 html,body{margin:0;padding:0;min-height:100%}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.atr-skip-link{position:fixed;top:12px;inset-inline-start:12px;z-index:200;padding:10px 16px;border-radius:10px;background:#14110F;color:#FFFFFF;font:600 13px/1.2 'Allo',system-ui,sans-serif;text-decoration:none;transform:translateY(-200%);transition:transform .16s ease}
+.atr-skip-link:focus{transform:translateY(0);outline:2px solid var(--a,#E8643F);outline-offset:2px}
+.atr-consent-row{display:flex;align-items:flex-start;gap:10px;font-size:12.5px;line-height:1.5;color:var(--mod-muted,#4A443E);cursor:pointer;text-align:start}
+.atr-consent-row input[type="checkbox"]{width:18px;height:18px;margin-top:1px;flex-shrink:0;accent-color:var(--a,#E8643F);cursor:pointer}
+.atr-consent-row a{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:600}
 .atr-cnt{max-width:1440px;margin:0 auto;padding:56px clamp(20px,4.44vw,64px);width:100%}
 .atr-cnt.compact{padding:36px clamp(20px,4.44vw,64px)}
 .atr-sec{width:100%;border-top:1px solid var(--mod-line,#E4DCD5);background:var(--mod-bg);color:var(--mod-fg);transition:background-color .24s,color .24s}
@@ -297,6 +308,8 @@ export function renderModularPublicSiteHtml(params: {
     : undefined;
   const content = published?.content || site.draftContent;
   const settings = published?.settings || site.settings;
+  const formConsentStrings = getFormConsentStrings(lang);
+  const tenantLegalIds = extractConfiguredTenantLegalIds(settings);
   const bizName =
     published?.businessName ||
     site.businessName ||
@@ -671,9 +684,33 @@ export function renderModularPublicSiteHtml(params: {
           ''
         ).trim();
         const zoneLoc = locations[0];
+        const zoneCs = getFormConsentStrings(lang);
+        const zoneCoordQuery = zoneLoc
+          ? Number.isFinite(zoneLoc.lat) && Number.isFinite(zoneLoc.lng)
+            ? `${zoneLoc.lat},${zoneLoc.lng}`
+            : zoneLoc.address || 'Algiers Algeria'
+          : '';
         const zoneEmbed =
           isZonesMap && zonesMapKey && zoneLoc
-            ? `<div style="margin-top:24px"><iframe title="${escapeHtml(zoneLoc.name || bizName)}" width="100%" height="300" style="border:1px solid var(--mod-line,#E4DCD5);border-radius:14px;display:block" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(zonesMapKey)}&q=${encodeURIComponent(Number.isFinite(zoneLoc.lat) && Number.isFinite(zoneLoc.lng) ? `${zoneLoc.lat},${zoneLoc.lng}` : zoneLoc.address || 'Algiers Algeria')}"></iframe></div>`
+            ? `<div style="margin-top:24px" data-map-facade="true" data-embed-key="${escapeHtml(zonesMapKey)}" data-embed-q="${escapeHtml(zoneCoordQuery)}" data-embed-title="${escapeHtml(zoneLoc.name || bizName)}" data-embed-height="300">
+                <div style="height:300px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:#0E0B0A;color:#FFFFFF;padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:16px;position:relative;overflow:hidden">
+                  <svg aria-hidden="true" viewBox="0 0 320 220" style="pointer-events:none;position:absolute;inset:0;width:100%;height:100%;opacity:.4">
+                    <circle cx="160" cy="110" r="34" fill="none" stroke="rgba(255,255,255,0.28)" stroke-dasharray="4 4" />
+                    <circle cx="160" cy="110" r="68" fill="none" stroke="rgba(255,255,255,0.18)" stroke-dasharray="4 4" />
+                    <circle cx="160" cy="110" r="102" fill="none" stroke="rgba(255,255,255,0.1)" />
+                    <circle cx="160" cy="110" r="8" fill="${escapeHtml(accentDark)}" />
+                  </svg>
+                  <div style="position:relative;z-index:10;text-align:start">
+                    <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.8)">${escapeHtml(zoneLoc.name || bizName)}</div>
+                    <p style="font-size:14px;line-height:1.5;margin-top:8px;color:#FFFFFF">${escapeHtml(zoneLoc.formattedAddress || zoneLoc.address || s.mapFallbackNote)}</p>
+                    <p style="font-size:12px;line-height:1.5;margin-top:6px;color:rgba(255,255,255,.78)">${escapeHtml(zoneCs.loadMapHint)}</p>
+                  </div>
+                  <div style="position:relative;z-index:10;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+                    <button type="button" data-load-map-btn="true" class="btn b1 inv sm">${escapeHtml(zoneCs.loadMapCta)}</button>
+                    <a href="${escapeHtml(buildDirectionsHref(zoneLoc))}" target="_blank" rel="noopener noreferrer" class="btn b1 gh inv sm" style="text-decoration:none">${escapeHtml(s.directionsCta)}</a>
+                  </div>
+                </div>
+              </div>`
             : '';
 
         return sectionWrapper(mod, `<div class="${gridCls}">${cardsHtml}</div>${zoneEmbed}`);
@@ -1655,9 +1692,12 @@ export function renderModularPublicSiteHtml(params: {
             <form id="atr-public-form" class="k4" data-order-variant="${isOrderVariant ? '1' : '0'}" style="display:flex;flex-direction:column;gap:18px" novalidate>
               <input type="text" name="website_hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:fixed;top:-200px;width:1px;height:1px;opacity:0;pointer-events:none" />
               ${singleScreenFieldsHtml}
-              <p id="atr-form-error" class="er" hidden></p>
-              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px">
-                <p style="font-size:12px;color:var(--mod-muted,#4A443E);max-width:420px;line-height:1.5">${escapeHtml(getNeutralPrivacyNotice(lang))}</p>
+              <label class="atr-consent-row" for="atr-form-consent">
+                <input type="checkbox" id="atr-form-consent" name="consentGiven" value="true" required />
+                <span>${escapeHtml(formConsentStrings.checkboxPrefix)}<a href="/s/${encodeURIComponent(site.slug)}/privacy?lang=${escapeHtml(lang)}">${escapeHtml(formConsentStrings.privacyLinkLabel)}</a>${escapeHtml(formConsentStrings.checkboxSuffix)}</span>
+              </label>
+              <p id="atr-form-error" class="er" role="alert" hidden></p>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:14px">
                 <button type="submit" id="atr-form-submit" class="btn b1 ldb">
                   <span class="spn" aria-hidden="true"></span>
                   <svg class="cks" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 12 10 18 20 6"/></svg>
@@ -1846,9 +1886,8 @@ export function renderModularPublicSiteHtml(params: {
                 .join('')}</div>`
             : '';
 
-        const mapPanelHtml = mapsEmbedKey
-          ? `<iframe id="atr-visit-iframe" data-embed-key="${escapeHtml(mapsEmbedKey)}" title="${escapeHtml(activeLoc?.name || bizName)}" width="100%" height="360" style="border:1px solid var(--mod-line,#E4DCD5);border-radius:14px;display:block" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(mapsEmbedKey)}&q=${encodeURIComponent(coordQuery)}"></iframe>`
-          : `<div style="height:360px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:#0E0B0A;color:#FFFFFF;padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:16px;position:relative;overflow:hidden">
+        const mapPanelHtml = `<div id="atr-visit-map-slot" data-map-facade="${mapsEmbedKey ? 'true' : 'false'}" data-embed-key="${escapeHtml(mapsEmbedKey)}" data-embed-q="${escapeHtml(coordQuery)}" data-embed-title="${escapeHtml(activeLoc?.name || bizName)}" data-embed-height="360">
+            <div style="height:360px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:#0E0B0A;color:#FFFFFF;padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:16px;position:relative;overflow:hidden">
               <svg aria-hidden="true" viewBox="0 0 320 220" style="pointer-events:none;position:absolute;inset:0;width:100%;height:100%;opacity:.4">
                 <circle cx="160" cy="110" r="34" fill="none" stroke="rgba(255,255,255,0.28)" stroke-dasharray="4 4" />
                 <circle cx="160" cy="110" r="68" fill="none" stroke="rgba(255,255,255,0.18)" stroke-dasharray="4 4" />
@@ -1858,9 +1897,14 @@ export function renderModularPublicSiteHtml(params: {
               <div style="position:relative;z-index:10;text-align:start">
                 <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.8)">${escapeHtml(activeLoc?.name || s.addressLabel)}</div>
                 <p style="font-size:14px;line-height:1.6;margin-top:8px;color:#FFFFFF">${escapeHtml(activeLoc?.formattedAddress || activeLoc?.address || s.mapFallbackNote)}</p>
+                ${mapsEmbedKey ? `<p style="font-size:12px;line-height:1.5;margin-top:8px;color:rgba(255,255,255,.78)">${escapeHtml(formConsentStrings.loadMapHint)}</p>` : ''}
               </div>
-              <a href="${escapeHtml(dirHref)}" target="_blank" rel="noopener noreferrer" class="btn b1 inv sm" style="position:relative;z-index:10;align-self:flex-start;text-decoration:none">${escapeHtml(s.directionsCta)}</a>
-            </div>`;
+              <div style="position:relative;z-index:10;display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+                ${mapsEmbedKey ? `<button type="button" data-load-map-btn="true" class="btn b1 inv sm">${escapeHtml(formConsentStrings.loadMapCta)}</button>` : ''}
+                <a href="${escapeHtml(dirHref)}" target="_blank" rel="noopener noreferrer" class="btn b1 ${mapsEmbedKey ? 'gh ' : ''}inv sm" style="text-decoration:none">${escapeHtml(s.directionsCta)}</a>
+              </div>
+            </div>
+          </div>`;
 
         return sectionWrapper(
           mod,
@@ -2050,9 +2094,16 @@ export function renderModularPublicSiteHtml(params: {
                 </div>
               </div>
             </div>
-            <div style="padding-top:20px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-size:12px;color:#CFC4B9">
-              <span>© ${year} ${escapeHtml(bizName)} — ${escapeHtml(s.allRightsReserved)}</span>
-              <span>${escapeHtml(s.poweredByAtrium)} ATRIUM</span>
+            <div style="padding-top:20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:#CFC4B9">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+                <span>© ${year} ${escapeHtml(bizName)} — ${escapeHtml(s.allRightsReserved)}</span>
+                ${tenantLegalIds.length > 0 ? `<span>${tenantLegalIds.map((it) => `${escapeHtml(it.label)}: ${escapeHtml(it.value)}`).join(' · ')}</span>` : ''}
+              </div>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px">
+                <a href="/s/${encodeURIComponent(site.slug)}/privacy?lang=${escapeHtml(lang)}" style="color:#E7DDD2;text-decoration:underline;text-underline-offset:2px">${escapeHtml(formConsentStrings.privacyNavLabel)}</a>
+                <a href="/s/${encodeURIComponent(site.slug)}/terms?lang=${escapeHtml(lang)}" style="color:#E7DDD2;text-decoration:underline;text-underline-offset:2px">${escapeHtml(formConsentStrings.termsNavLabel)}</a>
+                <span>${escapeHtml(s.poweredByAtrium)} ATRIUM</span>
+              </div>
             </div>
           </div>
         </footer>`;
@@ -2063,7 +2114,19 @@ export function renderModularPublicSiteHtml(params: {
     }
   };
 
-  const modulesHtml = orderedModules.map((m) => renderModuleHtml(m)).join('');
+  const headerHtml = orderedModules
+    .filter((m) => m.kind === 'header')
+    .map((m) => renderModuleHtml(m))
+    .join('');
+  const mainModulesHtml = orderedModules
+    .filter((m) => m.kind !== 'header' && m.kind !== 'footer')
+    .map((m) => renderModuleHtml(m))
+    .join('');
+  const footerHtml = orderedModules
+    .filter((m) => m.kind === 'footer')
+    .map((m) => renderModuleHtml(m))
+    .join('');
+  const modulesHtml = `${headerHtml}<main id="main-content" tabindex="-1">${mainModulesHtml}</main>${footerHtml}`;
   const afterSubmitMsg =
     lang === 'ar'
       ? settings.afterSubmitMessageAr
@@ -2338,6 +2401,31 @@ export function renderModularPublicSiteHtml(params: {
       });
     });
 
+    /* Click-to-load Google Maps facades */
+    document.querySelectorAll('[data-map-facade="true"]').forEach(function(slot){
+      var loadBtn = slot.querySelector('[data-load-map-btn]');
+      if (!loadBtn) return;
+      loadBtn.addEventListener('click', function(){
+        var k = slot.getAttribute('data-embed-key') || '';
+        var q = slot.getAttribute('data-embed-q') || '';
+        var title = slot.getAttribute('data-embed-title') || 'Map';
+        var h = slot.getAttribute('data-embed-height') || '360';
+        if (!k || !q) return;
+        var iframe = document.createElement('iframe');
+        if (slot.id === 'atr-visit-map-slot') iframe.id = 'atr-visit-iframe';
+        iframe.setAttribute('data-embed-key', k);
+        iframe.setAttribute('title', title);
+        iframe.setAttribute('width', '100%');
+        iframe.setAttribute('height', h);
+        iframe.setAttribute('loading', 'lazy');
+        iframe.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+        iframe.style.cssText = 'border:1px solid var(--mod-line,#E4DCD5);border-radius:14px;display:block';
+        iframe.setAttribute('src', 'https://www.google.com/maps/embed/v1/place?key=' + encodeURIComponent(k) + '&q=' + encodeURIComponent(q));
+        slot.innerHTML = '';
+        slot.appendChild(iframe);
+      });
+    });
+
     /* Visit multi-pin switcher */
     document.querySelectorAll('[data-visit-pin]').forEach(function(btn){
       btn.addEventListener('click', function(){
@@ -2346,9 +2434,11 @@ export function renderModularPublicSiteHtml(params: {
         var q = btn.getAttribute('data-pin-q') || '';
         var addrEl = document.getElementById('atr-visit-addr');
         var dirEl = document.getElementById('atr-visit-dir');
+        var slotEl = document.getElementById('atr-visit-map-slot');
         var frameEl = document.getElementById('atr-visit-iframe');
         if (addrEl && addr) addrEl.textContent = addr;
         if (dirEl && href) dirEl.setAttribute('href', href);
+        if (slotEl && q) slotEl.setAttribute('data-embed-q', q);
         if (frameEl && q) {
           var k = frameEl.getAttribute('data-embed-key') || '';
           if (k) frameEl.setAttribute('src', 'https://www.google.com/maps/embed/v1/place?key=' + encodeURIComponent(k) + '&q=' + encodeURIComponent(q));
@@ -3365,8 +3455,14 @@ export function renderModularPublicSiteHtml(params: {
           shakeInvalidField(nEl, mFormErr, ${JSON.stringify(s.fullNameLabel + ' — ' + s.requiredFieldsError)});
           return;
         }
+        var mConsentEl = document.getElementById('m-form-consent');
+        if (mConsentEl) mConsentEl.removeAttribute('aria-invalid');
         if (cleanPhone.length < 6) {
           shakeInvalidField(pEl, mFormErr, ${JSON.stringify(s.phoneInputLabel + ' — ' + s.requiredFieldsError)});
+          return;
+        }
+        if (!mConsentEl || !mConsentEl.checked) {
+          shakeInvalidField(mConsentEl, mFormErr, ${JSON.stringify(formConsentStrings.errorRequired)});
           return;
         }
         if (mFormErr) mFormErr.hidden = true;
@@ -3401,7 +3497,7 @@ export function renderModularPublicSiteHtml(params: {
             notes: ntEl ? ntEl.value.trim() : '',
             extra: Object.keys(extraObj).length ? extraObj : undefined,
             honeypot: '',
-            consentGiven: true,
+            consentGiven: Boolean(mConsentEl && mConsentEl.checked),
             items: itemsPayload,
             idempotencyKey: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now())
           })
@@ -3557,8 +3653,14 @@ export function renderModularPublicSiteHtml(params: {
           shakeInvalidField(nameIn, errBox, ${JSON.stringify(s.fullNameLabel + ' — ' + s.requiredFieldsError)});
           return;
         }
+        var consentIn = document.getElementById('atr-form-consent');
+        if (consentIn) consentIn.removeAttribute('aria-invalid');
         if (cleanPhone.length < 6) {
           shakeInvalidField(phoneIn, errBox, ${JSON.stringify(s.phoneInputLabel + ' — ' + s.requiredFieldsError)});
+          return;
+        }
+        if (!consentIn || !consentIn.checked) {
+          shakeInvalidField(consentIn, errBox, ${JSON.stringify(formConsentStrings.errorRequired)});
           return;
         }
         if (errBox) errBox.hidden = true;
@@ -3606,7 +3708,7 @@ export function renderModularPublicSiteHtml(params: {
             voucherCode: fd.get('voucherCode') || undefined,
             extra: Object.keys(extraObj).length ? extraObj : undefined,
             honeypot: fd.get('website_hp') || '',
-            consentGiven: true,
+            consentGiven: Boolean(consentIn && consentIn.checked),
             items: itemsPayload,
             idempotencyKey: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now())
           })
@@ -3757,6 +3859,7 @@ export function renderModularPublicSiteHtml(params: {
   <style>${SELF_HOSTED_FONTS_CSS}\n${SITE_MOTION_CSS}\n${SSR_LAYOUT_CSS}</style>
 </head>
 <body>
+  <a href="#main-content" class="atr-skip-link">${escapeHtml(formConsentStrings.skipToContent)}</a>
   <div id="atrium-site-root" data-atrium-site="true" data-category="${escapeHtml(category)}" data-bg-treatment="${escapeHtml(globalBackground)}" dir="${dir}" style="background:${escapeHtml(globalPreset.backgroundCss || globalPreset.surfaceBg)};--a:${escapeHtml(accentHex)};--a-fg:${escapeHtml(accentFg)};--a-dark:${escapeHtml(accentDark)};--a-dark-fg:${escapeHtml(accentDarkFg)};--site-bg:${escapeHtml(globalPreset.surfaceBg)};--site-alt:${escapeHtml(globalPreset.surfaceAlt)};--site-card:${escapeHtml(globalPreset.cardBg)};--site-fg:${escapeHtml(globalPreset.inkPrimary)};--site-line:${escapeHtml(globalPreset.lineColor)};--site-header-bg:${escapeHtml(globalPreset.headerBg)}">
     <div class="sr-only" aria-hidden="true">${getReferenceSymbolSheet()}</div>
     ${visibleCatalog.length < 4 ? '<input type="search" id="siteSearchInput" class="sr-only" aria-hidden="true" tabindex="-1" />' : ''}
@@ -3867,6 +3970,10 @@ export function renderModularPublicSiteHtml(params: {
             <textarea id="m-form-notes" name="modal_notes" placeholder=" "></textarea>
             <span class="atr-fl-label">${escapeHtml(s.notesLabel)}</span>
           </label>
+          <label class="atr-consent-row" for="m-form-consent">
+            <input type="checkbox" id="m-form-consent" name="modal_consent" value="true" required />
+            <span>${escapeHtml(formConsentStrings.checkboxPrefix)}<a href="/s/${encodeURIComponent(site.slug)}/privacy?lang=${escapeHtml(lang)}">${escapeHtml(formConsentStrings.privacyLinkLabel)}</a>${escapeHtml(formConsentStrings.checkboxSuffix)}</span>
+          </label>
           <p id="m-form-error" class="er" style="text-align:center" role="alert" hidden></p>
           <div class="bt2">
             <button type="button" id="m-form-later" class="btn b1 gh sm">${escapeHtml(s.modalLater)}</button>
@@ -3907,6 +4014,119 @@ export function renderModularPublicSiteHtml(params: {
     <div id="siteToast" class="tsts" aria-live="polite"></div>
   </div>
   <script>${clientScript}</script>
+</body>
+</html>`;
+}
+
+export function renderPublicLegalPageHtml(params: {
+  site: BusinessSiteRecord;
+  lang: WebsiteLanguage;
+  doc: 'privacy' | 'terms';
+}): string {
+  const { site, lang, doc } = params;
+  const isRtl = lang === 'ar';
+  const dir = isRtl ? 'rtl' : 'ltr';
+  const published = Array.isArray(site.versions)
+    ? site.versions.find((v) => v.id === site.publishedVersionId)?.snapshot
+    : undefined;
+  const content = published?.content || site.draftContent;
+  const settings = published?.settings || site.settings;
+  const bizName =
+    published?.businessName ||
+    site.businessName ||
+    (content.heroTitleFr || '').split('—')[0]?.trim() ||
+    site.slug;
+  const effectiveSite: BusinessSiteRecord = {
+    ...site,
+    draftContent: content,
+    settings,
+  };
+  const cs = getFormConsentStrings(lang);
+  const pageTitle = doc === 'privacy' ? cs.privacyNavLabel : cs.termsNavLabel;
+  const sections =
+    doc === 'privacy'
+      ? buildTenantPrivacyPolicySections({ site: effectiveSite, businessName: bizName, lang })
+      : buildTenantTermsSections({ site: effectiveSite, businessName: bizName, lang });
+  const storageGroups = doc === 'privacy' ? buildLocalStorageDisclosure(lang) : [];
+  const accent = ensureAccessibleAccent(content.accentHex || '#E8643F', '#FFFFFF');
+
+  const sectionsHtml = sections
+    .map((sec) => {
+      const paras = sec.paragraphs
+        .map((p) => `<p>${escapeHtml(p)}</p>`)
+        .join('');
+      const bullets =
+        sec.bullets && sec.bullets.length > 0
+          ? `<ul>${sec.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>`
+          : '';
+      return `<section class="sec" id="${escapeHtml(sec.id)}"><h2>${escapeHtml(sec.heading)}</h2>${paras}${bullets}</section>`;
+    })
+    .join('');
+
+  const storageHtml =
+    storageGroups.length > 0
+      ? `<section class="sec" id="storage-keys">${storageGroups
+          .map(
+            (group) =>
+              `<div class="grp"><h3>${escapeHtml(group.title)}</h3><p class="muted">${escapeHtml(group.description)}</p><ul>${group.keys
+                .map(
+                  (entry) =>
+                    `<li><code>${escapeHtml(entry.key)}</code>${entry.notes ? ` — ${escapeHtml(entry.notes)}` : ''}</li>`
+                )
+                .join('')}</ul></div>`
+          )
+          .join('')}</section>`
+      : '';
+
+  const otherDoc = doc === 'privacy' ? 'terms' : 'privacy';
+  const otherLabel = otherDoc === 'privacy' ? cs.privacyNavLabel : cs.termsNavLabel;
+
+  return `<!doctype html>
+<html lang="${escapeHtml(lang)}" dir="${dir}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>${escapeHtml(bizName)} — ${escapeHtml(pageTitle)}</title>
+  <style>
+    ${SELF_HOSTED_FONTS_CSS}
+    body{margin:0;font-family:'Allo','Cairo',system-ui,-apple-system,sans-serif;background:#FBF8F5;color:#14110F;line-height:1.6;padding:24px}
+    .skip{position:fixed;top:12px;inset-inline-start:12px;z-index:50;padding:10px 14px;border-radius:10px;background:#14110F;color:#FFFFFF;text-decoration:none;font-weight:600;transform:translateY(-200%);transition:transform .15s ease}
+    .skip:focus{transform:translateY(0);outline:2px solid ${escapeHtml(accent)};outline-offset:2px}
+    .wrap{max-width:740px;margin:24px auto;background:#FFFFFF;border:1px solid #E4DCD5;border-radius:16px;padding:28px clamp(20px,4vw,36px)}
+    .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid #E4DCD5}
+    .brand{font-weight:700;font-size:15px;color:#14110F}
+    .nav{display:flex;flex-wrap:wrap;gap:14px;font-size:13px}
+    .nav a{color:${escapeHtml(accent)};text-decoration:none;font-weight:600}
+    .nav a:hover{text-decoration:underline}
+    h1{font-size:1.75rem;line-height:1.2;margin:0 0 18px}
+    h2{font-size:1.15rem;margin:0 0 8px;color:#14110F}
+    h3{font-size:1rem;margin:0 0 4px;color:#14110F}
+    .sec{margin-top:22px;padding-top:18px;border-top:1px solid #EFEAE4}
+    .sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
+    .grp{margin-top:14px}
+    .grp:first-child{margin-top:0}
+    p{margin:0 0 8px;color:#3E3731}
+    .muted{font-size:.9rem;color:#6B6157}
+    ul{margin:6px 0 0;padding-inline-start:20px;color:#3E3731}
+    li{margin:4px 0}
+    code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.82rem;background:#F3EDE7;padding:1px 5px;border-radius:5px;color:#14110F}
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip">${escapeHtml(cs.skipToContent)}</a>
+  <main id="main-content" class="wrap" tabindex="-1">
+    <header class="top">
+      <div class="brand">${escapeHtml(bizName)}</div>
+      <nav class="nav" aria-label="Navigation">
+        <a href="/s/${encodeURIComponent(site.slug)}/${otherDoc}?lang=${escapeHtml(lang)}">${escapeHtml(otherLabel)}</a>
+        <a href="/s/${encodeURIComponent(site.slug)}?lang=${escapeHtml(lang)}">${escapeHtml(cs.backToSite)}</a>
+      </nav>
+    </header>
+    <h1>${escapeHtml(pageTitle)}</h1>
+    ${sectionsHtml}
+    ${storageHtml}
+  </main>
 </body>
 </html>`;
 }

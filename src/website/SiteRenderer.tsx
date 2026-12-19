@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+import {
+  buildLocalStorageDisclosure,
+  buildTenantPrivacyPolicySections,
+  buildTenantTermsSections,
+  getFormConsentStrings,
+} from '../config/legalPolicies';
 import type {
   BusinessSiteRecord,
   SiteBackgroundTreatment,
@@ -32,6 +39,7 @@ import {
   type SiteToastItem,
   type SummaryRecapRow,
   ToastBanner,
+  useDialogFocusTrap,
 } from './motion';
 import { getReferenceSymbolSheet } from './illustrations/generator';
 import {
@@ -98,6 +106,125 @@ export interface SiteRendererProps {
 }
 
 const DEFAULT_PREFORM_STATE = {};
+
+interface LegalPolicyModalProps {
+  doc: 'privacy' | 'terms' | null;
+  site: BusinessSiteRecord;
+  businessName: string;
+  lang: WebsiteLanguage;
+  onClose: () => void;
+}
+
+const LegalPolicyModal: React.FC<LegalPolicyModalProps> = ({
+  doc,
+  site,
+  businessName,
+  lang,
+  onClose,
+}) => {
+  const open = doc !== null;
+  const s = getWebsiteStrings(lang);
+  const cs = getFormConsentStrings(lang);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocusTrap(open, panelRef, onClose);
+
+  const sections = useMemo(() => {
+    if (!doc) return [];
+    return doc === 'privacy'
+      ? buildTenantPrivacyPolicySections({ site, businessName, lang })
+      : buildTenantTermsSections({ site, businessName, lang });
+  }, [doc, site, businessName, lang]);
+
+  const storageGroups = useMemo(
+    () => (doc === 'privacy' ? buildLocalStorageDisclosure(lang) : []),
+    [doc, lang]
+  );
+
+  if (!doc) return null;
+
+  const title = doc === 'privacy' ? cs.privacyNavLabel : cs.termsNavLabel;
+
+  return (
+    <div
+      id="m-legal"
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+      className="ov open"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="m-legal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={panelRef}
+        className="md2 open relative"
+        style={{
+          textAlign: 'start',
+          alignItems: 'stretch',
+          width: 'min(640px, 100%)',
+          maxHeight: 'min(88vh, 720px)',
+          overflowY: 'auto',
+          gap: '16px',
+        }}
+      >
+        <button
+          type="button"
+          className="xb"
+          aria-label={s.close}
+          onClick={onClose}
+        >
+          <X size={16} strokeWidth={2} aria-hidden="true" />
+        </button>
+        <h3 id="m-legal-title" style={{ paddingInlineEnd: '36px' }}>
+          {title}
+        </h3>
+        <div className="space-y-4 text-sm leading-relaxed">
+          {sections.map((sec) => (
+            <section key={sec.id} className="space-y-1.5">
+              <h4 className="font-semibold text-base">{sec.heading}</h4>
+              {sec.paragraphs.map((p, idx) => (
+                <p key={idx} className="opacity-85">
+                  {p}
+                </p>
+              ))}
+              {sec.bullets && sec.bullets.length > 0 && (
+                <ul className="list-disc ps-5 space-y-1 opacity-85">
+                  {sec.bullets.map((b, idx) => (
+                    <li key={idx}>{b}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+          {doc === 'privacy' && storageGroups.length > 0 && (
+            <section className="space-y-2.5 border-t border-black/10 pt-3">
+              {storageGroups.map((group) => (
+                <div key={group.scope} className="space-y-1">
+                  <h4 className="font-semibold">{group.title}</h4>
+                  <p className="text-xs opacity-75">{group.description}</p>
+                  <ul className="list-disc ps-5 space-y-0.5 text-xs opacity-85">
+                    {group.keys.map((entry) => (
+                      <li key={entry.key}>
+                        <code className="font-mono text-[11px]">{entry.key}</code>
+                        {entry.notes ? ` — ${entry.notes}` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
+        <div className="bt2">
+          <button type="button" className="btn b1 sm" onClick={onClose}>
+            {s.close}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
   ({
@@ -230,6 +357,8 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
       open: boolean;
       label?: string;
     }>({ open: false });
+
+    const [legalModalDoc, setLegalModalDoc] = useState<'privacy' | 'terms' | null>(null);
 
     const [toasts, setToasts] = useState<SiteToastItem[]>([]);
 
@@ -442,6 +571,7 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
         onOpenFormModal: openFormModal,
         onRequestCancelModal: (label) =>
           setCancelModalState({ open: true, label }),
+        onOpenLegalModal: (doc) => setLegalModalDoc(doc),
         onSelectForForm: (patch) =>
           setPreselectedFormState((prev) => ({
             ...prev,
@@ -687,6 +817,8 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
           cart={cart}
           wilayaFees={site.settings.wilayaDeliveryFees}
           defaultWilayaCode={site.settings.wilayaCode}
+          siteSlug={site.slug}
+          onOpenLegalModal={(doc) => setLegalModalDoc(doc)}
           onClose={() => setFormModalState({ open: false, options: {} })}
           onSubmitForm={handleSubmitWrapper}
           onSubmitted={({ referenceCode, summaryRows }) => {
@@ -741,6 +873,14 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
               },
             });
           }}
+        />
+
+        <LegalPolicyModal
+          doc={legalModalDoc}
+          site={site}
+          businessName={businessName}
+          lang={lang}
+          onClose={() => setLegalModalDoc(null)}
         />
 
         <ToastBanner toasts={toasts} onDismiss={dismissToast} />

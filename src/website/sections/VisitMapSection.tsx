@@ -7,6 +7,7 @@ import {
   type MapPinMarker,
 } from '../maps/mapUtils';
 import { getWebsiteStrings } from '../resources/i18n';
+import { getFormConsentStrings } from '../../config/legalPolicies';
 import { SectionShell } from './SectionShell';
 import type { SiteRenderContext } from './types';
 
@@ -26,8 +27,10 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
   module,
 }) => {
   const s = getWebsiteStrings(ctx.lang);
+  const cs = getFormConsentStrings(ctx.lang);
   const locations = ctx.locations;
   const [isClient, setIsClient] = useState(false);
+  const [mapLoaded, setMapLoaded] = useState(false);
   const [pinFilter, setPinFilter] = useState<MapPinKind | 'all'>('all');
 
   useEffect(() => {
@@ -298,7 +301,7 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
         </div>
 
         <div>
-          {isClient ? (
+          {isClient && mapLoaded ? (
             <Suspense
               fallback={
                 <div
@@ -350,16 +353,27 @@ export const VisitMapSection: React.FC<VisitMapSectionProps> = ({
                   <span>{activePin?.label || s.addressLabel}</span>
                 </div>
                 <p className="text-sm leading-relaxed text-white">{addressText}</p>
+                <p className="text-xs text-[#CFC4B9] leading-relaxed">{cs.loadMapHint}</p>
               </div>
-              <a
-                href={directionsHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn b1 inv sm inline-flex items-center gap-2 self-start no-underline relative z-10"
-              >
-                <Navigation size={20} strokeWidth={1.8} aria-hidden="true" />
-                <span>{s.directionsCta}</span>
-              </a>
+              <div className="flex flex-wrap items-center gap-2.5 relative z-10">
+                <button
+                  type="button"
+                  onClick={() => setMapLoaded(true)}
+                  className="btn b1 inv sm inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <MapPin size={16} strokeWidth={2} aria-hidden="true" />
+                  <span>{cs.loadMapCta}</span>
+                </button>
+                <a
+                  href={directionsHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn b1 gh-dark sm inline-flex items-center gap-2 no-underline"
+                >
+                  <Navigation size={16} strokeWidth={1.8} aria-hidden="true" />
+                  <span>{s.directionsCta}</span>
+                </a>
+              </div>
             </div>
           )}
         </div>

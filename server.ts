@@ -41,6 +41,7 @@ import {
   registerCustomDomainHost,
   renderDisabledOrSuspendedSiteHtml,
   renderPublishedPublicSiteHtml,
+  renderPublicLegalPageHtml,
   renderPublicTrackPageHtml,
   resolveSiteBySlugOrHost,
   syncPublicSiteSnapshotToServer,
@@ -3655,6 +3656,41 @@ async function createApp() {
         queryRef: typeof req.query.ref === 'string' ? req.query.ref : undefined,
       })
     );
+  });
+
+  (['privacy', 'terms'] as const).forEach((doc) => {
+    app.get(`/s/:slug/${doc}`, (req, res) => {
+      const slug = String(req.params.slug || '');
+      const site = resolveSiteBySlugOrHost(slug, req.get('host'));
+      const qLang = req.query.lang;
+      const lang: 'fr' | 'ar' | 'en' =
+        qLang === 'ar'
+          ? 'ar'
+          : qLang === 'en'
+            ? 'en'
+            : qLang === 'fr'
+              ? 'fr'
+              : site?.defaultLang || 'fr';
+      if (!site || site.status === 'disabled' || site.status === 'suspended') {
+        const { statusCode, html } = renderDisabledOrSuspendedSiteHtml({
+          site,
+          lang,
+        });
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        res.status(site ? statusCode : 404).type('html').send(html);
+        return;
+      }
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.type('html').send(
+        renderPublicLegalPageHtml({
+          site,
+          lang,
+          doc,
+        })
+      );
+    });
   });
 
   app.get('/s/:slug', (req, res) => {

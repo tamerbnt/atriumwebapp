@@ -75,8 +75,55 @@ export function resolveRecordBranch(
   };
 }
 
+const SEMICOLON_CSV_LOCALES = /^(fr|ar|de|es|it|pt|nl|ru|pl|tr|uk|ro|cs|sk|hu|el|sv|da|fi|nb|no|ca|vi|id)\b/i;
+
 /**
- * Leak-proof CSV download using Blob + immediate URL.revokeObjectURL cleanup.
+ * Selects `;` for locales where desktop Excel expects semicolon-delimited CSV
+ * (e.g. FR, AR, European locales) and `,` otherwise.
+ * Note: Excel ignores `sep=,` when a UTF-8 BOM (\uFEFF) is present.
+ */
+export function resolveCsvDelimiter(): ',' | ';' {
+  const docLang =
+    typeof document !== 'undefined' ? String(document?.documentElement?.lang || '').trim() : '';
+  const navLang =
+    typeof navigator !== 'undefined' ? String(navigator.language || '').trim() : '';
+  if (SEMICOLON_CSV_LOCALES.test(docLang) || SEMICOLON_CSV_LOCALES.test(navLang)) {
+    return ';';
+  }
+  return ',';
+}
+
+/**
+ * Checks whether a value is a safe phone number (e.g. "+213 770 45 67 89") or
+ * plain negative number (e.g. "-1250.50") that cannot execute spreadsheet formulas.
+ */
+function isSafeSignedLiteral(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (/^\+\d{1,4}[\s.\-]?(?:\d[\s.\-]?){5,15}$/.test(trimmed)) return true;
+  if (/^-\d+(?:[.,]\d+)?$/.test(trimmed)) return true;
+  return false;
+}
+
+export function escapeCsvCellSafe(
+  val: string | number | boolean | null | undefined,
+  delimiter: ',' | ';' = ','
+): string {
+  const raw = val === null || val === undefined ? '' : String(val);
+  const trimmedLeading = raw.replace(/^[\s\uFEFF]+/, '');
+  const isFormulaRisk =
+    (/^[=+\-@\t\r]/.test(trimmedLeading) || /^[\t\r]/.test(raw)) &&
+    !isSafeSignedLiteral(raw);
+  const neutralized = isFormulaRisk ? `'${raw}` : raw;
+  const needsQuote =
+    delimiter === ';'
+      ? /[;"\n\r,]/.test(neutralized) || isFormulaRisk
+      : /[,"\n\r;]/.test(neutralized) || isFormulaRisk;
+  return needsQuote ? `"${neutralized.replace(/"/g, '""')}"` : neutralized;
+}
+
+/**
+ * Leak-proof, Excel-friendly CSV download using UTF-8 BOM, locale-aware delimiter,
+ * RFC-4180 CRLF line endings, and formula-injection protection.
  */
 export function downloadCsvSafe(
   filename: string,
@@ -84,19 +131,13 @@ export function downloadCsvSafe(
   rows: Array<Array<string | number | boolean | null | undefined>>
 ): void {
   if (typeof document === 'undefined') return;
-  const escapeCell = (val: string | number | boolean | null | undefined) => {
-    const raw = val === null || val === undefined ? '' : String(val);
-    const trimmedLeading = raw.replace(/^[\s\uFEFF]+/, '');
-    const neutralized =
-      /^[=+\-@\t\r]/.test(trimmedLeading) || /^[\t\r]/.test(raw) ? `'${raw}` : raw;
-    return `"${neutralized.replace(/"/g, '""')}"`;
-  };
+  const delimiter = resolveCsvDelimiter();
   const csvBody =
     '\uFEFF' +
     [
-      headers.map((h) => escapeCell(h)).join(','),
-      ...rows.map((r) => r.map((cell) => escapeCell(cell)).join(',')),
-    ].join('\n');
+      headers.map((h) => escapeCsvCellSafe(h, delimiter)).join(delimiter),
+      ...rows.map((r) => r.map((cell) => escapeCsvCellSafe(cell, delimiter)).join(delimiter)),
+    ].join('\r\n');
 
   const blob = new Blob([csvBody], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);

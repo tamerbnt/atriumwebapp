@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import type { SiteModuleConfig } from '../../types';
 import { ALGERIAN_WILAYAS } from '../../utils/algerianWilayas';
 import { getNeutralPrivacyNotice } from '../../utils/categoryContextRegistry';
+import { getFormConsentStrings } from '../../config/legalPolicies';
 import { FloatingField } from '../motion/FloatingField';
 import { LoadingMorphButton } from '../motion/LoadingMorphButton';
 import type { SummaryRecapRow } from '../motion/ModalDialog';
@@ -62,6 +63,8 @@ export const FormSection: React.FC<FormSectionProps> = ({
   const [shakeField, setShakeField] = useState<'name' | 'phone' | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle');
   const [formError, setFormError] = useState('');
+  const [consentChecked, setConsentChecked] = useState(false);
+  const cs = getFormConsentStrings(ctx.lang);
 
   // Property search bar state (`variant === 'property_search'`)
   const [propQuery, setPropQuery] = useState('');
@@ -239,6 +242,10 @@ export const FormSection: React.FC<FormSectionProps> = ({
       window.setTimeout(() => setShakeField(null), MOTION_DURATIONS_MS.shake);
       return;
     }
+    if (!consentChecked) {
+      setFormError(cs.errorRequired);
+      return;
+    }
 
     const pickedItem = ctx.catalogItems.find((i) => i.id === selectedItemId);
     const pickedTitle = pickedItem
@@ -275,6 +282,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
         commune: commune.trim() || undefined,
         deliveryMode: isOrderVariant ? 'wilaya_courier' : undefined,
         voucherCode: isOrderVariant && voucherCode.trim() ? voucherCode.trim() : undefined,
+        consentGiven: true,
         notes: ctx.category === 'medical_clinic' ? undefined : notes.trim() || undefined,
         preferredDate: preferredDate || undefined,
         preferredTime: preferredTime || undefined,
@@ -1120,6 +1128,39 @@ export const FormSection: React.FC<FormSectionProps> = ({
         >
           {renderCategoryFields()}
 
+          <label className="flex items-start gap-2.5 text-xs leading-relaxed cursor-pointer pt-1" style={{ color: 'var(--mod-muted, #4A443E)' }}>
+            <input
+              type="checkbox"
+              checked={consentChecked}
+              onChange={(e) => {
+                setConsentChecked(e.target.checked);
+                if (e.target.checked && formError === cs.errorRequired) setFormError('');
+              }}
+              required
+              aria-invalid={formError === cs.errorRequired ? 'true' : undefined}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[var(--a)]"
+            />
+            <span>
+              {cs.checkboxPrefix}
+              <a
+                href={`/s/${encodeURIComponent(ctx.site.slug)}/privacy?lang=${ctx.lang}`}
+                onClick={(e) => {
+                  if (ctx.onOpenLegalModal) {
+                    e.preventDefault();
+                    ctx.onOpenLegalModal('privacy');
+                  }
+                }}
+                target={ctx.onOpenLegalModal ? undefined : '_blank'}
+                rel={ctx.onOpenLegalModal ? undefined : 'noopener noreferrer'}
+                className="underline font-semibold"
+                style={{ color: 'inherit' }}
+              >
+                {cs.privacyLinkLabel}
+              </a>
+              {cs.checkboxSuffix}
+            </span>
+          </label>
+
           {formError && (
             <div className="er text-xs font-semibold text-[#C23B3B]" role="alert">
               {formError}
@@ -1183,6 +1224,13 @@ export const FormSection: React.FC<FormSectionProps> = ({
                       }
                     }}
                     placeholder={
+                      ctx.lang === 'ar'
+                        ? 'كود التخفيض'
+                        : ctx.lang === 'en'
+                          ? 'Promo code'
+                          : 'Code promo'
+                    }
+                    aria-label={
                       ctx.lang === 'ar'
                         ? 'كود التخفيض'
                         : ctx.lang === 'en'

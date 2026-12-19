@@ -108,7 +108,7 @@
   --atr-ink: #17130F;
   --atr-ink-2: rgba(23, 19, 15, 0.88);
   --atr-ink-3: #5A5047;
-  --atr-ink-4: #766C62;
+  --atr-ink-4: #6B6157;
   --atr-ink-5: rgba(23, 19, 15, 0.48);
   --atr-mut: #5A5047;
   /* brand accent: #D4522F (dark-ink safe) & #C9461F (white-ink CTA fill) */
@@ -361,7 +361,7 @@
   /* 11) Contrast-Safe Ink & Brand Tokens */
   --text-1: #17130F;
   --text-2: #5A5047;
-  --text-3: #766C62;
+  --text-3: #6B6157;
   --brand-text: #B83E1B;
   --brand-fill: #C9461F;
   --brand-accent: #D9532B;
@@ -598,7 +598,7 @@
   --atr-ink: #17130F;
   --atr-ink-2: rgba(23, 19, 15, 0.88);
   --atr-ink-3: #5A5047;
-  --atr-ink-4: #766C62;
+  --atr-ink-4: #6B6157;
   --atr-ink-5: rgba(23, 19, 15, 0.48);
   --atr-mut: #5A5047;
   --atr-acc: #d4522f;
@@ -633,7 +633,7 @@
   --atr-shadow-pop: 0 4px 12px rgba(23, 19, 15, 0.06), 0 18px 42px rgba(23, 19, 15, 0.12);
   --text-1: #17130F;
   --text-2: #5A5047;
-  --text-3: #766C62;
+  --text-3: #6B6157;
   --brand-text: #B83E1B;
   --brand-fill: #C9461F;
   --brand-accent: #D9532B;
