@@ -312,7 +312,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [tasksOpen, setTasksOpen] = useState(false);
   const [tasksTick, setTasksTick] = useState(0);
-  const [networkMenuOpen, setNetworkMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [topBarSearch, setTopBarSearch] = useState('');
   const [isUniversalScannerOpen, setIsUniversalScannerOpen] = useState(false);
@@ -397,7 +396,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
 
   const userMenuRef = useRef<HTMLDivElement>(null);
   const userButtonRef = useRef<HTMLButtonElement>(null);
-  const networkMenuRef = useRef<HTMLDivElement>(null);
   const notificationMenuRef = useRef<HTMLDivElement>(null);
   const taskMenuRef = useRef<HTMLDivElement>(null);
   const taskButtonRef = useRef<HTMLButtonElement>(null);
@@ -423,41 +421,12 @@ const TopBarInner: React.FC<TopBarProps> = ({
   });
 
   // Exclusive toggle handlers: opening one closes all other dropdowns
-  const toggleUserMenu = (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    setUserMenuOpen((prev) => {
-      const next = !prev;
-      if (next) {
-        setNetworkMenuOpen(false);
-        setNotificationsOpen(false);
-        setTasksOpen(false);
-        setSearchOpen(false);
-      }
-      return next;
-    });
-  };
-
-  const toggleNetworkMenu = (e?: React.MouseEvent) => {
-    e?.stopPropagation();
-    setNetworkMenuOpen((prev) => {
-      const next = !prev;
-      if (next) {
-        setUserMenuOpen(false);
-        setNotificationsOpen(false);
-        setTasksOpen(false);
-        setSearchOpen(false);
-      }
-      return next;
-    });
-  };
-
   const toggleNotifications = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     setNotificationsOpen((prev) => {
       const next = !prev;
       if (next) {
         setUserMenuOpen(false);
-        setNetworkMenuOpen(false);
         setTasksOpen(false);
         setSearchOpen(false);
       }
@@ -471,7 +440,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
       const next = !prev;
       if (next) {
         setUserMenuOpen(false);
-        setNetworkMenuOpen(false);
         setNotificationsOpen(false);
         setSearchOpen(false);
       }
@@ -481,8 +449,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
 
   // Auto-close any open dropdown when clicking or touching anywhere outside, or when pressing Escape
   useEffect(() => {
-    const isAnyOpen =
-      userMenuOpen || networkMenuOpen || notificationsOpen || tasksOpen || searchOpen;
+    const isAnyOpen = userMenuOpen || notificationsOpen || tasksOpen || searchOpen;
     if (!isAnyOpen) return;
 
     const handlePointerDown = (e: MouseEvent | TouchEvent) => {
@@ -496,10 +463,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
         if (!insideOpenMenu) {
           setUserMenuOpen(false);
         }
-      }
-
-      if (networkMenuOpen && networkMenuRef.current && !networkMenuRef.current.contains(target)) {
-        setNetworkMenuOpen(false);
       }
 
       if (notificationsOpen && notificationMenuRef.current && !notificationMenuRef.current.contains(target)) {
@@ -529,7 +492,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setUserMenuOpen(false);
-        setNetworkMenuOpen(false);
         setNotificationsOpen(false);
         setTasksOpen(false);
         setSearchOpen(false);
@@ -543,12 +505,11 @@ const TopBarInner: React.FC<TopBarProps> = ({
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [userMenuOpen, networkMenuOpen, notificationsOpen, tasksOpen, searchOpen]);
+  }, [userMenuOpen, notificationsOpen, tasksOpen, searchOpen]);
 
   // Close dropdowns upon screen navigation or switching category
   useEffect(() => {
     setUserMenuOpen(false);
-    setNetworkMenuOpen(false);
     setNotificationsOpen(false);
     setTasksOpen(false);
     setSearchOpen(false);
@@ -644,7 +605,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
                   setNotificationsOpen(false);
                   setTasksOpen(false);
                   setUserMenuOpen(false);
-                  setNetworkMenuOpen(false);
                   setSearchOpen(true);
                 }}
                 onChange={(e) => {
@@ -654,7 +614,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
                     setNotificationsOpen(false);
                     setTasksOpen(false);
                     setUserMenuOpen(false);
-                    setNetworkMenuOpen(false);
                     setSearchOpen(true);
                   }
                 }}
@@ -666,7 +625,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
                       setNotificationsOpen(false);
                       setTasksOpen(false);
                       setUserMenuOpen(false);
-                      setNetworkMenuOpen(false);
                       setSearchOpen(true);
                     }
                     searchDropdownRef.current?.moveSelection(1);
@@ -676,7 +634,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
                       setNotificationsOpen(false);
                       setTasksOpen(false);
                       setUserMenuOpen(false);
-                      setNetworkMenuOpen(false);
                       setSearchOpen(true);
                     }
                     searchDropdownRef.current?.moveSelection(-1);
@@ -852,7 +809,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
               if (open) {
                 setNotificationsOpen(false);
                 setTasksOpen(false);
-                setNetworkMenuOpen(false);
                 setSearchOpen(false);
               }
             }}

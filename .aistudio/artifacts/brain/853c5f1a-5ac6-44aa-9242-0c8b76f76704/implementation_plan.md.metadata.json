@@ -1,6 +1,0 @@
-{
-  "summary": "Implementation plan for choreography alignment: keeping the screen clean during the logo glide, docking the logo at 5.65s before revealing the onboarding card, and cascading the right-hand headline and cards with a smooth upward glide beneath the docked logo.",
-  "updatedAt": "2026-10-19T01:00:37.319197909Z",
-  "requestFeedback": true,
-  "userFacing": true
-}

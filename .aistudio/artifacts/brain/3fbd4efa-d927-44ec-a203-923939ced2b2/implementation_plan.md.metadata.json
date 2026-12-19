@@ -1,6 +1,0 @@
-{
-  "summary": "Comprehensive implementation plan for integrating the official Atrium UI component library from atrium-ui.zip into the Vite SPA codebase, including a complete control audit, grouping classification (ACTIONS vs. NAVIGATION/FILTERS vs. CONTAINERS), token wiring, data-layer integration, and vitest setup.",
-  "updatedAt": "2026-11-03T20:05:49.698081988Z",
-  "requestFeedback": true,
-  "userFacing": true
-}

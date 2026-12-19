@@ -418,15 +418,14 @@ export function setHydratingPhase(
   emitChange();
 }
 
-export function setDevNetworkMode(mode: DevNetworkMode): void {
-  devNetworkMode = mode;
+export function setDevNetworkMode(_mode: DevNetworkMode): void {
+  // Dev network simulation disabled for production; always track real browser connectivity.
+  devNetworkMode = 'online';
   setNetworkHealthEnvironment({
-    online: getBrowserOnline() && mode !== 'offline',
-    devSlowMode: mode === 'slow_3g',
+    online: getBrowserOnline(),
+    devSlowMode: false,
   });
-  if (mode !== 'offline') {
-    queueFlushSchedulerFn?.(120);
-  }
+  queueFlushSchedulerFn?.(120);
   emitChange();
   publishTabSyncEvent('state_updated', MICRO_LEDGER_KEY);
 }

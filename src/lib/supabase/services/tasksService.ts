@@ -582,42 +582,8 @@ export const tasksService = {
     );
     const bizFilters = stored.savedFilters.filter((f) => f.businessId === params.businessId);
 
-    if (bizTasks.length === 0 && bizRules.length === 0) {
-      const seeded = buildStarterTasksForBusiness({
-        accountId: params.accountId,
-        businessId: params.businessId,
-        branchId: params.branchId,
-        category: cat,
-        staff: params.staff,
-      });
-      bizTasks = seeded.tasks;
-      bizTeams = seeded.teams;
-      bizRules = seeded.rules;
-      bizTemplates = seeded.routineTemplates;
-      writeAllStored({
-        tasks: [...stored.tasks, ...bizTasks],
-        teams: [...stored.teams, ...bizTeams],
-        automationRules: [...stored.automationRules, ...bizRules],
-        runLogs: stored.runLogs,
-        savedFilters: stored.savedFilters,
-        routineTemplates: [...stored.routineTemplates, ...bizTemplates],
-      });
-    } else if (bizTemplates.length === 0) {
-      const seeded = buildStarterTasksForBusiness({
-        accountId: params.accountId,
-        businessId: params.businessId,
-        branchId: params.branchId,
-        category: cat,
-        staff: params.staff,
-      });
-      bizTemplates = seeded.routineTemplates;
-      if (bizTemplates.length > 0) {
-        writeAllStored({
-          ...stored,
-          routineTemplates: [...stored.routineTemplates, ...bizTemplates],
-        });
-      }
-    }
+    // Production mode: never auto-seed mock/starter tasks, teams, rules, or templates
+    // into an empty workspace. Real workspaces start clean until users create records.
 
     // Detect staff frozen/terminated reassignment flags dynamically
     const needsReassignIds = new Set(

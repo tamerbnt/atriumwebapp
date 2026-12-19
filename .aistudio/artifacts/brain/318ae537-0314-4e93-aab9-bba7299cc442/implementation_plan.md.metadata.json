@@ -1,6 +1,0 @@
-{
-  "summary": "Architectural implementation plan for integrating Supabase into the Atrium ERP & CRM web application based on /docs/SPECIFICATION.md. Covers authentication, 17 relational tables, 14 stored RPCs, Row-Level Security (RLS), real-time subscriptions, client store adapter, and offline/demo fallback mode.",
-  "updatedAt": "2026-10-16T20:00:14.828634957Z",
-  "requestFeedback": true,
-  "userFacing": true
-}

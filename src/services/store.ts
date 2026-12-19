@@ -10807,50 +10807,22 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
   });
 }
 
-export function setNetworkModeAction(mode: 'online' | 'slow_3g' | 'offline' | 'force_skeleton') {
-  let syncState = globalState.isSyncing;
-  let errorMsg = globalState.syncErrorMessage;
-  let status = globalState.supabaseStatus;
-  let isTimedOut = false;
-
-  if (mode === 'force_skeleton') {
-    syncState = true;
-    isTimedOut = false;
-    setDevNetworkMode('slow_3g');
-  } else if (mode === 'offline') {
-    syncState = false;
-    status = 'offline';
-    errorMsg = 'Network connection offline';
-    isTimedOut = true;
-    setDevNetworkMode('offline');
-  } else if (mode === 'online') {
-    syncState = false;
-    errorMsg = null;
-    status = isSupabaseConfigured() ? 'connected' : 'unconfigured';
-    isTimedOut = false;
-    setDevNetworkMode('online');
-  } else if (mode === 'slow_3g') {
-    syncState = true;
-    isTimedOut = false;
-    setDevNetworkMode('slow_3g');
-    setTimeout(() => {
-      globalState = {
-        ...globalState,
-        isSyncing: false,
-        isSyncTimeout: true,
-        lastSyncedAt: new Date().toISOString(),
-      };
-      notify();
-    }, 3000);
-  }
-
+export function setNetworkModeAction(_mode: 'online' | 'slow_3g' | 'offline' | 'force_skeleton') {
+  // Production mode: simulated dev network modes (slow_3g / force_skeleton / fake offline)
+  // are disabled. Keep app state anchored to real connectivity.
+  const online = typeof navigator === 'undefined' ? true : navigator.onLine;
+  setDevNetworkMode('online');
   globalState = {
     ...globalState,
-    networkMode: mode,
-    isSyncing: syncState,
-    supabaseStatus: status,
-    syncErrorMessage: errorMsg,
-    isSyncTimeout: isTimedOut,
+    networkMode: 'online',
+    isSyncing: false,
+    supabaseStatus: !online
+      ? 'offline'
+      : isSupabaseConfigured()
+      ? 'connected'
+      : 'unconfigured',
+    syncErrorMessage: online ? null : 'Network connection offline',
+    isSyncTimeout: false,
   };
   notify();
 }
