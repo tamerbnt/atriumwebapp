@@ -135,8 +135,8 @@ export function useResolvedPrintTemplate(
         templates,
         defaultTemplateIds: currentBusinessConfig.defaultTemplateIds,
         accountId,
-        businessId: currentBusiness.id,
-        category: currentBusiness.category,
+        businessId: currentBusiness?.id || '',
+        category: currentBusiness?.category || 'membership_session',
         fiscalProfile: currentBusinessConfig.fiscalProfile,
         language,
       }),
@@ -146,8 +146,8 @@ export function useResolvedPrintTemplate(
       templates,
       currentBusinessConfig.defaultTemplateIds,
       accountId,
-      currentBusiness.id,
-      currentBusiness.category,
+      currentBusiness?.id,
+      currentBusiness?.category,
       currentBusinessConfig.fiscalProfile,
       language,
     ]
@@ -173,8 +173,8 @@ export function useBusinessTemplatesCatalog(): {
   return useMemo(() => {
     const platformSeeds = buildPlatformDefaultTemplates({
       accountId,
-      businessId: currentBusiness.id,
-      category: currentBusiness.category,
+      businessId: currentBusiness?.id || '',
+      category: currentBusiness?.category || 'membership_session',
       fiscalProfile: currentBusinessConfig.fiscalProfile,
       language,
     });
@@ -186,8 +186,8 @@ export function useBusinessTemplatesCatalog(): {
     };
   }, [
     accountId,
-    currentBusiness.id,
-    currentBusiness.category,
+    currentBusiness?.id,
+    currentBusiness?.category,
     currentBusinessConfig.fiscalProfile,
     currentBusinessConfig.defaultTemplateIds,
     customTemplates,
@@ -210,8 +210,8 @@ export function useBusinessNumberingSeries(): {
 
   return useMemo(() => {
     const series = buildDefaultNumberingSeriesForBusiness({
-      businessId: currentBusiness.id,
-      category: currentBusiness.category,
+      businessId: currentBusiness?.id || '',
+      category: currentBusiness?.category || 'membership_session',
       existing: currentBusinessConfig.numberingSeries,
     });
     const branchCode = (currentBranch?.code || currentBranch?.name || 'HQ').slice(0, 6);
@@ -222,8 +222,8 @@ export function useBusinessNumberingSeries(): {
     };
     return { series, previewFor };
   }, [
-    currentBusiness.id,
-    currentBusiness.category,
+    currentBusiness?.id,
+    currentBusiness?.category,
     currentBusinessConfig.numberingSeries,
     currentBusinessConfig.fiscalCalendar,
     currentBranch?.code,

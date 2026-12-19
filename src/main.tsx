@@ -39,6 +39,12 @@ if (typeof window !== 'undefined') {
     }
     originalConsoleError(...args);
   };
+  window.addEventListener('error', (event) => {
+    originalConsoleError('[Atrium] Uncaught runtime error:', event.error || event.message);
+  });
+  window.addEventListener('unhandledrejection', (event) => {
+    originalConsoleError('[Atrium] Unhandled promise rejection:', event.reason);
+  });
 }
 
 async function ensureUiFontsReady(): Promise<void> {
@@ -62,7 +68,12 @@ async function ensureUiFontsReady(): Promise<void> {
 
 async function bootstrap() {
   await Promise.all([loadLocale(getResolvedInitialLanguage()), ensureUiFontsReady()]);
-  createRoot(document.getElementById('root')!).render(
+  const rootEl = document.getElementById('root');
+  if (!rootEl) {
+    console.error('[Atrium] Missing #root mount element.');
+    return;
+  }
+  createRoot(rootEl).render(
     <ErrorBoundary>
       <App />
       <GlobalTitleTooltip />

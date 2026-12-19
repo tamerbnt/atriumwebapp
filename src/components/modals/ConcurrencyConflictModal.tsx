@@ -41,8 +41,10 @@ function humanizeFieldName(key: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+const EMPTY_CONFLICTS: NonNullable<ReturnType<typeof import('../../services/store').getGlobalState>['concurrencyConflicts']> = [];
+
 export const ConcurrencyConflictModal: React.FC = () => {
-  const conflicts = useAtriumSelector((s) => s.concurrencyConflicts || []);
+  const conflicts = useAtriumSelector((s) => s.concurrencyConflicts || EMPTY_CONFLICTS);
   const language = useAtriumSelector((s) => s.language);
   const rawConflict = conflicts[0] || null;
   const activeConflict = useRetainedModalValue(rawConflict);

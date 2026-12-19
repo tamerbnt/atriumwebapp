@@ -8,7 +8,7 @@ import {
   isWebsiteScopedToInboxOnly,
 } from '../routePermissions';
 import { isScreenValidForCategory } from '../categoryScreens';
-import { normalizeBusinessCategory } from '../staffRules';
+import { getEffectiveUserRole, normalizeBusinessCategory } from '../staffRules';
 import {
   CATEGORY_SHORTCUTS,
   GLOBAL_SHORTCUTS,
@@ -140,7 +140,8 @@ export function evaluateShortcutAccess(
     if (
       !isRoleFeatureAllowed({
         category: canonicalCategory,
-        roleState: ctx.permissionState,
+        roleKey: getEffectiveUserRole(canonicalCategory, ctx.permissionState),
+        businessConfig: ctx.permissionState.businessConfig,
         featureKey: entry.requiredFeature,
       })
     ) {

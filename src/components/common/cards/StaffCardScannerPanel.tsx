@@ -249,7 +249,7 @@ export const StaffCardScannerPanel: React.FC<StaffCardScannerPanelProps> = ({
             ...headers,
           },
           body: JSON.stringify({
-            businessId: currentBusiness.id,
+            businessId: currentBusiness?.id || '',
             branchId: currentBranchId || undefined,
             value,
             channel,

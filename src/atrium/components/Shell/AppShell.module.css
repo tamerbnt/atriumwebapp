@@ -144,15 +144,15 @@
   align-items: center;
   gap: var(--top-gap, 8px);
   padding: var(--top-pad-y, 12px) var(--top-pad-x, 12px);
-  background: var(--atr-bar-bg, var(--atr-elev, var(--atr-card)));
+  background: var(--atr-bar-bg, var(--panel, var(--atr-card)));
   border: 0;
   border-radius: var(--atr-r-bar, 24px);
-  --sq-stroke: var(--sq-stroke-app, rgba(23, 19, 15, 0.06));
+  --sq-stroke: var(--sq-stroke-app, var(--line));
 }
 :global([data-atrium-theme='dark']) .bar,
 :global([data-theme='dark']) .bar,
 :global(.dark) .bar {
-  background: var(--atr-bar-bg, #151413);
+  background: var(--atr-bar-bg, var(--panel, var(--atr-card)));
   --sq-stroke: var(--sq-stroke-app, url(#sq-spec-dark-app));
 }
 .root[data-bar='hidden'][data-settled] .barWrap,
@@ -173,6 +173,12 @@
   contain: layout style;
   will-change: transform;
 }
+.root[data-theme='spectrum'] .bar,
+.root[data-theme='aurora'] .bar,
+.root[data-theme='sunrise'] .bar,
+.root[data-theme='cotton'] .bar,
+.root[data-theme='mist'] .bar,
+.root[data-theme='peach'] .bar,
 .root[data-theme='spectrum'] .mainFrame,
 .root[data-theme='aurora'] .mainFrame,
 .root[data-theme='sunrise'] .mainFrame,
@@ -182,11 +188,20 @@
   background: var(--panel);
   --sq-stroke: transparent;
 }
+.root[data-theme='cotton'][data-mode='light'] .barWrap,
+.root[data-theme='mist'][data-mode='light'] .barWrap,
+.root[data-theme='peach'][data-mode='light'] .barWrap,
 .root[data-theme='cotton'][data-mode='light'] .mainFrame,
 .root[data-theme='mist'][data-mode='light'] .mainFrame,
 .root[data-theme='peach'][data-mode='light'] .mainFrame {
   box-shadow: 0 1px 2px rgba(30, 20, 70, 0.06), 0 10px 32px rgba(30, 20, 70, 0.07);
 }
+.root[data-theme='spectrum'][data-mode='dark'] .barWrap,
+.root[data-theme='aurora'][data-mode='dark'] .barWrap,
+.root[data-theme='sunrise'][data-mode='dark'] .barWrap,
+.root[data-theme='cotton'][data-mode='dark'] .barWrap,
+.root[data-theme='mist'][data-mode='dark'] .barWrap,
+.root[data-theme='peach'][data-mode='dark'] .barWrap,
 .root[data-theme='spectrum'][data-mode='dark'] .mainFrame,
 .root[data-theme='aurora'][data-mode='dark'] .mainFrame,
 .root[data-theme='sunrise'][data-mode='dark'] .mainFrame,

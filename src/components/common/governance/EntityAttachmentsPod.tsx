@@ -84,7 +84,7 @@ export const EntityAttachmentsPod: React.FC<EntityAttachmentsPodProps> = ({
           const uploadRes = await storageService.uploadScopedFile({
             bucket: 'platform-attachments',
             accountId,
-            businessId: currentBusiness.id,
+            businessId: currentBusiness?.id || '',
             branchId: currentBranchId,
             prefix: entityType,
             file,

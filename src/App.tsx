@@ -2474,7 +2474,7 @@ export default function App() {
   const isOwnerForShortcuts = atriumActions.isCurrentSessionOwner();
   const shortcutAccessContext = useMemo<ShortcutEvaluationContext>(
     () => ({
-      category: canonicalCategory,
+      category: canonicalCategory as BusinessCategory,
       activeScreen,
       resolvedScreen,
       activeScreenAccessMode,
@@ -2588,7 +2588,11 @@ export default function App() {
   ]);
 
   const handleCompleteOrSkipOnboarding = () => {
-    if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    if (
+      getGlobalState().isAuthenticated &&
+      typeof window !== 'undefined' &&
+      typeof localStorage !== 'undefined'
+    ) {
       localStorage.setItem('atrium_has_onboarded_v1', 'true');
     }
     setShowPowerOnboarding(false);
@@ -3126,7 +3130,43 @@ export default function App() {
                       variant="inline"
                       onReset={() => setScreenAction('home')}
                     >
-                      {renderedActiveScreen}
+                      {!currentBusiness &&
+                      resolvedScreen !== 'home' &&
+                      resolvedScreen !== 'preferences' ? (
+                        <div
+                          role="status"
+                          data-testid="no-business-fallback"
+                          className="mx-auto my-12 max-w-md rounded-[var(--rad-card,16px)] border border-[var(--line)] bg-[var(--card)] p-6 text-center shadow-[var(--shadow-card)]"
+                        >
+                          <h2 className="t-card text-[var(--ink)] font-semibold mb-2">
+                            {language === 'ar'
+                              ? 'لا يوجد مساحة عمل نشطة'
+                              : language === 'fr'
+                              ? 'Aucun espace de travail actif'
+                              : 'No active workspace'}
+                          </h2>
+                          <p className="t-small text-[var(--muted)] mb-5">
+                            {language === 'ar'
+                              ? 'يرجى إنشاء مساحة عمل أو اختيارها لفتح هذه الشاشة.'
+                              : language === 'fr'
+                              ? 'Créez ou sélectionnez un espace de travail pour accéder à cet écran.'
+                              : 'Create or select a workspace to open this screen.'}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={openOnboarding}
+                            className="inline-flex items-center justify-center rounded-[var(--rad-ctl,10px)] bg-[var(--accent)] px-4 py-2 t-small font-semibold text-white hover:opacity-90 transition-opacity"
+                          >
+                            {language === 'ar'
+                              ? 'إعداد مساحة عمل'
+                              : language === 'fr'
+                              ? 'Configurer un espace'
+                              : 'Set up workspace'}
+                          </button>
+                        </div>
+                      ) : (
+                        renderedActiveScreen
+                      )}
                       {resolvedScreen !== 'home' ? (
                         <DashboardSuspenseMountSignal onReady={notifyDashboardContentReady} />
                       ) : null}

@@ -57,9 +57,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
   partyId,
   onOpenPrintPdf,
 }) => {
-  const { currentBusinessId } = useAtriumSelector((s) => ({
-    currentBusinessId: s.currentBusinessId,
-  }));
+  const currentBusinessId = useAtriumSelector((s) => s.currentBusinessId);
   const { logCrmCommunicationEvent, trackFunnelEventClient, showToast } = useAtriumActions();
 
   const [copied, setCopied] = useState(false);

@@ -628,6 +628,18 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const [stage9Error, setStage9Error] = useState<string | null>(null);
 
   const handleGoogleLogin = () => {
+    if (!isSupabaseConfigured()) {
+      setAuthInfoNotice(null);
+      notifyModalValidationError();
+      setStep0Error(
+        isAr
+          ? 'خدمة المصادقة غير مهيأة حالياً. يرجى ضبط إعدادات Supabase.'
+          : isFr
+          ? 'Le service d’authentification n’est pas configuré. Veuillez configurer Supabase.'
+          : 'Authentication service is not configured. Please configure Supabase.'
+      );
+      return;
+    }
     setAuthInfoNotice(
       isAr
         ? 'يرجى إدخال اسمك وبريدك المهني أدناه للمتابعة.'
@@ -965,6 +977,17 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   }, [isAuthenticated, currentUser, currentActiveScreen, currentBusinessCategory]);
 
   const validateStep0 = (): boolean => {
+    if (!isSupabaseConfigured()) {
+      notifyModalValidationError();
+      setStep0Error(
+        isAr
+          ? 'خدمة المصادقة غير مهيأة حالياً. يرجى ضبط إعدادات Supabase.'
+          : isFr
+          ? 'Le service d’authentification n’est pas configuré. Veuillez configurer Supabase.'
+          : 'Authentication service is not configured. Please configure Supabase.'
+      );
+      return false;
+    }
     if (!fullName.trim()) {
       notifyModalValidationError();
       setStep0Error(
@@ -1345,7 +1368,15 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       return;
     }
 
-    launchWithTransition();
+    setIsLaunchingToDashboard(false);
+    notifyModalValidationError();
+    setFlowStepError(
+      isAr
+        ? 'خدمة المصادقة غير مهيأة حالياً. يرجى ضبط إعدادات Supabase.'
+        : isFr
+        ? 'Le service d’authentification n’est pas configuré. Veuillez configurer Supabase.'
+        : 'Authentication service is not configured. Please configure Supabase.'
+    );
   };
 
   // Interactive Stage 08 / 09 / 10 warm greetings

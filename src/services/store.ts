@@ -1565,7 +1565,7 @@ const DEFAULT_STATE: AppState = {
   pendingRecalledPosOrder: null,
   isDetailOpen: false,
   currentUser: DEFAULT_USER,
-  isAuthenticated: true,
+  isAuthenticated: false,
   isOnboardingOpen: false,
   isFastSwitchOpen: false,
   isDesktopUpgradeModalOpen: false,
@@ -2600,7 +2600,7 @@ let globalState: AppState = backfillTraceability((() => {
           posKitchenOrders: Array.isArray(parsed.posKitchenOrders) ? parsed.posKitchenOrders : [],
           posCustomerCreditEntries: Array.isArray(parsed.posCustomerCreditEntries) ? parsed.posCustomerCreditEntries : [],
           posOpticalPrescriptions: Array.isArray(parsed.posOpticalPrescriptions) ? parsed.posOpticalPrescriptions : [],
-          isAuthenticated: parsed.isAuthenticated !== undefined ? parsed.isAuthenticated : true,
+          isAuthenticated: false,
           isOnboardingOpen: false,
           isFastSwitchOpen: false,
           isDesktopUpgradeModalOpen: false,
@@ -2802,6 +2802,7 @@ const TRANSIENT_UI_KEYS = new Set<keyof AppState>([
   'isSyncTimeout',
   'syncErrorMessage',
   'supabaseStatus',
+  'isAuthenticated',
   'isOnboardingOpen',
   'isFastSwitchOpen',
   'sessionLockState',
@@ -2838,6 +2839,7 @@ function buildPersistableState(state: AppState): Partial<AppState> {
     isSyncTimeout: _isSyncTimeout,
     syncErrorMessage: _syncErrorMessage,
     supabaseStatus: _supabaseStatus,
+    isAuthenticated: _isAuthenticated,
     isOnboardingOpen: _isOnboardingOpen,
     isFastSwitchOpen: _isFastSwitchOpen,
     sessionLockState: _sessionLockState,
@@ -3130,9 +3132,9 @@ let cachedTermResult: ReturnType<typeof resolveTradeTerminology> | null = null;
 
 export function selectTerminologyFromState(state: AppState) {
   const biz = selectCurrentBusinessFromState(state);
-  const cat = biz.category;
+  const cat = biz?.category || 'membership_session';
   const lang = state.language;
-  const cfg = state.businessConfigs?.[biz.id];
+  const cfg = biz?.id ? state.businessConfigs?.[biz.id] : undefined;
   const tradeId = cfg?.tradePresetId || cfg?.onboardingContext?.selectedTradeId || null;
   const overrides = cfg?.terminologyOverrides || null;
   if (
@@ -3788,20 +3790,20 @@ export function selectCurrentClientCardEventsFromState(state: AppState): CardEve
 
 export function selectCurrentCardBrandingFromState(state: AppState): TenantCardBrandingConfig {
   const biz = selectCurrentBusinessFromState(state);
-  const cfg = state.businessConfigs?.[biz.id];
+  const cfg = biz?.id ? state.businessConfigs?.[biz.id] : undefined;
   const saved = cfg?.categorySettings?.cardBranding;
-  const suggested = getSuggestedTemplateForVertical(biz.category);
-  const defaultDisplayName = (saved?.displayName || biz.displayName || biz.name || 'Atrium').trim().slice(0, 40);
+  const suggested = getSuggestedTemplateForVertical(biz?.category || 'membership_session');
+  const defaultDisplayName = (saved?.displayName || biz?.displayName || biz?.name || 'Atrium').trim().slice(0, 40);
   return {
     defaultTemplateKey: saved?.defaultTemplateKey || suggested.key,
     brandHex: saved?.brandHex || DEFAULT_ATRIUM_BRAND_HEX,
-    logoUrl: saved?.logoUrl ?? biz.logoUrl ?? '',
+    logoUrl: saved?.logoUrl ?? biz?.logoUrl ?? '',
     logoAssetId: saved?.logoAssetId,
     logoHasTransparency: Boolean(saved?.logoHasTransparency),
     logoEngraved: Boolean(saved?.logoEngraved),
     displayName: defaultDisplayName,
-    returnAddress: saved?.returnAddress ?? biz.address ?? '',
-    returnPhone: saved?.returnPhone ?? biz.phone ?? '',
+    returnAddress: saved?.returnAddress ?? biz?.address ?? '',
+    returnPhone: saved?.returnPhone ?? biz?.phone ?? '',
     savedPalettes: Array.isArray(saved?.savedPalettes) ? saved!.savedPalettes : [],
     proofAcknowledgedAt: saved?.proofAcknowledgedAt,
     baseLogoStyle: saved?.baseLogoStyle || 'square_mono',
@@ -4281,27 +4283,33 @@ let cachedBizConfigResult: BusinessCategoryConfig | null = null;
 export function selectCurrentBusinessConfigFromState(state: AppState): BusinessCategoryConfig {
   const biz = selectCurrentBusinessFromState(state);
   const branchId = state.currentBranchId;
-  const stored = state.businessConfigs?.[biz.id];
+  const effectiveBiz: Pick<Business, 'id' | 'accountId' | 'category'> = biz || {
+    id: '',
+    accountId: state.account?.id || '',
+    category: 'membership_session',
+  };
+  const stored = biz?.id ? state.businessConfigs?.[biz.id] : undefined;
   if (
     cachedBizConfigResult !== null &&
     cachedBizConfigBiz === biz &&
     cachedBizConfigBranchId === branchId &&
-    cachedBizConfigStored === stored
+    cachedBizConfigStored === stored &&
+    (biz ? true : cachedBizConfigResult.accountId === effectiveBiz.accountId)
   ) {
     return cachedBizConfigResult;
   }
-  const base = createDefaultBusinessConfig(biz, undefined, branchId);
+  const base = createDefaultBusinessConfig(effectiveBiz, undefined, branchId);
   const mergedOnboarding = {
     ...base.onboardingContext,
     ...(stored?.onboardingContext || {}),
   };
   const resolvedSize = resolveBusinessSize(
-    { businessSize: stored?.businessSize, onboardingContext: mergedOnboarding, category: biz.category },
-    biz.category
+    { businessSize: stored?.businessSize, onboardingContext: mergedOnboarding, category: effectiveBiz.category },
+    effectiveBiz.category
   );
   const hydratedSeries = buildDefaultNumberingSeriesForBusiness({
-    businessId: biz.id,
-    category: biz.category,
+    businessId: effectiveBiz.id,
+    category: effectiveBiz.category,
     existing: stored?.numberingSeries,
   });
   const hydratedFiscalCal: FiscalCalendarConfig = {
@@ -4352,13 +4360,14 @@ let cachedFormulesResult: CategoryFormule[] = [];
 
 export function selectCurrentFormulesFromState(state: AppState): CategoryFormule[] {
   const biz = selectCurrentBusinessFromState(state);
+  const bizId = biz?.id || '';
   const src = state.categoryFormules;
-  if (cachedFormulesSrc === src && cachedFormulesBizId === biz.id) {
+  if (cachedFormulesSrc === src && cachedFormulesBizId === bizId) {
     return cachedFormulesResult;
   }
   cachedFormulesSrc = src;
-  cachedFormulesBizId = biz.id;
-  cachedFormulesResult = (src || []).filter((f) => f.businessId === biz.id);
+  cachedFormulesBizId = bizId;
+  cachedFormulesResult = bizId ? (src || []).filter((f) => f.businessId === bizId) : [];
   return cachedFormulesResult;
 }
 
@@ -4368,13 +4377,14 @@ let cachedPromosResult: CategoryPromotion[] = [];
 
 export function selectCurrentPromotionsFromState(state: AppState): CategoryPromotion[] {
   const biz = selectCurrentBusinessFromState(state);
+  const bizId = biz?.id || '';
   const src = state.categoryPromotions;
-  if (cachedPromosSrc === src && cachedPromosBizId === biz.id) {
+  if (cachedPromosSrc === src && cachedPromosBizId === bizId) {
     return cachedPromosResult;
   }
   cachedPromosSrc = src;
-  cachedPromosBizId = biz.id;
-  cachedPromosResult = (src || []).filter((p) => p.businessId === biz.id);
+  cachedPromosBizId = bizId;
+  cachedPromosResult = bizId ? (src || []).filter((p) => p.businessId === bizId) : [];
   return cachedPromosResult;
 }
 
@@ -4386,13 +4396,14 @@ export function selectCurrentPromotionRedemptionsFromState(
   state: AppState
 ): PromotionRedemption[] {
   const biz = selectCurrentBusinessFromState(state);
+  const bizId = biz?.id || '';
   const src = state.promotionRedemptions;
-  if (cachedPromoRedemptionsSrc === src && cachedPromoRedemptionsBizId === biz.id) {
+  if (cachedPromoRedemptionsSrc === src && cachedPromoRedemptionsBizId === bizId) {
     return cachedPromoRedemptionsResult;
   }
   cachedPromoRedemptionsSrc = src;
-  cachedPromoRedemptionsBizId = biz.id;
-  cachedPromoRedemptionsResult = (src || []).filter((r) => r.businessId === biz.id);
+  cachedPromoRedemptionsBizId = bizId;
+  cachedPromoRedemptionsResult = bizId ? (src || []).filter((r) => r.businessId === bizId) : [];
   return cachedPromoRedemptionsResult;
 }
 
@@ -4431,6 +4442,16 @@ export function selectHomeSetupProgressFromState(
   overrides?: Partial<SetupEvaluationContext>
 ): HomeSetupProgress {
   const biz = selectCurrentBusinessFromState(state);
+  if (!biz) {
+    return {
+      completedCount: 0,
+      totalCount: 0,
+      percent: 0,
+      isComplete: false,
+      isDismissed: true,
+      steps: [],
+    };
+  }
   const branchId = state.currentBranchId || '';
   const config = selectCurrentBusinessConfigFromState(state);
   const staff = selectCurrentStaffFromState(state);
@@ -6283,7 +6304,7 @@ function isStoreSessionOwner(state: AppState): boolean {
     return false;
   }
   const biz = selectCurrentBusinessFromState(state);
-  const activeRole = getEffectiveUserRole(biz.category, state as any);
+  const activeRole = getEffectiveUserRole(biz?.category || 'membership_session', state as any);
   const lower = String(activeRole || '').toLowerCase();
   const userRole = String(state.currentUser?.role || 'owner').toLowerCase();
   return (
@@ -27195,7 +27216,7 @@ function createAtriumActions() {
       promotionsService
         .upsertCategoryPromotion(updatedTarget, {
           accountId: updatedTarget.accountId || globalState.account.id,
-          businessId: updatedTarget.businessId || selectCurrentBusinessFromState(globalState).id,
+          businessId: updatedTarget.businessId || selectCurrentBusinessFromState(globalState)?.id || '',
           branchId: updatedTarget.branchId,
           staffId: globalState.currentUser?.id,
         })
@@ -27219,7 +27240,7 @@ function createAtriumActions() {
           promotionsService
             .upsertCategoryPromotion(existing, {
               accountId: existing.accountId || globalState.account.id,
-              businessId: existing.businessId || selectCurrentBusinessFromState(globalState).id,
+              businessId: existing.businessId || selectCurrentBusinessFromState(globalState)?.id || '',
               branchId: existing.branchId,
               staffId: globalState.currentUser?.id,
             })
@@ -27232,7 +27253,7 @@ function createAtriumActions() {
           promotionsService
             .upsertCategoryPromotion(updatedTarget, {
               accountId: updatedTarget.accountId || globalState.account.id,
-              businessId: updatedTarget.businessId || selectCurrentBusinessFromState(globalState).id,
+              businessId: updatedTarget.businessId || selectCurrentBusinessFromState(globalState)?.id || '',
               branchId: updatedTarget.branchId,
               staffId: globalState.currentUser?.id,
             })
@@ -28134,16 +28155,21 @@ function createAtriumActions() {
   } => {
     const cleanInput = identifier.trim().toLowerCase();
     const norm = normalizePhone(identifier);
-    if (isSupabaseConfigured() && !isDemoModeEnabled()) {
+    if (!isDemoModeEnabled()) {
       const lang = globalState.language || 'fr';
       return {
         success: false,
-        message:
-          lang === 'ar'
-            ? 'يرجى تسجيل الدخول عبر البريد الإلكتروني وكلمة المرور للتحقق السحابي.'
+        message: !isSupabaseConfigured()
+          ? lang === 'ar'
+            ? 'خدمة المصادقة غير مهيأة حالياً. يرجى ضبط إعدادات Supabase.'
             : lang === 'en'
-            ? 'Cloud authentication is required. Please sign in with your verified email and password.'
-            : 'Authentification cloud requise. Connectez-vous avec votre e-mail et mot de passe vérifiés.',
+            ? 'Authentication service is not configured. Please configure Supabase.'
+            : 'Le service d’authentification n’est pas configuré. Veuillez configurer Supabase.'
+          : lang === 'ar'
+          ? 'يرجى تسجيل الدخول عبر البريد الإلكتروني وكلمة المرور للتحقق السحابي.'
+          : lang === 'en'
+          ? 'Cloud authentication is required. Please sign in with your verified email and password.'
+          : 'Authentification cloud requise. Connectez-vous avec votre e-mail et mot de passe vérifiés.',
       };
     }
     if (!isDemoModeEnabled() && (!password || !password.trim())) {
@@ -36123,7 +36149,7 @@ function createAtriumActions() {
     const brandHex = input.brandHex || branding.brandHex || DEFAULT_ATRIUM_BRAND_HEX;
     const contrast = resolveBrandColorForTemplate(brandHex, tpl);
     const displayName = (input.displayName ?? branding.displayName ?? 'Atrium').trim().slice(0, 40);
-    const vertical = input.vertical || selectCurrentBusinessFromState(globalState).category;
+    const vertical = input.vertical || selectCurrentBusinessFromState(globalState)?.category || 'membership_session';
     const cardNumber = normalizeCardNumber(input.cardNumber, `${ctx.businessId}:${input.clientId}:${Date.now()}`);
     const rewardsSummary = buildPublicCardRewardSnapshot(input.clientId, ctx.businessId);
 
@@ -44282,12 +44308,12 @@ function createAtriumActions() {
   const toggleListPodExpanded = toggleListPodExpandedAction;
   const setListPodExpanded = setListPodExpandedAction;
   const canAccessStaffScreenFn = (cat: BusinessCategory | string, role?: string) => {
-    const resolvedCategory = cat || selectCurrentBusinessFromState(globalState).category;
+    const resolvedCategory = cat || selectCurrentBusinessFromState(globalState)?.category || 'membership_session';
     const effectiveRole = role ?? getEffectiveUserRole(resolvedCategory, globalState);
     return canAccessStaffScreen(resolvedCategory, effectiveRole);
   };
   const canViewSensitivePayrollFn = (role?: string) => {
-    const resolvedCategory = selectCurrentBusinessFromState(globalState).category;
+    const resolvedCategory = selectCurrentBusinessFromState(globalState)?.category || 'membership_session';
     const effectiveRole = role ?? getEffectiveUserRole(resolvedCategory, globalState);
     return canViewSensitivePayroll(effectiveRole, resolvedCategory);
   };
@@ -45174,7 +45200,7 @@ function createAtriumActions() {
         .upsertCategoryFormule(updatedTarget, {
           accountId: updatedTarget.accountId || globalState.account.id,
           businessId:
-            updatedTarget.businessId || selectCurrentBusinessFromState(globalState).id,
+            updatedTarget.businessId || selectCurrentBusinessFromState(globalState)?.id || '',
           branchId: updatedTarget.branchId || globalState.currentBranchId,
           staffId: globalState.currentUser?.id,
         })
@@ -45200,7 +45226,7 @@ function createAtriumActions() {
             .upsertCategoryFormule(existing, {
               accountId: existing.accountId || globalState.account.id,
               businessId:
-                existing.businessId || selectCurrentBusinessFromState(globalState).id,
+                existing.businessId || selectCurrentBusinessFromState(globalState)?.id || '',
               branchId: existing.branchId || globalState.currentBranchId,
               staffId: globalState.currentUser?.id,
             })
@@ -45214,7 +45240,7 @@ function createAtriumActions() {
             .upsertCategoryFormule(updatedTarget, {
               accountId: updatedTarget.accountId || globalState.account.id,
               businessId:
-                updatedTarget.businessId || selectCurrentBusinessFromState(globalState).id,
+                updatedTarget.businessId || selectCurrentBusinessFromState(globalState)?.id || '',
               branchId: updatedTarget.branchId || globalState.currentBranchId,
               staffId: globalState.currentUser?.id,
             })
@@ -50598,7 +50624,7 @@ function createAtriumActions() {
 
     const rules = selectCurrentPlatformApprovalRulesFromState(globalState);
     const rule = rules.find((r) => r.id === req.ruleId || r.actionScope === req.actionScope);
-    const bizCategory = selectCurrentBusinessFromState(globalState).category;
+    const bizCategory = selectCurrentBusinessFromState(globalState)?.category || 'membership_session';
     const deciderRole = normalizeCategoryRoleKey(
       bizCategory,
       getEffectiveUserRole(bizCategory, globalState)

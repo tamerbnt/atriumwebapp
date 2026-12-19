@@ -99,7 +99,7 @@
   --sq-stroke-obsidian: url(#sq-spec-dark-card);
   --sq-stroke-dashed: rgba(23, 19, 15, 0.14);
   --sq-island-stroke: rgba(23, 19, 15, 0.055);
-  --atr-bar-bg: #FFFFFF;
+  --atr-bar-bg: var(--panel);
   --sq-css-pod: var(--sq-stroke-pod);
   --sq-css-card: var(--sq-stroke-card);
   --sq-css-row: var(--sq-stroke-row);
@@ -490,7 +490,7 @@
 
   --atr-bg: #000000;
   --atr-card: #050505;
-  --atr-bar-bg: #0A0A0A;
+  --atr-bar-bg: var(--panel);
   --atr-elev: #181818;
   --atr-pop: #1C1C1C;
   --atr-soft: #1C1C1C;
@@ -761,7 +761,7 @@ html[data-pal='default'].dark {
 
   --atr-bg: #000000;
   --atr-card: #050505;
-  --atr-bar-bg: #0A0A0A;
+  --atr-bar-bg: var(--panel);
   --atr-elev: #181818;
   --atr-pop: #1C1C1C;
   --atr-soft: #1C1C1C;

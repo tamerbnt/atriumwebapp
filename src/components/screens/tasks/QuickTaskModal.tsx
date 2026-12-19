@@ -279,6 +279,19 @@ export const QuickTaskModal: React.FC<QuickTaskModalProps> = ({ onTaskCreated })
       return;
     }
 
+    if (!currentBusiness?.id) {
+      showToast({
+        type: 'warning',
+        title: L('Workspace required', 'Espace requis', 'مساحة العمل مطلوبة'),
+        message: L(
+          'Please create or select a workspace before creating a task.',
+          'Veuillez créer ou sélectionner un espace avant de créer une tâche.',
+          'يرجى إنشاء أو اختيار مساحة عمل قبل إنشاء مهمة.'
+        ),
+      });
+      return;
+    }
+
     const created = tasksService.createTask({
       accountId: currentBusiness.accountId,
       businessId: currentBusiness.id,

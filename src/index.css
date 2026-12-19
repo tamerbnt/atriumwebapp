@@ -3474,9 +3474,19 @@ html[data-atr-motion='off'] .atrium-toast-card.is-open {
   button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]):not([disabled]):not(.absolute):not(.fixed):not(.sticky):not([data-atrium-site="true"] button),
   [role="button"]:not(.o):not(.e):not(.r):not([data-no-liquid]):not([disabled]):not(.absolute):not(.fixed):not(.sticky):not([data-atrium-site="true"] [role="button"]) {
     position: relative;
-    overflow: hidden;
     --q: var(--atr-hl);
     transition-property: color, background-color, border-color, opacity, box-shadow;
+  }
+
+  :where(
+    [data-atr-liquid],
+    [data-atr-btn],
+    [data-atr-card],
+    .interactive-card,
+    button:not(.o):not(.e):not(.r):not([role="switch"]):not([data-no-liquid]):not([disabled]):not(.absolute):not(.fixed):not(.sticky):not([data-atrium-site="true"] button),
+    [role="button"]:not(.o):not(.e):not(.r):not([data-no-liquid]):not([disabled]):not(.absolute):not(.fixed):not(.sticky):not([data-atrium-site="true"] [role="button"])
+  ) {
+    overflow: hidden;
   }
 
   [data-atr-liquid][data-sq]:not([data-sq="none"]),
@@ -3917,18 +3927,18 @@ html[data-atr-motion='off'] .atrium-toast-card.is-open {
   border-color: transparent !important;
   box-shadow: none !important;
 }
-[data-sq="app"]:not([data-sq="none"])     { border-radius: 40px; }
-[data-sq="panel"]:not([data-sq="none"])   { border-radius: 28px; }
-[data-sq="card"]:not([data-sq="none"])    { border-radius: 16px; }
-[data-sq="table"]:not([data-sq="none"])   { border-radius: 20px; }
-[data-sq="row"]:not([data-sq="none"])     { border-radius: 12px; }
-[data-sq="ctl"]:not([data-sq="none"])     { border-radius: 12px; }
-[data-sq="ctl-sm"]:not([data-sq="none"])  { border-radius: 10px; }
-[data-sq="bar-ctl"]:not([data-sq="none"]) { border-radius: 8px; }
-[data-sq="tile"]:not([data-sq="none"])    { border-radius: 12px; }
-[data-sq="tile-lg"]:not([data-sq="none"]) { border-radius: 15px; }
-[data-sq="check"]:not([data-sq="none"])   { border-radius: 6px; }
-[data-sq="empty"]:not([data-sq="none"])   { border-radius: 12px; }
+[data-sq="app"]:not([data-sq="none"])     { border-radius: var(--r-app, 24px); }
+[data-sq="panel"]:not([data-sq="none"])   { border-radius: var(--r-panel, 24px); }
+[data-sq="card"]:not([data-sq="none"])    { border-radius: var(--r-card, 12px); }
+[data-sq="table"]:not([data-sq="none"])   { border-radius: var(--r-table, 24px); }
+[data-sq="row"]:not([data-sq="none"])     { border-radius: var(--r-row, 12px); }
+[data-sq="ctl"]:not([data-sq="none"])     { border-radius: var(--r-ctl, 12px); }
+[data-sq="ctl-sm"]:not([data-sq="none"])  { border-radius: var(--r-ctl-sm, 8px); }
+[data-sq="bar-ctl"]:not([data-sq="none"]) { border-radius: var(--r-bar-ctl, 12px); }
+[data-sq="tile"]:not([data-sq="none"])    { border-radius: var(--r-tile, 12px); }
+[data-sq="tile-lg"]:not([data-sq="none"]) { border-radius: var(--r-tile-lg, 12px); }
+[data-sq="check"]:not([data-sq="none"])   { border-radius: var(--r-check, 6px); }
+[data-sq="empty"]:not([data-sq="none"])   { border-radius: var(--r-empty, 12px); }
 
 [data-sq]:not([data-sq="none"]) > svg[data-sq-stroke] {
   position: absolute !important;

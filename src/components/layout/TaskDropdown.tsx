@@ -299,10 +299,10 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
   const resolution = useMemo(() => {
     void tasksRevision;
     return resolveUserCurrentTasks({
-      accountId: currentBusiness.accountId,
-      businessId: currentBusiness.id,
+      accountId: currentBusiness?.accountId || '',
+      businessId: currentBusiness?.id || '',
       branchId: currentBranchId,
-      category: currentBusiness.category,
+      category: currentBusiness?.category || 'membership_session',
       staffList,
       currentUserId: currentUser?.id,
       currentUserFullName: currentUser?.fullName,
@@ -314,9 +314,9 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
     });
   }, [
     tasksRevision,
-    currentBusiness.accountId,
-    currentBusiness.id,
-    currentBusiness.category,
+    currentBusiness?.accountId,
+    currentBusiness?.id,
+    currentBusiness?.category,
     currentBranchId,
     staffList,
     currentUser?.id,
@@ -330,7 +330,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
   // Reset stable order when active user changes
   useEffect(() => {
     stableOrderRef.current = null;
-  }, [resolution.actorStaffId, currentBusiness.id]);
+  }, [resolution.actorStaffId, currentBusiness?.id]);
 
   const orderedTasks = useMemo(() => {
     if (!stableOrderRef.current) {

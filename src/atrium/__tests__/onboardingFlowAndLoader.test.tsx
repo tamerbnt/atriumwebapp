@@ -20,6 +20,11 @@ import {
   getCachedCategoryGuidePack,
   loadCategoryGuidePack,
 } from '../../guide/categories';
+import {
+  atriumActions,
+  getGlobalState,
+  logoutAction,
+} from '../../services/store';
 
 describe('Onboarding Upgrades: 16-Vertical Inference, Step 8 Gate, Step 10 Parity, Step 11 Loader & Staggered Preload', () => {
   it('scores diverse discovery inputs across all 16 verticals without falling back solely to legacy buckets', () => {
@@ -214,6 +219,27 @@ describe('Onboarding Upgrades: 16-Vertical Inference, Step 8 Gate, Step 10 Parit
     expect(loginHtml).toContain('Sign In to Atrium');
     expect(loginHtml).toContain('Forgot password?');
 
+    expect(getGlobalState().isAuthenticated).toBe(false);
+    const unauthReturningHtml = renderToStaticMarkup(
+      <PowerOnboardingScreen
+        authLandingMode="returning_play"
+        onComplete={() => {}}
+        onSkipToDashboard={() => {}}
+      />
+    );
+    expect(unauthReturningHtml).not.toContain('onb-returning-play-enter');
+    expect(unauthReturningHtml).toContain('id="onb-step-0-continue"');
+
+    atriumActions.completeOnboarding({
+      fullName: 'Test Owner',
+      email: 'owner@example.com',
+      password: 'password123',
+      phone: '0550000000',
+      businessName: 'Test Workspace',
+      category: 'membership_session',
+      branchName: 'Main Branch',
+      branchAddress: 'Algiers',
+    });
     const returningPlayHtml = renderToStaticMarkup(
       <PowerOnboardingScreen
         authLandingMode="returning_play"
@@ -224,6 +250,8 @@ describe('Onboarding Upgrades: 16-Vertical Inference, Step 8 Gate, Step 10 Parit
     expect(returningPlayHtml).toContain('chaos_archives.webp');
     expect(returningPlayHtml).toContain('onb-returning-play-enter');
     expect(returningPlayHtml).not.toContain('id="onb-step-0-continue"');
+    logoutAction();
+    expect(getGlobalState().isAuthenticated).toBe(false);
 
     const removedKeys: string[] = [];
     clearVolatileCachePreservingQueue({

@@ -199,8 +199,8 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
   );
 
   const suggestedTpl = useMemo(
-    () => getSuggestedTemplateForVertical(subject.vertical || currentBusiness.category),
-    [subject.vertical, currentBusiness.category]
+    () => getSuggestedTemplateForVertical(subject.vertical || currentBusiness?.category || 'membership_session'),
+    [subject.vertical, currentBusiness?.category]
   );
 
   // Draft customization state seeded from issued card -> business branding -> vertical default
@@ -311,9 +311,9 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
       activeCard?.cardNumber ||
       normalizeCardNumber(
         subject.barcodeValue || subject.codeNumber,
-        `${currentBusiness.id}:${subject.id}`
+        `${currentBusiness?.id || ''}:${subject.id}`
       ),
-    [activeCard?.cardNumber, subject.barcodeValue, subject.codeNumber, subject.id, currentBusiness.id]
+    [activeCard?.cardNumber, subject.barcodeValue, subject.codeNumber, subject.id, currentBusiness?.id]
   );
 
   const activeNfc = useMemo(() => {
@@ -433,8 +433,8 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
       } else {
         const resolvedUrl = await uploadSanitizedLogoToSiteAssets({
           processed: res,
-          accountId: currentBusiness.accountId,
-          businessId: currentBusiness.id,
+          accountId: currentBusiness?.accountId || '',
+          businessId: currentBusiness?.id || '',
           previousLogoUrl: logoUrl,
           prefix: 'card_logo',
         });
@@ -455,7 +455,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
         const created = await issueClientCard({
           clientId: subject.id,
           clientName: subject.fullName,
-          vertical: subject.vertical || currentBusiness.category,
+          vertical: subject.vertical || currentBusiness?.category || 'membership_session',
           templateKey: activeTemplate.key,
           brandHex: contrastEval.brandHex,
           logoUrl: logoUrl || null,
@@ -657,7 +657,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
         const tpl = getCardTemplateByKey(tplKey);
         const cardNum =
           matched?.cardNumber ||
-          normalizeCardNumber(item.barcodeValue || item.codeNumber, `${currentBusiness.id}:${item.id}`);
+          normalizeCardNumber(item.barcodeValue || item.codeNumber, `${currentBusiness?.id || ''}:${item.id}`);
         const hex = matched?.brandHex || contrastEval.brandHex;
         const ce = resolveBrandColorForTemplate(hex, tpl);
         const qr =
@@ -1053,7 +1053,7 @@ export const CardStudioModalBody: React.FC<CardStudioModalBodyProps> = ({
                 const tpl = getCardTemplateByKey(matched?.templateKey || activeTemplate.key);
                 const cardNum =
                   matched?.cardNumber ||
-                  normalizeCardNumber(item.barcodeValue || item.codeNumber, `${currentBusiness.id}:${item.id}`);
+                  normalizeCardNumber(item.barcodeValue || item.codeNumber, `${currentBusiness?.id || ''}:${item.id}`);
                 const qr =
                   matched?.qrShortUrl ||
                   (item.qrToken ? buildVerificationUrl(item.qrToken) : buildCardShortUrl(cardNum));
