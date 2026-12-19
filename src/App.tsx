@@ -1211,6 +1211,26 @@ export default function App() {
     [subscription, canonicalCategory, language]
   );
 
+  // Hard-block entry into the app when the 14-day Free trial or paid subscription is expired/suspended/cancelled
+  const isSubscriptionHardLocked = useMemo(() => {
+    if (!isAuthenticated || showPowerOnboarding || isOnboardingOpen) return false;
+    if (!subscription) return false;
+    const raw = (subscription.rawStatus || subscription.status || '').toLowerCase();
+    if (raw === 'expired' || raw === 'suspended' || raw === 'cancelled' || raw === 'canceled') {
+      return true;
+    }
+    const nowMs = Date.now() + (subscription.serverNowOffsetMs || 0);
+    if ((raw === 'trial' || raw === 'trialing' || subscription.billingCycle === 'trial') && subscription.trialEndsAt) {
+      const endsMs = Date.parse(subscription.trialEndsAt);
+      if (Number.isFinite(endsMs) && endsMs <= nowMs) return true;
+    }
+    if (!subscription.isLifetime && !subscription.plan?.isFreeTier && subscription.currentPeriodEnd) {
+      const periodEndMs = Date.parse(subscription.currentPeriodEnd);
+      if (Number.isFinite(periodEndMs) && periodEndMs <= nowMs && raw !== 'grace_period') return true;
+    }
+    return false;
+  }, [isAuthenticated, showPowerOnboarding, isOnboardingOpen, subscription]);
+
   useEffect(() => {
     if (prevAuthForUpgradeRef.current && !isAuthenticated) {
       hasAutoOpenedUpgradeRef.current = false;
@@ -3242,15 +3262,17 @@ export default function App() {
         </React.Suspense>
       )}
 
-      {/* Full-Screen Paywall (Reached via Staggered Column Transition, Exited via X / Esc) */}
-      {paywallState.isOpen && (
+      {/* Full-Screen Paywall (Hard-locked when trial/subscription is expired; otherwise exited via X / Esc) */}
+      {(isSubscriptionHardLocked || paywallState.isOpen) && (
         <React.Suspense fallback={<div className="fixed inset-0 z-[9960] bg-[var(--app)]" />}>
           <PaywallScreen
-            onClose={handleClosePaywall}
-            initialTier={paywallState.targetTier}
-            reason={paywallState.reason}
-            autoOpenKeyDropdown={paywallState.autoOpenKeyDropdown}
+            onClose={isSubscriptionHardLocked ? () => undefined : handleClosePaywall}
+            initialTier={isSubscriptionHardLocked ? 'essential' : paywallState.targetTier}
+            reason={isSubscriptionHardLocked ? 'app_open' : paywallState.reason}
+            autoOpenKeyDropdown={isSubscriptionHardLocked || paywallState.autoOpenKeyDropdown}
             onReady={notifyDashboardContentReady}
+            locked={isSubscriptionHardLocked}
+            onSignOut={isSubscriptionHardLocked ? logoutAction : undefined}
           />
         </React.Suspense>
       )}

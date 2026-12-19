@@ -172,6 +172,7 @@ export interface RedeemVoucherResponse {
   code?: string;
   message?: string;
   idempotent?: boolean;
+  idempotent_replay?: boolean;
   plan?: {
     id?: string;
     code?: string;
@@ -238,7 +239,7 @@ export function mapPlanFromDb(row: LicensePlanSnapshot): SubscriptionPlan {
     branchWebsiteIncluded: Boolean(features.branch_website),
     customWebsiteIncluded: Boolean(features.custom_website),
     isFreeTier: Boolean(row.is_free_tier ?? tierRank === 0),
-    trialDays: Number(row.trial_days ?? (tierRank === 0 ? 0 : 14)),
+    trialDays: Number(row.trial_days ?? (tierRank === 0 ? 14 : 0)),
     gracePeriodDays: Number(row.grace_period_days ?? 7),
     lifetimeAllowed: row.lifetime_allowed !== undefined && row.lifetime_allowed !== null
       ? Boolean(row.lifetime_allowed)

@@ -105,15 +105,12 @@ export const SettingsPlanTab: React.FC<SettingsPlanTabProps> = ({
   const canonicalStatus = normalizeSubscriptionStatus(
     subscription.rawStatus || subscription.status
   );
-  const isPendingVoucherTrial = subscription.activatedByVoucher === 'TRIAL-PENDING-VOUCHER';
   const isTrialPlan =
-    isPendingVoucherTrial ||
-    ((plan.tierRank > 0 || !plan.isFreeTier) &&
-      (canonicalStatus === 'trialing' ||
-        (!subscription.isLifetime &&
-          Boolean(subscription.trialEndsAt) &&
-          subscription.billingCycle !== 'monthly' &&
-          subscription.billingCycle !== 'yearly')));
+    canonicalStatus === 'trialing' ||
+    subscription.billingCycle === 'trial' ||
+    (!subscription.isLifetime &&
+      (plan.tierRank === 0 || Boolean(plan.isFreeTier)) &&
+      Boolean(subscription.trialEndsAt));
   const isFreeWebPlan =
     !isTrialPlan && (plan.tierRank === 0 || Boolean(plan.isFreeTier));
   const isLifetimePlan =
@@ -450,9 +447,7 @@ export const SettingsPlanTab: React.FC<SettingsPlanTabProps> = ({
     },
   ];
 
-  const isVoucherVisible =
-    Boolean(subscription.activatedByVoucher) &&
-    subscription.activatedByVoucher !== 'TRIAL-PENDING-VOUCHER';
+  const isVoucherVisible = Boolean(subscription.activatedByVoucher);
 
   return (
     <div

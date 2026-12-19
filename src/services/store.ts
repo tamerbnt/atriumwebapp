@@ -27914,7 +27914,13 @@ function createAtriumActions() {
     const billingCycle = res.billingCycle || 'lifetime';
 
     if (!isSupabaseConfigured()) {
-      // Offline/demo safety guards matching DB RPC rules
+      if (import.meta.env.PROD) {
+        return {
+          success: false,
+          message: 'Licensing server is not configured. Please try again later.',
+        };
+      }
+      // Local dev fallback matching DB RPC rules
       const currentRank = globalState.subscription?.plan?.tierRank ?? 0;
       const currentStatus = normalizeSubscriptionStatus(globalState.subscription?.rawStatus || globalState.subscription?.status);
       const currentActive = currentStatus === 'active' || currentStatus === 'grace_period';
@@ -28618,11 +28624,12 @@ function createAtriumActions() {
       createdAt: new Date().toISOString(),
     };
 
-    let chosenPlan = INITIAL_PLANS[0]; // Free Web default
-    let isLifetime = true;
-    let billingCycle: AccountSubscription['billingCycle'] = 'lifetime';
-    let activatedVoucher: string | undefined = 'WEB-FREE-EDITION';
-    let expiresAt: string | undefined = undefined;
+    let chosenPlan = INITIAL_PLANS[0]; // Free Web (14-day trial only)
+    let isLifetime = false;
+    let billingCycle: AccountSubscription['billingCycle'] = 'trial';
+    let activatedVoucher: string | undefined = undefined;
+    const freeTrialDays = Math.max(1, Number(INITIAL_PLANS[0]?.trialDays || 14));
+    let expiresAt: string | undefined = new Date(Date.now() + freeTrialDays * 86_400_000).toISOString();
     let periodStart: string | undefined = undefined;
     let periodEnd: string | undefined = undefined;
     let periodAnchorDay: number | undefined = undefined;
@@ -28636,6 +28643,7 @@ function createAtriumActions() {
           billingCycle = vRes.billingCycle || 'lifetime';
           isLifetime = billingCycle === 'lifetime';
           activatedVoucher = params.voucherCode.trim().toUpperCase();
+          expiresAt = undefined;
           if (!isLifetime) {
             const now = new Date();
             periodStart = now.toISOString();
@@ -28648,45 +28656,10 @@ function createAtriumActions() {
           }
         }
       }
-    } else if (params.voucherCode && isSupabaseConfigured()) {
-      // Defer paid tier activation until Supabase onboard_owner_account confirms redeem_license_voucher
-      const tierMap: Record<string, number> = {
-        essential: 1,
-        growth: 2,
-        business: 3,
-        scale: 4,
-        starter: 1,
-        pro: 2,
-        enterprise: 3,
-      };
-      const pendingRank = (params.planTier && tierMap[params.planTier]) || 1;
-      chosenPlan = INITIAL_PLANS.find((p) => p.tierRank === pendingRank) || INITIAL_PLANS[1] || INITIAL_PLANS[0];
-      isLifetime = false;
-      billingCycle = 'trial';
-      activatedVoucher = 'TRIAL-PENDING-VOUCHER';
-      const trialDays = Math.max(1, Number(chosenPlan?.trialDays || 14));
-      expiresAt = new Date(Date.now() + trialDays * 86_400_000).toISOString();
-    } else if (params.planTier && params.planTier !== 'free') {
-      const tierMap: Record<string, number> = {
-        essential: 1,
-        growth: 2,
-        business: 3,
-        scale: 4,
-        starter: 1,
-        pro: 2,
-        enterprise: 3,
-      };
-      const rank = tierMap[params.planTier] || 1;
-      const matching = INITIAL_PLANS.find((p) => p.tierRank === rank);
-      if (matching) {
-        chosenPlan = matching;
-        isLifetime = false;
-        billingCycle = 'trial';
-        const trialDays = Math.max(1, Number(matching.trialDays || 14));
-        activatedVoucher = `TRIAL-${matching.name.toUpperCase()}-${trialDays}D`;
-        expiresAt = new Date(Date.now() + trialDays * 86_400_000).toISOString();
-      }
     }
+    // Paid plans never grant a trial without a server-verified voucher code.
+    // When Supabase is configured, onboard_owner_account enforces LICENSE_KEY_REQUIRED
+    // and hydrates the real subscription immediately after creation.
 
     const newSubscription: AccountSubscription = {
       id: `sub_${Date.now()}`,

@@ -94,14 +94,14 @@ export function validateVoucherCode(code: string): {
 
   const cleanCode = code.trim().toUpperCase();
   const pattern =
-    /^ATR-(ESSENTIAL|GROWTH|BUSINESS|SCALE|STARTER|PRO|ENTERPRISE)-(MO|YR|LIFE)-(?:[A-Z0-9]{4}-[A-Z0-9]{4}|[A-F0-9]{8}-[A-F0-9]{8}-[A-F0-9]{8}-[A-F0-9]{8})$/;
+    /^ATR-(ESSENTIAL|GROWTH|BUSINESS|SCALE|STARTER|PRO|ENTERPRISE)-(MO|YR|LIFE)-[A-F0-9]{8}-[A-F0-9]{8}-[A-F0-9]{8}-[A-F0-9]{8}$/;
   const match = cleanCode.match(pattern);
 
   if (!match) {
     return {
       isValid: false,
       error:
-        'Invalid license format. Expected: ATR-{TIER}-{MO|YR|LIFE}-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX (or legacy XXXX-XXXX)',
+        'Invalid license format. Expected: ATR-{TIER}-{MO|YR|LIFE}-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX',
     };
   }
 

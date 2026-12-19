@@ -102,8 +102,8 @@ export const INITIAL_PLANS: SubscriptionPlan[] = [
     branchWebsiteIncluded: false,
     customWebsiteIncluded: false,
     isFreeTier: true,
-    trialDays: 0,
-    priceLabel: 'Free Forever',
+    trialDays: 14,
+    priceLabel: '14-Day Free Trial',
   },
   {
     id: 'plan_essential',
@@ -118,7 +118,7 @@ export const INITIAL_PLANS: SubscriptionPlan[] = [
     branchWebsiteIncluded: true,
     customWebsiteIncluded: false,
     isFreeTier: false,
-    trialDays: 14,
+    trialDays: 0,
     priceLabel: '4,900 DZD/mo',
   },
   {
@@ -134,7 +134,7 @@ export const INITIAL_PLANS: SubscriptionPlan[] = [
     branchWebsiteIncluded: true,
     customWebsiteIncluded: false,
     isFreeTier: false,
-    trialDays: 14,
+    trialDays: 0,
     priceLabel: '9,900 DZD/mo',
   },
   {
@@ -150,7 +150,7 @@ export const INITIAL_PLANS: SubscriptionPlan[] = [
     branchWebsiteIncluded: true,
     customWebsiteIncluded: false,
     isFreeTier: false,
-    trialDays: 14,
+    trialDays: 0,
     priceLabel: '19,900 DZD/mo',
   },
   {
@@ -166,7 +166,7 @@ export const INITIAL_PLANS: SubscriptionPlan[] = [
     branchWebsiteIncluded: true,
     customWebsiteIncluded: true,
     isFreeTier: false,
-    trialDays: 14,
+    trialDays: 0,
     priceLabel: '39,900 DZD/mo',
   },
 ];

@@ -317,12 +317,12 @@ describe('Dynamic Licensing, Period Math, Entitlements & Staff Auth Contracts', 
   });
 
   test('validateVoucherCode supports canonical cycles and rejects Scale lifetime', () => {
-    assert.equal(validateVoucherCode('ATR-ESSENTIAL-MO-A1B2-C3D4').isValid, true);
-    assert.equal(validateVoucherCode('ATR-GROWTH-YR-E5F6-G7H8').isValid, true);
-    assert.equal(validateVoucherCode('ATR-BUSINESS-LIFE-9988-7766').isValid, true);
-    assert.equal(validateVoucherCode('ATR-SCALE-MO-1122-3344').isValid, true);
-    assert.equal(validateVoucherCode('ATR-SCALE-YR-5566-7788').isValid, true);
-    assert.equal(validateVoucherCode('ATR-SCALE-LIFE-5566-7788').isValid, false);
+    assert.equal(validateVoucherCode('ATR-ESSENTIAL-MO-A1B2C3D4-E5F60718-9AABBCCD-DEEFF001').isValid, true);
+    assert.equal(validateVoucherCode('ATR-GROWTH-YR-E5F6A7B8-C9D0E1F2-34567890-ABCDEF12').isValid, true);
+    assert.equal(validateVoucherCode('ATR-BUSINESS-LIFE-99887766-55443322-1100AABB-CCDDEEFF').isValid, true);
+    assert.equal(validateVoucherCode('ATR-SCALE-MO-11223344-55667788-99AABBCC-DDEEFF00').isValid, true);
+    assert.equal(validateVoucherCode('ATR-SCALE-YR-55667788-99AABBCC-DDEEFF00-11223344').isValid, true);
+    assert.equal(validateVoucherCode('ATR-SCALE-LIFE-55667788-99AABBCC-DDEEFF00-11223344').isValid, false);
   });
 
   test('resolveMembershipUpgradeContext ignores archived/inactive rows and detects expired active paid plan', () => {
@@ -508,11 +508,31 @@ describe('Dynamic Licensing, Period Math, Entitlements & Staff Auth Contracts', 
     assert.equal(mapped.plan.maxBranches, 4);
     assert.equal(mapped.plan.maxStaff, 12);
 
-    // 6. INITIAL_PLANS paid plans must carry positive trialDays (free tier = 0)
+    // 6. INITIAL_PLANS: only Free tier grants a 14-day trial; all paid plans have trialDays = 0 (license key required)
     const freePlan = INITIAL_PLANS.find((p) => p.isFreeTier);
-    assert.equal(freePlan?.trialDays, 0);
+    assert.equal(freePlan?.trialDays, 14);
     for (const paid of INITIAL_PLANS.filter((p) => !p.isFreeTier)) {
-      assert.ok(paid.trialDays > 0, `Paid plan ${paid.name} must have trialDays > 0`);
+      assert.equal(paid.trialDays, 0, `Paid plan ${paid.name} must have trialDays = 0 (license key required)`);
     }
+
+    // 7. Weak legacy XXXX-XXXX voucher format must be rejected
+    assert.equal(validateVoucherCode('ATR-GROWTH-YR-ABCD-1234').isValid, false);
+    assert.equal(
+      validateVoucherCode('ATR-GROWTH-YR-01234567-89ABCDEF-01234567-89ABCDEF').isValid,
+      true
+    );
+
+    // 8. Migration 202612220001 enforces free-only 14-day trial, hash-only verify_voucher_code, and LICENSE_KEY_REQUIRED
+    const freeTrialMigPath = path.join(
+      process.cwd(),
+      'supabase',
+      'migrations',
+      '202612220001_free_trial_only_and_voucher_security.sql'
+    );
+    const freeTrialMigSql = fs.readFileSync(freeTrialMigPath, 'utf-8');
+    assert.ok(freeTrialMigSql.includes('PAID_PLAN_TRIAL_NOT_ALLOWED'));
+    assert.ok(freeTrialMigSql.includes('LICENSE_KEY_REQUIRED'));
+    assert.ok(freeTrialMigSql.includes('v.code_hash = v_code_hash'));
+    assert.ok(freeTrialMigSql.includes('REVOKE EXECUTE ON FUNCTION public.verify_voucher_code(text) FROM PUBLIC, anon'));
   });
 });

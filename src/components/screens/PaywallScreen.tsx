@@ -81,6 +81,9 @@ export interface PaywallScreenProps {
   greetingTitle?: string;
   greetingSubtext?: string;
   isLaunching?: boolean;
+  /** When true (e.g. expired trial/subscription), blocks closing the paywall until a valid license key is activated. */
+  locked?: boolean;
+  onSignOut?: () => void;
 }
 
 export const PaywallScreen: React.FC<PaywallScreenProps> = ({
@@ -97,6 +100,8 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   greetingTitle,
   greetingSubtext,
   isLaunching = false,
+  locked = false,
+  onSignOut,
 }) => {
   const { redeemVoucherVerified } = useAtriumActions();
   const [isRedeeming, setIsRedeeming] = useState(false);
@@ -193,7 +198,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   }, [onReady]);
 
   useEffect(() => {
-    if (isOnboardingMode) return;
+    if (isOnboardingMode || locked) return;
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -203,7 +208,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
     };
     window.addEventListener('keydown', handleEsc, true);
     return () => window.removeEventListener('keydown', handleEsc, true);
-  }, [isOnboardingMode, onClose]);
+  }, [isOnboardingMode, locked, onClose]);
 
   const activePreviewTier = hoveredTier || openDropdownTier || selectedTier;
   const previewSpec = TIER_CATALOG_SPECS[activePreviewTier];
@@ -510,6 +515,24 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
             </button>
           </div>
         )
+      ) : locked ? (
+        onSignOut ? (
+          <div className="fixed top-4 end-4 sm:top-6 sm:end-6 z-50">
+            <button
+              type="button"
+              data-paywall-signout="true"
+              data-no-liquid="true"
+              onClick={onSignOut}
+              className="h-10 px-4 rounded-full flex items-center justify-center text-[var(--hero-t)] bg-[color-mix(in_srgb,var(--hero-base,var(--hero))_85%,transparent)] hover:bg-white/15 border border-[var(--hero-line)] backdrop-blur-md t-btn shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-colors cursor-pointer"
+            >
+              {language === 'ar'
+                ? 'تسجيل الخروج'
+                : language === 'fr'
+                ? 'Se déconnecter'
+                : 'Sign out'}
+            </button>
+          </div>
+        ) : null
       ) : (
         <div className="fixed top-4 end-4 sm:top-6 sm:end-6 z-50">
           <button
@@ -994,48 +1017,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                       data-paywall-dropdown={tierKey}
                       className="atr-tab-reveal pt-[var(--s4,16px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]"
                     >
-                      {isOnboardingMode && onLaunchOnboardingPlan && (
-                        <div className="flex flex-col gap-[var(--s2,8px)] pb-[var(--s2,8px)] border-b border-[var(--atr-divider)]">
-                          <AtriumButton
-                            type="button"
-                            variant="primary"
-                            size="md"
-                            morph={false}
-                            data-paywall-trial-cta={tierKey}
-                            disabled={isLaunching}
-                            icon={<Rocket size={16} strokeWidth={2} aria-hidden="true" />}
-                            onClick={() =>
-                              onLaunchOnboardingPlan({
-                                planTier: tierKey,
-                                billingCycle: effectiveCycleForCard,
-                                isTrial: true,
-                              })
-                            }
-                            className="w-full"
-                          >
-                            {(() => {
-                              const matchedPlan =
-                                subscription?.plan?.code === tierKey && (subscription.plan.trialDays || 0) > 0
-                                  ? subscription.plan
-                                  : INITIAL_PLANS.find((p) => p.name.toLowerCase() === tierKey);
-                              const trialDays = Math.max(1, Number(matchedPlan?.trialDays || 14));
-                              return language === 'ar'
-                                ? `بدء تجربة مجانية ${trialDays} يوماً`
-                                : language === 'fr'
-                                ? `Démarrer l’essai gratuit ${trialDays} jours`
-                                : `Start ${trialDays}-Day Free Trial`;
-                            })()}
-                          </AtriumButton>
-                          <span className="t-cap text-[var(--muted)] text-center">
-                            {language === 'ar'
-                              ? 'أو فعّل مفتاح ترخيص مباشرة'
-                              : language === 'fr'
-                              ? 'Ou activez une clé de licence directement'
-                              : 'Or activate a license key directly'}
-                          </span>
-                        </div>
-                      )}
-
+                      {/* Paid plans require a license key — no free trial on paid tiers */}
                       <form
                         onSubmit={(e) => handleVoucherSubmit(tierKey, e)}
                         className="flex flex-col gap-[var(--s3,12px)]"
@@ -1061,7 +1043,7 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                               }));
                             }
                           }}
-                          placeholder="ATR-GROWTH-YR-XXXX-XXXX"
+                          placeholder="ATR-GROWTH-YR-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"
                           autoComplete="off"
                           width="100%"
                           height={40}
@@ -1313,13 +1295,9 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                 disabled={isLaunching}
                 icon={<Rocket size={16} strokeWidth={2} aria-hidden="true" />}
                 onClick={() => {
-                  const effectiveCycle: BillingCycleKey =
-                    TIER_CATALOG_SPECS[selectedTier].lifetimeDzd === null && billingCycle === 'lifetime'
-                      ? 'yearly'
-                      : billingCycle;
                   onLaunchOnboardingPlan({
-                    planTier: selectedTier,
-                    billingCycle: effectiveCycle,
+                    planTier: 'free',
+                    billingCycle: 'monthly',
                     isTrial: true,
                   });
                 }}
