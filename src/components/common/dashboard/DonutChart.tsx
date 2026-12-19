@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from '../../../utils/useTranslation';
+import { formatDisplayNumber } from '../../../atrium/charts/math';
 
 export interface DonutSegment {
   label: string;
@@ -183,16 +184,16 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                 <span className="t-small text-[var(--text-2)] block truncate max-w-[80px]">
                   {activeSegment.label}
                 </span>
-                <span className="t-small font-semibold tabular-nums text-[var(--text-1)] block">
+                <span className="t-small font-bold tabular-nums text-[var(--text-1)] block">
                   {Math.round((activeSegment.value / total) * 100)}%
                 </span>
-                <span className="t-cap tabular-nums text-[var(--text-2)] block">
-                  {activeSegment.value.toLocaleString()} {unit}
+                <span className="t-cap font-semibold tabular-nums text-[var(--text-2)] block">
+                  {formatDisplayNumber(activeSegment.value, language)} {unit}
                 </span>
               </div>
             ) : (
-              <span className="t-small font-semibold tabular-nums text-[var(--text-1)]">
-                {centerLabel || `${total.toLocaleString()} ${unit}`}
+              <span className="t-small font-bold tabular-nums text-[var(--text-1)]">
+                {centerLabel || `${formatDisplayNumber(total, language)} ${unit}`}
               </span>
             )}
           </div>

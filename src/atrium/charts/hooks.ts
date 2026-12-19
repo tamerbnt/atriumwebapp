@@ -103,3 +103,101 @@ export function useIsRtl(locale?: 'fr' | 'en' | 'ar'): boolean {
   }
   return false;
 }
+
+/**
+ * Maps a viewport pointer position (clientX, clientY) accurately into an SVG's
+ * viewBox X coordinate, accounting for preserveAspectRatio letterboxing (e.g.
+ * xMidYMid meet), transforms, zoom, and scroll.
+ */
+export function clientToSvgX(
+  svg: SVGSVGElement,
+  clientX: number,
+  clientY: number,
+  viewBoxW: number,
+  viewBoxH: number
+): number | null {
+  if (typeof svg.getScreenCTM === 'function' && typeof svg.createSVGPoint === 'function') {
+    const ctm = svg.getScreenCTM();
+    if (ctm) {
+      try {
+        const pt = svg.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        const local = pt.matrixTransform(ctm.inverse());
+        if (Number.isFinite(local.x)) {
+          return local.x;
+        }
+      } catch {
+        // Fall through to geometric xMidYMid meet calculation
+      }
+    }
+  }
+
+  const rect = svg.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0 || viewBoxW <= 0 || viewBoxH <= 0) {
+    return null;
+  }
+
+  const par = (svg.getAttribute('preserveAspectRatio') || 'xMidYMid meet').trim();
+  if (par === 'none') {
+    return ((clientX - rect.left) / rect.width) * viewBoxW;
+  }
+
+  // Uniform 'meet' scaling (default SVG behavior)
+  const scale = Math.min(rect.width / viewBoxW, rect.height / viewBoxH);
+  const renderedW = viewBoxW * scale;
+  let offsetX = (rect.width - renderedW) / 2;
+  if (par.startsWith('xMin')) offsetX = 0;
+  else if (par.startsWith('xMax')) offsetX = rect.width - renderedW;
+
+  return (clientX - rect.left - offsetX) / scale;
+}
+
+/**
+ * Maps an SVG viewBox X coordinate into a pixel offset relative to a container
+ * element (typically the wrapper div positioning an HTML tooltip over the SVG).
+ */
+export function svgXToContainerPx(
+  svg: SVGSVGElement,
+  container: HTMLElement,
+  svgX: number,
+  viewBoxW: number,
+  viewBoxH: number
+): number | null {
+  const cRect = container.getBoundingClientRect();
+  if (typeof svg.getScreenCTM === 'function' && typeof svg.createSVGPoint === 'function') {
+    const ctm = svg.getScreenCTM();
+    if (ctm) {
+      try {
+        const pt = svg.createSVGPoint();
+        pt.x = svgX;
+        pt.y = viewBoxH / 2;
+        const screen = pt.matrixTransform(ctm);
+        if (Number.isFinite(screen.x)) {
+          return screen.x - cRect.left;
+        }
+      } catch {
+        // Fall through to geometric fallback
+      }
+    }
+  }
+
+  const rect = svg.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0 || viewBoxW <= 0 || viewBoxH <= 0) {
+    return null;
+  }
+
+  const par = (svg.getAttribute('preserveAspectRatio') || 'xMidYMid meet').trim();
+  if (par === 'none') {
+    return rect.left - cRect.left + (svgX / viewBoxW) * rect.width;
+  }
+
+  const scale = Math.min(rect.width / viewBoxW, rect.height / viewBoxH);
+  const renderedW = viewBoxW * scale;
+  let offsetX = (rect.width - renderedW) / 2;
+  if (par.startsWith('xMin')) offsetX = 0;
+  else if (par.startsWith('xMax')) offsetX = rect.width - renderedW;
+
+  return rect.left - cRect.left + offsetX + svgX * scale;
+}
+

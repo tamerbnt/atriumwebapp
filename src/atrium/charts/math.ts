@@ -18,6 +18,45 @@ export function resolveLocaleTag(locale: ChartLocale = 'fr'): string {
   return 'fr-FR';
 }
 
+function formatGroupedNumber(
+  raw: number,
+  locale: ChartLocale,
+  options: Intl.NumberFormatOptions
+): string {
+  const tag = resolveLocaleTag(locale);
+  const formatter = getFormatter(tag, options);
+  if (typeof formatter.formatToParts !== 'function') {
+    return formatter.format(raw);
+  }
+  const groupSep = locale === 'en' ? ',' : '\u00A0';
+  return formatter
+    .formatToParts(raw)
+    .map((part) => (part.type === 'group' ? groupSep : part.value))
+    .join('');
+}
+
+/**
+ * Formats numeric values into readable 3-digit chunks matching the active locale
+ * while leaving already-formatted or composite strings untouched.
+ */
+export function formatDisplayNumber(
+  value: string | number,
+  locale: ChartLocale = 'fr',
+  maximumFractionDigits = 2
+): string {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return '—';
+    const abs = Math.abs(value);
+    const sign = value < 0 ? '-' : '';
+    return `${sign}${formatGroupedNumber(abs, locale, {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: abs % 1 === 0 ? 0 : maximumFractionDigits,
+      useGrouping: true,
+    })}`;
+  }
+  return value;
+}
+
 export interface FormatChartValueOptions {
   locale?: ChartLocale;
   format?: ChartValueFormat;
@@ -46,14 +85,13 @@ export function formatChartValue(
 
   const sign = signed && raw > 0 ? '+' : raw < 0 ? '-' : '';
   const abs = Math.abs(raw);
-  const tag = resolveLocaleTag(locale);
 
   if (format === 'percent') {
     const frac = maximumFractionDigits ?? (abs < 100 && abs % 1 !== 0 ? 1 : 0);
-    const num = getFormatter(tag, {
+    const num = formatGroupedNumber(abs, locale, {
       minimumFractionDigits: 0,
       maximumFractionDigits: frac,
-    }).format(abs);
+    });
     const sep = locale === 'fr' ? '\u00A0' : '';
     return `${sign}${num}${sep}%`;
   }
@@ -72,18 +110,19 @@ export function formatChartValue(
   if (abs >= compactAbove) {
     const sp = locale === 'fr' ? '\u00A0' : ' ';
     if (abs >= 1_000_000_000) {
-      formattedNumber = `${getFormatter(tag, { maximumFractionDigits: 1 }).format(abs / 1_000_000_000)}${sp}Md`;
+      formattedNumber = `${formatGroupedNumber(abs / 1_000_000_000, locale, { maximumFractionDigits: 1 })}${sp}Md`;
     } else if (abs >= 1_000_000) {
-      formattedNumber = `${getFormatter(tag, { maximumFractionDigits: 1 }).format(abs / 1_000_000)}${sp}M`;
+      formattedNumber = `${formatGroupedNumber(abs / 1_000_000, locale, { maximumFractionDigits: 1 })}${sp}M`;
     } else {
-      formattedNumber = `${getFormatter(tag, { maximumFractionDigits: 1 }).format(abs / 1_000)}${sp}k`;
+      formattedNumber = `${formatGroupedNumber(abs / 1_000, locale, { maximumFractionDigits: 1 })}${sp}k`;
     }
   } else {
     const frac = maximumFractionDigits ?? (abs < 10 && abs % 1 !== 0 ? 1 : 0);
-    formattedNumber = getFormatter(tag, {
+    formattedNumber = formatGroupedNumber(abs, locale, {
       minimumFractionDigits: 0,
       maximumFractionDigits: frac,
-    }).format(abs);
+      useGrouping: true,
+    });
   }
 
   const unitSep = locale === 'fr' ? '\u00A0' : ' ';
@@ -100,17 +139,16 @@ export function formatCompactTick(raw: number, locale: ChartLocale = 'fr'): stri
   if (!Number.isFinite(raw)) return '0';
   const sign = raw < 0 ? '-' : '';
   const abs = Math.abs(raw);
-  const tag = resolveLocaleTag(locale);
   if (abs >= 1_000_000_000) {
-    return `${sign}${getFormatter(tag, { maximumFractionDigits: 1 }).format(abs / 1_000_000_000)}Md`;
+    return `${sign}${formatGroupedNumber(abs / 1_000_000_000, locale, { maximumFractionDigits: 1 })}Md`;
   }
   if (abs >= 1_000_000) {
-    return `${sign}${getFormatter(tag, { maximumFractionDigits: 1 }).format(abs / 1_000_000)}M`;
+    return `${sign}${formatGroupedNumber(abs / 1_000_000, locale, { maximumFractionDigits: 1 })}M`;
   }
   if (abs >= 1_000) {
-    return `${sign}${getFormatter(tag, { maximumFractionDigits: 1 }).format(abs / 1_000)}k`;
+    return `${sign}${formatGroupedNumber(abs / 1_000, locale, { maximumFractionDigits: 1 })}k`;
   }
-  return `${sign}${getFormatter(tag, { maximumFractionDigits: abs < 10 ? 1 : 0 }).format(abs)}`;
+  return `${sign}${formatGroupedNumber(abs, locale, { maximumFractionDigits: abs < 10 ? 1 : 0 })}`;
 }
 
 export interface NiceScaleResult {

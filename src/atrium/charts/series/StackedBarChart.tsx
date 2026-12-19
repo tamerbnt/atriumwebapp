@@ -15,6 +15,8 @@ const DEFAULT_SERIES_COLORS = ['var(--ax-c1)', 'var(--ax-c3)', 'var(--ax-c4)', '
 const POS_H = 140;
 const NEG_H = 26;
 const LIFT_PX = 2;
+const GRID_PAD_X = 2;
+const GRID_GAP = 6;
 
 export const StackedBarChart: React.FC<StackedBarChartProps> = React.memo(
   ({
@@ -46,7 +48,6 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = React.memo(
     const isRtl = useIsRtl(locale);
     const strings = getDefaultChartStrings(locale);
     const plotRef = useRef<HTMLDivElement>(null);
-    const rectRef = useRef<DOMRect | null>(null);
 
     const [internalPeriodId, setInternalPeriodId] = useState<string>(
       () => activePeriodId || periods?.[0]?.id || ''
@@ -142,20 +143,18 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = React.memo(
       setHiddenIds((prev) => ({ ...prev, [id]: !prev[id] }));
     };
 
-    const handlePlotEnter = () => {
-      if (plotRef.current) {
-        rectRef.current = plotRef.current.getBoundingClientRect();
-      }
-    };
-
     const handlePlotPointer = (e: React.PointerEvent<HTMLDivElement>) => {
       if (!plotRef.current || activeBuckets.length === 0) return;
-      const rect = rectRef.current || plotRef.current.getBoundingClientRect();
-      rectRef.current = rect;
+      const rect = plotRef.current.getBoundingClientRect();
       if (rect.width <= 0) return;
-      const rawFrac = (e.clientX - rect.left) / rect.width;
-      const frac = Math.max(0, Math.min(0.9999, isRtl ? 1 - rawFrac : rawFrac));
-      const idx = Math.floor(frac * activeBuckets.length);
+      const n = activeBuckets.length;
+      const rawX = e.clientX - rect.left;
+      const dirX = isRtl ? rect.width - rawX : rawX;
+      const usableW = Math.max(1e-9, rect.width - GRID_PAD_X * 2);
+      const xInGrid = Math.max(0, Math.min(usableW - 0.001, dirX - GRID_PAD_X));
+      const colW = (usableW - GRID_GAP * Math.max(0, n - 1)) / n;
+      const step = Math.max(1e-9, colW + GRID_GAP);
+      const idx = Math.max(0, Math.min(n - 1, Math.floor((xInGrid + GRID_GAP / 2) / step)));
       setScrubIdx(idx);
     };
 
@@ -173,8 +172,13 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = React.memo(
     const nCols = Math.max(1, activeBuckets.length);
     const ringGeometry = useMemo(() => {
       const idx = Math.min(lastIdx, nCols - 1);
+      const visIdx = isRtl ? nCols - 1 - idx : idx;
+      const totalGap = Math.max(0, nCols - 1) * GRID_GAP;
+      const colWExpr = `(100% - ${GRID_PAD_X * 2 + totalGap}px) / ${nCols}`;
+      const leftExpr = `${GRID_PAD_X}px + ${visIdx} * ((${colWExpr}) + ${GRID_GAP}px)`;
+      const rightEdgeExpr = `${leftExpr} + (${colWExpr})`;
       const colPct = 100 / nCols;
-      const leftPct = (isRtl ? nCols - 1 - idx : idx) * colPct;
+      const leftPct = visIdx * colPct;
       const posVal = metrics.totals[idx] || 0;
       const posRatio = metrics.scale.max > 0 ? Math.min(1, posVal / metrics.scale.max) : 0;
       const posPx = Math.max(posVal > 0 ? 6 : 0, posRatio * (POS_H - LIFT_PX));
@@ -192,8 +196,9 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = React.memo(
       const flipToLeftSide = centerPct > 56;
 
       return {
-        leftPct,
-        colPct,
+        leftExpr,
+        rightEdgeExpr,
+        colWExpr,
         topPx,
         heightPx,
         centerPct,
@@ -338,10 +343,8 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = React.memo(
             tabIndex={0}
             role="img"
             aria-label={ariaSummary}
-            onPointerEnter={handlePlotEnter}
             onPointerMove={handlePlotPointer}
             onPointerLeave={() => {
-              rectRef.current = null;
               setScrubIdx(null);
             }}
             onKeyDown={onKeyDown}
@@ -354,8 +357,8 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = React.memo(
                 data-active={activeBucket ? 'true' : 'false'}
                 aria-hidden="true"
                 style={{
-                  left: `${ringGeometry.leftPct}%`,
-                  width: `${ringGeometry.colPct}%`,
+                  left: `calc(${ringGeometry.leftExpr})`,
+                  width: `calc(${ringGeometry.colWExpr})`,
                   top: `${ringGeometry.topPx}px`,
                   height: `${ringGeometry.heightPx}px`,
                 }}
@@ -369,8 +372,8 @@ export const StackedBarChart: React.FC<StackedBarChartProps> = React.memo(
                   style={{
                     top: 4,
                     left: ringGeometry.flipToLeftSide
-                      ? `clamp(2px, calc(${ringGeometry.leftPct}% - min(196px, 66cqw) - 8px), calc(100% - min(196px, 66cqw) - 2px))`
-                      : `clamp(2px, calc(${ringGeometry.leftPct + ringGeometry.colPct}% + 8px), calc(100% - min(196px, 66cqw) - 2px))`,
+                      ? `clamp(2px, calc(${ringGeometry.leftExpr} - min(210px, 68cqw) - 8px), calc(100% - min(210px, 68cqw) - 2px))`
+                      : `clamp(2px, calc(${ringGeometry.rightEdgeExpr} + 8px), calc(100% - min(210px, 68cqw) - 2px))`,
                   }}
                   aria-hidden={!activeBucket}
                 >

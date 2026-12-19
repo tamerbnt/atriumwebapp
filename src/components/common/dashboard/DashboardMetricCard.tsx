@@ -1,4 +1,6 @@
 import React from 'react';
+import { useTranslation } from '../../../utils/useTranslation';
+import { formatDisplayNumber } from '../../../atrium/charts/math';
 
 export interface DashboardMetricCardProps {
   label: string;
@@ -29,6 +31,8 @@ export const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
   tooltip,
   className = '',
 }) => {
+  const { language } = useTranslation();
+  const displayValue = typeof value === 'number' ? formatDisplayNumber(value, language) : value;
   const normalizedVariant =
     badgeVariant === 'success' ? 'green' :
     badgeVariant === 'warning' || badgeVariant === 'orange' ? 'amber' :
@@ -83,8 +87,8 @@ export const DashboardMetricCard: React.FC<DashboardMetricCardProps> = ({
       </div>
 
       <div className="flex items-baseline gap-[var(--num-unit-gap,6px)] mt-auto">
-        <span className="t-kpi-m text-[var(--ink)] rtl:[font-family:var(--font-ui)] rtl:font-semibold rtl:text-2xl">
-          {value}
+        <span className="t-kpi-m text-[var(--ink)] rtl:[font-family:var(--font-ui)] rtl:font-bold rtl:text-2xl">
+          {displayValue}
         </span>
       </div>
       {displaySubtext && (

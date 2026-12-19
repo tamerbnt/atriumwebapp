@@ -3,6 +3,7 @@ export * from './types';
 export {
   formatChartValue,
   formatCompactTick,
+  formatDisplayNumber,
   niceScale,
   smoothSplinePath,
   computeSquarifiedTreemap,

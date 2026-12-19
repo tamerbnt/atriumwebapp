@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AreaTrendChart, BulletChart, BubbleScatterChart, CapacityWaffle, CohortHeatmap, ConversionFunnel, DonutChart, DumbbellChart, HistogramChart, HourlyHeatmap, KpiMetricInverseCard, KpiSparkCard, RadarBalanceChart, RankedBarList, RadialGauge, ResourceTimeline, SquarifiedTreemap, StackedBarChart, WaterfallChart, computeMedianBucketIndex, computeSquarifiedTreemap, formatChartValue, formatCompactTick, niceScale, smoothSplinePath } from '../charts';
+import { AreaTrendChart, BulletChart, BubbleScatterChart, CapacityWaffle, CohortHeatmap, ConversionFunnel, DonutChart, DumbbellChart, HistogramChart, HourlyHeatmap, KpiMetricInverseCard, KpiSparkCard, RadarBalanceChart, RankedBarList, RadialGauge, ResourceTimeline, SquarifiedTreemap, StackedBarChart, WaterfallChart, computeMedianBucketIndex, computeSquarifiedTreemap, formatChartValue, formatCompactTick, formatDisplayNumber, niceScale, smoothSplinePath } from '../charts';
 import { RollingDigits } from '../charts/primitives/RollingDigits';
 import { ChartCard } from '../charts/primitives/ChartCard';
 import { formatShortDateLabel, parseIsoDayMs } from '../../utils/dashboardSelectors/common';
@@ -41,6 +41,11 @@ describe('ChartMath pure solvers & formatting', () => {
     expect(formatChartValue(95, { locale: 'fr', format: 'duration' })).toBe('1h35');
     expect(formatCompactTick(1_500_000_000, 'fr')).toContain('Md');
     expect(formatChartValue(Number.NaN)).toBe('—');
+
+    expect(formatDisplayNumber(12450, 'en')).toBe('12,450');
+    expect(formatDisplayNumber(12450, 'fr')).toBe('12\u00A0450');
+    expect(formatDisplayNumber(12450, 'ar')).toBe('12\u00A0450');
+    expect(formatDisplayNumber('42 / 50', 'en')).toBe('42 / 50');
   });
 
   it('smoothSplinePath clamps single/pair/multi points cleanly without NaN', () => {

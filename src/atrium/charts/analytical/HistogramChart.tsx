@@ -39,7 +39,6 @@ export const HistogramChart: React.FC<HistogramChartProps> = React.memo(
     const isRtl = useIsRtl(locale);
     const strings = getDefaultChartStrings(locale);
     const plotRef = useRef<HTMLDivElement>(null);
-    const rectRef = useRef<DOMRect | null>(null);
     const [activeIdx, setActiveIdx] = useState<number | null>(null);
     const activeIdxRef = useRef<number | null>(null);
     activeIdxRef.current = activeIdx;
@@ -91,20 +90,18 @@ export const HistogramChart: React.FC<HistogramChartProps> = React.memo(
       isRtl
     );
 
-    const handlePointerEnter = () => {
-      if (plotRef.current) {
-        rectRef.current = plotRef.current.getBoundingClientRect();
-      }
-    };
-
     const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
       if (!plotRef.current || safeBins.length === 0) return;
-      const rect = rectRef.current || plotRef.current.getBoundingClientRect();
-      rectRef.current = rect;
+      const rect = plotRef.current.getBoundingClientRect();
       if (rect.width <= 0) return;
-      const rawFrac = (e.clientX - rect.left) / rect.width;
-      const frac = Math.max(0, Math.min(0.9999, isRtl ? 1 - rawFrac : rawFrac));
-      setScrubIdx(Math.floor(frac * safeBins.length));
+      const n = safeBins.length;
+      const gap = 8;
+      const rawX = e.clientX - rect.left;
+      const dirX = Math.max(0, Math.min(rect.width - 0.001, isRtl ? rect.width - rawX : rawX));
+      const colW = (rect.width - gap * Math.max(0, n - 1)) / n;
+      const step = Math.max(1e-9, colW + gap);
+      const idx = Math.max(0, Math.min(n - 1, Math.floor((dirX + gap / 2) / step)));
+      setScrubIdx(idx);
     };
 
     const activeBin =
@@ -202,10 +199,8 @@ export const HistogramChart: React.FC<HistogramChartProps> = React.memo(
             tabIndex={0}
             role="img"
             aria-label={ariaSummary}
-            onPointerEnter={handlePointerEnter}
             onPointerMove={handlePointerMove}
             onPointerLeave={() => {
-              rectRef.current = null;
               setScrubIdx(null);
             }}
             onKeyDown={onKeyDown}

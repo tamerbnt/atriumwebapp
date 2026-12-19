@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from '../../../utils/useTranslation';
+import { formatDisplayNumber } from '../../../atrium/charts/math';
 
 export interface HistogramBar {
   label?: string; // e.g. "week 1", "lun", "salle A"
@@ -188,8 +189,8 @@ export const PillBarHistogram: React.FC<PillBarHistogramProps> = ({
               <div
                 className="absolute z-30 pointer-events-none -top-10 transition-all duration-100 ease-out sq-elev-pop"
                 style={{
-                  left: `${((hoveredIdx + 0.5) / normalizedBars.length) * 100}%`,
-                  transform: 'translate(-50%, -100%)',
+                  insetInlineStart: `${((hoveredIdx + 0.5) / normalizedBars.length) * 100}%`,
+                  transform: language === 'ar' ? 'translate(50%, -100%)' : 'translate(-50%, -100%)',
                 }}
               >
                 <div
@@ -201,8 +202,8 @@ export const PillBarHistogram: React.FC<PillBarHistogramProps> = ({
                     <div className="t-small text-[var(--tip-fg)] opacity-75">
                       {hoveredBar.label}
                     </div>
-                    <div className="t-small font-semibold tabular-nums text-[var(--tip-fg)] flex items-center gap-[var(--s1,4px)]">
-                      <span>{hoveredBar.value.toLocaleString()}</span>
+                    <div className="t-small font-bold tabular-nums text-[var(--tip-fg)] flex items-center gap-[var(--s1,4px)]">
+                      <span>{formatDisplayNumber(hoveredBar.value, language)}</span>
                       {unit && <span className="t-cap text-[var(--tip-fg)] opacity-75">{unit}</span>}
                     </div>
                   </div>

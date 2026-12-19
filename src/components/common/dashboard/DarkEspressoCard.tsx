@@ -1,4 +1,6 @@
 import React from 'react';
+import { useTranslation } from '../../../utils/useTranslation';
+import { formatDisplayNumber } from '../../../atrium/charts/math';
 
 export interface DarkEspressoCardProps {
   title?: string;
@@ -29,6 +31,8 @@ export const DarkEspressoCard: React.FC<DarkEspressoCardProps> = ({
   className = '',
   showSparkline = true,
 }) => {
+  const { language } = useTranslation();
+  const displayValue = typeof value === 'number' ? formatDisplayNumber(value, language) : value;
   const displayTitle = label || title || '';
   const displayBadge = badgeText || badgeLabel;
   const displaySubtitle = sublabel || subtext || subtitle;
@@ -83,8 +87,8 @@ export const DarkEspressoCard: React.FC<DarkEspressoCardProps> = ({
       </div>
 
       <div className="flex items-baseline gap-[var(--num-unit-gap,6px)] z-10 mt-auto">
-        <span className="t-kpi-m text-[var(--brand-on-dark,var(--logo))] rtl:[font-family:var(--font-ui)] rtl:font-medium rtl:text-2xl">
-          {value}
+        <span className="t-kpi-m text-[var(--brand-on-dark,var(--logo))] rtl:[font-family:var(--font-ui)] rtl:font-bold rtl:text-2xl">
+          {displayValue}
         </span>
         {unit && (
           <span className="t-cap text-[var(--hero-m)]">

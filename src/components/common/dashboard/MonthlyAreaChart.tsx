@@ -1,5 +1,6 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { useTranslation } from '../../../utils/useTranslation';
+import { formatDisplayNumber } from '../../../atrium/charts/math';
 
 export interface MonthlyAreaChartProps {
   data?: number[]; // typically 30 data points
@@ -100,9 +101,9 @@ export const MonthlyAreaChart: React.FC<MonthlyAreaChartProps> = ({
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!svgRef.current) return;
     const rect = svgRef.current.getBoundingClientRect();
-    const clientX = e.clientX;
-    const relativeX = clientX - rect.left;
-    const ratio = Math.max(0, Math.min(1, relativeX / rect.width));
+    if (rect.width <= 0) return;
+    const svgX = ((e.clientX - rect.left) / rect.width) * width;
+    const ratio = Math.max(0, Math.min(1, (svgX - paddingX) / Math.max(1, width - paddingX * 2)));
     const idx = Math.round(ratio * (points.length - 1));
     setHoverIdx(Math.max(0, Math.min(points.length - 1, idx)));
   };
@@ -260,8 +261,8 @@ export const MonthlyAreaChart: React.FC<MonthlyAreaChartProps> = ({
                 <div className="t-small text-[var(--tip-fg)] opacity-75">
                   {activeDayLabel}
                 </div>
-                <div className="t-small font-semibold tabular-nums text-[var(--tip-fg)] flex items-center gap-[var(--s1,4px)]">
-                  <span>{activePoint.val.toLocaleString()}</span>
+                <div className="t-small font-bold tabular-nums text-[var(--tip-fg)] flex items-center gap-[var(--s1,4px)]">
+                  <span>{formatDisplayNumber(activePoint.val, language)}</span>
                   <span className="t-small text-[var(--tip-fg)] opacity-85">{currency}</span>
                 </div>
               </div>
@@ -282,8 +283,11 @@ export const MonthlyAreaChart: React.FC<MonthlyAreaChartProps> = ({
         )}
       </div>
 
-      {/* Days 1 to 30 */}
-      <div className="flex justify-between t-small tabular-nums text-[var(--text-2)] pt-[var(--s2,8px)] px-[var(--s1,4px)]">
+      {/* Days 1 to 30 (kept LTR to match SVG curve direction) */}
+      <div
+        dir="ltr"
+        className="flex justify-between t-small tabular-nums text-[var(--text-2)] pt-[var(--s2,8px)] px-[var(--s1,4px)]"
+      >
         {dayIndices.map((d) => (
           <span key={d}>{d}</span>
         ))}

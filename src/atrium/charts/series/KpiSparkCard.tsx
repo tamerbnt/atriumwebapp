@@ -1,7 +1,7 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
 import { ChartCard } from '../primitives/ChartCard';
 import { RollingDigits } from '../primitives/RollingDigits';
-import { useChartKeyboardScrub, useIsRtl } from '../hooks';
+import { clientToSvgX, useChartKeyboardScrub, useIsRtl } from '../hooks';
 import { formatChartValue, getDefaultChartStrings, smoothSplinePath } from '../math';
 import { KpiSparkCardProps } from '../types';
 
@@ -38,7 +38,6 @@ export const KpiSparkCard: React.FC<KpiSparkCardProps> = React.memo(
     const strings = getDefaultChartStrings(locale);
     const uid = useId();
     const svgRef = useRef<SVGSVGElement>(null);
-    const rectRef = useRef<DOMRect | null>(null);
     const [activeIdx, setActiveIdx] = useState<number | null>(null);
     const activeIdxRef = useRef<number | null>(null);
     activeIdxRef.current = activeIdx;
@@ -75,7 +74,7 @@ export const KpiSparkCard: React.FC<KpiSparkCardProps> = React.memo(
       const PAD_Y = 8;
 
       if (safeSeries.length === 0) {
-        return { W, H, pts: [], prevPts: [], d: '', areaD: '', prevD: '', minVal: 0, maxVal: 0 };
+        return { W, H, PAD_X, pts: [], prevPts: [], d: '', areaD: '', prevD: '', minVal: 0, maxVal: 0 };
       }
 
       const vals = safeSeries.map((p) => p.value);
@@ -119,6 +118,7 @@ export const KpiSparkCard: React.FC<KpiSparkCardProps> = React.memo(
       return {
         W,
         H,
+        PAD_X,
         pts,
         prevPts,
         d,
@@ -174,18 +174,12 @@ export const KpiSparkCard: React.FC<KpiSparkCardProps> = React.memo(
       isRtl
     );
 
-    const handlePointerEnter = () => {
-      if (svgRef.current) {
-        rectRef.current = svgRef.current.getBoundingClientRect();
-      }
-    };
-
     const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
       if (geom.pts.length === 0 || !svgRef.current) return;
-      const rect = rectRef.current || svgRef.current.getBoundingClientRect();
-      rectRef.current = rect;
-      if (rect.width <= 0) return;
-      const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const svgX = clientToSvgX(svgRef.current, e.clientX, e.clientY, geom.W, geom.H);
+      if (svgX === null) return;
+      const usableW = Math.max(1e-9, geom.W - geom.PAD_X * 2);
+      const relX = Math.max(0, Math.min(1, (svgX - geom.PAD_X) / usableW));
       const idx = Math.round(relX * (geom.pts.length - 1));
       setScrubIdx(idx);
     };
@@ -265,10 +259,8 @@ export const KpiSparkCard: React.FC<KpiSparkCardProps> = React.memo(
               tabIndex={0}
               role="img"
               aria-label={ariaSummary}
-              onPointerEnter={handlePointerEnter}
               onPointerMove={handlePointerMove}
               onPointerLeave={() => {
-                rectRef.current = null;
                 setScrubIdx(null);
               }}
               onKeyDown={onKeyDown}
@@ -362,7 +354,7 @@ export const KpiSparkCard: React.FC<KpiSparkCardProps> = React.memo(
                     strokeDasharray="2 2"
                     style={{
                       transform: `translate3d(${activePt.x}px, 0, 0)`,
-                      transition: 'transform 0.18s cubic-bezier(0.22, 1, 0.36, 1)',
+                      transition: 'transform 0.09s cubic-bezier(0.22, 1, 0.36, 1)',
                     }}
                   />
                   {activePrevPt && (
@@ -375,7 +367,7 @@ export const KpiSparkCard: React.FC<KpiSparkCardProps> = React.memo(
                       strokeWidth="1.5"
                       style={{
                         transform: `translate3d(${activePrevPt.x}px, ${activePrevPt.y}px, 0)`,
-                        transition: 'transform 0.22s var(--ax-sp)',
+                        transition: 'transform 0.1s cubic-bezier(0.22, 1, 0.36, 1)',
                       }}
                     />
                   )}
@@ -388,7 +380,7 @@ export const KpiSparkCard: React.FC<KpiSparkCardProps> = React.memo(
                     strokeWidth="2"
                     style={{
                       transform: `translate3d(${activePt.x}px, ${activePt.y}px, 0)`,
-                      transition: 'transform 0.22s var(--ax-sp)',
+                      transition: 'transform 0.1s cubic-bezier(0.22, 1, 0.36, 1)',
                     }}
                   />
                 </g>

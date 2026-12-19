@@ -600,6 +600,7 @@ import {
   authService,
   tenantService,
   licenseService,
+  mapEffectiveSubscriptionToAccountSubscription,
   memberService,
   staffService,
   referenceDataService,
@@ -9086,9 +9087,6 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
     registerTier1(async () => {
       const effPayload = await licenseService.fetchEffectiveSubscription(accountId, activeCategory);
       if (effPayload) {
-        const { mapEffectiveSubscriptionToAccountSubscription } = await import(
-          '../lib/supabase/services/licenseService'
-        );
         const mappedSub = mapEffectiveSubscriptionToAccountSubscription(effPayload, accountId);
         if (mappedSub) {
           updates.subscription = mappedSub;
@@ -10852,9 +10850,6 @@ export function useAtriumStoreLifecycle() {
         const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
         const eff = await licenseService.fetchEffectiveSubscription(accountId, activeCat);
         if (!eff) return;
-        const { mapEffectiveSubscriptionToAccountSubscription } = await import(
-          '../lib/supabase/services/licenseService'
-        );
         const mapped = mapEffectiveSubscriptionToAccountSubscription(eff, accountId);
         if (mapped) {
           globalState = { ...globalState, subscription: mapped };
@@ -11026,9 +11021,6 @@ export function useAtriumStoreLifecycle() {
             : getActiveCategoryForBranch(resolvedBranchId)
         ) as BusinessCategory;
         const effPayload = await licenseService.fetchEffectiveSubscription(resolvedAccountId, activeCat);
-        const { mapEffectiveSubscriptionToAccountSubscription } = await import(
-          '../lib/supabase/services/licenseService'
-        );
         const liveSubscription = effPayload
           ? mapEffectiveSubscriptionToAccountSubscription(effPayload, resolvedAccountId)
           : null;
@@ -27582,9 +27574,6 @@ function createAtriumActions() {
       // Always hydrate server-authoritative effective subscription returned by RPC
       let hydratedSub: AccountSubscription | null = null;
       if (rpcRes.effective_subscription) {
-        const { mapEffectiveSubscriptionToAccountSubscription } = await import(
-          '../lib/supabase/services/licenseService'
-        );
         hydratedSub = mapEffectiveSubscriptionToAccountSubscription(
           rpcRes.effective_subscription,
           globalState.account.id
@@ -28618,9 +28607,6 @@ function createAtriumActions() {
               onboardingContext: onboardingCtx,
             };
 
-            const { mapEffectiveSubscriptionToAccountSubscription } = await import(
-              '../lib/supabase/services/licenseService'
-            );
             const mappedSub = onboardRes?.effective_subscription
               ? mapEffectiveSubscriptionToAccountSubscription(
                   onboardRes.effective_subscription,

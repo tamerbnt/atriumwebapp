@@ -446,10 +446,10 @@
   z-index: 30;
 }
 
-/* ---------- Display Numbers (>= 40px, weight 400) & Tabular UI Figures ---------- */
+/* ---------- Display Numbers (>= 40px, weight 700) & Tabular UI Figures ---------- */
 .ax-disp {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1;
   letter-spacing: var(--tr-display, 0.01em);
   font-variant-numeric: tabular-nums;
@@ -481,6 +481,7 @@
 
 .ax-nv {
   font: var(--t-label);
+  font-weight: 600;
   letter-spacing: var(--tr-13);
   font-variant-numeric: tabular-nums;
   color: var(--ax-on);
@@ -488,6 +489,7 @@
 
 .ax-tk {
   font: var(--t-small);
+  font-weight: 600;
   letter-spacing: var(--tr-12);
   font-variant-numeric: tabular-nums;
   color: var(--ax-mut);
@@ -677,10 +679,10 @@
   opacity: 0;
   transform: translate3d(0, 4px, 0) scale(0.97);
   transition:
-    left 0.35s var(--ax-sp2),
-    right 0.35s var(--ax-sp2),
-    opacity 0.16s ease,
-    transform 0.28s var(--ax-sp2);
+    left 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    right 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.14s ease,
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ax-tip-box {
@@ -724,6 +726,7 @@
 
 .ax-tip-tot {
   font: var(--t-small);
+  font-weight: 700;
   letter-spacing: var(--tr-12);
   font-variant-numeric: tabular-nums;
   color: var(--ax-tip-on);
@@ -760,6 +763,7 @@
 
 .ax-tip-val {
   font: var(--t-small);
+  font-weight: 700;
   letter-spacing: var(--tr-12);
   font-variant-numeric: tabular-nums;
   color: var(--ax-tip-on);
@@ -776,11 +780,11 @@
   background: color-mix(in srgb, var(--ax-on) 4%, transparent);
   opacity: 0;
   transition:
-    left 0.3s var(--ax-sp2),
-    top 0.3s var(--ax-sp2),
-    width 0.3s var(--ax-sp2),
-    height 0.3s var(--ax-sp2),
-    opacity 0.16s ease;
+    left 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.14s ease;
 }
 
 .ax-ring[data-active='true'] {

@@ -2,7 +2,12 @@ import React, { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { ChartCard } from '../primitives/ChartCard';
 import { ChartSegmented } from '../primitives/ChartSegmented';
 import { RollingDigits } from '../primitives/RollingDigits';
-import { useChartKeyboardScrub, useIsRtl } from '../hooks';
+import {
+  clientToSvgX,
+  svgXToContainerPx,
+  useChartKeyboardScrub,
+  useIsRtl,
+} from '../hooks';
 import {
   formatChartValue,
   formatCompactTick,
@@ -45,7 +50,7 @@ export const AreaTrendChart: React.FC<AreaTrendChartProps> = React.memo(
     const strings = getDefaultChartStrings(locale);
     const uid = useId();
     const svgRef = useRef<SVGSVGElement>(null);
-    const rectRef = useRef<DOMRect | null>(null);
+    const plotWrapRef = useRef<HTMLDivElement>(null);
 
     const [internalRangeId, setInternalRangeId] = useState<string>(
       () => activeRangeId || ranges?.[0]?.id || ''
@@ -195,19 +200,11 @@ export const AreaTrendChart: React.FC<AreaTrendChartProps> = React.memo(
       isRtl
     );
 
-    const handlePointerEnter = () => {
-      if (svgRef.current) {
-        rectRef.current = svgRef.current.getBoundingClientRect();
-      }
-    };
-
     const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
       if (!svgRef.current || geom.pts.length === 0) return;
-      const rect = rectRef.current || svgRef.current.getBoundingClientRect();
-      rectRef.current = rect;
-      if (rect.width <= 0) return;
-      const svgX = ((e.clientX - rect.left) / rect.width) * geom.W;
-      const usableW = geom.W - geom.PAD_L - geom.PAD_R;
+      const svgX = clientToSvgX(svgRef.current, e.clientX, e.clientY, geom.W, geom.H);
+      if (svgX === null) return;
+      const usableW = Math.max(1e-9, geom.W - geom.PAD_L - geom.PAD_R);
       const frac = Math.max(0, Math.min(1, (svgX - geom.PAD_L) / usableW));
       setScrubIdx(Math.round(frac * (geom.pts.length - 1)));
     };
@@ -218,7 +215,12 @@ export const AreaTrendChart: React.FC<AreaTrendChartProps> = React.memo(
       activeIdx !== null && geom.prevPts[activeIdx] ? geom.prevPts[activeIdx] : null;
     const tipIndex = activeIdx !== null ? activeIdx : Math.min(lastIdx, Math.max(0, geom.pts.length - 1));
     const tipPt = geom.pts[tipIndex] || null;
-    const tipLeftPct = tipPt ? (tipPt.x / geom.W) * 100 : 15;
+    const tipAnchorPx =
+      tipPt && svgRef.current && plotWrapRef.current
+        ? svgXToContainerPx(svgRef.current, plotWrapRef.current, tipPt.x, geom.W, geom.H)
+        : null;
+    const tipLeftExpr =
+      tipAnchorPx !== null ? `${tipAnchorPx.toFixed(1)}px` : `${tipPt ? (tipPt.x / geom.W) * 100 : 15}%`;
     const tipFlipLeft = tipIndex >= Math.ceil(geom.pts.length * 0.6);
     const tipDeltaPct =
       tipPt && typeof tipPt.raw.previous === 'number' && tipPt.raw.previous !== 0
@@ -344,7 +346,7 @@ export const AreaTrendChart: React.FC<AreaTrendChartProps> = React.memo(
         </div>
 
         {/* SVG Plot + Floating Black High-Contrast Tip */}
-        <div className="relative">
+        <div ref={plotWrapRef} className="relative">
           {tipPt && (
             <div
               className="ax-tip"
@@ -352,8 +354,8 @@ export const AreaTrendChart: React.FC<AreaTrendChartProps> = React.memo(
               style={{
                 top: 8,
                 left: tipFlipLeft
-                  ? `clamp(2px, calc(${tipLeftPct}% - min(196px, 66cqw) - 10px), calc(100% - min(196px, 66cqw) - 2px))`
-                  : `clamp(2px, calc(${tipLeftPct}% + 10px), calc(100% - min(196px, 66cqw) - 2px))`,
+                  ? `clamp(2px, calc(${tipLeftExpr} - min(210px, 68cqw) - 10px), calc(100% - min(210px, 68cqw) - 2px))`
+                  : `clamp(2px, calc(${tipLeftExpr} + 10px), calc(100% - min(210px, 68cqw) - 2px))`,
               }}
               aria-hidden={!activePt}
             >
@@ -418,10 +420,8 @@ export const AreaTrendChart: React.FC<AreaTrendChartProps> = React.memo(
             tabIndex={0}
             role="img"
             aria-label={ariaSummary}
-            onPointerEnter={handlePointerEnter}
             onPointerMove={handlePointerMove}
             onPointerLeave={() => {
-              rectRef.current = null;
               setScrubIdx(null);
             }}
             onKeyDown={onKeyDown}
@@ -628,7 +628,7 @@ export const AreaTrendChart: React.FC<AreaTrendChartProps> = React.memo(
                   opacity="0.45"
                   style={{
                     transform: `translate3d(${activePt.x}px, 0, 0)`,
-                    transition: 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)',
+                    transition: 'transform 0.09s cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
                 />
                 {activePrevPt && (
@@ -641,7 +641,7 @@ export const AreaTrendChart: React.FC<AreaTrendChartProps> = React.memo(
                     strokeWidth="2"
                     style={{
                       transform: `translate3d(${activePrevPt.x}px, ${activePrevPt.y}px, 0)`,
-                      transition: 'transform 0.24s var(--ax-sp)',
+                      transition: 'transform 0.1s cubic-bezier(0.22, 1, 0.36, 1)',
                     }}
                   />
                 )}
@@ -653,7 +653,7 @@ export const AreaTrendChart: React.FC<AreaTrendChartProps> = React.memo(
                   opacity="0.18"
                   style={{
                     transform: `translate3d(${activePt.x}px, ${activePt.y}px, 0)`,
-                    transition: 'transform 0.24s var(--ax-sp)',
+                    transition: 'transform 0.1s cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
                 />
                 <circle
@@ -665,7 +665,7 @@ export const AreaTrendChart: React.FC<AreaTrendChartProps> = React.memo(
                   strokeWidth="2.2"
                   style={{
                     transform: `translate3d(${activePt.x}px, ${activePt.y}px, 0)`,
-                    transition: 'transform 0.24s var(--ax-sp)',
+                    transition: 'transform 0.1s cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
                 />
               </g>
