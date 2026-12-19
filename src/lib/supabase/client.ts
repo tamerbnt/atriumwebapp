@@ -55,6 +55,7 @@ export const getSupabaseClient = (): SupabaseClient<Database> | null => {
           persistSession: true,
           autoRefreshToken: true,
           detectSessionInUrl: true,
+          flowType: 'pkce',
         },
         realtime: {
           params: {
