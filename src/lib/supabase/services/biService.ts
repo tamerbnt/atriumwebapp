@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
+import { recordSyncOutcome, syncCoordinator, type MutateResult } from '../syncCoordinator';
 import type {
   BiDateRangePreset,
   BiKpiCategory,
@@ -131,8 +131,8 @@ export const biService = {
     };
   },
 
-  async upsertKpiDefinition(def: BiKpiDefinition): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertKpiDefinition(def: BiKpiDefinition): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'bi_kpi_definitions',
       {
         id: toValidUuid(def.id),
@@ -161,8 +161,8 @@ export const biService = {
     );
   },
 
-  async upsertSavedReport(report: BiSavedReport): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertSavedReport(report: BiSavedReport): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'bi_saved_reports',
       {
         id: toValidUuid(report.id),
@@ -192,9 +192,9 @@ export const biService = {
     );
   },
 
-  async recordReportSnapshot(snapshot: BiReportSnapshot): Promise<void> {
+  async recordReportSnapshot(snapshot: BiReportSnapshot): Promise<MutateResult> {
     const bizUuid = toValidUuid(snapshot.businessId);
-    await syncCoordinator.rpcOrQueue(
+    return await syncCoordinator.rpcOrQueue(
       'record_bi_report_snapshot',
       {
         p_business_id: bizUuid,

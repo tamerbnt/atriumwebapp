@@ -204,13 +204,15 @@ function appendServerCardEvent(
   return ev;
 }
 
-async function persistCardToSupabase(card: CardRecord): Promise<void> {
+async function persistCardToSupabaseChecked(
+  card: CardRecord
+): Promise<{ ok: boolean; error?: string }> {
   const admin = getCardAdminSupabase();
   if (!admin || !UUID_RE.test(card.id) || !UUID_RE.test(card.tenantId) || !UUID_RE.test(card.businessId)) {
-    return;
+    return { ok: true };
   }
   try {
-    await admin.from('card').upsert(
+    const { error } = await admin.from('card').upsert(
       {
         id: card.id,
         account_id: card.tenantId,
@@ -243,9 +245,20 @@ async function persistCardToSupabase(card: CardRecord): Promise<void> {
       },
       { onConflict: 'id' }
     );
+    if (error) {
+      console.warn('[cardEngine] supabase card upsert failed:', error.message);
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
   } catch (err) {
-    console.warn('[cardEngine] supabase card upsert failed:', err);
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn('[cardEngine] supabase card upsert failed:', msg);
+    return { ok: false, error: msg };
   }
+}
+
+async function persistCardToSupabase(card: CardRecord): Promise<void> {
+  await persistCardToSupabaseChecked(card);
 }
 
 async function persistCardEventToSupabase(ev: CardEventRecord, businessId: string): Promise<void> {
@@ -254,7 +267,7 @@ async function persistCardEventToSupabase(ev: CardEventRecord, businessId: strin
     return;
   }
   try {
-    await admin.from('card_event').upsert(
+    const { error } = await admin.from('card_event').upsert(
       {
         id: ev.id,
         account_id: ev.tenantId,
@@ -267,6 +280,9 @@ async function persistCardEventToSupabase(ev: CardEventRecord, businessId: strin
       },
       { onConflict: 'id' }
     );
+    if (error) {
+      console.warn('[cardEngine] supabase card_event upsert failed:', error.message);
+    }
   } catch (err) {
     console.warn('[cardEngine] supabase card_event upsert failed:', err);
   }
@@ -571,6 +587,30 @@ export function revokeServerCard(
   return updated;
 }
 
+export async function revokeServerCardAsync(
+  cardId: string,
+  reason?: string,
+  actorId?: string | null
+): Promise<{ card: CardRecord | null; persisted: boolean; error?: string }> {
+  const existing = cardStore.get(cardId);
+  if (!existing) return { card: null, persisted: false };
+  const nowIso = new Date().toISOString();
+  const updated: CardRecord = {
+    ...existing,
+    status: 'revoked',
+    revokedAt: nowIso,
+  };
+  const persistRes = await persistCardToSupabaseChecked(updated);
+  if (!persistRes.ok) {
+    return { card: null, persisted: false, error: persistRes.error };
+  }
+  cardStore.set(updated.id, updated);
+  appendServerCardEvent(updated.id, updated.tenantId, 'revoked', actorId, {
+    reason: reason || 'manual_revoke',
+  });
+  return { card: updated, persisted: true };
+}
+
 export function reissueServerCard(
   cardId: string,
   actorId?: string | null,
@@ -610,6 +650,57 @@ export function reissueServerCard(
     card: updated,
     plainToken,
     shortUrl: buildCardShortUrl(plainToken, origin),
+  };
+}
+
+export async function reissueServerCardAsync(
+  cardId: string,
+  actorId?: string | null,
+  origin?: string
+): Promise<{
+  result: { card: CardRecord; plainToken: string; shortUrl: string } | null;
+  persisted: boolean;
+  error?: string;
+}> {
+  const existing = cardStore.get(cardId);
+  if (!existing) return { result: null, persisted: false };
+
+  const nextRotation = (existing.rotation || 1) + 1;
+  const plainToken = deriveCardPlainToken(existing.id, nextRotation);
+  const nextTokenHash = hashCardPlainToken(plainToken);
+  const nowIso = new Date().toISOString();
+
+  const updated: CardRecord = {
+    ...existing,
+    rotation: nextRotation,
+    tokenHash: nextTokenHash,
+    status: 'active',
+    revokedAt: null,
+    activatedAt: nowIso,
+    qrShortUrl: buildCardShortUrl(plainToken, origin),
+  };
+
+  const persistRes = await persistCardToSupabaseChecked(updated);
+  if (!persistRes.ok) {
+    return { result: null, persisted: false, error: persistRes.error };
+  }
+
+  if (existing.tokenHash) {
+    cardTokenIndex.delete(existing.tokenHash);
+  }
+  cardStore.set(updated.id, updated);
+  cardTokenIndex.set(updated.tokenHash, updated.id);
+  appendServerCardEvent(updated.id, updated.tenantId, 'reissued', actorId, {
+    rotation: nextRotation,
+  });
+
+  return {
+    result: {
+      card: updated,
+      plainToken,
+      shortUrl: buildCardShortUrl(plainToken, origin),
+    },
+    persisted: true,
   };
 }
 
@@ -1173,7 +1264,7 @@ export async function recordCardScanLog(params: {
     return;
   }
   try {
-    await admin.from('card_scan_logs').insert({
+    const { error: scanLogErr } = await admin.from('card_scan_logs').insert({
       account_id: params.accountId,
       business_id: params.businessId,
       branch_id: params.branchId && UUID_RE.test(params.branchId) ? params.branchId : null,
@@ -1183,8 +1274,11 @@ export async function recordCardScanLog(params: {
       scan_result: params.scanResult,
       is_checkin: Boolean(params.isCheckin),
     });
-  } catch {
-    // Non-fatal scan log persistence
+    if (scanLogErr) {
+      console.warn('[cardEngine] card_scan_logs insert failed:', scanLogErr.message);
+    }
+  } catch (err) {
+    console.warn('[cardEngine] card_scan_logs insert exception:', err instanceof Error ? err.message : err);
   }
 }
 

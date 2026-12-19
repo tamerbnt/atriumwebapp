@@ -880,7 +880,7 @@ export async function saveEmailWizardDraft(params: {
   }
 
   if (targetId) {
-    await admin
+    const { error: updErr } = await admin
       .from('email_connections')
       .update({
         wizard_step: step,
@@ -892,8 +892,11 @@ export async function saveEmailWizardDraft(params: {
       })
       .eq('id', targetId)
       .eq('user_id', params.ownerUserId);
+    if (updErr) {
+      throw new Error(`Failed to save email wizard draft: ${updErr.message}`);
+    }
   } else {
-    const { data: inserted } = await admin
+    const { data: inserted, error: insErr } = await admin
       .from('email_connections')
       .insert({
         user_id: params.ownerUserId,
@@ -908,6 +911,9 @@ export async function saveEmailWizardDraft(params: {
       })
       .select('id')
       .single();
+    if (insErr) {
+      throw new Error(`Failed to create email wizard draft: ${insErr.message}`);
+    }
     targetId = inserted?.id ? String(inserted.id) : null;
   }
 
@@ -980,7 +986,7 @@ export async function testAndConnectBrevo(params: {
         existingRow.lastErrorCode = verified.errorCode;
         existingRow.lastErrorAt = now;
       } else {
-        await admin
+        const { error: statusErr } = await admin
           .from('email_connections')
           .update({
             status: 'needs_attention',
@@ -990,6 +996,9 @@ export async function testAndConnectBrevo(params: {
           })
           .eq('id', existingRow.id)
           .eq('user_id', params.ownerUserId);
+        if (statusErr) {
+          console.warn('[emailService] failed to mark connection needs_attention:', statusErr.message);
+        }
       }
     }
     return { ok: false, accountName: verified.accountName, errorCode: verified.errorCode };
@@ -1058,7 +1067,7 @@ export async function testAndConnectBrevo(params: {
     existingRow?.vault_secret_id || null
   );
 
-  await admin.from('email_connections').upsert(
+  const { error: connUpsertErr } = await admin.from('email_connections').upsert(
     {
       id: connId,
       user_id: params.ownerUserId,
@@ -1085,6 +1094,10 @@ export async function testAndConnectBrevo(params: {
     },
     { onConflict: 'id' }
   );
+  if (connUpsertErr) {
+    console.warn('[emailService] email_connections upsert failed:', connUpsertErr.message);
+    return { ok: false, errorCode: 'network_error' };
+  }
 
   const { data: settingsRow } = await admin
     .from('email_owner_settings')
@@ -1093,7 +1106,7 @@ export async function testAndConnectBrevo(params: {
     .maybeSingle();
 
   if (!settingsRow?.default_connection_id) {
-    await admin.from('email_owner_settings').upsert(
+    const { error: defaultErr } = await admin.from('email_owner_settings').upsert(
       {
         owner_user_id: params.ownerUserId,
         use_one_connection_for_all: false,
@@ -1102,17 +1115,21 @@ export async function testAndConnectBrevo(params: {
       },
       { onConflict: 'owner_user_id' }
     );
+    if (defaultErr) {
+      console.warn('[emailService] email_owner_settings default upsert failed:', defaultErr.message);
+    }
   }
 
   for (const bizId of params.businessIds || []) {
     if (!UUID_RE.test(bizId)) continue;
-    await admin
+    const { data: oldRows } = await admin
       .from('business_email_assignments')
-      .delete()
+      .select('id')
       .eq('owner_user_id', params.ownerUserId)
       .eq('business_id', bizId)
       .is('branch_id', null);
-    await admin.from('business_email_assignments').insert({
+    const oldIds = (oldRows || []).map((r: any) => String(r.id)).filter(Boolean);
+    const { error: assignInsErr } = await admin.from('business_email_assignments').insert({
       owner_user_id: params.ownerUserId,
       account_id: params.ownerUserId,
       business_id: bizId,
@@ -1120,6 +1137,19 @@ export async function testAndConnectBrevo(params: {
       connection_id: connId,
       is_active: true,
     });
+    if (assignInsErr) {
+      console.warn('[emailService] business_email_assignments insert failed:', assignInsErr.message);
+      return { ok: false, errorCode: 'network_error' };
+    }
+    if (oldIds.length > 0) {
+      const { error: assignDelErr } = await admin
+        .from('business_email_assignments')
+        .delete()
+        .in('id', oldIds);
+      if (assignDelErr) {
+        console.warn('[emailService] old business_email_assignments cleanup failed:', assignDelErr.message);
+      }
+    }
   }
 
   const nextState = await getOwnerEmailState(params.ownerUserId);
@@ -1167,7 +1197,7 @@ export async function updateOwnerEmailMode(params: {
     defaultId = firstConn?.id ? String(firstConn.id) : null;
   }
 
-  await admin.from('email_owner_settings').upsert(
+  const { error: modeErr } = await admin.from('email_owner_settings').upsert(
     {
       owner_user_id: params.ownerUserId,
       use_one_connection_for_all: Boolean(params.useOneConnectionForAll),
@@ -1176,6 +1206,9 @@ export async function updateOwnerEmailMode(params: {
     },
     { onConflict: 'owner_user_id' }
   );
+  if (modeErr) {
+    throw new Error(`Failed to update email mode: ${modeErr.message}`);
+  }
 
   return getOwnerEmailState(params.ownerUserId);
 }
@@ -1201,23 +1234,19 @@ export async function setBusinessEmailAssignment(params: {
     return summarizeLocalState(params.ownerUserId);
   }
 
-  if (branchClean && UUID_RE.test(branchClean)) {
-    await admin
-      .from('business_email_assignments')
-      .delete()
-      .eq('owner_user_id', params.ownerUserId)
-      .eq('business_id', params.businessId)
-      .eq('branch_id', branchClean);
-  } else {
-    await admin
-      .from('business_email_assignments')
-      .delete()
-      .eq('owner_user_id', params.ownerUserId)
-      .eq('business_id', params.businessId)
-      .is('branch_id', null);
-  }
+  let oldAssignQuery = admin
+    .from('business_email_assignments')
+    .select('id')
+    .eq('owner_user_id', params.ownerUserId)
+    .eq('business_id', params.businessId);
+  oldAssignQuery =
+    branchClean && UUID_RE.test(branchClean)
+      ? oldAssignQuery.eq('branch_id', branchClean)
+      : oldAssignQuery.is('branch_id', null);
+  const { data: oldAssignRows } = await oldAssignQuery;
+  const oldAssignIds = (oldAssignRows || []).map((r: any) => String(r.id)).filter(Boolean);
 
-  await admin.from('business_email_assignments').insert({
+  const { error: assignInsErr } = await admin.from('business_email_assignments').insert({
     owner_user_id: params.ownerUserId,
     account_id: params.ownerUserId,
     business_id: params.businessId,
@@ -1225,6 +1254,19 @@ export async function setBusinessEmailAssignment(params: {
     connection_id: params.connectionId,
     is_active: true,
   });
+  if (assignInsErr) {
+    throw new Error(`Failed to save business email assignment: ${assignInsErr.message}`);
+  }
+
+  if (oldAssignIds.length > 0) {
+    const { error: assignDelErr } = await admin
+      .from('business_email_assignments')
+      .delete()
+      .in('id', oldAssignIds);
+    if (assignDelErr) {
+      console.warn('[emailService] old business_email_assignments cleanup failed:', assignDelErr.message);
+    }
+  }
 
   return getOwnerEmailState(params.ownerUserId);
 }
@@ -1232,7 +1274,7 @@ export async function setBusinessEmailAssignment(params: {
 export async function disconnectBrevoConnection(params: {
   ownerUserId: string;
   connectionId: string;
-}): Promise<{ ok: boolean }> {
+}): Promise<{ ok: boolean; error?: string }> {
   const admin = getAdminSupabase();
   if (!admin || !UUID_RE.test(params.ownerUserId)) {
     localConnections.delete(params.connectionId);
@@ -1259,17 +1301,25 @@ export async function disconnectBrevoConnection(params: {
     await deleteSecret(admin, String(conn.vault_secret_id));
   }
 
-  await admin
+  const { error: assignErr } = await admin
     .from('business_email_assignments')
     .delete()
     .eq('connection_id', params.connectionId)
     .eq('owner_user_id', params.ownerUserId);
+  if (assignErr) {
+    console.warn('[emailService] disconnect assignment delete failed:', assignErr.message);
+    return { ok: false, error: assignErr.message };
+  }
 
-  await admin
+  const { error: connErr } = await admin
     .from('email_connections')
     .delete()
     .eq('id', params.connectionId)
     .eq('user_id', params.ownerUserId);
+  if (connErr) {
+    console.warn('[emailService] disconnect connection delete failed:', connErr.message);
+    return { ok: false, error: connErr.message };
+  }
 
   return { ok: true };
 }
@@ -1497,7 +1547,7 @@ export async function sendTransactionalEmailViaBrevo(params: {
     if (payload.isAutomatedReminder) {
       const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
       if (admin && UUID_RE.test(params.ownerUserId) && UUID_RE.test(payload.businessId)) {
-        await admin.from('email_send_queue').insert({
+        const { error: queueErr } = await admin.from('email_send_queue').insert({
           owner_user_id: params.ownerUserId,
           account_id: params.ownerUserId,
           business_id: payload.businessId,
@@ -1513,6 +1563,16 @@ export async function sendTransactionalEmailViaBrevo(params: {
           attempts: 0,
           max_attempts: MAX_EMAIL_QUEUE_ATTEMPTS,
         });
+        if (queueErr) {
+          console.warn('[emailService] email_send_queue insert failed:', queueErr.message);
+          return {
+            ok: false,
+            status: 'failed',
+            errorCode: 'network_error',
+            sentTodayCount: quota.sentToday,
+            dailyLimit: BREVO_DAILY_LIMIT,
+          };
+        }
       } else {
         localEmailQueue.push({
           id: crypto.randomUUID(),
@@ -1596,7 +1656,7 @@ export async function sendTransactionalEmailViaBrevo(params: {
       errorSummary = `Upstream authentication rejected (${upstream.status})`;
       const nowIso = new Date().toISOString();
       if (admin && UUID_RE.test(resolved.connectionId)) {
-        await admin
+        const { error: revErr } = await admin
           .from('email_connections')
           .update({
             status: 'needs_attention',
@@ -1605,6 +1665,9 @@ export async function sendTransactionalEmailViaBrevo(params: {
             updated_at: nowIso,
           })
           .eq('id', resolved.connectionId);
+        if (revErr) {
+          console.warn('[emailService] failed to update revoked connection status:', revErr.message);
+        }
       } else {
         const local = localConnections.get(resolved.connectionId);
         if (local) {
@@ -1656,9 +1719,12 @@ export async function sendTransactionalEmailViaBrevo(params: {
   };
 
   if (admin && UUID_RE.test(params.ownerUserId) && UUID_RE.test(payload.businessId)) {
-    await admin.from('email_audit_logs').insert(auditEntry);
+    const { error: auditErr } = await admin.from('email_audit_logs').insert(auditEntry);
+    if (auditErr) {
+      console.warn('[emailService] email_audit_logs insert failed:', auditErr.message);
+    }
     if (payload.partyId && UUID_RE.test(payload.partyId)) {
-      await admin.from('crm_communication_logs').insert({
+      const { error: crmErr } = await admin.from('crm_communication_logs').insert({
         account_id: params.ownerUserId,
         business_id: payload.businessId,
         branch_id: payload.branchId || null,
@@ -1675,6 +1741,9 @@ export async function sendTransactionalEmailViaBrevo(params: {
         sent_at: sendStatus === 'sent' ? new Date().toISOString() : null,
         sent_by_staff_id: params.actorStaffId || null,
       });
+      if (crmErr) {
+        console.warn('[emailService] crm_communication_logs insert failed:', crmErr.message);
+      }
     }
   } else {
     localAuditLogs.unshift({
@@ -1884,7 +1953,7 @@ export async function processQueuedEmails(params: {
     });
     if (res.ok) {
       sent += 1;
-      await admin
+      const { error: sentUpdErr } = await admin
         .from('email_send_queue')
         .update({
           status: 'sent',
@@ -1893,6 +1962,9 @@ export async function processQueuedEmails(params: {
           updated_at: new Date().toISOString(),
         })
         .eq('id', claimed.id);
+      if (sentUpdErr) {
+        console.warn('[emailService] email_send_queue sent update failed:', sentUpdErr.message);
+      }
     } else {
       const shouldRequeue =
         res.errorCode === 'daily_limit_reached' ||
@@ -1902,7 +1974,7 @@ export async function processQueuedEmails(params: {
       } else {
         failed += 1;
       }
-      await admin
+      const { error: failUpdErr } = await admin
         .from('email_send_queue')
         .update({
           status: shouldRequeue ? 'queued' : 'failed',
@@ -1911,6 +1983,9 @@ export async function processQueuedEmails(params: {
           updated_at: new Date().toISOString(),
         })
         .eq('id', claimed.id);
+      if (failUpdErr) {
+        console.warn('[emailService] email_send_queue failure update failed:', failUpdErr.message);
+      }
     }
   }
   return { processed, sent, failed, requeued };
@@ -1953,7 +2028,7 @@ export async function recordFunnelEvent(params: {
     if (localFunnelEvents.length > 500) localFunnelEvents.length = 500;
     return { ok: true };
   }
-  await admin.from('analytics_funnel_events').insert({
+  const { error: funnelErr } = await admin.from('analytics_funnel_events').insert({
     account_id: params.accountId,
     business_id: params.businessId && UUID_RE.test(params.businessId) ? params.businessId : null,
     user_id: params.userId && UUID_RE.test(params.userId) ? params.userId : null,
@@ -1961,6 +2036,10 @@ export async function recordFunnelEvent(params: {
     event_name: params.eventName,
     metadata: safeMeta,
   });
+  if (funnelErr) {
+    console.warn('[emailService] analytics_funnel_events insert failed:', funnelErr.message);
+    return { ok: false };
+  }
   return { ok: true };
 }
 

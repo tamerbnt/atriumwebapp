@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import type {
   ChequeInstrumentStatus,
   TimbreCalculationBasis,
@@ -177,12 +177,21 @@ export const invoicingService = {
       const allocRows: any[] = [];
       for (let i = 0; i < paymentIds.length; i += 200) {
         const chunk = paymentIds.slice(i, i + 200);
-        const { data: chunkRows } = await (client as any)
+        const { data: chunkRows, error: chunkErr } = await (client as any)
           .from('unified_payment_allocations')
           .select('id, payment_id, document_id, allocated_centimes, created_at')
           .in('payment_id', chunk)
           .is('deleted_at', null)
           .limit(2000);
+        if (chunkErr) {
+          console.warn('[invoicingService] allocation chunk fetch failed:', chunkErr.message);
+          recordSyncOutcome('unified_payment_allocations', undefined, {
+            success: false,
+            queued: false,
+            error: chunkErr.message || 'ALLOCATION_FETCH_FAILED',
+          });
+          throw chunkErr;
+        }
         if (Array.isArray(chunkRows)) {
           allocRows.push(...chunkRows);
         }

@@ -238,14 +238,22 @@ function buildStarterTasksForBusiness(params: {
   return { tasks, teams: [defaultTeam], rules: [rule], routineTemplates };
 }
 
-async function mirrorTaskToSupabase(task: AtriumTask): Promise<void> {
+interface MirrorTaskOptions {
+  removedAssigneeIds?: string[];
+  removedChecklistIds?: string[];
+  newComments?: TaskComment[];
+  newActivity?: TaskActivityEntry[];
+}
+
+async function mirrorTaskToSupabase(task: AtriumTask, opts?: MirrorTaskOptions): Promise<void> {
   if (!isSupabaseConfigured() || !isTasksModuleEnabled(task.accountId)) return;
   try {
+    const actorStaffId = task.actingStaffId || task.createdByStaffId || undefined;
     const trace = buildTraceEnvelope({
       accountId: task.accountId,
       businessId: task.businessId,
       branchId: task.branchId || task.businessId,
-      staffId: task.actingStaffId || task.createdByStaffId || undefined,
+      staffId: actorStaffId,
     });
     const res = await syncCoordinator.mutateOrQueueUpsert(
       'tasks',
@@ -294,13 +302,26 @@ async function mirrorTaskToSupabase(task: AtriumTask): Promise<void> {
         entityLabel: task.title,
       }
     );
-    if (res.permanentError) {
+    if (res.permanentError || res.conflict || (!res.success && !res.queued)) {
       recordSyncOutcome('tasks', task.id, res);
+    }
+    if (res.success && typeof res.newVersion === 'number' && res.newVersion !== task.version) {
+      const latestStored = readAllStored();
+      const idx = latestStored.tasks.findIndex((t) => t.id === task.id);
+      if (idx >= 0 && latestStored.tasks[idx].version < res.newVersion) {
+        latestStored.tasks[idx] = { ...latestStored.tasks[idx], version: res.newVersion };
+        writeAllStored(latestStored);
+      }
     }
 
     const taskUuid = toValidUuid(task.id);
     const branchUuid = task.branchId ? toValidUuid(task.branchId) : null;
-    await Promise.all([
+    const commentsToSync = opts?.newComments ?? task.comments;
+    const activityToSync = opts?.newActivity ?? task.activity;
+    const removedAssignees = (opts?.removedAssigneeIds || []).filter(Boolean);
+    const removedChecklist = (opts?.removedChecklistIds || []).filter(Boolean);
+
+    const childResults = await Promise.all([
       ...task.assignees.map((a) =>
         syncCoordinator.mutateOrQueueUpsert(
           'task_assignees',
@@ -318,6 +339,9 @@ async function mirrorTaskToSupabase(task: AtriumTask): Promise<void> {
           },
           { onConflict: 'id', branchId: task.branchId || undefined, entityType: 'TaskAssignee' }
         )
+      ),
+      ...removedAssignees.map((assigneeId) =>
+        syncCoordinator.softDeleteRow('task_assignees', assigneeId, actorStaffId)
       ),
       ...task.checklist.map((c) =>
         syncCoordinator.mutateOrQueueUpsert(
@@ -339,7 +363,10 @@ async function mirrorTaskToSupabase(task: AtriumTask): Promise<void> {
           { onConflict: 'id', branchId: task.branchId || undefined, entityType: 'TaskChecklistItem' }
         )
       ),
-      ...task.comments.slice(-5).map((cmt) =>
+      ...removedChecklist.map((checklistId) =>
+        syncCoordinator.softDeleteRow('task_checklist_items', checklistId, actorStaffId)
+      ),
+      ...commentsToSync.map((cmt) =>
         syncCoordinator.mutateOrQueueUpsert(
           'task_comments',
           {
@@ -358,7 +385,7 @@ async function mirrorTaskToSupabase(task: AtriumTask): Promise<void> {
           { onConflict: 'id', branchId: task.branchId || undefined, entityType: 'TaskComment' }
         )
       ),
-      ...task.activity.slice(0, 3).map((act) =>
+      ...activityToSync.map((act) =>
         syncCoordinator.mutateOrQueueUpsert(
           'task_activity',
           {
@@ -376,6 +403,12 @@ async function mirrorTaskToSupabase(task: AtriumTask): Promise<void> {
         )
       ),
     ]);
+    const failedChild = childResults.find(
+      (r) => r && (r.permanentError || ('conflict' in r && r.conflict) || (!r.success && !r.queued))
+    );
+    if (failedChild) {
+      recordSyncOutcome('tasks', task.id, failedChild);
+    }
   } catch (err: any) {
     const msg = err?.message || String(err);
     console.warn('[tasksService] Supabase mirror failed:', msg);
@@ -769,7 +802,7 @@ export const tasksService = {
         ? params.actorStaffId || current.actingStaffId || null
         : current.completedByStaffId,
       resolutionSource: params.resolutionSource || current.resolutionSource,
-      version: current.version + 1,
+      version: current.version,
       updatedAt: nowIso,
       activity: [
         {
@@ -837,7 +870,10 @@ export const tasksService = {
     }
 
     writeAllStored(stored);
-    void mirrorTaskToSupabase(nextTask);
+    void mirrorTaskToSupabase(nextTask, {
+      newComments: [],
+      newActivity: [nextTask.activity[0]],
+    });
     if (spawnedNextTask) void mirrorTaskToSupabase(spawnedNextTask);
     return { ok: true, task: nextTask, spawnedNextTask };
   },
@@ -870,13 +906,17 @@ export const tasksService = {
       ...current.assignees.filter((a) => a.staffId !== params.staffId),
     ];
 
+    const replacedAssigneeIds = current.assignees
+      .filter((a) => a.staffId === params.staffId)
+      .map((a) => a.id);
+
     const updated: AtriumTask = {
       ...current,
       assignees: updatedAssignees,
       status: current.status === 'todo' ? 'in_progress' : current.status,
       reassignmentRequired: false,
       reassignmentReason: undefined,
-      version: current.version + 1,
+      version: current.version,
       updatedAt: nowIso,
       activity: [
         {
@@ -893,7 +933,11 @@ export const tasksService = {
 
     stored.tasks[idx] = updated;
     writeAllStored(stored);
-    void mirrorTaskToSupabase(updated);
+    void mirrorTaskToSupabase(updated, {
+      removedAssigneeIds: replacedAssigneeIds,
+      newComments: [],
+      newActivity: [updated.activity[0]],
+    });
     return { ok: true, task: updated };
   },
 
@@ -907,6 +951,7 @@ export const tasksService = {
     if (idx < 0) return null;
     const current = stored.tasks[idx];
     const nowIso = new Date().toISOString();
+    const removedAssigneeIds = current.assignees.map((a) => a.id);
     const updated: AtriumTask = {
       ...current,
       assignees: [
@@ -920,7 +965,7 @@ export const tasksService = {
       ],
       reassignmentRequired: false,
       reassignmentReason: undefined,
-      version: current.version + 1,
+      version: current.version,
       updatedAt: nowIso,
       activity: [
         {
@@ -936,7 +981,11 @@ export const tasksService = {
     };
     stored.tasks[idx] = updated;
     writeAllStored(stored);
-    void mirrorTaskToSupabase(updated);
+    void mirrorTaskToSupabase(updated, {
+      removedAssigneeIds,
+      newComments: [],
+      newActivity: [updated.activity[0]],
+    });
     return updated;
   },
 
@@ -1042,7 +1091,7 @@ export const tasksService = {
       reassignmentReason:
         params.assignedStaffIds !== undefined ? undefined : current.reassignmentReason,
       checklist: nextChecklist,
-      version: current.version + 1,
+      version: current.version,
       updatedAt: nowIso,
       activity: [
         {
@@ -1061,9 +1110,23 @@ export const tasksService = {
       ],
     };
 
+    const nextAssigneeIds = new Set(nextAssignees.map((a) => a.id));
+    const removedAssigneeIds = current.assignees
+      .filter((a) => !nextAssigneeIds.has(a.id))
+      .map((a) => a.id);
+    const nextChecklistIds = new Set(nextChecklist.map((c) => c.id));
+    const removedChecklistIds = current.checklist
+      .filter((c) => !nextChecklistIds.has(c.id))
+      .map((c) => c.id);
+
     stored.tasks[idx] = updated;
     writeAllStored(stored);
-    void mirrorTaskToSupabase(updated);
+    void mirrorTaskToSupabase(updated, {
+      removedAssigneeIds,
+      removedChecklistIds,
+      newComments: [],
+      newActivity: [updated.activity[0]],
+    });
     return { ok: true, task: updated };
   },
 
@@ -1095,7 +1158,7 @@ export const tasksService = {
       ...current,
       deletedAt: nowIso,
       updatedAt: nowIso,
-      version: current.version + 1,
+      version: current.version,
       activity: [
         {
           id: makeId('act'),
@@ -1110,7 +1173,10 @@ export const tasksService = {
     };
     stored.tasks[idx] = deleted;
     writeAllStored(stored);
-    void mirrorTaskToSupabase(deleted);
+    void mirrorTaskToSupabase(deleted, {
+      newComments: [],
+      newActivity: [deleted.activity[0]],
+    });
     return { ok: true, deletedTask: deleted };
   },
 
@@ -1123,11 +1189,14 @@ export const tasksService = {
       ...stored.tasks[idx],
       deletedAt: null,
       updatedAt: nowIso,
-      version: stored.tasks[idx].version + 1,
+      version: stored.tasks[idx].version,
     };
     stored.tasks[idx] = restored;
     writeAllStored(stored);
-    void mirrorTaskToSupabase(restored);
+    void mirrorTaskToSupabase(restored, {
+      newComments: [],
+      newActivity: [],
+    });
     return restored;
   },
 
@@ -1153,7 +1222,7 @@ export const tasksService = {
     const updated: AtriumTask = {
       ...current,
       checklist: [...current.checklist, nextItem],
-      version: current.version + 1,
+      version: current.version,
       updatedAt: nowIso,
       activity: [
         {
@@ -1169,7 +1238,10 @@ export const tasksService = {
     };
     stored.tasks[idx] = updated;
     writeAllStored(stored);
-    void mirrorTaskToSupabase(updated);
+    void mirrorTaskToSupabase(updated, {
+      newComments: [],
+      newActivity: [updated.activity[0]],
+    });
     return updated;
   },
 
@@ -1186,12 +1258,16 @@ export const tasksService = {
     const updated: AtriumTask = {
       ...current,
       checklist: current.checklist.filter((c) => c.id !== params.itemId),
-      version: current.version + 1,
+      version: current.version,
       updatedAt: nowIso,
     };
     stored.tasks[idx] = updated;
     writeAllStored(stored);
-    void mirrorTaskToSupabase(updated);
+    void mirrorTaskToSupabase(updated, {
+      removedChecklistIds: [params.itemId],
+      newComments: [],
+      newActivity: [],
+    });
     return updated;
   },
 
@@ -1218,7 +1294,7 @@ export const tasksService = {
     const updated: AtriumTask = {
       ...current,
       checklist,
-      version: current.version + 1,
+      version: current.version,
       updatedAt: nowIso,
       activity: [
         {
@@ -1234,7 +1310,10 @@ export const tasksService = {
     };
     stored.tasks[idx] = updated;
     writeAllStored(stored);
-    void mirrorTaskToSupabase(updated);
+    void mirrorTaskToSupabase(updated, {
+      newComments: [],
+      newActivity: [updated.activity[0]],
+    });
     return updated;
   },
 
@@ -1270,12 +1349,15 @@ export const tasksService = {
       ...current,
       comments: [...current.comments, comment],
       activity: [activityEntry, ...current.activity],
-      version: current.version + 1,
+      version: current.version,
       updatedAt: nowIso,
     };
     stored.tasks[idx] = updated;
     writeAllStored(stored);
-    void mirrorTaskToSupabase(updated);
+    void mirrorTaskToSupabase(updated, {
+      newComments: [comment],
+      newActivity: [activityEntry],
+    });
     return { task: updated, comment };
   },
 
@@ -1305,7 +1387,7 @@ export const tasksService = {
           status: 'done',
           completedAt: nowIso,
           resolutionSource: params.resolutionSource,
-          version: t.version + 1,
+          version: t.version,
           updatedAt: nowIso,
           activity: [
             {
@@ -1331,7 +1413,10 @@ export const tasksService = {
     if (closedCount > 0) {
       writeAllStored(stored);
       for (const mt of modifiedTasks) {
-        void mirrorTaskToSupabase(mt);
+        void mirrorTaskToSupabase(mt, {
+          newComments: [],
+          newActivity: [mt.activity[0]],
+        });
       }
     }
     return closedCount;
@@ -1354,15 +1439,16 @@ export const tasksService = {
         : params.targetStaffId
         ? [params.targetStaffId]
         : [];
-    const modifiedTasks: AtriumTask[] = [];
+    const modifiedTasks: Array<{ task: AtriumTask; removedAssigneeIds?: string[] }> = [];
     stored.tasks = stored.tasks.map((t) => {
       if (!ids.has(t.id) || t.deletedAt) return t;
       let nextTask: AtriumTask | null = null;
+      let removedAssigneeIds: string[] | undefined;
       if (params.action === 'delete') {
         nextTask = {
           ...t,
           deletedAt: nowIso,
-          version: t.version + 1,
+          version: t.version,
           updatedAt: nowIso,
         };
       } else if (params.action === 'mark_done') {
@@ -1371,24 +1457,25 @@ export const tasksService = {
           status: 'done',
           completedAt: nowIso,
           completedByStaffId: params.actorStaffId || null,
-          version: t.version + 1,
+          version: t.version,
           updatedAt: nowIso,
         };
       } else if (params.action === 'cancel') {
         nextTask = {
           ...t,
           status: 'cancelled',
-          version: t.version + 1,
+          version: t.version,
           updatedAt: nowIso,
         };
       } else if (params.action === 'set_high_priority') {
         nextTask = {
           ...t,
           priority: 'high',
-          version: t.version + 1,
+          version: t.version,
           updatedAt: nowIso,
         };
       } else if (params.action === 'reassign' && staffPool.length > 0) {
+        removedAssigneeIds = t.assignees.map((a) => a.id);
         nextTask = {
           ...t,
           assignees: staffPool.map((sid, i) => ({
@@ -1400,21 +1487,25 @@ export const tasksService = {
           })),
           reassignmentRequired: false,
           reassignmentReason: undefined,
-          version: t.version + 1,
+          version: t.version,
           updatedAt: nowIso,
         };
       }
       if (nextTask) {
         count += 1;
-        modifiedTasks.push(nextTask);
+        modifiedTasks.push({ task: nextTask, removedAssigneeIds });
         return nextTask;
       }
       return t;
     });
     if (count > 0) {
       writeAllStored(stored);
-      for (const mt of modifiedTasks) {
-        void mirrorTaskToSupabase(mt);
+      for (const entry of modifiedTasks) {
+        void mirrorTaskToSupabase(entry.task, {
+          removedAssigneeIds: entry.removedAssigneeIds,
+          newComments: [],
+          newActivity: [],
+        });
       }
     }
     return count;
@@ -1483,6 +1574,7 @@ export const tasksService = {
     }
 
     let syncedTask: AtriumTask | undefined;
+    let syncedTaskOpts: MirrorTaskOptions | undefined;
     if (input.syncTodayTask !== false && template.isActive) {
       const intervalDays = template.frequency === 'weekly' ? 7 : 1;
       const baseDate = new Date();
@@ -1525,6 +1617,24 @@ export const tasksService = {
             sortOrder: idx,
           };
         });
+        const nextAssignees =
+          template.shiftAssignmentMode === 'team_pool'
+            ? []
+            : cleanStaffIds.map((sid, i) => ({
+                id: makeId('asg'),
+                taskId: cur.id,
+                staffId: sid,
+                role: (i === 0 ? 'owner' : 'helper') as 'owner' | 'helper',
+              }));
+        const nextChecklistIds = new Set(nextChecklist.map((c) => c.id));
+        syncedTaskOpts = {
+          removedAssigneeIds: cur.assignees.map((a) => a.id),
+          removedChecklistIds: cur.checklist
+            .filter((c) => !nextChecklistIds.has(c.id))
+            .map((c) => c.id),
+          newComments: [],
+          newActivity: [],
+        };
         syncedTask = {
           ...cur,
           recurrenceId: template.id,
@@ -1533,17 +1643,9 @@ export const tasksService = {
           priority: template.priority,
           dueAt: dueIso,
           shiftAssignmentMode: template.shiftAssignmentMode,
-          assignees:
-            template.shiftAssignmentMode === 'team_pool'
-              ? []
-              : cleanStaffIds.map((sid, i) => ({
-                  id: makeId('asg'),
-                  taskId: cur.id,
-                  staffId: sid,
-                  role: i === 0 ? 'owner' : 'helper',
-                })),
+          assignees: nextAssignees,
           checklist: nextChecklist,
-          version: cur.version + 1,
+          version: cur.version,
           updatedAt: nowIso,
         };
         stored.tasks[activeTaskIdx] = syncedTask;
@@ -1604,7 +1706,7 @@ export const tasksService = {
 
     writeAllStored(stored);
     void mirrorRoutineTemplateToSupabase(template);
-    if (syncedTask) void mirrorTaskToSupabase(syncedTask);
+    if (syncedTask) void mirrorTaskToSupabase(syncedTask, syncedTaskOpts);
     return { template, syncedTask };
   },
 

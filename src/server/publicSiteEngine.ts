@@ -58,13 +58,15 @@ export async function getPublicSiteOwnerBusinessIdFromSupabase(
   }
 }
 
-async function persistPublicSiteToSupabase(site: BusinessSiteRecord): Promise<void> {
+async function persistPublicSiteToSupabaseChecked(
+  site: BusinessSiteRecord
+): Promise<{ ok: boolean; error?: string }> {
   const admin = getSiteAdminSupabase();
   if (!admin || !UUID_RE.test(site.id) || !UUID_RE.test(site.accountId) || !UUID_RE.test(site.businessId)) {
-    return;
+    return { ok: true };
   }
   try {
-    await admin.from('sites').upsert(
+    const { error: siteErr } = await admin.from('sites').upsert(
       {
         id: site.id,
         account_id: site.accountId,
@@ -88,8 +90,12 @@ async function persistPublicSiteToSupabase(site: BusinessSiteRecord): Promise<vo
       },
       { onConflict: 'id' }
     );
+    if (siteErr) {
+      console.warn('[publicSiteEngine] supabase sites upsert failed:', siteErr.message);
+      return { ok: false, error: siteErr.message };
+    }
     if (site.settings) {
-      await admin.from('site_settings').upsert(
+      const { error: settingsErr } = await admin.from('site_settings').upsert(
         {
           account_id: site.accountId,
           business_id: site.businessId,
@@ -115,6 +121,10 @@ async function persistPublicSiteToSupabase(site: BusinessSiteRecord): Promise<vo
         },
         { onConflict: 'site_id' }
       );
+      if (settingsErr) {
+        console.warn('[publicSiteEngine] supabase site_settings upsert failed:', settingsErr.message);
+        return { ok: false, error: settingsErr.message };
+      }
     }
 
     if (Array.isArray(site.versions) && site.versions.length > 0) {
@@ -134,9 +144,13 @@ async function persistPublicSiteToSupabase(site: BusinessSiteRecord): Promise<vo
           published_at: v.publishedAt || site.publishedAt || new Date().toISOString(),
         }));
       if (versionRows.length > 0) {
-        await admin
+        const { error: verErr } = await admin
           .from('site_versions')
           .upsert(versionRows, { onConflict: 'site_id,version_number' });
+        if (verErr) {
+          console.warn('[publicSiteEngine] supabase site_versions upsert failed:', verErr.message);
+          return { ok: false, error: verErr.message };
+        }
       }
     }
 
@@ -168,9 +182,13 @@ async function persistPublicSiteToSupabase(site: BusinessSiteRecord): Promise<vo
           deleted_at: null,
         }));
       if (catalogRows.length > 0) {
-        await admin
+        const { error: catErr } = await admin
           .from('site_catalog_items')
           .upsert(catalogRows, { onConflict: 'site_id,source_table,source_id' });
+        if (catErr) {
+          console.warn('[publicSiteEngine] supabase site_catalog_items upsert failed:', catErr.message);
+          return { ok: false, error: catErr.message };
+        }
       }
     }
 
@@ -199,35 +217,58 @@ async function persistPublicSiteToSupabase(site: BusinessSiteRecord): Promise<vo
           deleted_at: null,
         };
       });
-      await admin.from('site_showcase').upsert(showcaseRows, { onConflict: 'id' });
+      const { error: shErr } = await admin
+        .from('site_showcase')
+        .upsert(showcaseRows, { onConflict: 'id' });
+      if (shErr) {
+        console.warn('[publicSiteEngine] supabase site_showcase upsert failed:', shErr.message);
+        return { ok: false, error: shErr.message };
+      }
     }
-    const { data: existingShowcase } = await admin
+    const { data: existingShowcase, error: selShErr } = await admin
       .from('site_showcase')
       .select('id')
       .eq('site_id', site.id)
       .is('deleted_at', null);
-    const keepSet = new Set(persistedShowcaseIds);
-    const toDeleteIds = (existingShowcase || [])
-      .map((row) => String(row.id))
-      .filter((id) => !keepSet.has(id));
-    if (toDeleteIds.length > 0) {
-      await admin
-        .from('site_showcase')
-        .update({ deleted_at: new Date().toISOString() })
-        .in('id', toDeleteIds);
+    if (selShErr) {
+      console.warn('[publicSiteEngine] supabase site_showcase select failed:', selShErr.message);
+    } else {
+      const keepSet = new Set(persistedShowcaseIds);
+      const toDeleteIds = (existingShowcase || [])
+        .map((row) => String(row.id))
+        .filter((id) => !keepSet.has(id));
+      if (toDeleteIds.length > 0) {
+        const { error: delShErr } = await admin
+          .from('site_showcase')
+          .update({ deleted_at: new Date().toISOString() })
+          .in('id', toDeleteIds);
+        if (delShErr) {
+          console.warn('[publicSiteEngine] supabase site_showcase delete failed:', delShErr.message);
+          return { ok: false, error: delShErr.message };
+        }
+      }
     }
+    return { ok: true };
   } catch (err) {
-    console.warn('[publicSiteEngine] supabase site upsert failed:', err);
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn('[publicSiteEngine] supabase site upsert failed:', msg);
+    return { ok: false, error: msg };
   }
 }
 
-async function persistSiteSubmissionToSupabase(sub: SiteSubmissionRecord): Promise<void> {
+async function persistPublicSiteToSupabase(site: BusinessSiteRecord): Promise<void> {
+  await persistPublicSiteToSupabaseChecked(site);
+}
+
+async function persistSiteSubmissionToSupabaseChecked(
+  sub: SiteSubmissionRecord
+): Promise<{ ok: boolean; error?: string }> {
   const admin = getSiteAdminSupabase();
   if (!admin || !UUID_RE.test(sub.accountId) || !UUID_RE.test(sub.businessId) || !UUID_RE.test(sub.siteId)) {
-    return;
+    return { ok: true };
   }
   try {
-    await admin.from('site_submissions').upsert(
+    const { error } = await admin.from('site_submissions').upsert(
       {
         id: UUID_RE.test(sub.id) ? sub.id : crypto.randomUUID(),
         account_id: sub.accountId,
@@ -263,9 +304,20 @@ async function persistSiteSubmissionToSupabase(sub: SiteSubmissionRecord): Promi
       },
       { onConflict: 'site_id,reference_code' }
     );
+    if (error) {
+      console.warn('[publicSiteEngine] supabase submission upsert failed:', error.message);
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
   } catch (err) {
-    console.warn('[publicSiteEngine] supabase submission upsert failed:', err);
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn('[publicSiteEngine] supabase submission upsert failed:', msg);
+    return { ok: false, error: msg };
   }
+}
+
+async function persistSiteSubmissionToSupabase(sub: SiteSubmissionRecord): Promise<void> {
+  await persistSiteSubmissionToSupabaseChecked(sub);
 }
 
 export async function hydratePublicSitesFromSupabase(): Promise<number> {
@@ -569,6 +621,23 @@ export function syncPublicSiteSnapshotToServer(site: BusinessSiteRecord): Busine
   }
   void persistPublicSiteToSupabase(site);
   return site;
+}
+
+export async function syncPublicSiteSnapshotToServerAsync(
+  site: BusinessSiteRecord
+): Promise<{ site: BusinessSiteRecord | null; persisted: boolean; error?: string }> {
+  const persistRes = await persistPublicSiteToSupabaseChecked(site);
+  if (!persistRes.ok) {
+    return { site: null, persisted: false, error: persistRes.error };
+  }
+  publicSiteStore.set(site.id, structuredClone(site));
+  slugToSiteId.set(site.slug.toLowerCase(), site.id);
+  for (const prevSlug of site.slugHistory || []) {
+    if (!slugToSiteId.has(prevSlug.toLowerCase())) {
+      slugToSiteId.set(prevSlug.toLowerCase(), site.id);
+    }
+  }
+  return { site, persisted: true };
 }
 
 export function registerCustomDomainHost(hostname: string, siteId: string): void {
@@ -1139,6 +1208,33 @@ export function updateSiteSubmissionStatus(
   submissionStore.set(siteId, list);
   void persistSiteSubmissionToSupabase(updated);
   return updated;
+}
+
+export async function updateSiteSubmissionStatusAsync(
+  siteId: string,
+  submissionId: string,
+  status: WebsiteSubmissionStatus,
+  extra?: { stockDeductedAt?: string | null; convertedLinkType?: SiteSubmissionRecord['convertedLinkType']; convertedLinkId?: string }
+): Promise<{ submission: SiteSubmissionRecord | null; persisted: boolean; error?: string }> {
+  const list = submissionStore.get(siteId);
+  if (!list) return { submission: null, persisted: false };
+  const idx = list.findIndex((s) => s.id === submissionId);
+  if (idx < 0) return { submission: null, persisted: false };
+  const updated: SiteSubmissionRecord = {
+    ...list[idx],
+    status,
+    stockDeductedAt: extra?.stockDeductedAt !== undefined ? extra.stockDeductedAt : list[idx].stockDeductedAt,
+    convertedLinkType: extra?.convertedLinkType || list[idx].convertedLinkType,
+    convertedLinkId: extra?.convertedLinkId || list[idx].convertedLinkId,
+    updatedAt: new Date().toISOString(),
+  };
+  const persistRes = await persistSiteSubmissionToSupabaseChecked(updated);
+  if (!persistRes.ok) {
+    return { submission: null, persisted: false, error: persistRes.error };
+  }
+  list[idx] = updated;
+  submissionStore.set(siteId, list);
+  return { submission: updated, persisted: true };
 }
 
 function extractLast4Digits(raw: string | undefined | null): string {

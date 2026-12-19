@@ -13,6 +13,8 @@ export interface ScanLookupHit {
   id: string;
   vertical?: string;
   entityType?: string;
+  businessId?: string;
+  branchId?: string;
   label: string;
   subtitle?: string;
   tokenValue?: string;
@@ -107,10 +109,59 @@ export function saveAutoIdHardwareProfile(
 }
 
 // ============================================================================
-// Offline O(1) Lookup Index
+// Offline O(1) Lookup Index (strictly scoped by businessId + branchId)
 // ============================================================================
 let memoryLookupIndex: Record<string, ScanLookupHit> = {};
 let lookupHydrated = false;
+let activeScanScope: { businessId?: string; branchId?: string } = {};
+
+export function setActiveScanScope(
+  scope: { businessId?: string; branchId?: string } | null
+): void {
+  activeScanScope = scope
+    ? {
+        businessId: scope.businessId?.trim() || undefined,
+        branchId: scope.branchId?.trim() || undefined,
+      }
+    : {};
+}
+
+export function clearScanLookupMemory(): void {
+  memoryLookupIndex = {};
+  lookupHydrated = true;
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.removeItem(LOOKUP_INDEX_KEY);
+    } catch (err) {
+      void err;
+    }
+  }
+}
+
+function buildScopedLookupKey(
+  rawCleanKey: string,
+  businessId?: string,
+  branchId?: string
+): string {
+  const bId = (branchId || '').trim();
+  const bizId = (businessId || '').trim();
+  if (bId) return `br:${bId}::${rawCleanKey}`;
+  if (bizId) return `biz:${bizId}::${rawCleanKey}`;
+  return rawCleanKey;
+}
+
+function isHitAllowedForActiveScope(hit: ScanLookupHit | undefined): boolean {
+  if (!hit) return false;
+  if (activeScanScope.branchId) {
+    if (!hit.branchId || hit.branchId !== activeScanScope.branchId) {
+      return false;
+    }
+  }
+  if (activeScanScope.businessId && hit.businessId && hit.businessId !== activeScanScope.businessId) {
+    return false;
+  }
+  return true;
+}
 
 function ensureLookupIndexHydrated(): Record<string, ScanLookupHit> {
   if (lookupHydrated) return memoryLookupIndex;
@@ -141,6 +192,7 @@ export type ScanLookupEntry =
       entityId: string;
       vertical?: string;
       businessId?: string;
+      branchId?: string;
       label: string;
       subtitle?: string;
       meta?: Record<string, unknown>;
@@ -170,7 +222,11 @@ export function registerScanLookupEntries(entries: ScanLookupEntry[]): number {
     let hit: ScanLookupHit;
     if ('keys' in entry) {
       keys = entry.keys;
-      hit = entry.hit;
+      hit = {
+        ...entry.hit,
+        businessId: entry.hit.businessId || activeScanScope.businessId,
+        branchId: entry.hit.branchId || activeScanScope.branchId,
+      };
     } else {
       const primaryToken = entry.token || entry.code;
       keys = [primaryToken, entry.entityId];
@@ -179,6 +235,8 @@ export function registerScanLookupEntries(entries: ScanLookupEntry[]): number {
         id: entry.entityId,
         vertical: entry.vertical,
         entityType: entry.entityType ? String(entry.entityType) : undefined,
+        businessId: entry.businessId || activeScanScope.businessId,
+        branchId: entry.branchId || activeScanScope.branchId,
         label: entry.label,
         subtitle: entry.subtitle,
         tokenValue: primaryToken,
@@ -188,7 +246,8 @@ export function registerScanLookupEntries(entries: ScanLookupEntry[]): number {
       if (!rawKey) continue;
       const clean = normalizeUid(rawKey).toLowerCase();
       if (!clean) continue;
-      index[clean] = hit;
+      const scopedKey = buildScopedLookupKey(clean, hit.businessId, hit.branchId);
+      index[scopedKey] = hit;
       added++;
     }
   }
@@ -202,22 +261,40 @@ export function registerScanLookupEntries(entries: ScanLookupEntry[]): number {
   return added;
 }
 
+function lookupNormalizedInScope(
+  index: Record<string, ScanLookupHit>,
+  rawNormalized: string
+): ScanLookupHit | undefined {
+  if (activeScanScope.branchId) {
+    const brHit = index[buildScopedLookupKey(rawNormalized, activeScanScope.businessId, activeScanScope.branchId)];
+    if (isHitAllowedForActiveScope(brHit)) return brHit;
+    return undefined;
+  }
+  if (activeScanScope.businessId) {
+    const bizHit = index[buildScopedLookupKey(rawNormalized, activeScanScope.businessId)];
+    if (isHitAllowedForActiveScope(bizHit)) return bizHit;
+  }
+  const unscopedHit = index[rawNormalized];
+  return isHitAllowedForActiveScope(unscopedHit) ? unscopedHit : undefined;
+}
+
 export function lookupScanCode(code: string): ScanLookupHit | undefined {
   const index = ensureLookupIndexHydrated();
   const unwrapped = extractAutoIdTokenFromInput(code);
   const norm = normalizeUid(unwrapped).toLowerCase();
-  if (index[norm]) return index[norm];
+  const direct = lookupNormalizedInScope(index, norm);
+  if (direct) return direct;
   const parsed = parseAtriumToken(unwrapped);
   if (parsed.raw) {
-    const byRaw = index[normalizeUid(parsed.raw).toLowerCase()];
+    const byRaw = lookupNormalizedInScope(index, normalizeUid(parsed.raw).toLowerCase());
     if (byRaw) return byRaw;
   }
   if (parsed.entityId) {
-    const byEntity = index[normalizeUid(parsed.entityId).toLowerCase()];
+    const byEntity = lookupNormalizedInScope(index, normalizeUid(parsed.entityId).toLowerCase());
     if (byEntity) return byEntity;
   }
   if (parsed.scaleData?.pluCode) {
-    const byPlu = index[parsed.scaleData.pluCode.toLowerCase()];
+    const byPlu = lookupNormalizedInScope(index, parsed.scaleData.pluCode.toLowerCase());
     if (byPlu) return byPlu;
   }
   return undefined;

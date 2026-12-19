@@ -8,7 +8,7 @@ import {
   mapPayrollRunFromDb,
   mapPayrollSlipFromDb,
 } from '../mappers';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import type {
   StaffMember,
   StaffAttendanceLogRecord,
@@ -227,8 +227,19 @@ export const staffService = {
       entityLabel: staff.fullName,
       localData: payload,
     });
+    if (!res.success && !res.queued) {
+      return null;
+    }
     if (res.success && staff.pinCode && staff.pinCode !== '****') {
-      await staffService.setPin(payload.id, staff.pinCode);
+      const pinOk = await staffService.setPin(payload.id, staff.pinCode);
+      if (!pinOk) {
+        console.warn('[staffService] createStaff saved row but setPin failed for', payload.id);
+        recordSyncOutcome('staff', payload.id, {
+          success: false,
+          queued: false,
+          error: 'PIN_UPDATE_FAILED',
+        });
+      }
     }
     return { ...staff, id: payload.id };
   },
@@ -281,10 +292,19 @@ export const staffService = {
       entityLabel: staff.fullName,
       localData: payload,
     });
+    let pinOk = true;
     if (res.success && staff.pinCode && staff.pinCode !== '****') {
-      await staffService.setPin(payload.id, staff.pinCode);
+      pinOk = await staffService.setPin(payload.id, staff.pinCode);
+      if (!pinOk) {
+        console.warn('[staffService] updateStaff saved row but setPin failed for', payload.id);
+        recordSyncOutcome('staff', payload.id, {
+          success: false,
+          queued: false,
+          error: 'PIN_UPDATE_FAILED',
+        });
+      }
     }
-    return res.success;
+    return res.success && pinOk;
   },
 
   async deleteStaff(staffId: string, deletedByStaffId?: string): Promise<boolean> {
@@ -438,8 +458,8 @@ export const staffService = {
       payment_method: adv.paymentMethod,
       reason: adv.reason || null,
       voucher_number: adv.voucherNumber,
-      status: adv.status === 'deducted' ? 'pending' : adv.status,
-      deducted_in_period: adv.status === 'deducted' ? null : adv.deductedInPeriod || null,
+      status: adv.status,
+      deducted_in_period: adv.deductedInPeriod || null,
     };
     const res = await syncCoordinator.mutateOrQueueUpsert('staff_salary_advances', payload, {
       expectedVersion: adv.version,
@@ -713,13 +733,16 @@ export const staffService = {
           notes: entry.notes || null,
         };
       });
-      const { error } = await (client as any)
+      const attQuery = (client as any)
         .from('staff_attendance_logs')
         .upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
+      const { data: attData, error } = await (
+        typeof attQuery?.select === 'function' ? attQuery.select('id') : attQuery
+      );
       if (error) {
         result.errors.push(`attendance: ${error.message}`);
       } else {
-        result.attendanceInserted = rows.length;
+        result.attendanceInserted = Array.isArray(attData) ? attData.length : rows.length;
       }
     }
 
@@ -744,13 +767,16 @@ export const staffService = {
           deducted_in_period: adv.deductedInPeriod || null,
         };
       });
-      const { error } = await (client as any)
+      const advQuery = (client as any)
         .from('staff_salary_advances')
         .upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
+      const { data: advData, error } = await (
+        typeof advQuery?.select === 'function' ? advQuery.select('id') : advQuery
+      );
       if (error) {
         result.errors.push(`advances: ${error.message}`);
       } else {
-        result.advancesInserted = rows.length;
+        result.advancesInserted = Array.isArray(advData) ? advData.length : rows.length;
       }
     }
 
@@ -783,9 +809,12 @@ export const staffService = {
         approved_at: run.approvedAt || null,
         approved_by: run.approvedBy && isUuid(run.approvedBy) ? run.approvedBy : null,
       };
-      const { error } = await (client as any)
+      const runQuery = (client as any)
         .from('staff_payroll_runs')
         .upsert(payload, { onConflict: 'id', ignoreDuplicates: true });
+      const { data: runData, error } = await (
+        typeof runQuery?.select === 'function' ? runQuery.select('id') : runQuery
+      );
       if (error) {
         if (error.code === '23505') {
           result.skippedCollisions.push({
@@ -795,7 +824,7 @@ export const staffService = {
         } else {
           result.errors.push(`run ${run.id}: ${error.message}`);
         }
-      } else {
+      } else if (!Array.isArray(runData) || runData.length > 0) {
         insertedRunIds.add(mappedRunId);
         result.runsInserted += 1;
       }
@@ -853,13 +882,16 @@ export const staffService = {
         };
       });
 
-      const { error } = await (client as any)
+      const slipQuery = (client as any)
         .from('staff_payroll_slips')
         .upsert(slipRows, { onConflict: 'id', ignoreDuplicates: true });
+      const { data: slipData, error } = await (
+        typeof slipQuery?.select === 'function' ? slipQuery.select('id') : slipQuery
+      );
       if (error) {
         result.errors.push(`slips: ${error.message}`);
       } else {
-        result.slipsInserted = slipRows.length;
+        result.slipsInserted = Array.isArray(slipData) ? slipData.length : slipRows.length;
       }
     }
 

@@ -577,6 +577,7 @@ import {
   hasPendingVaultWrites,
 } from '../lib/supabase/indexedDbVault';
 import {
+  registerOfflineQueueBranchGetter,
   registerReconciledMutationListener,
   syncOfflineQueueMetrics,
 } from '../lib/supabase/offlineQueue';
@@ -765,7 +766,11 @@ import {
   planWeekDuplication,
   prepareDepositReceiptPrint,
 } from '../utils/step5Actions';
-import { registerScanLookupEntries } from './scanBus';
+import {
+  clearScanLookupMemory,
+  registerScanLookupEntries,
+  setActiveScanScope,
+} from './scanBus';
 import {
   USER_MOTION_PREFS_KEY,
   WORKSPACE_MOTION_DEFAULTS_KEY,
@@ -5234,13 +5239,13 @@ export function requestFacilitySwitchAction(request: PendingFacilitySwitchReques
     (b) => b.businessId === request.businessId
   );
   const targetBranches = activeBizBranches.length > 0 ? activeBizBranches : fallbackBranches;
+  const requestedBranchBelongs =
+    Boolean(request.branchId) && targetBranches.some((b) => b.id === request.branchId);
   const resolvedBranchId =
-    request.branchId ||
+    (requestedBranchBelongs ? request.branchId : undefined) ||
     targetBranches.find((b) => b.isMainBranch)?.id ||
     targetBranches[0]?.id ||
-    getActiveBranches(globalState.branches)[0]?.id ||
-    globalState.branches[0]?.id ||
-    globalState.currentBranchId;
+    (request.businessId === globalState.currentBusinessId ? globalState.currentBranchId : '');
 
   if (
     request.businessId === globalState.currentBusinessId &&
@@ -5804,6 +5809,7 @@ export async function completeCloudSpaceLoginAction(params: {
     globalState.theme,
     normalizeAppPalette(globalState.palette)
   );
+  setActiveScanScope({ businessId: params.businessId, branchId: params.branchId });
   ensureBranchSubscription(params.branchId);
   notify();
   if (isSupabaseConfigured()) {
@@ -6093,6 +6099,24 @@ export function confirmFacilitySwitchAction() {
 export function logoutAction() {
   flushAllPendingLocalStorageAndVault();
   invokeSearchCacheReset();
+  clearScanLookupMemory();
+  setActiveScanScope(null);
+  activeBranchSyncEpoch += 1;
+  activeBranchSyncAbort?.abort();
+  activeBranchSyncAbort = null;
+  if (branchSubDebounceTimer !== null) {
+    clearTimeout(branchSubDebounceTimer);
+    branchSubDebounceTimer = null;
+  }
+  if (activeBranchSub) {
+    try {
+      activeBranchSub();
+    } catch (e) {
+      console.warn('[store] Cleanup branch realtime on logout failed:', e);
+    }
+    activeBranchSub = null;
+    activeSubscribedScopeKey = null;
+  }
   setPendingLoginTargetSpace(null);
   liveLastActivityMs = Date.now();
   globalState = {
@@ -6646,10 +6670,7 @@ export function captureWorkspaceSnapshotForBranch(branchId: string): WorkspaceBr
     receivablesCentimes,
     expensesCentimes: 0,
     stockValuationCentimes,
-    marginPct:
-      revenueCentimes > 0
-        ? Math.round((revenueCentimes / revenueCentimes) * 1000) / 10
-        : 0,
+    marginPct: 0,
     activeCustomersCount:
       (globalState.crmParties || []).filter((p) => !p.deletedAt && p.businessId === br.businessId && p.branchId === branchId).length ||
       (globalState.members || []).filter((m) => m.facilityId === branchId).length,
@@ -6665,7 +6686,7 @@ export function captureWorkspaceSnapshotForBranch(branchId: string): WorkspaceBr
 export function switchFacilityAction(
   businessId: string,
   branchId?: string,
-  options?: { skipUndo?: boolean; resolvedUser?: CurrentUser }
+  options?: { skipUndo?: boolean; allowUndo?: boolean; resolvedUser?: CurrentUser }
 ) {
   const prevBusinessId = globalState.currentBusinessId;
   const prevBranchId = globalState.currentBranchId;
@@ -6677,17 +6698,31 @@ export function switchFacilityAction(
   const activeBizBranches = getActiveBranches(globalState.branches, businessId);
   const fallbackBranches = (globalState.branches || []).filter((b) => b.businessId === businessId);
   const targetBranches = activeBizBranches.length > 0 ? activeBizBranches : fallbackBranches;
+  const requestedBranchBelongs =
+    Boolean(branchId) && targetBranches.some((b) => b.id === branchId);
   const targetBranchId =
-    branchId ||
+    (requestedBranchBelongs ? branchId : undefined) ||
     targetBranches.find((b) => b.isMainBranch)?.id ||
     targetBranches[0]?.id ||
-    getActiveBranches(globalState.branches)[0]?.id ||
-    globalState.branches[0]?.id;
+    (businessId === prevBusinessId ? prevBranchId : '');
   const targetBusiness = (globalState.businesses || []).find((b) => b.id === businessId);
   const targetCategory = normalizeBusinessCategory(targetBusiness?.category);
   const effectiveUser = options?.resolvedUser || globalState.currentUser;
 
   const prevBusiness = (globalState.businesses || []).find((b) => b.id === prevBusinessId);
+  const contextChanged =
+    prevBranchId !== targetBranchId ||
+    prevBusinessId !== businessId ||
+    prevBusiness?.category !== targetBusiness?.category;
+
+  if (contextChanged) {
+    activeBranchSyncEpoch += 1;
+    activeBranchSyncAbort?.abort();
+    activeBranchSyncAbort = null;
+  }
+
+  setActiveScanScope(targetBranchId ? { businessId, branchId: targetBranchId } : { businessId });
+
   const subRolePatch =
     options?.resolvedUser ||
     prevBusiness?.id !== targetBusiness?.id ||
@@ -6733,11 +6768,6 @@ export function switchFacilityAction(
   ensureBranchSubscription(targetBranchId);
   notify();
 
-  const contextChanged =
-    prevBranchId !== targetBranchId ||
-    prevBusinessId !== businessId ||
-    prevBusiness?.category !== targetBusiness?.category;
-
   if (contextChanged && targetBranchId) {
     for (const key of Array.from(hydratedUnifiedCategories)) {
       if (!key.startsWith(`${targetBranchId}:`)) {
@@ -6760,15 +6790,15 @@ export function switchFacilityAction(
       `تم تغيير المساحة النشطة إلى ${targetBusiness?.displayName || targetBusiness?.name || 'المنشأة'}.`
     ),
     category: targetBusiness?.category,
-    ...(options?.skipUndo
-      ? {}
-      : {
+    ...(options?.allowUndo && !options?.skipUndo
+      ? {
           hasUndo: true,
           undoLabel: getUndoButtonLabel(globalState.language),
           onUndo: () => {
-            switchFacilityAction(prevBusinessId, prevBranchId);
+            switchFacilityAction(prevBusinessId, prevBranchId, { skipUndo: true });
           },
-        }),
+        }
+      : {}),
   });
 }
 
@@ -8968,7 +8998,9 @@ export async function ensureCategoryHydratedAction(
     } catch (err) {
       console.warn('[store] ensureCategoryHydrated failed:', err);
     } finally {
-      setHydratingPhase(null, 'idle');
+      if (targetBranchId === globalState.currentBranchId) {
+        setHydratingPhase(null, 'idle');
+      }
       inFlightCategoryHydrations.delete(key);
     }
   })();
@@ -9020,7 +9052,30 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
     : `branch:${branchId}:${activeCategory}`;
 
   return syncCoordinator.runSingleFlight(singleFlightKey, async () => {
+    const syncEpoch = activeBranchSyncEpoch;
+    const isCurrentSync = () =>
+      branchId === globalState.currentBranchId && syncEpoch === activeBranchSyncEpoch;
+    const syncAbortController = new AbortController();
+    if (!tableFilterSet) {
+      activeBranchSyncAbort = syncAbortController;
+    }
+    const failedTables = new Set<string>();
+    let firstTaskErrorMessage: string | null = null;
+    const runSafeTableTask = async (tableName: string, fn: () => Promise<void>) => {
+      if (!isCurrentSync() || syncAbortController.signal.aborted) return;
+      try {
+        await fn();
+      } catch (err: any) {
+        failedTables.add(tableName);
+        if (!firstTaskErrorMessage) {
+          firstTaskErrorMessage = err?.message || `Failed syncing ${tableName}`;
+        }
+        console.warn(`[store] sync task failed for ${tableName}:`, err);
+      }
+    };
+
     const session = await authService.getSession();
+    if (!isCurrentSync()) return;
     // Always use the resolved employer account ID (staff sessions differ from employer account_id)
     const accountId =
       globalState.account.id && isUuid(globalState.account.id)
@@ -9032,9 +9087,8 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       !updatedAfter && isEffectiveOnline() && globalState.networkMode !== 'offline';
 
     const belongsToBranch = (row: { branchId?: string; facilityId?: string }) =>
-      row.branchId === branchId ||
-      row.facilityId === branchId ||
-      (!row.branchId && !row.facilityId);
+      Boolean(row.branchId || row.facilityId) &&
+      (row.branchId === branchId || row.facilityId === branchId);
 
     const mergeOrClearBranchScoped = <T extends { id: string }>(
       prev: T[] | undefined,
@@ -9123,7 +9177,7 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
     if (shouldSyncTable('staff')) {
       registerTier1(async () => {
         const staff = await staffService.fetchStaffForSync(accountId, branchId, updatedAfter);
-        if (staff.length > 0) {
+        if (staff.length > 0 || canClearEmptyOnFullSync) {
           updates.staff = updatedAfter ? mergeById(globalState.staff, staff) : staff;
           const activeStaffId =
             globalState.actingStaffSession?.staffId || globalState.currentUser.id;
@@ -9725,9 +9779,11 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
           const remoteReceiptConfig = await posService.fetchReceiptConfig(branchId);
           if (remoteReceiptConfig) {
             updates.receiptConfig = {
-              ...(globalState.receiptConfig || DEFAULT_RECEIPT_CONFIG),
+              ...DEFAULT_RECEIPT_CONFIG,
               ...remoteReceiptConfig,
             };
+          } else if (canClearEmptyOnFullSync) {
+            updates.receiptConfig = { ...DEFAULT_RECEIPT_CONFIG };
           }
         });
       }
@@ -9746,113 +9802,138 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
         });
       }
       if (shouldSyncTable('gym_members')) {
-        tasks.push(async () => {
-          const members = await memberService.fetchMembers(branchId, updatedAfter);
-          if (members.length > 0) {
-            const openDocsByMemberId = new Map<string, number>();
-            for (const doc of globalState.unifiedDocuments || []) {
-              if (
-                doc.sourceEntityType === 'member_receivable' &&
-                doc.sourceEntityId &&
-                doc.status !== 'Voided' &&
-                doc.status !== 'Canceled' &&
-                doc.balanceDueCentimes > 0
-              ) {
-                openDocsByMemberId.set(
-                  doc.sourceEntityId,
-                  (openDocsByMemberId.get(doc.sourceEntityId) || 0) +
-                    centimesToDzd(doc.balanceDueCentimes)
-                );
+        tasks.push(() =>
+          runSafeTableTask('gym_members', async () => {
+            const members = await memberService.fetchMembers(branchId, updatedAfter);
+            if (!isCurrentSync()) return;
+            if (members.length > 0) {
+              const openDocsByMemberId = new Map<string, number>();
+              for (const doc of globalState.unifiedDocuments || []) {
+                if (
+                  doc.branchId === branchId &&
+                  doc.sourceEntityType === 'member_receivable' &&
+                  doc.sourceEntityId &&
+                  doc.status !== 'Voided' &&
+                  doc.status !== 'Canceled' &&
+                  doc.balanceDueCentimes > 0
+                ) {
+                  openDocsByMemberId.set(
+                    doc.sourceEntityId,
+                    (openDocsByMemberId.get(doc.sourceEntityId) || 0) +
+                      centimesToDzd(doc.balanceDueCentimes)
+                  );
+                }
               }
+              const existingById = new Map(globalState.members.map((m) => [m.id, m]));
+              const hydratedMembers = members.map((m) => {
+                if (m.balance !== undefined) return m;
+                const fallbackDocBal = openDocsByMemberId.get(m.id);
+                const existingBal = existingById.get(m.id)?.balance;
+                const resolvedBalance =
+                  fallbackDocBal !== undefined ? fallbackDocBal : existingBal ?? 0;
+                return { ...m, balance: resolvedBalance };
+              });
+              const otherMembers = globalState.members.filter((m) => m.facilityId !== branchId);
+              const currentBranchMembers = globalState.members.filter((m) => m.facilityId === branchId);
+              updates.members = [
+                ...(updatedAfter ? mergeById(currentBranchMembers, hydratedMembers) : hydratedMembers),
+                ...otherMembers,
+              ];
+            } else if (canClearEmptyOnFullSync) {
+              updates.members = globalState.members.filter((m) => m.facilityId !== branchId);
             }
-            const existingById = new Map(globalState.members.map((m) => [m.id, m]));
-            const hydratedMembers = members.map((m) => {
-              if (m.balance !== undefined) return m;
-              const fallbackDocBal = openDocsByMemberId.get(m.id);
-              const existingBal = existingById.get(m.id)?.balance;
-              const resolvedBalance =
-                fallbackDocBal !== undefined ? fallbackDocBal : existingBal ?? 0;
-              return { ...m, balance: resolvedBalance };
-            });
-            const otherMembers = globalState.members.filter((m) => m.facilityId !== branchId);
-            const currentBranchMembers = globalState.members.filter((m) => m.facilityId === branchId);
-            updates.members = [
-              ...(updatedAfter ? mergeById(currentBranchMembers, hydratedMembers) : hydratedMembers),
-              ...otherMembers,
-            ];
-          } else if (canClearEmptyOnFullSync) {
-            updates.members = globalState.members.filter((m) => m.facilityId !== branchId);
-          }
-        });
+          })
+        );
       }
       if (shouldSyncTable('gym_registration_leads')) {
-        tasks.push(async () => {
-          const leads = await memberService.fetchRegistrationRequests(branchId, updatedAfter);
-          const next = mergeOrClearBranchScoped(
-            globalState.leads,
-            leads,
-            (l) => l.facilityId === branchId
-          );
-          if (next) updates.leads = next;
-        });
+        tasks.push(() =>
+          runSafeTableTask('gym_registration_leads', async () => {
+            const leads = await memberService.fetchRegistrationRequests(branchId, updatedAfter);
+            if (!isCurrentSync()) return;
+            const next = mergeOrClearBranchScoped(
+              globalState.leads,
+              leads,
+              (l) => l.facilityId === branchId
+            );
+            if (next) updates.leads = next;
+          })
+        );
       }
       if (shouldSyncTable('gym_schedule_events')) {
-        tasks.push(async () => {
-          const events = await memberService.fetchScheduleEvents(branchId);
-          if (events.length > 0 || canClearEmptyOnFullSync) {
-            const others = (globalState.schedule || []).filter((e) => e.facilityId !== branchId && e.branchId !== branchId);
-            updates.schedule = [...events, ...others];
-          }
-        });
+        tasks.push(() =>
+          runSafeTableTask('gym_schedule_events', async () => {
+            const events = await memberService.fetchScheduleEvents(branchId);
+            if (!isCurrentSync()) return;
+            if (events.length > 0 || canClearEmptyOnFullSync) {
+              const others = (globalState.schedule || []).filter((e) => e.facilityId !== branchId && e.branchId !== branchId);
+              updates.schedule = [...events, ...others];
+            }
+          })
+        );
       }
       if (shouldSyncTable('gym_class_enrollments')) {
-        tasks.push(async () => {
-          const enrollments = await memberService.fetchClassEnrollments(branchId);
-          if (enrollments.length > 0 || canClearEmptyOnFullSync) {
-            const others = (globalState.classEnrollments || []).filter((e) => e.branchId !== branchId);
-            updates.classEnrollments = [...enrollments, ...others];
-          }
-        });
+        tasks.push(() =>
+          runSafeTableTask('gym_class_enrollments', async () => {
+            const enrollments = await memberService.fetchClassEnrollments(branchId);
+            if (!isCurrentSync()) return;
+            if (enrollments.length > 0 || canClearEmptyOnFullSync) {
+              const others = (globalState.classEnrollments || []).filter((e) => e.branchId !== branchId);
+              updates.classEnrollments = [...enrollments, ...others];
+            }
+          })
+        );
       }
       if (shouldSyncTable('gym_check_ins')) {
-        tasks.push(async () => {
-          const checkIns = await memberService.fetchCheckIns(branchId, updatedAfter);
-          const next = mergeOrClearBranchScoped(
-            globalState.memberCheckIns,
-            checkIns,
-            (c) => c.branchId === branchId
-          );
-          if (next) updates.memberCheckIns = next;
-        });
+        tasks.push(() =>
+          runSafeTableTask('gym_check_ins', async () => {
+            const checkIns = await memberService.fetchCheckIns(branchId, updatedAfter);
+            if (!isCurrentSync()) return;
+            const next = mergeOrClearBranchScoped(
+              globalState.memberCheckIns,
+              checkIns,
+              (c) => c.branchId === branchId
+            );
+            if (next) updates.memberCheckIns = next;
+          })
+        );
       }
       if (shouldSyncTable('gym_walk_in_tickets')) {
-        tasks.push(async () => {
-          const tickets = await memberService.fetchWalkInTickets(branchId, updatedAfter);
-          const next = mergeOrClearBranchScoped(
-            globalState.walkInTickets,
-            tickets,
-            (t) => t.branchId === branchId
-          );
-          if (next) updates.walkInTickets = next;
-        });
+        tasks.push(() =>
+          runSafeTableTask('gym_walk_in_tickets', async () => {
+            const tickets = await memberService.fetchWalkInTickets(branchId, updatedAfter);
+            if (!isCurrentSync()) return;
+            const next = mergeOrClearBranchScoped(
+              globalState.walkInTickets,
+              tickets,
+              (t) => t.branchId === branchId
+            );
+            if (next) updates.walkInTickets = next;
+          })
+        );
       }
       if (shouldSyncTable('gym_member_freeze_logs')) {
-        tasks.push(async () => {
-          const logs = await memberService.fetchFreezeLogs(branchId);
-          if (logs.length > 0 || canClearEmptyOnFullSync) {
-            const others = (globalState.memberFreezeLogs || []).filter((l) => l.branchId !== branchId);
-            updates.memberFreezeLogs = [...logs, ...others];
-          }
-        });
+        tasks.push(() =>
+          runSafeTableTask('gym_member_freeze_logs', async () => {
+            const logs = await memberService.fetchFreezeLogs(branchId);
+            if (!isCurrentSync()) return;
+            if (logs.length > 0 || canClearEmptyOnFullSync) {
+              const others = (globalState.memberFreezeLogs || []).filter((l) => l.branchId !== branchId);
+              updates.memberFreezeLogs = [...logs, ...others];
+            }
+          })
+        );
       }
       if (shouldSyncTable('gym_trainer_commissions')) {
-        tasks.push(async () => {
-          const comms = await memberService.fetchTrainerCommissions(branchId);
-          if (comms.length > 0 || canClearEmptyOnFullSync) {
-            const others = (globalState.trainerCommissions || []).filter((c) => c.branchId !== branchId);
-            updates.trainerCommissions = [...comms, ...others];
-          }
-        });
+        tasks.push(() =>
+          runSafeTableTask('gym_trainer_commissions', async () => {
+            const comms = await memberService.fetchTrainerCommissions(branchId);
+            if (!isCurrentSync()) return;
+            if (comms.length > 0 || canClearEmptyOnFullSync) {
+              const others = (globalState.trainerCommissions || []).filter((c) => c.branchId !== branchId);
+              updates.trainerCommissions = [...comms, ...others];
+            }
+          })
+        );
       }
       if (shouldSyncTable('rental_units')) {
         tasks.push(async () => {
@@ -9934,16 +10015,22 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       }
       if (shouldSyncTable('salon_chair_stations')) {
         tasks.push(async () => {
-          const stations = await appointmentService.fetchChairStations(branchId, updatedAfter);
+          const stations = (await appointmentService.fetchChairStations(branchId, updatedAfter)).map((s) => ({
+            ...s,
+            branchId: s.branchId || branchId,
+          }));
           if (stations.length > 0 || canClearEmptyOnFullSync) {
+            const prevStations = globalState.salonChairStations || [];
+            const others = prevStations.filter((s) => s.branchId && s.branchId !== branchId);
+            const cur = prevStations.filter((s) => s.branchId === branchId);
             updates.salonChairStations = updatedAfter
               ? (() => {
                   const map = new Map<string, SalonChairStation>();
-                  (globalState.salonChairStations || []).forEach((s) => map.set(toValidUuid(s.workstationId), s));
+                  cur.forEach((s) => map.set(toValidUuid(s.workstationId), s));
                   stations.forEach((s) => map.set(toValidUuid(s.workstationId), s));
-                  return Array.from(map.values());
+                  return [...Array.from(map.values()), ...others];
                 })()
-              : stations;
+              : [...stations, ...others];
           }
         });
       }
@@ -10627,31 +10714,42 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
     try {
       // Decouple offline queue replay so outgoing writes never block incoming reads for the target facility
       if (!tableFilterSet) {
-        void syncCoordinator.flushQueue().catch((err) => {
+        void syncCoordinator.flushQueue({ branchId }).catch((err) => {
           console.warn('[store] flushQueue warning:', err);
         });
       }
 
+      const applyPartialErrorIfAny = () => {
+        if (failedTables.size > 0) {
+          updates.syncErrorMessage =
+            firstTaskErrorMessage ||
+            `Partial sync error (${Array.from(failedTables).join(', ')})`;
+        }
+      };
+
       if (tableFilterSet) {
         await runWithConcurrency([...tier1Tasks, ...tasks], 6);
-        if (branchId === globalState.currentBranchId) {
-          if (unifiedHydrator) {
-            hydratedUnifiedCategories.add(`${branchId}:${activeCategory}`);
+        if (isCurrentSync()) {
+          applyPartialErrorIfAny();
+          if (failedTables.size === 0) {
+            if (unifiedHydrator) {
+              hydratedUnifiedCategories.add(`${branchId}:${activeCategory}`);
+            }
+            syncCoordinator.markSynced(branchId, activeCategory, updates.lastSyncedAt || new Date().toISOString());
           }
-          syncCoordinator.markSynced(branchId, activeCategory, updates.lastSyncedAt || new Date().toISOString());
           const mergedState = { ...globalState, ...updates, isSyncing: false };
           const postDeletePatch = pruneDeletedRecords(mergedState, options?.deletedIdsByTable);
           globalState = { ...mergedState, ...postDeletePatch };
           syncResolvedMotionTierFromGlobalState();
           syncResolvedSoundPrefFromGlobalState();
           notify();
+          setHydratingPhase(null, 'idle');
         }
-        setHydratingPhase(null, 'idle');
       } else {
         // Tier 1: Critical tenant + active vertical primary entities (screen-first render)
         if (tier1Tasks.length > 0) {
           await runWithConcurrency(tier1Tasks, 6);
-          if (branchId === globalState.currentBranchId && Object.keys(updates).length > 0) {
+          if (isCurrentSync() && Object.keys(updates).length > 0) {
             const tier1Merged = { ...globalState, ...updates };
             const postDeletePatch1 = pruneDeletedRecords(tier1Merged, options?.deletedIdsByTable);
             globalState = { ...tier1Merged, ...postDeletePatch1, isSyncing: tasks.length > 0 };
@@ -10661,13 +10759,16 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
           }
         }
 
-        if (tasks.length > 0 && branchId === globalState.currentBranchId) {
+        if (tasks.length > 0 && isCurrentSync()) {
           setHydratingPhase(branchId, 'tier2');
           await runWithConcurrency(tasks, 4);
         }
 
-        if (branchId === globalState.currentBranchId) {
-          syncCoordinator.markSynced(branchId, activeCategory, updates.lastSyncedAt || new Date().toISOString());
+        if (isCurrentSync()) {
+          applyPartialErrorIfAny();
+          if (failedTables.size === 0) {
+            syncCoordinator.markSynced(branchId, activeCategory, updates.lastSyncedAt || new Date().toISOString());
+          }
           const mergedState = { ...globalState, ...updates, isSyncing: false };
           const postDeletePatch = pruneDeletedRecords(mergedState, options?.deletedIdsByTable);
           globalState = { ...mergedState, ...postDeletePatch };
@@ -10678,19 +10779,25 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
           if (activeCategory === 'pos_inventory' && globalState.networkMode !== 'offline') {
             void atriumActions.finalizeProvisionalPosZReports();
           }
+          setHydratingPhase(null, 'idle');
         }
-        setHydratingPhase(null, 'idle');
       }
     } catch (err: any) {
-      console.warn('[store] syncWithSupabase failed:', err);
-      setHydratingPhase(null, 'idle');
-      globalState = {
-        ...globalState,
-        supabaseStatus: 'offline',
-        isSyncing: false,
-        syncErrorMessage: err.message || 'Network error syncing with Supabase',
-      };
-      notify();
+      if (isCurrentSync()) {
+        console.warn('[store] syncWithSupabase failed:', err);
+        setHydratingPhase(null, 'idle');
+        globalState = {
+          ...globalState,
+          supabaseStatus: 'offline',
+          isSyncing: false,
+          syncErrorMessage: err.message || 'Network error syncing with Supabase',
+        };
+        notify();
+      }
+    } finally {
+      if (activeBranchSyncAbort === syncAbortController) {
+        activeBranchSyncAbort = null;
+      }
     }
   });
 }
@@ -11198,6 +11305,15 @@ export function useAtriumStoreLifecycle() {
   }, []);
 
   useEffect(() => {
+    registerOfflineQueueBranchGetter(() => globalState.currentBranchId);
+  }, []);
+
+  useEffect(() => {
+    setActiveScanScope(
+      currentBranchId
+        ? { businessId: globalState.currentBusinessId, branchId: currentBranchId }
+        : null
+    );
     ensureBranchSubscription(currentBranchId, activeCategory, currentAccountId);
   }, [currentBranchId, activeCategory, currentAccountId]);
 
@@ -11268,6 +11384,8 @@ let lastSyncedAuthUserId: string | null = null;
 let activeBranchSub: (() => void) | null = null;
 let activeSubscribedScopeKey: string | null = null;
 let activeTimerInterval: ReturnType<typeof setInterval> | null = null;
+let activeBranchSyncEpoch = 0;
+let activeBranchSyncAbort: AbortController | null = null;
 
 let branchSubDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -15411,6 +15529,19 @@ function createAtriumActions() {
   ): CheckInEvaluationResult | null => {
     const member = globalState.members.find((m) => m.id === id);
     if (!member) return null;
+    const memberBranchId = (member as { facilityId?: string; branchId?: string }).facilityId || (member as { branchId?: string }).branchId;
+    if (memberBranchId && globalState.currentBranchId && memberBranchId !== globalState.currentBranchId) {
+      showToast({
+        type: 'warning',
+        title: ul('Wrong Branch', 'Mauvaise agence', 'فرع غير صحيح'),
+        message: ul(
+          `${member.fullName} belongs to a different branch and cannot be checked in here.`,
+          `${member.fullName} appartient à une autre agence et ne peut pas être pointé ici.`,
+          `${member.fullName} ينتمي إلى فرع آخر ولا يمكن تسجيل دخوله هنا.`
+        ),
+      });
+      return null;
+    }
 
     const currentBiz = globalState.businesses.find((b) => b.id === globalState.currentBusinessId);
     const cat = currentBiz?.category || 'membership_session';

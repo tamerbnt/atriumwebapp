@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import type {
   ScfAccount,
   ScfAccountClass,
@@ -195,13 +195,22 @@ export const scfAccountingService = {
       const lineRows: any[] = [];
       for (let i = 0; i < ids.length; i += 200) {
         const chunk = ids.slice(i, i + 200);
-        const { data: chunkRows } = await (client as any)
+        const { data: chunkRows, error: chunkErr } = await (client as any)
           .from('journal_lines')
           .select('*')
           .in('journal_entry_id', chunk)
           .is('deleted_at', null)
           .order('line_no', { ascending: true })
           .limit(4000);
+        if (chunkErr) {
+          console.warn('[scfAccountingService] journal_lines chunk fetch failed:', chunkErr.message);
+          recordSyncOutcome('journal_lines', undefined, {
+            success: false,
+            queued: false,
+            error: chunkErr.message || 'JOURNAL_LINES_FETCH_FAILED',
+          });
+          throw chunkErr;
+        }
         if (Array.isArray(chunkRows)) {
           lineRows.push(...chunkRows);
         }

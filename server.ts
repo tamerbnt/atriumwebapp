@@ -47,9 +47,9 @@ import {
   renderPublicLegalPageHtml,
   renderPublicTrackPageHtml,
   resolveSiteBySlugOrHost,
-  syncPublicSiteSnapshotToServer,
+  syncPublicSiteSnapshotToServerAsync,
   syncPublicVouchersForBusiness,
-  updateSiteSubmissionStatus,
+  updateSiteSubmissionStatusAsync,
   validatePublicSiteVoucher,
 } from './src/server/publicSiteEngine';
 import {
@@ -63,13 +63,13 @@ import {
   listAllServerCardTemplates,
   recordCardCheckinWithCooldown,
   recordCardScanLog,
-  reissueServerCard,
+  reissueServerCardAsync,
   renderCardFragmentOnServer,
   renderPublicCardTokenLandingHtml,
   resolveCardScanOnServer,
   resolveCardToken,
   resolvePublicCardRewardSnapshot,
-  revokeServerCard,
+  revokeServerCardAsync,
   setServerCardRewardSnapshot,
   syncServerCardRecord,
   updateServerCard,
@@ -2365,7 +2365,12 @@ async function createApp() {
       existing as unknown as Record<string, any> | null,
       businessId
     ) as unknown as BusinessSiteRecord;
-    const saved = syncPublicSiteSnapshotToServer(safeSiteRecord);
+    const syncRes = await syncPublicSiteSnapshotToServerAsync(safeSiteRecord);
+    if (!syncRes.persisted || !syncRes.site) {
+      res.status(500).json({ ok: false, error: syncRes.error || 'Failed to persist site snapshot' });
+      return;
+    }
+    const saved = syncRes.site;
     if (site.customDomain) {
       registerCustomDomainHost(site.customDomain, saved.id);
     }
@@ -2688,10 +2693,15 @@ async function createApp() {
         };
         const { error: patchErr } = await admin.from('staff').update(extPatch).eq('id', existingStaffRow.id);
         if (patchErr && (patchErr.code === '42703' || patchErr.code === 'PGRST204' || /column .* does not exist/i.test(patchErr.message))) {
-          await admin
+          const { error: fallbackErr } = await admin
             .from('staff')
             .update({ auth_user_id: authUserId, email, updated_at: new Date().toISOString() })
             .eq('id', existingStaffRow.id);
+          if (fallbackErr) {
+            throw new Error(`Failed to link staff row: ${fallbackErr.message}`);
+          }
+        } else if (patchErr) {
+          throw new Error(`Failed to update staff access metadata: ${patchErr.message}`);
         }
       }
 
@@ -3029,6 +3039,11 @@ async function createApp() {
       res.status(400).json({ ok: false, errorCode: 'MISSING_TARGET', error: 'Target business and branch are required.' });
       return;
     }
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!UUID_RE.test(businessId) || !UUID_RE.test(branchId)) {
+      res.status(400).json({ ok: false, errorCode: 'INVALID_TARGET', error: 'Valid target business and branch identifiers are required.' });
+      return;
+    }
 
     const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
     const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
@@ -3055,7 +3070,8 @@ async function createApp() {
       return;
     }
 
-    const lockScope = businessId || 'global';
+    // Scope lockout globally by email so rotating client-supplied businessId cannot bypass attempt limits.
+    const lockScope = 'global';
     const lockId = `switch::${rawEmail}`;
     const lock = await getPinLockStatusPersistent(lockScope, lockId, Date.now(), maxAttempts);
     if (lock.locked) {
@@ -3099,9 +3115,8 @@ async function createApp() {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    const targetBranchUuid = UUID_RE.test(branchId) ? branchId : null;
-    const targetBusinessUuid = UUID_RE.test(businessId) ? businessId : null;
+    const targetBranchUuid = branchId;
+    const targetBusinessUuid = businessId;
 
     let rpcRes = await userClient.rpc('resolve_auth_context', {
       p_target_branch_id: targetBranchUuid,
@@ -3167,10 +3182,7 @@ async function createApp() {
       });
       return;
     }
-    if (
-      (targetBranchUuid && !allowedBranchIds.includes(targetBranchUuid)) ||
-      (targetBusinessUuid && !allowedBusinessIds.includes(targetBusinessUuid))
-    ) {
+    if (!allowedBranchIds.includes(targetBranchUuid) || !allowedBusinessIds.includes(targetBusinessUuid)) {
       await userClient.auth.signOut().catch(() => {});
       res.status(403).json({
         ok: false,
@@ -3178,6 +3190,39 @@ async function createApp() {
         error: 'This email is not authorized to access the selected business or branch.',
       });
       return;
+    }
+
+    // Verify that targetBranchUuid actually belongs to targetBusinessUuid (never trust independent allowlist checks).
+    const rawSpaces = Array.isArray(d.available_spaces) ? d.available_spaces : [];
+    const matchedRawSpace = rawSpaces.find(
+      (item: any) => item && typeof item === 'object' && String(item.branch_id || '').trim() === targetBranchUuid
+    ) as Record<string, unknown> | undefined;
+    if (matchedRawSpace) {
+      if (String(matchedRawSpace.business_id || '').trim() !== targetBusinessUuid) {
+        await userClient.auth.signOut().catch(() => {});
+        res.status(403).json({
+          ok: false,
+          errorCode: 'BRANCH_BUSINESS_MISMATCH',
+          error: 'The selected branch does not belong to the selected business.',
+        });
+        return;
+      }
+    } else {
+      const { data: branchRow, error: brErr } = await userClient
+        .from('branches')
+        .select('id, business_id')
+        .eq('id', targetBranchUuid)
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (brErr || !branchRow || String(branchRow.business_id) !== targetBusinessUuid) {
+        await userClient.auth.signOut().catch(() => {});
+        res.status(403).json({
+          ok: false,
+          errorCode: 'BRANCH_BUSINESS_MISMATCH',
+          error: 'The selected branch does not belong to the selected business.',
+        });
+        return;
+      }
     }
 
     await clearPinLockoutPersistent(lockScope, lockId);
@@ -3599,6 +3644,10 @@ async function createApp() {
       res.status(400).json({ ok: false, errorCode: 'MISSING_TARGET', error: 'Business and branch are required.' });
       return;
     }
+    if (!UUID_RE.test(branchId) || !UUID_RE.test(businessId)) {
+      res.status(400).json({ ok: false, errorCode: 'INVALID_TARGET', error: 'Valid business and branch identifiers are required.' });
+      return;
+    }
 
     const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
     const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
@@ -3616,8 +3665,8 @@ async function createApp() {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const targetBranchUuid = UUID_RE.test(branchId) ? branchId : null;
-    const targetBusinessUuid = UUID_RE.test(businessId) ? businessId : null;
+    const targetBranchUuid = branchId;
+    const targetBusinessUuid = businessId;
 
     let rpcRes = await userClient.rpc('resolve_auth_context', {
       p_target_branch_id: targetBranchUuid,
@@ -3663,10 +3712,7 @@ async function createApp() {
       res.status(403).json({ ok: false, errorCode: 'ACCESS_DENIED', error: 'This account does not have access to the selected space.' });
       return;
     }
-    if (
-      (targetBranchUuid && !allowedBranchIds.includes(targetBranchUuid)) ||
-      (targetBusinessUuid && !allowedBusinessIds.includes(targetBusinessUuid))
-    ) {
+    if (!allowedBranchIds.includes(targetBranchUuid) || !allowedBusinessIds.includes(targetBusinessUuid)) {
       res.status(403).json({
         ok: false,
         errorCode: 'BRANCH_UNAUTHORIZED',
@@ -3686,7 +3732,15 @@ async function createApp() {
       userClient,
     });
     const matchedSpace =
-      availableSpaces.find((s) => s.branchId === (targetBranchUuid || branchId)) || null;
+      availableSpaces.find((s) => s.branchId === targetBranchUuid) || null;
+    if (!matchedSpace || matchedSpace.businessId !== targetBusinessUuid) {
+      res.status(403).json({
+        ok: false,
+        errorCode: 'BRANCH_BUSINESS_MISMATCH',
+        error: 'The selected branch does not belong to the selected business.',
+      });
+      return;
+    }
 
     const resolvedRole =
       matchedSpace?.role ||
@@ -3774,7 +3828,7 @@ async function createApp() {
       res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
       return;
     }
-    const updated = updateSiteSubmissionStatus(
+    const updateRes = await updateSiteSubmissionStatusAsync(
       siteId,
       String(req.params.submissionId || ''),
       body.status as any,
@@ -3784,11 +3838,15 @@ async function createApp() {
         convertedLinkId: body.convertedLinkId ?? undefined,
       }
     );
-    if (!updated) {
+    if (!updateRes.submission) {
+      if (updateRes.error) {
+        res.status(500).json({ ok: false, error: updateRes.error });
+        return;
+      }
       res.status(404).json({ ok: false, error: 'Submission not found' });
       return;
     }
-    res.json({ ok: true, submission: updated });
+    res.json({ ok: true, submission: updateRes.submission });
   });
 
   app.delete('/api/sites/:siteId/assets', requireValidUserIfConfigured, async (req, res) => {
@@ -4617,16 +4675,20 @@ async function createApp() {
       return;
     }
     const reason = typeof req.body?.reason === 'string' ? req.body.reason : undefined;
-    const revoked = revokeServerCard(
+    const revokeRes = await revokeServerCardAsync(
       id,
       reason,
       (req as Request & { authUserId?: string }).authUserId || null
     );
-    if (!revoked) {
+    if (!revokeRes.card) {
+      if (revokeRes.error) {
+        res.status(500).json({ ok: false, error: revokeRes.error });
+        return;
+      }
       res.status(404).json({ ok: false, error: 'Card not found' });
       return;
     }
-    const { tokenHash: _omitHash, ...safeCard } = revoked;
+    const { tokenHash: _omitHash, ...safeCard } = revokeRes.card;
     res.json({ ok: true, card: safeCard });
   });
 
@@ -4643,17 +4705,21 @@ async function createApp() {
       return;
     }
     const origin = resolveSafeOrigin(req, IS_PROD) || '';
-    const result = reissueServerCard(
+    const reissueRes = await reissueServerCardAsync(
       id,
       (req as Request & { authUserId?: string }).authUserId || null,
       origin
     );
-    if (!result) {
+    if (!reissueRes.result) {
+      if (reissueRes.error) {
+        res.status(500).json({ ok: false, error: reissueRes.error });
+        return;
+      }
       res.status(404).json({ ok: false, error: 'Card not found' });
       return;
     }
-    const { tokenHash: _omitHash, ...safeCard } = result.card;
-    res.json({ ok: true, card: safeCard, plainToken: result.plainToken, shortUrl: result.shortUrl });
+    const { tokenHash: _omitHash, ...safeCard } = reissueRes.result.card;
+    res.json({ ok: true, card: safeCard, plainToken: reissueRes.result.plainToken, shortUrl: reissueRes.result.shortUrl });
   });
 
   // Regenerate token alias matching staff scanner spec
@@ -4670,17 +4736,21 @@ async function createApp() {
       return;
     }
     const origin = resolveSafeOrigin(req, IS_PROD) || '';
-    const result = reissueServerCard(
+    const reissueRes = await reissueServerCardAsync(
       id,
       (req as Request & { authUserId?: string }).authUserId || null,
       origin
     );
-    if (!result) {
+    if (!reissueRes.result) {
+      if (reissueRes.error) {
+        res.status(500).json({ ok: false, error: reissueRes.error });
+        return;
+      }
       res.status(404).json({ ok: false, error: 'Card not found' });
       return;
     }
-    const { tokenHash: _omitHash, ...safeCard } = result.card;
-    res.json({ ok: true, card: safeCard, plainToken: result.plainToken, shortUrl: result.shortUrl });
+    const { tokenHash: _omitHash, ...safeCard } = reissueRes.result.card;
+    res.json({ ok: true, card: safeCard, plainToken: reissueRes.result.plainToken, shortUrl: reissueRes.result.shortUrl });
   });
 
   // Staff-authenticated card scan (URL / token / barcode / NFC UID + rate limit + log + enrichment)

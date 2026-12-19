@@ -162,7 +162,8 @@ export function createCollectionContract<T extends { id: string }>(
     opId: string,
     idempotencyKey: string,
     options?: ContractWriteOptions,
-    undoEntryId?: string
+    undoEntryId?: string,
+    onHardFailureRollback?: () => void
   ): Promise<void> => {
     const branchId = options?.syncContext?.branchId || config.scope?.getBranchId?.() || 'global';
     const category = resolveCategory();
@@ -222,6 +223,7 @@ export function createCollectionContract<T extends { id: string }>(
           entityLabel: label,
         });
       } else if (result.permanentError) {
+        onHardFailureRollback?.();
         if (undoEntryId) invalidateUndoEntry(undoEntryId, result.error);
         settleSyncOperation(opId, 'error', {
           errorMessage: result.error || 'Rejected by database constraint or permissions',
@@ -239,6 +241,7 @@ export function createCollectionContract<T extends { id: string }>(
           },
         });
       } else if (!result.success) {
+        onHardFailureRollback?.();
         if (undoEntryId) invalidateUndoEntry(undoEntryId, result.error);
         settleSyncOperation(opId, 'error', {
           errorMessage: result.error || 'Could not save changes',
@@ -256,6 +259,7 @@ export function createCollectionContract<T extends { id: string }>(
         });
       }
     } catch (err: any) {
+      onHardFailureRollback?.();
       if (undoEntryId) invalidateUndoEntry(undoEntryId, err?.message);
       settleSyncOperation(opId, 'error', {
         errorMessage: err?.message || 'Unexpected save error',
@@ -271,8 +275,9 @@ export function createCollectionContract<T extends { id: string }>(
     opId: string,
     actorStaffId?: string,
     entityLabel?: string,
-    undoEntryId?: string
-  ) => {
+    undoEntryId?: string,
+    onHardFailureRollback?: () => void
+  ): Promise<boolean> => {
     const category = resolveCategory();
     const label = entityLabel || id;
     if (isPhase2_5TableQuarantined(config.table)) {
@@ -282,7 +287,7 @@ export function createCollectionContract<T extends { id: string }>(
         table: config.table,
         entityLabel: label,
       });
-      return;
+      return false;
     }
     const startedAt = Date.now();
     try {
@@ -304,6 +309,7 @@ export function createCollectionContract<T extends { id: string }>(
       }
 
       if (result.permanentError) {
+        onHardFailureRollback?.();
         if (undoEntryId) invalidateUndoEntry(undoEntryId, result.error);
         settleSyncOperation(opId, 'error', {
           errorMessage: result.error || 'Delete rejected',
@@ -311,6 +317,7 @@ export function createCollectionContract<T extends { id: string }>(
           table: config.table,
           entityLabel: label,
         });
+        return false;
       } else if (result.queued) {
         settleSyncOperation(opId, 'queued_offline', {
           category,
@@ -320,7 +327,9 @@ export function createCollectionContract<T extends { id: string }>(
             void flushOfflineQueue({ ignoreBackoff: true });
           },
         });
+        return true;
       } else if (!result.success) {
+        onHardFailureRollback?.();
         if (undoEntryId) invalidateUndoEntry(undoEntryId, result.error);
         settleSyncOperation(opId, 'error', {
           errorMessage: result.error || 'Delete failed',
@@ -328,14 +337,17 @@ export function createCollectionContract<T extends { id: string }>(
           table: config.table,
           entityLabel: label,
         });
+        return false;
       } else {
         settleSyncOperation(opId, 'synced', {
           category,
           table: config.table,
           entityLabel: label,
         });
+        return true;
       }
     } catch (err: any) {
+      onHardFailureRollback?.();
       if (undoEntryId) invalidateUndoEntry(undoEntryId, err?.message);
       settleSyncOperation(opId, 'error', {
         errorMessage: err?.message || 'Delete failed',
@@ -343,6 +355,7 @@ export function createCollectionContract<T extends { id: string }>(
         table: config.table,
         entityLabel: label,
       });
+      return false;
     }
   };
 
@@ -358,11 +371,32 @@ export function createCollectionContract<T extends { id: string }>(
       recordId: item.id,
       entityLabel: options?.entityLabel || item.id,
     });
+    const startedAt = Date.now();
     try {
+      let restoreResult: MutateResult;
       if (config.remote?.restore) {
-        await config.remote.restore(item.id, actorStaffId);
+        const raw = await config.remote.restore(item.id, actorStaffId);
+        const recorded = consumeLastSyncOutcome(config.table, item.id, startedAt);
+        restoreResult =
+          raw && typeof raw === 'object' && ('queued' in raw || 'success' in raw || 'conflict' in raw || 'permanentError' in raw)
+            ? normalizeRemoteResult(raw)
+            : recorded ||
+              (raw === false
+                ? !isSupabaseConfigured() || !isEffectiveOnline()
+                  ? { success: false, queued: true }
+                  : { success: false, queued: false, error: 'Restore failed' }
+                : { success: true, queued: false });
       } else {
-        await syncCoordinator.restoreRow(config.table, item.id, actorStaffId);
+        restoreResult = await syncCoordinator.restoreRow(config.table, item.id, actorStaffId);
+      }
+      if (restoreResult.permanentError || (!restoreResult.success && !restoreResult.queued)) {
+        settleSyncOperation(opId, 'error', {
+          errorMessage: restoreResult.error || 'Restore failed',
+          category: resolveCategory(),
+          table: config.table,
+          entityLabel: options?.entityLabel || item.id,
+        });
+        return;
       }
       await pushRemoteUpsert(item, opId, generateIdempotencyKey('rst_ups'), options);
     } catch (err: any) {
@@ -464,7 +498,18 @@ export function createCollectionContract<T extends { id: string }>(
         undoEntryId = undoEntry?.id;
       }
 
-      await pushRemoteUpsert(created, opId, idempotencyKey, options, undoEntryId);
+      const rollbackCreate = () => {
+        config.setItems((prev) =>
+          prev.filter((item) => {
+            if (item.id !== created.id) return true;
+            // Only remove if this row is still the exact unedited optimistic instance
+            return item !== created;
+          })
+        );
+        notifyListeners();
+      };
+
+      await pushRemoteUpsert(created, opId, idempotencyKey, options, undoEntryId, rollbackCreate);
       return created;
     },
 
@@ -561,7 +606,18 @@ export function createCollectionContract<T extends { id: string }>(
         undoEntryId = undoEntry?.id;
       }
 
-      await pushRemoteUpsert(nextItem, opId, idempotencyKey, options, undoEntryId);
+      const rollbackUpdate = () => {
+        config.setItems((prev) =>
+          prev.map((item) => {
+            if (item.id !== id) return item;
+            // Only revert if this row has not been overwritten by a newer edit
+            return item === nextItem ? cloneSnapshot(beforeSnapshot) : item;
+          })
+        );
+        notifyListeners();
+      };
+
+      await pushRemoteUpsert(nextItem, opId, idempotencyKey, options, undoEntryId, rollbackUpdate);
       return nextItem;
     },
 
@@ -635,8 +691,22 @@ export function createCollectionContract<T extends { id: string }>(
         undoEntryId = undoEntry?.id;
       }
 
-      await pushRemoteSoftDelete(id, opId, actorStaffId, label, undoEntryId);
-      return true;
+      const rollbackDelete = () => {
+        config.setItems((prev) =>
+          prev.some((item) => item.id === id) ? prev : [cloneSnapshot(beforeSnapshot), ...prev]
+        );
+        notifyListeners();
+      };
+
+      const persisted = await pushRemoteSoftDelete(
+        id,
+        opId,
+        actorStaffId,
+        label,
+        undoEntryId,
+        rollbackDelete
+      );
+      return persisted;
     },
 
     hydrate(remoteRows: T[]): T[] {

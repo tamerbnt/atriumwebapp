@@ -95,6 +95,12 @@ export interface OfflineQueueStatus {
 export interface FlushOfflineQueueOptions {
   ignoreBackoff?: boolean;
   nowMs?: number;
+  branchId?: string;
+}
+
+let activeBranchIdGetter: (() => string | undefined) | null = null;
+export function registerOfflineQueueBranchGetter(getter: () => string | undefined): void {
+  activeBranchIdGetter = getter;
 }
 
 export const QUEUE_STORAGE_KEY = 'atrium_offline_mutation_queue_v1';
@@ -717,7 +723,8 @@ export function scheduleNextQueueFlush(explicitDelayMs?: number): void {
   scheduledBackoffTimer = setTimeout(() => {
     scheduledBackoffTimer = null;
     if (!isEffectiveOnline()) return;
-    void flushOfflineQueue().catch(() => {});
+    const activeBranchId = activeBranchIdGetter?.();
+    void flushOfflineQueue(activeBranchId ? { branchId: activeBranchId } : undefined).catch(() => {});
   }, delayMs);
 }
 
@@ -1127,6 +1134,12 @@ export async function flushOfflineQueue(
 
       const orderedQueue = sortQueueForReplay(rawQueue);
       const nowMs = options.nowMs ?? Date.now();
+      const targetBranchId = options.branchId?.trim() || undefined;
+      const getItemBranchId = (item: OfflineMutationItem): string | undefined =>
+        item.branchId ||
+        (item.payload?.branch_id ? String(item.payload.branch_id) : undefined) ||
+        (item.args?.p_branch_id ? String(item.args.p_branch_id) : undefined) ||
+        undefined;
       const remaining: OfflineMutationItem[] = [];
       const failedIdsInCycle = new Set<string>();
 
@@ -1139,6 +1152,14 @@ export async function flushOfflineQueue(
 
       try {
         for (const item of orderedQueue) {
+          // Never replay another branch's queued mutations while scoped to targetBranchId
+          const itemBranchId = getItemBranchId(item);
+          if (targetBranchId && itemBranchId && itemBranchId !== targetBranchId) {
+            failedIdsInCycle.add(item.id);
+            remaining.push(item);
+            continue;
+          }
+
           // Never flush quarantined Phase 2-5 mutations while feature flag is OFF
           if (
             isPhase2_5TableQuarantined(item.table) ||
@@ -1201,6 +1222,8 @@ export async function flushOfflineQueue(
                 if (query && typeof query.select === 'function') {
                   query = query.select(`id, ${versionCol}`);
                 }
+              } else if (query && typeof query.select === 'function') {
+                query = query.select('id');
               }
 
               const { data, error } = (await query) || {};
@@ -1210,6 +1233,8 @@ export async function flushOfflineQueue(
               } else if (item.expectedVersion !== undefined && Array.isArray(data) && data.length === 0) {
                 isConflict = true;
                 errorObj = { message: 'CONFLICT_STALE_VERSION' };
+              } else if (item.expectedVersion === undefined && Array.isArray(data) && data.length === 0) {
+                errorObj = { status: 404, code: 'PGRST116', message: 'ROW_NOT_FOUND_OR_RLS_DENIED' };
               } else {
                 const firstRow = Array.isArray(data) ? data[0] : data;
                 if (firstRow && typeof firstRow[versionCol] === 'number') {
@@ -1217,25 +1242,43 @@ export async function flushOfflineQueue(
                 }
               }
             } else if (item.kind === 'soft_delete' && item.table && item.recordId) {
-              const { error } = await (client as any)
+              const eventIso = item.enqueuedAt || new Date().toISOString();
+              let delQuery: any = (client as any)
                 .from(item.table)
                 .update({
-                  deleted_at: new Date().toISOString(),
-                  updated_at: new Date().toISOString(),
+                  deleted_at: eventIso,
+                  updated_at: eventIso,
                   ...(item.deletedByStaffId ? { updated_by_staff_id: item.deletedByStaffId } : {}),
                 })
                 .eq('id', item.recordId);
-              if (error) errorObj = error;
+              if (delQuery && typeof delQuery.select === 'function') {
+                delQuery = delQuery.select('id');
+              }
+              const { data, error } = (await delQuery) || {};
+              if (error) {
+                errorObj = error;
+              } else if (Array.isArray(data) && data.length === 0) {
+                errorObj = { status: 404, code: 'PGRST116', message: 'ROW_NOT_FOUND_OR_RLS_DENIED' };
+              }
             } else if (item.kind === 'restore' && item.table && item.recordId) {
-              const { error } = await (client as any)
+              const eventIso = item.enqueuedAt || new Date().toISOString();
+              let restoreQuery: any = (client as any)
                 .from(item.table)
                 .update({
                   deleted_at: null,
-                  updated_at: new Date().toISOString(),
+                  updated_at: eventIso,
                   ...(item.deletedByStaffId ? { updated_by_staff_id: item.deletedByStaffId } : {}),
                 })
                 .eq('id', item.recordId);
-              if (error) errorObj = error;
+              if (restoreQuery && typeof restoreQuery.select === 'function') {
+                restoreQuery = restoreQuery.select('id');
+              }
+              const { data, error } = (await restoreQuery) || {};
+              if (error) {
+                errorObj = error;
+              } else if (Array.isArray(data) && data.length === 0) {
+                errorObj = { status: 404, code: 'PGRST116', message: 'ROW_NOT_FOUND_OR_RLS_DENIED' };
+              }
             } else if (item.kind === 'rpc' && item.fn) {
               const { error } = await (client as any).rpc(item.fn, item.args || {});
               if (error) {

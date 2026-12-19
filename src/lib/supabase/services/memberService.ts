@@ -125,7 +125,7 @@ export const memberService = {
       return rows.map(mapMemberFromDb);
     } catch (error: any) {
       console.warn('[memberService] fetchMembers failed:', error?.message || error);
-      return [];
+      throw error;
     }
   },
 
@@ -183,7 +183,10 @@ export const memberService = {
   },
 
   async createMember(member: Member): Promise<Member | null> {
-    const { member: saved } = await this.createMemberWithResult(member);
+    const { member: saved, result } = await this.createMemberWithResult(member);
+    if (!result.success && !result.queued) {
+      return null;
+    }
     return saved;
   },
 
@@ -279,21 +282,30 @@ export const memberService = {
     const client = getSupabaseClient();
     if (!client) return [];
 
-    const rows = await fetchAllPages<any>((from, to) => {
-      let query = (client as any)
-        .from('gym_check_ins')
-        .select(
-          'id, account_id, business_id, branch_id, staff_id, member_id, member_name, checked_in_at, status, method, remaining_sessions_after, override_by_staff_id, override_reason, version'
-        )
-        .eq('branch_id', toValidUuid(branchId))
-        .is('deleted_at', null)
-        .order('checked_in_at', { ascending: false })
-        .order('id', { ascending: false })
-        .range(from, to);
+    const rows = await fetchAllPages<any>(
+      (from, to) => {
+        let query = (client as any)
+          .from('gym_check_ins')
+          .select(
+            'id, account_id, business_id, branch_id, staff_id, member_id, member_name, checked_in_at, status, method, remaining_sessions_after, override_by_staff_id, override_reason, version'
+          )
+          .eq('branch_id', toValidUuid(branchId))
+          .is('deleted_at', null)
+          .order('checked_in_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to);
 
-      if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-      return query;
-    });
+        if (updatedAfter) {
+          query = query.gt('updated_at', updatedAfter);
+        } else {
+          // Bound cold initial hydration to recent 90 days so huge historical branches cannot freeze/OOM the browser.
+          const cutoffIso = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+          query = query.gte('checked_in_at', cutoffIso);
+        }
+        return query;
+      },
+      { throwOnError: true }
+    );
     return rows.map((row: any): MemberCheckInLog => ({
       id: row.id,
       accountId: row.account_id || '',
@@ -396,8 +408,9 @@ export const memberService = {
         checkInId: row.check_in_id || undefined,
         version: row.version != null ? Number(row.version) : undefined,
       }));
-    } catch {
-      return [];
+    } catch (error: any) {
+      console.warn('[memberService] fetchWalkInTickets failed:', error?.message || error);
+      throw error;
     }
   },
 
@@ -545,20 +558,24 @@ export const memberService = {
     if (!client) return [];
 
     try {
-      const rows = await fetchAllPages<any>((from, to) =>
-        (client as any)
-          .from('gym_class_enrollments')
-          .select(
-            'id, account_id, business_id, branch_id, staff_id, event_id, member_id, member_name, status, enrolled_at, cancelled_at, notes, version'
-          )
-          .eq('branch_id', toValidUuid(branchId))
-          .is('deleted_at', null)
-          .order('enrolled_at', { ascending: false })
-          .range(from, to)
+      const rows = await fetchAllPages<any>(
+        (from, to) =>
+          (client as any)
+            .from('gym_class_enrollments')
+            .select(
+              'id, account_id, business_id, branch_id, staff_id, event_id, member_id, member_name, status, enrolled_at, cancelled_at, notes, version'
+            )
+            .eq('branch_id', toValidUuid(branchId))
+            .is('deleted_at', null)
+            .order('enrolled_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to),
+        { throwOnError: true }
       );
       return rows.map(mapClassEnrollmentFromDb);
-    } catch {
-      return [];
+    } catch (error: any) {
+      console.warn('[memberService] fetchClassEnrollments failed:', error?.message || error);
+      throw error;
     }
   },
 
@@ -623,7 +640,7 @@ export const memberService = {
       return rows.map(mapLeadFromDb);
     } catch (error: any) {
       console.warn('[memberService] fetchRegistrationRequests failed:', error?.message || error);
-      return [];
+      throw error;
     }
   },
 
@@ -651,12 +668,15 @@ export const memberService = {
       requested_at: new Date().toISOString(),
     };
 
-    await syncCoordinator.mutateOrQueueUpsert('gym_registration_leads', payload, {
+    const res = await syncCoordinator.mutateOrQueueUpsert('gym_registration_leads', payload, {
       expectedVersion: lead.version,
       entityType: 'RegistrationLead',
       entityLabel: lead.fullName,
       localData: payload,
     });
+    if (!res.success && !res.queued) {
+      return null;
+    }
 
     return {
       ...lead,
@@ -732,16 +752,19 @@ export const memberService = {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) =>
-        (client as any)
-          .from('gym_member_freeze_logs')
-          .select(
-            'id, account_id, business_id, branch_id, member_id, staff_id, action, days_frozen, fee_centimes, extended_expiry_to, during_active_checkin_window, override_reason, recorded_at, version'
-          )
-          .eq('branch_id', toValidUuid(branchId))
-          .is('deleted_at', null)
-          .order('recorded_at', { ascending: false })
-          .range(from, to)
+      const rows = await fetchAllPages<any>(
+        (from, to) =>
+          (client as any)
+            .from('gym_member_freeze_logs')
+            .select(
+              'id, account_id, business_id, branch_id, member_id, staff_id, action, days_frozen, fee_centimes, extended_expiry_to, during_active_checkin_window, override_reason, recorded_at, version'
+            )
+            .eq('branch_id', toValidUuid(branchId))
+            .is('deleted_at', null)
+            .order('recorded_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to),
+        { throwOnError: true }
       );
       return rows.map((row: any): GymMemberFreezeLog => ({
         id: row.id,
@@ -759,8 +782,9 @@ export const memberService = {
         recordedAt: row.recorded_at,
         version: row.version != null ? Number(row.version) : undefined,
       }));
-    } catch {
-      return [];
+    } catch (error: any) {
+      console.warn('[memberService] fetchFreezeLogs failed:', error?.message || error);
+      throw error;
     }
   },
 
@@ -799,16 +823,19 @@ export const memberService = {
     const client = getSupabaseClient();
     if (!client) return [];
     try {
-      const rows = await fetchAllPages<any>((from, to) =>
-        (client as any)
-          .from('gym_trainer_commissions')
-          .select(
-            'id, account_id, business_id, branch_id, staff_id, member_id, schedule_event_id, source_label, gross_amount_centimes, commission_rate_bps, commission_centimes, status, payroll_run_id, earned_date, version'
-          )
-          .eq('branch_id', toValidUuid(branchId))
-          .is('deleted_at', null)
-          .order('earned_date', { ascending: false })
-          .range(from, to)
+      const rows = await fetchAllPages<any>(
+        (from, to) =>
+          (client as any)
+            .from('gym_trainer_commissions')
+            .select(
+              'id, account_id, business_id, branch_id, staff_id, member_id, schedule_event_id, source_label, gross_amount_centimes, commission_rate_bps, commission_centimes, status, payroll_run_id, earned_date, version'
+            )
+            .eq('branch_id', toValidUuid(branchId))
+            .is('deleted_at', null)
+            .order('earned_date', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to),
+        { throwOnError: true }
       );
       return rows.map((row: any): GymTrainerCommission => ({
         id: row.id,
@@ -827,8 +854,9 @@ export const memberService = {
         earnedDate: row.earned_date,
         version: row.version != null ? Number(row.version) : undefined,
       }));
-    } catch {
-      return [];
+    } catch (error: any) {
+      console.warn('[memberService] fetchTrainerCommissions failed:', error?.message || error);
+      throw error;
     }
   },
 

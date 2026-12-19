@@ -1013,7 +1013,7 @@ export const syncCoordinator = {
     }
 
     try {
-      const { error } = await (client as any)
+      let restoreQuery: any = (client as any)
         .from(table)
         .update({
           deleted_at: null,
@@ -1021,6 +1021,12 @@ export const syncCoordinator = {
           ...(staffUuid ? { updated_by_staff_id: staffUuid } : {}),
         })
         .eq('id', recordId);
+
+      if (restoreQuery && typeof restoreQuery.select === 'function') {
+        restoreQuery = restoreQuery.select('id');
+      }
+
+      const { data, error } = await restoreQuery;
 
       if (error) {
         if (isNonRetryableError(error)) {
@@ -1045,6 +1051,16 @@ export const syncCoordinator = {
           blockedByCapacity: q.blockedByCapacity,
           error: q.blockedByCapacity ? q.error : error.message,
         };
+      }
+      if (Array.isArray(data) && data.length === 0) {
+        const zeroRowRes: MutateResult = {
+          success: false,
+          queued: false,
+          permanentError: true,
+          error: 'ROW_NOT_FOUND_OR_RLS_DENIED',
+        };
+        recordSyncOutcome(table, recordId, zeroRowRes);
+        return zeroRowRes;
       }
       invalidateKnownServerVersion(table, recordId);
       const okRestore: MutateResult = { success: true, queued: false };
@@ -1239,13 +1255,31 @@ export const syncCoordinator = {
         .eq('id', recordId);
 
       if (expectedVersion !== undefined) {
-        query = query.eq(versionCol, expectedVersion).select(`id, ${versionCol}`);
+        query = query.eq(versionCol, expectedVersion);
+        if (query && typeof query.select === 'function') {
+          query = query.select(`id, ${versionCol}`);
+        }
+      } else if (query && typeof query.select === 'function') {
+        query = query.select('id');
       }
 
       let { data, error } = await query;
 
       let isZeroRowMismatch =
         !error && expectedVersion !== undefined && Array.isArray(data) && data.length === 0;
+      const isUnversionedZeroRow =
+        !error && expectedVersion === undefined && Array.isArray(data) && data.length === 0;
+
+      if (isUnversionedZeroRow) {
+        const zeroRowRes: MutateResult = {
+          success: false,
+          queued: false,
+          permanentError: true,
+          error: 'ROW_NOT_FOUND_OR_RLS_DENIED',
+        };
+        recordSyncOutcome(table, recordId, zeroRowRes);
+        return zeroRowRes;
+      }
 
       if ((isZeroRowMismatch || isStaleVersionError(error)) && inUndoContext) {
         const latestRow = await fetchServerRowForConflict(client, table, recordId);
@@ -1293,6 +1327,14 @@ export const syncCoordinator = {
             error: error?.message || 'CONFLICT_STALE_VERSION',
           };
         }
+        const notFoundRes: MutateResult = {
+          success: false,
+          queued: false,
+          permanentError: true,
+          error: 'ROW_NOT_FOUND_OR_RLS_DENIED',
+        };
+        recordSyncOutcome(table, recordId, notFoundRes);
+        return notFoundRes;
       }
 
       if (error) {
@@ -1440,7 +1482,7 @@ export const syncCoordinator = {
     }
 
     try {
-      const { error } = await (client as any)
+      let delQuery: any = (client as any)
         .from(table)
         .update({
           deleted_at: new Date().toISOString(),
@@ -1448,6 +1490,12 @@ export const syncCoordinator = {
           ...(staffUuid ? { updated_by_staff_id: staffUuid } : {}),
         })
         .eq('id', recordId);
+
+      if (delQuery && typeof delQuery.select === 'function') {
+        delQuery = delQuery.select('id');
+      }
+
+      const { data, error } = await delQuery;
 
       if (error) {
         if (isNonRetryableError(error)) {
@@ -1473,11 +1521,31 @@ export const syncCoordinator = {
           error: q.blockedByCapacity ? q.error : error.message,
         };
       }
+      if (Array.isArray(data) && data.length === 0) {
+        const zeroDelRes: MutateResult = {
+          success: false,
+          queued: false,
+          permanentError: true,
+          error: 'ROW_NOT_FOUND_OR_RLS_DENIED',
+        };
+        recordSyncOutcome(table, recordId, zeroDelRes);
+        return zeroDelRes;
+      }
       invalidateKnownServerVersion(table, recordId);
       const okDel: MutateResult = { success: true, queued: false };
       recordSyncOutcome(table, recordId, okDel);
       return okDel;
     } catch (err: any) {
+      if (isNonRetryableError(err)) {
+        const permCatch: MutateResult = {
+          success: false,
+          queued: false,
+          permanentError: true,
+          error: formatPostgresDomainError(err, 'Validation or permission error'),
+        };
+        recordSyncOutcome(table, recordId, permCatch);
+        return permCatch;
+      }
       const q = tryEnqueueMutation({
         kind: 'soft_delete',
         table,

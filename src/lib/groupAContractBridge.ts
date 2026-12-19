@@ -126,7 +126,7 @@ type BranchScopedRecord = {
 function belongsToBranch(row: BranchScopedRecord, branchId: string): boolean {
   if (!row || row.deletedAt) return false;
   const rowBranch = row.branchId || row.facilityId;
-  return !rowBranch || rowBranch === branchId;
+  return Boolean(rowBranch) && rowBranch === branchId;
 }
 
 /**

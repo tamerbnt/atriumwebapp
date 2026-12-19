@@ -1,6 +1,6 @@
 import { getSupabaseClient, isUuid, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { syncCoordinator } from '../syncCoordinator';
+import { syncCoordinator, type MutateResult } from '../syncCoordinator';
 import type {
   RegionalBranchAssignment,
   WmsStockTransfer,
@@ -172,8 +172,8 @@ export const workspaceService = {
     };
   },
 
-  async upsertGoal(goal: WorkspaceGoal): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertGoal(goal: WorkspaceGoal): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'workspace_goals',
       {
         id: toValidUuid(goal.id),
@@ -204,8 +204,8 @@ export const workspaceService = {
     );
   },
 
-  async upsertAlert(alert: WorkspaceAlert): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertAlert(alert: WorkspaceAlert): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'workspace_alerts',
       {
         id: toValidUuid(alert.id),
@@ -235,8 +235,8 @@ export const workspaceService = {
     );
   },
 
-  async upsertBranchVisit(visit: WorkspaceBranchVisit): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertBranchVisit(visit: WorkspaceBranchVisit): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'workspace_branch_visits',
       {
         id: toValidUuid(visit.id),
@@ -263,8 +263,8 @@ export const workspaceService = {
     );
   },
 
-  async upsertRegionalAssignment(assignment: RegionalBranchAssignment): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertRegionalAssignment(assignment: RegionalBranchAssignment): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'regional_branch_assignments',
       {
         id: toValidUuid(assignment.id),
@@ -289,8 +289,8 @@ export const workspaceService = {
     );
   },
 
-  async upsertInterBranchTransfer(transfer: WmsStockTransfer): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertInterBranchTransfer(transfer: WmsStockTransfer): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'wms_stock_transfers',
       {
         id: toValidUuid(transfer.id),

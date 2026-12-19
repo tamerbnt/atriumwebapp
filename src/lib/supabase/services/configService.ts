@@ -1,7 +1,7 @@
 import { getSupabaseClient, isUuid, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
 import { mapBusinessConfigFromDb, mapCategoryFormuleFromDb } from '../mappers';
-import { buildTraceEnvelope, getActiveDeviceId, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, getActiveDeviceId, recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import type { BusinessCategoryConfig, CategoryFormule } from '../../../types/index';
 
 export const configService = {
@@ -201,12 +201,35 @@ export const configService = {
           const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
           if (params.logoUrl !== undefined) patch.logo_url = params.logoUrl || null;
           if (params.email !== undefined) patch.email = params.email || null;
-          await (client as unknown as { from: (t: string) => { update: (p: Record<string, unknown>) => { eq: (k: string, v: string) => Promise<unknown> } } })
+          const updQuery = (client as any)
             .from('businesses')
             .update(patch)
             .eq('id', params.businessId);
-        } catch (err) {
-          console.warn('[configService] logo_url/email sync skipped:', err);
+          const { data: updData, error: updErr } = await (
+            typeof updQuery?.select === 'function' ? updQuery.select('id') : updQuery
+          );
+          if (updErr || (Array.isArray(updData) && updData.length === 0)) {
+            const msg = updErr?.message || 'ROW_NOT_FOUND_OR_RLS_DENIED';
+            console.warn('[configService] logo_url/email sync failed:', msg);
+            const failRes = {
+              success: false,
+              queued: false,
+              permanentError: !updErr,
+              error: msg,
+            };
+            recordSyncOutcome('businesses', params.businessId, failRes);
+            return failRes;
+          }
+        } catch (err: any) {
+          const msg = err?.message || String(err);
+          console.warn('[configService] logo_url/email sync skipped:', msg);
+          const failRes = {
+            success: false,
+            queued: false,
+            error: msg,
+          };
+          recordSyncOutcome('businesses', params.businessId, failRes);
+          return failRes;
         }
       }
     }

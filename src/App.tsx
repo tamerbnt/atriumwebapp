@@ -21,6 +21,7 @@ import {
   selectMemberAction,
   showToastAction,
   atriumActions,
+  requestFacilitySwitchAction,
   shallowEqualObjects,
   getGlobalState,
   getSessionLastActivityMs,
@@ -318,6 +319,8 @@ export default function App() {
     isFocusMode,
     isListPodExpanded,
     motionTier,
+    isSyncing,
+    currentBranchName,
   } = useAtriumSelector(
     (s) => ({
       currentBusiness: selectCurrentBusinessFromState(s),
@@ -336,6 +339,9 @@ export default function App() {
       isFocusMode: s.isFocusMode ?? false,
       isListPodExpanded: s.isListPodExpanded,
       motionTier: s.motionTier || 'full',
+      isSyncing: Boolean(s.isSyncing),
+      currentBranchName:
+        s.branches.find((b) => b.id === s.currentBranchId)?.name || '',
     }),
     shallowEqualObjects
   );
@@ -601,6 +607,77 @@ export default function App() {
     window.addEventListener('popstate', syncVerifyFromUrl);
     return () => window.removeEventListener('popstate', syncVerifyFromUrl);
   }, []);
+
+  // Deep-link ?branch= synchronization (keeps switch gated via requestFacilitySwitchAction)
+  const hasCheckedInitialBranchParamRef = useRef(false);
+  const [branchAnnouncement, setBranchAnnouncement] = useState('');
+  const lastAnnouncedBranchIdRef = useRef(currentBranchId);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isAuthenticated || !currentBranchId) return;
+    if (!hasCheckedInitialBranchParamRef.current) {
+      hasCheckedInitialBranchParamRef.current = true;
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const requestedBranch = sp.get('branch')?.trim();
+        if (requestedBranch && requestedBranch !== currentBranchId) {
+          const matchedBranch = getGlobalState().branches.find((b) => b.id === requestedBranch);
+          if (matchedBranch) {
+            requestFacilitySwitchAction({
+              businessId: matchedBranch.businessId,
+              branchId: matchedBranch.id,
+            });
+            return;
+          }
+        }
+      } catch {
+        // Ignore malformed URLs
+      }
+    }
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get('branch') !== currentBranchId) {
+        url.searchParams.set('branch', currentBranchId);
+        window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+      }
+    } catch {
+      // Ignore history API errors in restricted contexts
+    }
+    if (lastAnnouncedBranchIdRef.current && lastAnnouncedBranchIdRef.current !== currentBranchId) {
+      const label = currentBranchName || currentBranchId;
+      setBranchAnnouncement(
+        language === 'ar'
+          ? `تم التبديل إلى الفرع ${label}`
+          : language === 'fr'
+          ? `Agence active : ${label}`
+          : `Switched to branch ${label}`
+      );
+    }
+    lastAnnouncedBranchIdRef.current = currentBranchId;
+  }, [isAuthenticated, currentBranchId, currentBranchName, language]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isAuthenticated) return;
+    const onPopStateBranch = () => {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const requestedBranch = sp.get('branch')?.trim();
+        const state = getGlobalState();
+        if (!requestedBranch || requestedBranch === state.currentBranchId) return;
+        const matchedBranch = state.branches.find((b) => b.id === requestedBranch);
+        if (matchedBranch) {
+          requestFacilitySwitchAction({
+            businessId: matchedBranch.businessId,
+            branchId: matchedBranch.id,
+          });
+        }
+      } catch {
+        // Ignore malformed URLs
+      }
+    };
+    window.addEventListener('popstate', onPopStateBranch);
+    return () => window.removeEventListener('popstate', onPopStateBranch);
+  }, [isAuthenticated]);
 
   useEffect(() => installSoundDelegation(), []);
 
@@ -2834,7 +2911,11 @@ export default function App() {
                 isFocusEligibleScreen && isListPodExpanded ? 'true' : 'false'
               }
               className="relative w-full max-w-[1840px] mx-auto min-h-full flex flex-col p-[var(--container-pad)]"
+              aria-busy={isSyncing ? 'true' : undefined}
             >
+              <div role="status" aria-live="polite" className="sr-only">
+                {branchAnnouncement}
+              </div>
               <ScreenFocusProvider eligible={isFocusEligibleScreen}>
                 {isRouteAllowed &&
                   activeScreenAccessMode === 'view_only' &&
@@ -2869,7 +2950,7 @@ export default function App() {
                     />
                   ) : (
                     <ErrorBoundary
-                      key={resolvedScreen}
+                      key={`${currentBranchId || 'none'}:${resolvedScreen}`}
                       variant="inline"
                       onReset={() => setScreenAction('home')}
                     >

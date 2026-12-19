@@ -481,12 +481,15 @@ export async function getDbPinLockStatus(
       };
     }
     if (lockedUntilMs > 0 && lockedUntilMs <= nowMs) {
-      await admin
+      const { error: resetErr } = await admin
         .from('staff_pin_lockouts')
         .update({ failed_attempts: 0, locked_until: null, updated_at: new Date(nowMs).toISOString() })
         .eq('business_id', businessId)
         .eq('terminal_id', safeTerm)
         .is('deleted_at', null);
+      if (resetErr) {
+        console.warn('[mfaService] lockout expiry reset failed:', resetErr.message);
+      }
       return { locked: false, failedAttempts: 0, remainingAttempts: safeMax, retryAfterSeconds: 0 };
     }
     const attempts = Number(data.failed_attempts || 0);
@@ -555,7 +558,7 @@ export async function recordDbFailedPinAttempt(params: {
       nextAttempts >= safeMax ? new Date(nowMs + safeLockSec * 1000).toISOString() : null;
 
     if (existing?.id) {
-      await admin
+      const { error: updErr } = await admin
         .from('staff_pin_lockouts')
         .update({
           failed_attempts: nextAttempts,
@@ -566,8 +569,12 @@ export async function recordDbFailedPinAttempt(params: {
           updated_at: nowIso,
         })
         .eq('id', existing.id);
+      if (updErr) {
+        console.warn('[mfaService] lockout update failed, using memory fallback:', updErr.message);
+        return recordMemoryFailedPinAttempt(params.businessId, safeTerm, nowMs, safeMax, safeLockSec);
+      }
     } else {
-      await admin.from('staff_pin_lockouts').insert({
+      const { error: insErr } = await admin.from('staff_pin_lockouts').insert({
         account_id: params.accountId && UUID_RE.test(params.accountId) ? params.accountId : null,
         business_id: params.businessId,
         terminal_id: safeTerm,
@@ -579,6 +586,10 @@ export async function recordDbFailedPinAttempt(params: {
         created_at: nowIso,
         updated_at: nowIso,
       });
+      if (insErr) {
+        console.warn('[mfaService] lockout insert failed, using memory fallback:', insErr.message);
+        return recordMemoryFailedPinAttempt(params.businessId, safeTerm, nowMs, safeMax, safeLockSec);
+      }
     }
 
     return {
@@ -598,7 +609,7 @@ export async function clearDbPinLockout(businessId: string, terminalId: string):
   const admin = getAdminSupabase();
   if (!admin || !UUID_RE.test(businessId)) return;
   try {
-    await admin
+    const { error: clearErr } = await admin
       .from('staff_pin_lockouts')
       .update({
         failed_attempts: 0,
@@ -608,8 +619,11 @@ export async function clearDbPinLockout(businessId: string, terminalId: string):
       .eq('business_id', businessId)
       .eq('terminal_id', safeTerm)
       .is('deleted_at', null);
-  } catch {
-    // Non-blocking reset fallback
+    if (clearErr) {
+      console.warn('[mfaService] lockout clear failed:', clearErr.message);
+    }
+  } catch (err) {
+    console.warn('[mfaService] lockout clear exception:', err instanceof Error ? err.message : err);
   }
 }
 
@@ -1092,7 +1106,7 @@ export async function verifyOwner2faChallengeServer(params: {
       },
     });
   } else {
-    await admin
+    const { error: recErr } = await admin
       .from('security_workspace_policies')
       .update({
         owner_2fa_recovery_hashes: rec.remainingHashes,
@@ -1100,6 +1114,10 @@ export async function verifyOwner2faChallengeServer(params: {
       })
       .eq('business_id', params.businessId)
       .is('deleted_at', null);
+    if (recErr) {
+      console.warn('[mfaService] recovery code consume update failed:', recErr.message);
+      return { required: true, ok: false, usedRecoveryCode: false };
+    }
   }
 
   return {
@@ -1121,7 +1139,7 @@ export async function disableOwner2faServer(params: {
     // Allow cleaning up any phantom legacy flag
     const admin = getAdminSupabase();
     if (admin && UUID_RE.test(params.businessId)) {
-      await admin
+      const { error: cleanupErr } = await admin
         .from('security_workspace_policies')
         .update({
           owner_2fa_enabled: false,
@@ -1135,6 +1153,10 @@ export async function disableOwner2faServer(params: {
         })
         .eq('business_id', params.businessId)
         .is('deleted_at', null);
+      if (cleanupErr) {
+        console.warn('[mfaService] disable 2FA cleanup failed:', cleanupErr.message);
+        return { ok: false, error: 'DB_UPDATE_FAILED' };
+      }
     }
     return {
       ok: true,

@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
+import { recordSyncOutcome, syncCoordinator, type MutateResult } from '../syncCoordinator';
 import type {
   DataConsentStatus,
   DataConsentSubjectType,
@@ -210,7 +210,7 @@ export const securityService = {
     };
   },
 
-  async upsertSecurityPolicy(policy: SecurityWorkspacePolicy, staffId?: string): Promise<void> {
+  async upsertSecurityPolicy(policy: SecurityWorkspacePolicy, staffId?: string): Promise<MutateResult> {
     const payload = {
       id: toValidUuid(policy.id),
       account_id: toValidUuid(policy.accountId),
@@ -228,7 +228,7 @@ export const securityService = {
       created_at: policy.createdAt,
       updated_at: policy.updatedAt,
     };
-    await syncCoordinator.mutateOrQueueUpsert('security_workspace_policies', payload, {
+    return await syncCoordinator.mutateOrQueueUpsert('security_workspace_policies', payload, {
       onConflict: 'business_id',
       expectedVersion: policy.version ?? 1,
       entityType: 'security_policy',
@@ -407,7 +407,7 @@ export const securityService = {
     }
   },
 
-  async upsertDataConsent(consent: DataProtectionConsent, staffId?: string): Promise<void> {
+  async upsertDataConsent(consent: DataProtectionConsent, staffId?: string): Promise<MutateResult> {
     const payload = {
       id: toValidUuid(consent.id),
       account_id: toValidUuid(consent.accountId),
@@ -428,7 +428,7 @@ export const securityService = {
       created_at: consent.createdAt,
       updated_at: consent.updatedAt,
     };
-    await syncCoordinator.mutateOrQueueUpsert('data_protection_consents', payload, {
+    return await syncCoordinator.mutateOrQueueUpsert('data_protection_consents', payload, {
       onConflict: 'id',
       expectedVersion: consent.version ?? 1,
       entityType: 'data_consent',
@@ -436,7 +436,7 @@ export const securityService = {
     });
   },
 
-  async upsertDataSubjectRequest(req: DataSubjectRequest, staffId?: string): Promise<void> {
+  async upsertDataSubjectRequest(req: DataSubjectRequest, staffId?: string): Promise<MutateResult> {
     const payload = {
       id: toValidUuid(req.id),
       account_id: toValidUuid(req.accountId),
@@ -458,7 +458,7 @@ export const securityService = {
       created_at: req.createdAt,
       updated_at: req.updatedAt,
     };
-    await syncCoordinator.mutateOrQueueUpsert('data_subject_requests', payload, {
+    return await syncCoordinator.mutateOrQueueUpsert('data_subject_requests', payload, {
       onConflict: 'id',
       expectedVersion: req.version ?? 1,
       entityType: 'data_subject_request',
@@ -471,9 +471,9 @@ export const securityService = {
     action: 'export' | 'erase' | 'reject';
     exportSummary?: Record<string, any> | null;
     reason?: string;
-  }): Promise<void> {
+  }): Promise<MutateResult> {
     const recordId = toValidUuid(params.requestId);
-    await syncCoordinator.rpcOrQueue(
+    return await syncCoordinator.rpcOrQueue(
       'process_data_subject_request',
       {
         p_request_id: recordId,

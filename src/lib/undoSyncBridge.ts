@@ -40,28 +40,53 @@ export async function runWithUndoContext<T>(
   applyingUndoDepth += 1;
   try {
     const value = await fn();
-    if (isOuter && collector.length > 0) {
+    if (isOuter) {
       const reports: UndoDbWriteReport[] = [];
-      let cursor = 0;
-      while (cursor < collector.length) {
-        const batch = collector.slice(cursor);
-        cursor = collector.length;
-        const settled = await Promise.allSettled(batch);
-        for (const item of settled) {
-          if (item.status === 'fulfilled' && item.value) {
-            reports.push(item.value);
-          } else if (item.status === 'rejected') {
-            reports.push({
-              table: 'unknown',
-              result: {
-                success: false,
-                queued: false,
-                permanentError: true,
-                error: item.reason?.message || String(item.reason || 'Database write failed'),
-              },
-            });
+      if (collector.length > 0) {
+        let cursor = 0;
+        while (cursor < collector.length) {
+          const batch = collector.slice(cursor);
+          cursor = collector.length;
+          const settled = await Promise.allSettled(batch);
+          for (const item of settled) {
+            if (item.status === 'fulfilled' && item.value) {
+              reports.push(item.value);
+            } else if (item.status === 'rejected') {
+              reports.push({
+                table: 'unknown',
+                result: {
+                  success: false,
+                  queued: false,
+                  permanentError: true,
+                  error: item.reason?.message || String(item.reason || 'Database write failed'),
+                },
+              });
+            }
           }
         }
+      } else if (
+        value &&
+        typeof value === 'object' &&
+        'success' in (value as Record<string, unknown>) &&
+        typeof (value as Record<string, unknown>).success === 'boolean'
+      ) {
+        const resObj = value as unknown as {
+          success: boolean;
+          queued?: boolean;
+          permanentError?: boolean;
+          conflict?: boolean;
+          error?: string;
+        };
+        reports.push({
+          table: 'direct',
+          result: {
+            success: resObj.success,
+            queued: Boolean(resObj.queued),
+            permanentError: resObj.permanentError,
+            conflict: resObj.conflict,
+            error: resObj.error,
+          },
+        });
       }
       return { value, reports };
     }

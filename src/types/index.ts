@@ -6407,6 +6407,7 @@ export type SalonChairStage = 'waiting' | 'in_progress' | 'completed' | 'paid';
 export interface SalonChairStation {
   workstationId: string;
   workstationName: string;
+  branchId?: string;
   currentStylistId?: string;
   currentStylistName?: string;
   currentAppointmentId?: string;

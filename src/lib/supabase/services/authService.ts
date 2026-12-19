@@ -678,12 +678,15 @@ export const authService = {
         user.email?.split('@')[0] ||
         'Atrium Owner';
 
-      await client.from('accounts').insert({
+      const { error: insertErr } = await client.from('accounts').insert({
         id: user.id,
         email: user.email || `${user.id}@atrium.cloud`,
         full_name: fullName,
         is_active: true,
       });
+      if (insertErr) {
+        console.warn('[authService] ensureUserAccount insert failed:', insertErr.message);
+      }
 
       return user.id;
     } catch (err: any) {

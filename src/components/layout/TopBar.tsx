@@ -570,7 +570,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
             className={`group relative w-full h-[var(--top-ctl-h,40px)] rounded-[8px] flex items-center gap-[var(--s2,8px)] px-[var(--s3,12px)] cursor-text transition-colors duration-150 [--q:color-mix(in_srgb,var(--ink)_7%,transparent)] bg-[var(--atr-elev,var(--atr-card))] dark:bg-[var(--card)] ${
               searchOpen
                 ? '[--sq-stroke:var(--focus-ring,var(--pri))]'
-                : '[--sq-stroke:var(--sq-css-ctl,var(--sq-stroke-ctl))] hover:[--sq-stroke:var(--sq-css-ctl-hover,var(--sq-stroke-ctl-hover))]'
+                : '[--sq-stroke:transparent] dark:[--sq-stroke:var(--sq-css-ctl,var(--sq-stroke-ctl))] dark:hover:[--sq-stroke:var(--sq-css-ctl-hover,var(--sq-stroke-ctl-hover))]'
             }`}
           >
             <span className="t" data-atr-lq="" aria-hidden="true" />

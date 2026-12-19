@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
+import { recordSyncOutcome, syncCoordinator, type MutateResult } from '../syncCoordinator';
 import type {
   ApprovalActionScope,
   ApprovalRequestStatus,
@@ -315,8 +315,8 @@ export const platformGovernanceService = {
     };
   },
 
-  async upsertApprovalRule(rule: PlatformApprovalRule, staffId?: string): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertApprovalRule(rule: PlatformApprovalRule, staffId?: string): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'platform_approval_rules',
       {
         id: toValidUuid(rule.id),
@@ -344,8 +344,8 @@ export const platformGovernanceService = {
     );
   },
 
-  async upsertApprovalRequest(req: PlatformApprovalRequest): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertApprovalRequest(req: PlatformApprovalRequest): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'platform_approval_requests',
       {
         id: toValidUuid(req.id),
@@ -384,9 +384,9 @@ export const platformGovernanceService = {
     requestId: string;
     decision: 'approved' | 'rejected' | 'cancelled';
     note?: string;
-  }): Promise<void> {
+  }): Promise<MutateResult> {
     const recordId = toValidUuid(params.requestId);
-    await syncCoordinator.rpcOrQueue(
+    return await syncCoordinator.rpcOrQueue(
       'decide_platform_approval',
       {
         p_request_id: recordId,
@@ -402,8 +402,8 @@ export const platformGovernanceService = {
     );
   },
 
-  async upsertAttachment(att: PlatformAttachmentRecord): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertAttachment(att: PlatformAttachmentRecord): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'platform_attachments',
       {
         id: toValidUuid(att.id),
@@ -441,9 +441,9 @@ export const platformGovernanceService = {
     );
   },
 
-  async purgeAttachment(attachmentId: string): Promise<void> {
+  async purgeAttachment(attachmentId: string): Promise<MutateResult> {
     const recordId = toValidUuid(attachmentId);
-    await syncCoordinator.rpcOrQueue(
+    return await syncCoordinator.rpcOrQueue(
       'purge_expired_platform_attachment',
       { p_attachment_id: recordId },
       {
@@ -455,8 +455,8 @@ export const platformGovernanceService = {
     );
   },
 
-  async upsertCustomField(cf: PlatformCustomField): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertCustomField(cf: PlatformCustomField): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'platform_custom_fields',
       {
         id: toValidUuid(cf.id),
@@ -484,8 +484,8 @@ export const platformGovernanceService = {
     );
   },
 
-  async upsertPrintTemplate(tpl: PlatformPrintTemplate): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertPrintTemplate(tpl: PlatformPrintTemplate): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'platform_print_templates',
       {
         id: toValidUuid(tpl.id),
@@ -538,8 +538,8 @@ export const platformGovernanceService = {
     );
   },
 
-  async upsertApiKey(key: PlatformApiKey): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertApiKey(key: PlatformApiKey): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'platform_api_keys',
       {
         id: toValidUuid(key.id),
@@ -569,8 +569,8 @@ export const platformGovernanceService = {
     );
   },
 
-  async upsertWebhook(wh: PlatformWebhook): Promise<void> {
-    await syncCoordinator.mutateOrQueueUpsert(
+  async upsertWebhook(wh: PlatformWebhook): Promise<MutateResult> {
+    return await syncCoordinator.mutateOrQueueUpsert(
       'platform_webhooks',
       {
         id: toValidUuid(wh.id),
@@ -597,9 +597,9 @@ export const platformGovernanceService = {
     );
   },
 
-  async recordWebhookDelivery(deliv: PlatformWebhookDelivery): Promise<void> {
+  async recordWebhookDelivery(deliv: PlatformWebhookDelivery): Promise<MutateResult> {
     const whUuid = toValidUuid(deliv.webhookId);
-    await syncCoordinator.rpcOrQueue(
+    return await syncCoordinator.rpcOrQueue(
       'dispatch_webhook_delivery_idempotent',
       {
         p_webhook_id: whUuid,

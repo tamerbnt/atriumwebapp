@@ -995,15 +995,19 @@ export const websiteService = {
     };
     sites[idx] = updated;
     writeSites(sites);
-    void syncSiteSnapshotToServer(updated);
-
-    if (targetItem?.photoUrl && targetItem.photoUrl.includes('/site-assets/')) {
-      const idxMarker = targetItem.photoUrl.indexOf('/site-assets/');
-      const pathPart = targetItem.photoUrl.slice(idxMarker + '/site-assets/'.length).split('?')[0];
-      if (pathPart) {
-        void storageService.deleteScopedFiles('site-assets', [decodeURIComponent(pathPart)]);
+    const assetPath =
+      targetItem?.photoUrl && targetItem.photoUrl.includes('/site-assets/')
+        ? targetItem.photoUrl
+            .slice(targetItem.photoUrl.indexOf('/site-assets/') + '/site-assets/'.length)
+            .split('?')[0]
+        : '';
+    void syncSiteSnapshotToServer(updated).then((syncRes) => {
+      if (syncRes.ok && assetPath) {
+        void storageService.deleteScopedFiles('site-assets', [decodeURIComponent(assetPath)]);
+      } else if (!syncRes.ok && assetPath) {
+        console.warn('[websiteService] skipping asset deletion because snapshot sync failed');
       }
-    }
+    });
     return updated;
   },
 
@@ -1028,7 +1032,13 @@ export const websiteService = {
         for (const c of cached) mergedMap.set(c.id, c);
         for (const s of data.submissions) {
           const prev = mergedMap.get(s.id);
-          mergedMap.set(s.id, prev ? { ...s, ...prev, status: prev.status || s.status } : s);
+          if (!prev) {
+            mergedMap.set(s.id, s);
+          } else {
+            const prevTs = new Date(prev.updatedAt || prev.createdAt || 0).getTime();
+            const srvTs = new Date(s.updatedAt || s.createdAt || 0).getTime();
+            mergedMap.set(s.id, prevTs > srvTs ? { ...s, ...prev } : { ...prev, ...s });
+          }
         }
         const merged = Array.from(mergedMap.values()).sort(
           (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -1064,18 +1074,6 @@ export const websiteService = {
         params.nextStatus === 'converted') &&
       current.items.length > 0;
 
-    if (shouldDeduct && params.deductStockCallback) {
-      const stockLines = current.items
-        .filter((it) => it.sourceTable === 'products' && Boolean(it.sourceId))
-        .map((it) => ({
-          productId: String(it.sourceId),
-          quantity: Math.max(1, it.quantity),
-        }));
-      if (stockLines.length > 0) {
-        params.deductStockCallback(stockLines);
-      }
-    }
-
     const updated: SiteSubmissionRecord = {
       ...current,
       status: params.nextStatus,
@@ -1084,9 +1082,6 @@ export const websiteService = {
       convertedLinkId: params.convertedLinkId ?? current.convertedLinkId,
       updatedAt: nowIso,
     };
-
-    all[idx] = updated;
-    writeSubmissions(all);
 
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
       try {
@@ -1108,11 +1103,28 @@ export const websiteService = {
         );
         if (!resp.ok) {
           console.warn('[websiteService] submission status patch returned', resp.status);
+          return null;
         }
       } catch (err) {
-        console.warn('[websiteService] submission status patch skipped:', err);
+        console.warn('[websiteService] submission status patch failed:', err);
+        return null;
       }
     }
+
+    if (shouldDeduct && params.deductStockCallback) {
+      const stockLines = current.items
+        .filter((it) => it.sourceTable === 'products' && Boolean(it.sourceId))
+        .map((it) => ({
+          productId: String(it.sourceId),
+          quantity: Math.max(1, it.quantity),
+        }));
+      if (stockLines.length > 0) {
+        params.deductStockCallback(stockLines);
+      }
+    }
+
+    all[idx] = updated;
+    writeSubmissions(all);
     return updated;
   },
 
