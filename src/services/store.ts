@@ -5742,6 +5742,17 @@ export function resolveLocalLoginSpaces(
   return { status: 'ok', spaces };
 }
 
+function clearOAuthOriginMarkers() {
+  try {
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('atrium_oauth_origin');
+      sessionStorage.removeItem('atrium_oauth_instant_lang');
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export async function completeCloudSpaceLoginAction(params: {
   businessId: string;
   branchId: string;
@@ -5776,11 +5787,19 @@ export async function completeCloudSpaceLoginAction(params: {
       setPendingLoginTargetSpace(null);
       return { success: false, error: sessionRes.error.message };
     }
+    clearOAuthOriginMarkers();
     return { success: true };
   }
 
   // OAuth / already-signed-in session path: verify server context for the selected branch
   const authCtx = await authService.resolveAuthContext(params.branchId);
+  if (authCtx.state === 'error') {
+    setPendingLoginTargetSpace(null);
+    return {
+      success: false,
+      error: authCtx.reason || 'Unable to verify your account context. Please try again.',
+    };
+  }
   if (authCtx.state === 'disabled') {
     setPendingLoginTargetSpace(null);
     await authService.signOut();
@@ -6166,6 +6185,7 @@ export function logoutAction() {
     activeSubscribedScopeKey = null;
   }
   setPendingLoginTargetSpace(null);
+  clearOAuthOriginMarkers();
   liveLastActivityMs = Date.now();
   globalState = {
     ...globalState,
@@ -10970,6 +10990,11 @@ export function useAtriumStoreLifecycle() {
           globalState.currentBranchId;
         const authCtx = await authService.resolveAuthContext(targetBranchForAuth);
 
+        if (authCtx.state === 'error') {
+          console.warn('[store] Skipping auth transition because resolveAuthContext failed:', authCtx.reason);
+          return;
+        }
+
         if (authCtx.state === 'disabled') {
           setPendingLoginTargetSpace(null);
           await authService.signOut();
@@ -11031,7 +11056,7 @@ export function useAtriumStoreLifecycle() {
           }
         })();
 
-        if (authCtx.state === 'onboarding_required' || cameFromOnboardingOAuth) {
+        if (authCtx.state === 'onboarding_required' || (cameFromOnboardingOAuth && !isStaffSession && authCtx.state !== 'owner')) {
           setPendingLoginTargetSpace(null);
           // Do NOT blindly auto-create a ghost account row; send user to onboarding
           // Persist the OAuth onboarding marker so PowerOnboardingScreen advances past Step 0
@@ -11074,6 +11099,10 @@ export function useAtriumStoreLifecycle() {
           };
           notify();
           return;
+        }
+
+        if (cameFromOnboardingOAuth && (authCtx.state === 'owner' || isStaffSession)) {
+          clearOAuthOriginMarkers();
         }
 
         // If user signed in freshly (e.g. Google OAuth or fallback signIn) and their email
@@ -28614,7 +28643,10 @@ function createAtriumActions() {
       return { success: false as const, error: 'TRADE_COMING_SOON' as const };
     }
 
-    const accountId = `acc_${Date.now()}`;
+    const accountId =
+      isSupabaseConfigured() && isUuid(globalState.currentUser?.id)
+        ? globalState.currentUser.id
+        : `acc_${Date.now()}`;
     const businessId = `biz_${Date.now()}`;
     const branchId = `branch_${Date.now()}`;
     const staffId = `stf_${Date.now()}`;
@@ -28841,24 +28873,43 @@ function createAtriumActions() {
 
     if (isSupabaseConfigured()) {
       const syncOnboardingRemote = () => {
-        tenantService
-          .onboardOwnerAccount({
-            ownerId: accountId,
-            fullName: params.fullName,
-            email: params.email,
-            phone: params.branchPhone || params.phone,
-            businessName: params.businessName,
-            branchName: params.branchName,
-            address: params.branchAddress,
-            wilayaCode: onboardingCtx.wilayaCode,
-            category: params.category,
-            voucherCode: params.voucherCode,
-            planCode: params.planTier === 'free' ? 'free_web' : params.planTier || undefined,
-            billingCycle: params.billingCycle || (params.isTrial ? 'trial' : undefined),
-            onboardingContext: onboardingCtx as unknown as Record<string, unknown>,
-            preferences: resolvedPrefs as unknown as Record<string, unknown>,
-          })
+        void (async () => {
+          let ownerUuid = isUuid(accountId) ? accountId : '';
+          if (!ownerUuid) {
+            const session = await authService.getSession();
+            if (session?.user?.id && isUuid(session.user.id)) {
+              ownerUuid = session.user.id;
+            }
+          }
+          if (!ownerUuid) {
+            console.warn('[store] Skipping onboard_owner_account RPC: no authenticated Supabase UUID available.');
+            showToast({
+              type: 'error',
+              title: 'Onboarding Sync Failed',
+              message: 'Please sign in before completing workspace provisioning.',
+            });
+            return;
+          }
+          return tenantService
+            .onboardOwnerAccount({
+              ownerId: ownerUuid,
+              fullName: params.fullName,
+              email: params.email,
+              phone: params.branchPhone || params.phone,
+              businessName: params.businessName,
+              branchName: params.branchName,
+              address: params.branchAddress,
+              wilayaCode: onboardingCtx.wilayaCode,
+              category: params.category,
+              voucherCode: params.voucherCode,
+              planCode: params.planTier === 'free' ? 'free_web' : params.planTier || undefined,
+              billingCycle: params.billingCycle || (params.isTrial ? 'trial' : undefined),
+              onboardingContext: onboardingCtx as unknown as Record<string, unknown>,
+              preferences: resolvedPrefs as unknown as Record<string, unknown>,
+            });
+        })()
           .then(async (onboardRes) => {
+            if (onboardRes === undefined) return;
             if (!onboardRes || onboardRes.success === false) {
               showToast({
                 type: 'error',
@@ -28870,6 +28921,8 @@ function createAtriumActions() {
               });
               return;
             }
+
+            clearOAuthOriginMarkers();
 
             // Adopt authoritative server UUIDs immediately so subsequent syncs never stay on acc_*/biz_*/branch_*
             const serverAccountId = onboardRes.account_id ? String(onboardRes.account_id) : accountId;

@@ -138,6 +138,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem('atrium_has_onboarded_v1', 'true');
       }
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.removeItem('atrium_oauth_origin');
+        sessionStorage.removeItem('atrium_oauth_instant_lang');
+      }
     } catch {
       // Ignore storage write errors
     }

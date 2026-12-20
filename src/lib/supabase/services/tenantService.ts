@@ -65,8 +65,21 @@ export const tenantService = {
       args: Record<string, unknown>
     ) => Promise<{ data: any; error: { message: string } | null }>;
 
+    let resolvedOwnerId = params.ownerId;
+    if (!isUuid(resolvedOwnerId)) {
+      const { data: sessionData } = await client.auth.getSession();
+      const sessionUid = sessionData?.session?.user?.id;
+      if (sessionUid && isUuid(sessionUid)) {
+        resolvedOwnerId = sessionUid;
+      } else {
+        throw new Error(
+          'Authenticated user ID is missing or invalid. Please sign in again before completing onboarding.'
+        );
+      }
+    }
+
     const baseArgs: Record<string, unknown> = {
-      p_owner_id: params.ownerId,
+      p_owner_id: resolvedOwnerId,
       p_full_name: params.fullName,
       p_email: params.email,
       p_business_name: params.businessName,

@@ -435,7 +435,7 @@ export const authService = {
   },
 
   async resolveAuthContext(targetBranchId?: string | null): Promise<{
-    state: 'owner' | 'staff' | 'invite_pending' | 'onboarding_required' | 'unauthenticated' | 'disabled';
+    state: 'owner' | 'staff' | 'invite_pending' | 'onboarding_required' | 'unauthenticated' | 'disabled' | 'error';
     accountId: string | null;
     staffId: string | null;
     role: string | null;
@@ -474,7 +474,14 @@ export const authService = {
       }
       if (error || !data || typeof data !== 'object') {
         console.warn('[authService] resolveAuthContext failed:', error?.message);
-        return { state: 'onboarding_required', accountId: null, staffId: null, role: null, branchId: null };
+        return {
+          state: 'error',
+          accountId: null,
+          staffId: null,
+          role: null,
+          branchId: null,
+          reason: error?.message || 'Unable to verify account context',
+        };
       }
 
       const d = data as Record<string, unknown>;
@@ -550,7 +557,14 @@ export const authService = {
       };
     } catch (err) {
       console.warn('[authService] resolveAuthContext error:', err);
-      return { state: 'onboarding_required', accountId: null, staffId: null, role: null, branchId: null };
+      return {
+        state: 'error',
+        accountId: null,
+        staffId: null,
+        role: null,
+        branchId: null,
+        reason: err instanceof Error ? err.message : 'Unable to verify account context',
+      };
     }
   },
 
@@ -876,7 +890,7 @@ export const authService = {
       if (context.state === 'owner' && context.accountId) {
         return context.accountId;
       }
-      if (context.state === 'invite_pending' || context.state === 'disabled') {
+      if (context.state === 'invite_pending' || context.state === 'disabled' || context.state === 'error') {
         return context.accountId || '';
       }
 
