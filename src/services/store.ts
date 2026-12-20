@@ -15495,7 +15495,8 @@ function createAtriumActions() {
     };
     notify();
 
-    if (cat === 'membership_session' && options?.billingMode && resolvedFeeDzd > 0) {
+    const runEnrollmentBilling = () => {
+      if (cat !== 'membership_session' || !options?.billingMode || resolvedFeeDzd <= 0) return;
       try {
         const ensured = ensurePartyForEntity({
           sourceVertical: 'membership_session',
@@ -15545,6 +15546,18 @@ function createAtriumActions() {
       } catch (err) {
         console.warn('[store] Member enrollment billing failed cleanly:', err);
       }
+    };
+
+    const rollbackFailedMember = () => {
+      globalState = {
+        ...globalState,
+        members: globalState.members.filter((m) => m.id !== member.id),
+      };
+      notify();
+    };
+
+    if (!isSupabaseConfigured()) {
+      runEnrollmentBilling();
     }
 
     const lang = globalState.language || 'fr';
@@ -15635,6 +15648,7 @@ function createAtriumActions() {
               notify(false, true);
             }
             if (result.conflict) {
+              rollbackFailedMember();
               settleSyncOperation(opId, 'conflict', {
                 category: cat,
                 table: 'gym_members',
@@ -15642,6 +15656,7 @@ function createAtriumActions() {
                 errorMessage: result.error,
               });
             } else if (result.permanentError) {
+              rollbackFailedMember();
               if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, result.error);
               settleSyncOperation(opId, 'error', {
                 category: cat,
@@ -15650,12 +15665,14 @@ function createAtriumActions() {
                 errorMessage: result.error || 'Member rejected by server',
               });
             } else if (result.queued) {
+              runEnrollmentBilling();
               settleSyncOperation(opId, 'queued_offline', {
                 category: cat,
                 table: 'gym_members',
                 entityLabel: member.fullName,
               });
             } else if (!result.success) {
+              rollbackFailedMember();
               settleSyncOperation(opId, 'error', {
                 category: cat,
                 table: 'gym_members',
@@ -15663,6 +15680,7 @@ function createAtriumActions() {
                 errorMessage: result.error || 'Failed to save member',
               });
             } else {
+              runEnrollmentBilling();
               settleSyncOperation(opId, 'synced', {
                 category: cat,
                 table: 'gym_members',
@@ -15671,6 +15689,7 @@ function createAtriumActions() {
             }
           })
           .catch((err) => {
+            rollbackFailedMember();
             if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
             settleSyncOperation(opId, 'error', {
               category: cat,
@@ -29503,6 +29522,17 @@ function createAtriumActions() {
                 })
                 .catch((err) => {
                   console.warn('[store] Failed to upsert starter category formule after onboarding:', err);
+                });
+            });
+            samplePlans.forEach((plan) => {
+              memberService
+                .upsertPlan(plan, {
+                  accountId: serverAccountId,
+                  businessId: serverBusinessId,
+                  branchId: serverBranchId,
+                })
+                .catch((err) => {
+                  console.warn('[store] Failed to upsert starter plan after onboarding:', err);
                 });
             });
         })
@@ -45410,7 +45440,24 @@ function createAtriumActions() {
           businessId: biz.id,
           branchId,
         })
-        .catch(() => {});
+        .then((res) => {
+          if (!res.success && !res.queued) {
+            console.warn('[store] Failed to sync new membership plan:', res.error);
+            showToast({
+              type: 'error',
+              title: ul('Plan Sync Failed', 'Échec de synchronisation de la formule', 'فشل مزامنة الباقة'),
+              message: res.error || ul('Could not save plan to server.', 'Impossible d’enregistrer la formule sur le serveur.', 'تعذر حفظ الباقة على الخادم.'),
+            });
+          }
+        })
+        .catch((err) => {
+          console.warn('[store] Failed to sync new membership plan:', err);
+          showToast({
+            type: 'error',
+            title: ul('Plan Sync Failed', 'Échec de synchronisation de la formule', 'فشل مزامنة الباقة'),
+            message: err?.message || ul('Could not save plan to server.', 'Impossible d’enregistrer la formule sur le serveur.', 'تعذر حفظ الباقة على الخادم.'),
+          });
+        });
     }
     const after = captureStoreSlices(['plansByBranch']);
     registerUndoEntry({
