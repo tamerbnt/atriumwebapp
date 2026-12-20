@@ -571,7 +571,7 @@ import {
   settleSyncOperation,
   type ToastStatusUpdatePayload,
 } from '../lib/supabase/syncStatusStore';
-import { subscribeNetworkHealth } from '../lib/supabase/networkHealth';
+import { getNetworkHealthSnapshot, subscribeNetworkHealth, type NetworkHealthReason } from '../lib/supabase/networkHealth';
 import {
   canAttemptBackendRequest,
   getBackendCircuitSnapshot,
@@ -758,6 +758,10 @@ import {
   removeCachedWorkspaceSnapshot,
   publishTabSyncEvent,
   subscribeTabSyncEvents,
+  authenticatedFetch,
+  generateEntityUuid,
+  parseJsonSafe,
+  type StaffWriteResult,
   type StatutoryRateSet,
 } from '../lib/supabase/index';
 import {
@@ -1365,6 +1369,15 @@ export interface AppState {
   authTransitionError: string | null;
   requiresPasswordSetup: boolean;
   pendingPasswordSetupEmail: string | null;
+  passwordSetupReason: 'oauth_initial' | 'must_change_password' | null;
+  pendingInvite: {
+    inviteId?: string | null;
+    email: string;
+    accountName?: string | null;
+    role?: string | null;
+    branchId?: string | null;
+  } | null;
+  pendingLoginEmail: string | null;
   // Business Configuration & Formules Engine
   businessConfigs: Record<string, BusinessCategoryConfig>;
   categoryFormules: CategoryFormule[];
@@ -1783,6 +1796,9 @@ const DEFAULT_STATE: AppState = {
   authTransitionError: null,
   requiresPasswordSetup: false,
   pendingPasswordSetupEmail: null,
+  passwordSetupReason: null,
+  pendingInvite: null,
+  pendingLoginEmail: null,
   businessConfigs: INITIAL_BUSINESS_CONFIGS,
   categoryFormules: INITIAL_CATEGORY_FORMULES,
   categoryPromotions: [],
@@ -2831,6 +2847,9 @@ const TRANSIENT_UI_KEYS = new Set<keyof AppState>([
   'authTransitionError',
   'requiresPasswordSetup',
   'pendingPasswordSetupEmail',
+  'passwordSetupReason',
+  'pendingInvite',
+  'pendingLoginEmail',
   'isTopBarCollapsed',
 ]);
 
@@ -2871,6 +2890,9 @@ function buildPersistableState(state: AppState): Partial<AppState> {
     authTransitionError: _authTransitionError,
     requiresPasswordSetup: _requiresPasswordSetup,
     pendingPasswordSetupEmail: _pendingPasswordSetupEmail,
+    passwordSetupReason: _passwordSetupReason,
+    pendingInvite: _pendingInvite,
+    pendingLoginEmail: _pendingLoginEmail,
     ...persistable
   } = state;
   return persistable;
@@ -5896,6 +5918,28 @@ export async function completeCloudSpaceLoginAction(params: {
       setPendingLoginTargetSpace(null);
       return { success: false, error: sessionRes.error.message };
     }
+    // Immediately populate currentUser with selected space identity so operations
+    // before the deferred onAuthStateChange callback never emit staff_id: null.
+    if (params.staffId || params.fullName || params.email) {
+      const nextRole = (params.role || globalState.currentUser.role || 'Staff') as CurrentUser['role'];
+      globalState = {
+        ...globalState,
+        currentUser: {
+          ...globalState.currentUser,
+          ...(params.staffId ? { id: params.staffId } : {}),
+          ...(params.fullName ? { fullName: params.fullName } : {}),
+          ...(params.email ? { email: params.email } : {}),
+          role: nextRole,
+          ...(params.branchId ? { branchId: params.branchId } : {}),
+        },
+        ...(params.businessId ? { currentBusinessId: params.businessId } : {}),
+        ...(params.branchId ? { currentBranchId: params.branchId } : {}),
+        isOnboardingOpen: false,
+        pendingInvite: null,
+        authTransitionError: null,
+      };
+      notify();
+    }
     clearOAuthOriginMarkers();
     return { success: true };
   }
@@ -5935,14 +5979,18 @@ export async function completeCloudSpaceLoginAction(params: {
     const pwStatus = await authService.getAuthPasswordStatus();
     spaceHasPassword = pwStatus.hasPassword;
   }
-  if (spaceHasPassword === false && (authCtx.state === 'owner' || authCtx.state === 'staff')) {
+  const spaceMustChangePassword = Boolean(authCtx.mustChangePassword);
+  if ((spaceHasPassword === false || spaceMustChangePassword) && (authCtx.state === 'owner' || authCtx.state === 'staff')) {
     setPendingLoginTargetSpace(null);
     liveLastActivityMs = Date.now();
     globalState = {
       ...globalState,
       requiresPasswordSetup: true,
+      passwordSetupReason: spaceHasPassword === false ? 'oauth_initial' : 'must_change_password',
       pendingPasswordSetupEmail: authCtx.invitedEmail || params.email || '',
       pendingLoginSpaceSelection: null,
+      pendingInvite: null,
+      isOnboardingOpen: false,
       isAuthenticated: false,
       sessionLockState: {
         isLocked: false,
@@ -5952,7 +6000,10 @@ export async function completeCloudSpaceLoginAction(params: {
     notify();
     return {
       success: false,
-      error: 'Please create an Atrium password before accessing your workspace.',
+      error:
+        spaceHasPassword === false
+          ? 'Please create an Atrium password before accessing your workspace.'
+          : 'Please change your temporary password before accessing your workspace.',
     };
   }
 
@@ -5995,6 +6046,9 @@ export async function completeCloudSpaceLoginAction(params: {
     currentUser: nextUser,
     actingStaffSession: null,
     pendingLoginSpaceSelection: null,
+    pendingInvite: null,
+    authTransitionError: null,
+    isOnboardingOpen: false,
     isAuthenticated: true,
     isFastSwitchOpen: false,
     sessionLockState: {
@@ -6068,6 +6122,7 @@ export async function completeInitialPasswordSetupAction(): Promise<{ ok: boolea
   globalState = {
     ...globalState,
     requiresPasswordSetup: false,
+    passwordSetupReason: null,
     pendingPasswordSetupEmail: null,
   };
   notify();
@@ -6451,14 +6506,41 @@ export function logoutAction(options?: { skipRemoteSignOut?: boolean }) {
   syncCoordinator.clearCursors();
   lastSyncedAuthUserId = null;
   resetGuideRemoteStateOnSignOut();
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('atrium_has_onboarded_v1');
+    }
+  } catch {
+    // ignore storage errors
+  }
   liveLastActivityMs = Date.now();
   globalState = {
     ...globalState,
+    account: INITIAL_ACCOUNT,
+    subscription: {
+      id: 'sub_active',
+      accountId: INITIAL_ACCOUNT.id,
+      planId: 'plan_free_web',
+      status: 'active',
+      isLifetime: true,
+      activatedByVoucher: 'WEB-FREE-EDITION',
+      plan: INITIAL_PLANS[0],
+    },
+    businesses: [],
+    branches: [],
+    staff: [],
+    currentBusinessId: '',
+    currentBranchId: '',
     isAuthenticated: false,
+    isOnboardingOpen: false,
     isFastSwitchOpen: false,
     isFocusMode: false,
     actingStaffSession: null,
     pendingLoginSpaceSelection: null,
+    pendingInvite: null,
+    requiresPasswordSetup: false,
+    pendingPasswordSetupEmail: null,
+    passwordSetupReason: null,
     authTransitionError: null,
     sessionLockState: {
       isLocked: false,
@@ -6474,6 +6556,116 @@ export function logoutAction(options?: { skipRemoteSignOut?: boolean }) {
       console.warn('[store] Remote signOut on logout failed:', err);
     });
   }
+}
+
+export function switchFromOnboardingToLoginAction(email?: string) {
+  const cleanEmail = (email || '').trim().toLowerCase();
+  clearOAuthOriginMarkers();
+  logoutAction();
+  globalState = {
+    ...globalState,
+    pendingLoginEmail: cleanEmail || null,
+    isOnboardingOpen: false,
+  };
+  notify();
+}
+
+export function consumePendingLoginEmailAction() {
+  if (!globalState.pendingLoginEmail) return;
+  globalState = { ...globalState, pendingLoginEmail: null };
+  notify();
+}
+
+export async function acceptStaffInviteAction(
+  inviteToken: string
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanToken = inviteToken.trim();
+  if (!cleanToken) {
+    return { ok: false, error: 'Please enter a valid invitation code.' };
+  }
+  const res = await authService.claimStaffInvite(cleanToken);
+  if (!res.success) {
+    return { ok: false, error: res.message || 'Invalid or expired invitation code.' };
+  }
+  const authCtx = await authService.resolveAuthContext(null);
+  if (authCtx.state === 'error' || authCtx.state === 'disabled') {
+    return {
+      ok: false,
+      error: authCtx.reason || 'Unable to activate your organization membership.',
+    };
+  }
+  if (authCtx.state === 'invite_pending') {
+    return {
+      ok: false,
+      error: 'This invitation could not be activated yet. Please verify your code and try again.',
+    };
+  }
+  const session = await authService.getSession();
+  const userEmail = authCtx.invitedEmail || session?.user?.email || globalState.pendingInvite?.email || '';
+  if (authCtx.hasPassword === false || authCtx.mustChangePassword) {
+    liveLastActivityMs = Date.now();
+    globalState = {
+      ...globalState,
+      pendingInvite: null,
+      requiresPasswordSetup: true,
+      passwordSetupReason: authCtx.hasPassword === false ? 'oauth_initial' : 'must_change_password',
+      pendingPasswordSetupEmail: userEmail,
+      isOnboardingOpen: false,
+      isAuthenticated: false,
+      sessionLockState: { isLocked: false, lastActivityAtMs: liveLastActivityMs },
+    };
+    notify();
+    return { ok: true };
+  }
+  const spaces = authCtx.availableSpaces || [];
+  if (spaces.length > 1) {
+    liveLastActivityMs = Date.now();
+    globalState = {
+      ...globalState,
+      pendingInvite: null,
+      isOnboardingOpen: false,
+      isAuthenticated: false,
+      pendingLoginSpaceSelection: {
+        email: userEmail,
+        spaces,
+        source: 'cloud_oauth',
+      },
+      sessionLockState: { isLocked: false, lastActivityAtMs: liveLastActivityMs },
+    };
+    notify();
+    return { ok: true };
+  }
+  if (spaces.length === 1) {
+    const only = spaces[0];
+    await completeCloudSpaceLoginAction({
+      businessId: only.businessId,
+      branchId: only.branchId,
+      staffId: only.staffId || authCtx.staffId,
+      role: only.role || authCtx.role,
+      roleKey: only.roleKey || authCtx.roleKey,
+      customJobTitle: only.customJobTitle || authCtx.customJobTitle,
+      accountId: only.accountId || authCtx.accountId,
+      fullName: session?.user?.user_metadata?.full_name || userEmail.split('@')[0],
+      email: userEmail,
+      businessCategory: only.businessCategory,
+      businessName: only.businessName,
+      branchName: only.branchName,
+    });
+    return { ok: true };
+  }
+  globalState = {
+    ...globalState,
+    pendingInvite: null,
+    isOnboardingOpen: false,
+    isAuthenticated: true,
+  };
+  notify();
+  void syncWithSupabaseAction().catch(() => {});
+  return { ok: true };
+}
+
+export async function cancelPendingInviteAndSignOutAction(): Promise<void> {
+  logoutAction();
 }
 
 export function setActingStaffSessionAction(session: ActingStaffSession | null) {
@@ -6752,22 +6944,19 @@ async function issueActingStaffTokenFromServer(params: {
       maxAttempts: params.maxAttempts ?? policy.pinLockMaxAttempts,
       lockoutSeconds: params.lockoutSeconds ?? policy.pinLockoutSeconds,
     };
-    const supabaseClient = getSupabaseClient();
-    const sessionRes = supabaseClient ? await supabaseClient.auth.getSession().catch(() => null) : null;
-    const accessToken = sessionRes?.data?.session?.access_token;
-    const resp = await fetch('/api/staff/pin-unlock', {
+    const resp = await authenticatedFetch('/api/staff/pin-unlock', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
       body: JSON.stringify(resolvedPayload),
     });
-    const data = (await resp.json().catch(() => ({}))) as {
+    const parsed = await parseJsonSafe<{
       ok?: boolean;
       token?: string;
       claims?: { issuedAt?: number; expiresAt?: number; iat?: number; exp?: number };
-    };
+    }>(resp);
+    const data = parsed.data || {};
     if (resp.ok && data.ok && data.token) {
       const now = Date.now();
       const issuedAt =
@@ -6901,6 +7090,20 @@ export function loginWithPinAction(pin: string) {
 
 export { getCategoryTerminology };
 
+const pendingStaffSyncPromises = new Map<string, Promise<StaffWriteResult>>();
+
+export async function awaitPendingStaffSync(staffId: string): Promise<StaffWriteResult | null> {
+  const promise = pendingStaffSyncPromises.get(staffId);
+  if (!promise) return null;
+  try {
+    return await promise;
+  } finally {
+    if (pendingStaffSyncPromises.get(staffId) === promise) {
+      pendingStaffSyncPromises.delete(staffId);
+    }
+  }
+}
+
 function getTraceContextFromGlobal() {
   const branchManager = (globalState.staff || []).find(
     (s) =>
@@ -6908,6 +7111,7 @@ function getTraceContextFromGlobal() {
       ['owner', 'manager', 'admin', 'agencydirector'].includes((s.role || '').toLowerCase())
   );
   const activeStaffId =
+    globalState.actingStaffSession?.staffId ||
     globalState.currentUser?.id ||
     branchManager?.id ||
     (globalState.staff && globalState.staff.length > 0 ? globalState.staff[0].id : undefined);
@@ -11469,6 +11673,16 @@ export function useAtriumStoreLifecycle() {
               email: authCtx.invitedEmail || session.user.email || globalState.currentUser.email,
               fullName: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || 'Invited User',
             },
+            pendingInvite: {
+              inviteId: authCtx.inviteId || null,
+              email: authCtx.invitedEmail || session.user.email || '',
+              accountName: authCtx.accountName || null,
+              role: authCtx.role || null,
+              branchId: authCtx.branchId || null,
+            },
+            isOnboardingOpen: false,
+            requiresPasswordSetup: false,
+            passwordSetupReason: null,
             isAuthenticated: false,
             isFastSwitchOpen: false,
             actingStaffSession: null,
@@ -11478,13 +11692,6 @@ export function useAtriumStoreLifecycle() {
             },
             pendingLoginSpaceSelection: null,
           };
-          showToast({
-            type: 'info',
-            title: 'Invitation Pending',
-            message: authCtx.accountName
-              ? `You have a pending staff invitation from ${authCtx.accountName}. Accept your invite link to join.`
-              : 'You have a pending staff invitation. Use your invitation link to finish joining your organization.',
-          });
           notify();
           return;
         }
@@ -11509,16 +11716,8 @@ export function useAtriumStoreLifecycle() {
             return;
           }
           setPendingLoginTargetSpace(null);
-          // Do NOT blindly auto-create a ghost account row; send user to onboarding
-          // Persist the OAuth onboarding marker so PowerOnboardingScreen advances past Step 0
-          // even when the user initiated Google Sign-In from LoginScreen.
-          try {
-            if (typeof window !== 'undefined') {
-              sessionStorage.setItem('atrium_oauth_origin', 'onboarding');
-            }
-          } catch {
-            // ignore storage errors
-          }
+          // Do NOT pollute atrium_oauth_origin when user came from LoginScreen;
+          // drive onboarding strictly via store state (isOnboardingOpen).
           const oauthMeta = session.user.user_metadata || {};
           const oauthFullName =
             (typeof oauthMeta.full_name === 'string' && oauthMeta.full_name.trim()) ||
@@ -11565,15 +11764,19 @@ export function useAtriumStoreLifecycle() {
           const pwStatus = await authService.getAuthPasswordStatus();
           hasPasswordFlag = pwStatus.hasPassword;
         }
-        if (hasPasswordFlag === false && (authCtx.state === 'owner' || isStaffSession)) {
+        const mustChangePw = Boolean(authCtx.mustChangePassword);
+        if ((hasPasswordFlag === false || mustChangePw) && (authCtx.state === 'owner' || isStaffSession)) {
           setPendingLoginTargetSpace(null);
           liveLastActivityMs = Date.now();
           globalState = {
             ...globalState,
             account: { ...globalState.account, id: resolvedAccountId },
             requiresPasswordSetup: true,
+            passwordSetupReason: hasPasswordFlag === false ? 'oauth_initial' : 'must_change_password',
             pendingPasswordSetupEmail: authCtx.invitedEmail || session.user.email || '',
             pendingLoginSpaceSelection: null,
+            pendingInvite: null,
+            isOnboardingOpen: false,
             isAuthenticated: false,
             isFastSwitchOpen: false,
             actingStaffSession: null,
@@ -11585,10 +11788,11 @@ export function useAtriumStoreLifecycle() {
           notify();
           return;
         }
-        if (globalState.requiresPasswordSetup || globalState.pendingPasswordSetupEmail) {
+        if (globalState.requiresPasswordSetup || globalState.pendingPasswordSetupEmail || globalState.passwordSetupReason) {
           globalState = {
             ...globalState,
             requiresPasswordSetup: false,
+            passwordSetupReason: null,
             pendingPasswordSetupEmail: null,
           };
         }
@@ -11610,6 +11814,8 @@ export function useAtriumStoreLifecycle() {
             ...globalState,
             account: { ...globalState.account, id: resolvedAccountId },
             isAuthenticated: false,
+            isOnboardingOpen: false,
+            pendingInvite: null,
             isFastSwitchOpen: false,
             actingStaffSession: null,
             sessionLockState: {
@@ -11735,6 +11941,9 @@ export function useAtriumStoreLifecycle() {
           currentUser: nextCurrentUser,
           actingStaffSession: null,
           pendingLoginSpaceSelection: null,
+          pendingInvite: null,
+          isOnboardingOpen: false,
+          authTransitionError: null,
           isAuthenticated: true,
           ...(!globalState.isAuthenticated
             ? {
@@ -12720,6 +12929,7 @@ function ensureTimerTick(isRunning: boolean, isPaused: boolean) {
 
 let toastDispatcherTimer: ReturnType<typeof setInterval> | null = null;
 const toastExitTimers = new Map<string, ReturnType<typeof setTimeout>>();
+let toastPresentationSuppressed = false;
 
 function stopToastDispatcherIfEmpty() {
   if ((globalState.toasts || []).length === 0 && toastDispatcherTimer !== null) {
@@ -12736,6 +12946,7 @@ function ensureToastDispatcherRunning() {
       stopToastDispatcherIfEmpty();
       return;
     }
+    if (toastPresentationSuppressed) return;
     const now = Date.now();
     for (const t of active) {
       // Never auto-dismiss while a live save is still in flight
@@ -13181,7 +13392,7 @@ export function showToast(
       ? globalState.notifications || []
       : [newNotification, ...(globalState.notifications || [])].slice(0, 60),
   };
-  if (!skipSound) {
+  if (!skipSound && !toastPresentationSuppressed) {
     playFeedbackSound(type);
   }
   notify();
@@ -13196,6 +13407,83 @@ export const showToastAction = showToast;
 export const NETWORK_HEALTH_TOAST_OP_ID = 'network_health';
 
 registerToastStatusUpdater(updateToastByOpId);
+
+function showSlowConnectionToast(reason?: NetworkHealthReason | null) {
+  const active = (globalState.toasts || [])[0];
+  // Never overwrite an active Undo, error, conflict, or saving pill
+  const activeIsHigherPriority =
+    active &&
+    !active.isExiting &&
+    active.opId !== NETWORK_HEALTH_TOAST_OP_ID &&
+    (Boolean(active.hasUndo && active.onUndo) ||
+      active.type === 'error' ||
+      active.syncStatus === 'error' ||
+      active.syncStatus === 'conflict' ||
+      active.syncStatus === 'saving');
+  if (activeIsHigherPriority) return;
+
+  const msg =
+    reason === 'slow_save'
+      ? ul(
+          'Slow connection — still saving your changes…',
+          'Connexion lente — enregistrement en cours…',
+          'الاتصال بطيء — جارٍ حفظ تغييراتك…'
+        )
+      : reason === 'slow_hydration' || reason === 'slow_chunk'
+      ? ul(
+          'Slow connection — this screen is taking longer to load…',
+          'Connexion lente — chargement de l’écran plus long que prévu…',
+          'الاتصال بطيء — يستغرق تحميل الشاشة وقتًا أطول…'
+        )
+      : ul(
+          'Slow connection — still working on your request…',
+          'Connexion lente — requête toujours en cours…',
+          'الاتصال بطيء — لا يزال الطلب قيد المعالجة…'
+        );
+
+  showToast({
+    opId: NETWORK_HEALTH_TOAST_OP_ID,
+    type: 'warning',
+    title: ul('Slow connection', 'Connexion lente', 'اتصال بطيء'),
+    message: msg,
+    duration: 0,
+    skipHistory: true,
+    skipSound: true,
+  });
+}
+
+export function setToastPresentationSuppressed(suppressed: boolean) {
+  if (toastPresentationSuppressed === suppressed) return;
+  toastPresentationSuppressed = suppressed;
+
+  if (suppressed) return;
+
+  // Reset countdowns for any error/info toasts queued while suppressed so they remain readable
+  const active = globalState.toasts || [];
+  if (active.length > 0) {
+    const now = Date.now();
+    globalState = {
+      ...globalState,
+      toasts: active.map((t) => (t.isExiting ? t : { ...t, createdAt: now })),
+    };
+    notify(false, true);
+    if (active.some((t) => !t.isExiting && (t.duration ?? REGULAR_TOAST_DURATION_MS) > 0)) {
+      ensureToastDispatcherRunning();
+    }
+  }
+
+  // Reconcile current network health state without flashing stale slow warnings
+  const current = (globalState.toasts || [])[0];
+  const currentIsNetworkPill = Boolean(
+    current && !current.isExiting && current.opId === NETWORK_HEALTH_TOAST_OP_ID
+  );
+  const snapshot = getNetworkHealthSnapshot();
+  if (snapshot.state === 'slow') {
+    showSlowConnectionToast(snapshot.reason);
+  } else if (currentIsNetworkPill && current) {
+    beginToastExit(current.id);
+  }
+}
 
 subscribeNetworkHealth((event) => {
   const active = (globalState.toasts || [])[0];
@@ -13212,50 +13500,16 @@ subscribeNetworkHealth((event) => {
   }
 
   if (event.state === 'slow') {
-    // Never overwrite an active Undo, error, conflict, or saving pill
-    const activeIsHigherPriority =
-      active &&
-      !active.isExiting &&
-      active.opId !== NETWORK_HEALTH_TOAST_OP_ID &&
-      (Boolean(active.hasUndo && active.onUndo) ||
-        active.type === 'error' ||
-        active.syncStatus === 'error' ||
-        active.syncStatus === 'conflict' ||
-        active.syncStatus === 'saving');
-    if (activeIsHigherPriority) return;
-
-    const msg =
-      event.reason === 'slow_save'
-        ? ul(
-            'Slow connection — still saving your changes…',
-            'Connexion lente — enregistrement en cours…',
-            'الاتصال بطيء — جارٍ حفظ تغييراتك…'
-          )
-        : event.reason === 'slow_hydration' || event.reason === 'slow_chunk'
-        ? ul(
-            'Slow connection — this screen is taking longer to load…',
-            'Connexion lente — chargement de l’écran plus long que prévu…',
-            'الاتصال بطيء — يستغرق تحميل الشاشة وقتًا أطول…'
-          )
-        : ul(
-            'Slow connection — still working on your request…',
-            'Connexion lente — requête toujours en cours…',
-            'الاتصال بطيء — لا يزال الطلب قيد المعالجة…'
-          );
-
-    showToast({
-      opId: NETWORK_HEALTH_TOAST_OP_ID,
-      type: 'warning',
-      title: ul('Slow connection', 'Connexion lente', 'اتصال بطيء'),
-      message: msg,
-      duration: 0,
-      skipHistory: true,
-      skipSound: true,
-    });
+    if (toastPresentationSuppressed) return;
+    showSlowConnectionToast(event.reason);
     return;
   }
 
   if (event.recovered && activeIsNetworkPill && active) {
+    if (toastPresentationSuppressed) {
+      dismissToast(active.id);
+      return;
+    }
     updateToastByOpId({
       opId: NETWORK_HEALTH_TOAST_OP_ID,
       syncStatus: 'synced',
@@ -13375,7 +13629,10 @@ function createAtriumActions() {
         ['owner', 'manager', 'admin', 'agencydirector'].includes((s.role || '').toLowerCase())
     );
     const activeStaffId =
-      globalState.currentUser?.id || branchManager?.id || (globalState.staff && globalState.staff.length > 0 ? globalState.staff[0].id : undefined);
+      globalState.actingStaffSession?.staffId ||
+      globalState.currentUser?.id ||
+      branchManager?.id ||
+      (globalState.staff && globalState.staff.length > 0 ? globalState.staff[0].id : undefined);
 
     return {
       accountId: globalState.account.id,
@@ -15608,7 +15865,7 @@ function createAtriumActions() {
       ...trace,
       ...newMember,
       balance: initialBalanceDzd,
-      id: `mem_${Date.now()}`,
+      id: generateEntityUuid(),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -16398,7 +16655,7 @@ function createAtriumActions() {
     const activeStaffId = globalState.currentUser?.id || globalState.staff[0]?.id || undefined;
     const lead: RegistrationLead = {
       ...newLead,
-      id: `lead_${Date.now()}`,
+      id: generateEntityUuid(),
       accountId: globalState.account.id,
       businessId: globalState.currentBusinessId,
       branchId: globalState.currentBranchId,
@@ -17537,7 +17794,7 @@ function createAtriumActions() {
 
       newMovements.push({
         ...getTraceContext(),
-        id: `sm_${Date.now()}_${p.id}`,
+        id: generateEntityUuid(),
         tenantId: globalState.account.id,
         facilityId: globalState.currentBranchId,
         productId: p.id,
@@ -18297,7 +18554,7 @@ function createAtriumActions() {
         const delta = next - prev;
         movement = {
           ...getTraceContext(),
-          id: `sm_${Date.now()}_${p.id}`,
+          id: generateEntityUuid(),
           tenantId: globalState.account.id,
           facilityId: globalState.currentBranchId,
           productId: p.id,
@@ -18888,7 +19145,7 @@ function createAtriumActions() {
       targetMember.remainingSessions < 999;
 
     const enrollment: GymClassEnrollment = {
-      id: `enr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: generateEntityUuid(),
       ...trace,
       branchId: targetEvent.branchId || globalState.currentBranchId,
       eventId,
@@ -19991,13 +20248,14 @@ function createAtriumActions() {
   const createStaffMember = (staffData: Omit<StaffMember, 'id' | 'tenantId' | 'facilityId'>) => {
     const before = captureStoreSlices(['staff']);
     const trace = getTraceContext();
+    const targetBranchId = staffData.branchId || globalState.currentBranchId;
     const newStaff: StaffMember = {
       ...trace,
       ...staffData,
-      id: `stf_${Date.now()}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
-      facilityId: globalState.currentBranchId,
-      branchId: globalState.currentBranchId,
+      facilityId: targetBranchId,
+      branchId: targetBranchId,
       isActive: staffData.status ? staffData.status === 'active' : true,
       status: staffData.status || 'active',
       hireDate: staffData.hireDate || new Date().toISOString().split('T')[0],
@@ -20014,7 +20272,40 @@ function createAtriumActions() {
     notify();
 
     if (isSupabaseConfigured()) {
-      staffService.createStaff(newStaff).catch(() => {});
+      const syncPromise = staffService
+        .createStaffWithResult(newStaff)
+        .then((res) => {
+          if (!res.success && !res.queued) {
+            restoreStoreSlices(before);
+            showToast({
+              type: 'error',
+              title: ul(
+                'Staff save failed',
+                'Échec d’enregistrement',
+                'فشل حفظ الموظف'
+              ),
+              message:
+                res.error ||
+                ul(
+                  'Server rejected staff creation.',
+                  'Le serveur a refusé la création du collaborateur.',
+                  'رفض الخادم إضافة الموظف.'
+                ),
+            });
+          }
+          return res;
+        })
+        .catch((err): StaffWriteResult => {
+          restoreStoreSlices(before);
+          const msg = err?.message || 'Server rejected staff creation.';
+          showToast({
+            type: 'error',
+            title: ul('Staff save failed', 'Échec d’enregistrement', 'فشل حفظ الموظف'),
+            message: msg,
+          });
+          return { success: false, queued: false, error: msg };
+        });
+      pendingStaffSyncPromises.set(newStaff.id, syncPromise);
     }
 
     const after = captureStoreSlices(['staff']);
@@ -20111,14 +20402,26 @@ function createAtriumActions() {
 
     const updated = updatedStaffList.find((s) => s.id === id);
     if (updated && isSupabaseConfigured()) {
-      staffService.updateStaff(updated).catch((err) => {
-        restoreStoreSlices(before);
-        showToast({
-          type: 'error',
-          title: ul('Update blocked', 'Mise à jour bloquée', 'تم حظر التحديث'),
-          message: err?.message || 'Unable to update staff member on server.',
+      staffService
+        .updateStaffWithResult(updated)
+        .then((res) => {
+          if (!res.success && !res.queued) {
+            restoreStoreSlices(before);
+            showToast({
+              type: 'error',
+              title: ul('Update blocked', 'Mise à jour bloquée', 'تم حظر التحديث'),
+              message: res.error || 'Unable to update staff member on server.',
+            });
+          }
+        })
+        .catch((err) => {
+          restoreStoreSlices(before);
+          showToast({
+            type: 'error',
+            title: ul('Update blocked', 'Mise à jour bloquée', 'تم حظر التحديث'),
+            message: err?.message || 'Unable to update staff member on server.',
+          });
         });
-      });
     }
 
     const after = captureStoreSlices(['staff']);
@@ -21784,7 +22087,7 @@ function createAtriumActions() {
     const parked: ParkedOrder = {
       ...trace,
       ...orderData,
-      id: `park_${Date.now()}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       createdAt: new Date().toISOString(),
@@ -22040,7 +22343,7 @@ function createAtriumActions() {
         const next = prev + restockQty;
         newMovements.push({
           ...trace,
-          id: `sm_${Date.now()}_${p.id}`,
+          id: generateEntityUuid(),
           tenantId: globalState.account.id,
           facilityId: globalState.currentBranchId,
           productId: p.id,
@@ -22261,7 +22564,7 @@ function createAtriumActions() {
       cancellationCutoffHours:
         aptData.cancellationCutoffHours ?? defaultCutoffHours,
       bookingChannel: aptData.bookingChannel || 'desk',
-      id: `apt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       createdAt: new Date().toISOString(),
@@ -22534,7 +22837,7 @@ function createAtriumActions() {
       ...getTraceContext(),
       ...serviceData,
       tenantId: serviceData.tenantId || activeAccountId,
-      id: `srv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: generateEntityUuid(),
       facilityId: activeBranchId,
     };
     globalState = {
@@ -26436,12 +26739,14 @@ function createAtriumActions() {
     }
 
     const before = captureStoreSlices(['staff']);
+    const targetBranchId = staffData.branchId || globalState.currentBranchId;
     const newStaff: StaffMember = {
       ...getTraceContext(),
       ...staffData,
-      id: `stf_${Date.now()}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
-      facilityId: globalState.currentBranchId,
+      facilityId: targetBranchId,
+      branchId: targetBranchId,
     };
     globalState = {
       ...globalState,
@@ -26450,14 +26755,30 @@ function createAtriumActions() {
     notify();
 
     if (isSupabaseConfigured()) {
-      staffService.createStaff(newStaff).catch((err) => {
-        restoreStoreSlices(before);
-        showToast({
-          type: 'error',
-          title: ul('User limit or license error', 'Limite atteinte', 'تم بلوغ الحد المسموح'),
-          message: err?.message || 'Server rejected staff creation.',
+      const syncPromise = staffService
+        .createStaffWithResult(newStaff)
+        .then((res) => {
+          if (!res.success && !res.queued) {
+            restoreStoreSlices(before);
+            showToast({
+              type: 'error',
+              title: ul('User limit or license error', 'Limite atteinte', 'تم بلوغ الحد المسموح'),
+              message: res.error || 'Server rejected staff creation.',
+            });
+          }
+          return res;
+        })
+        .catch((err): StaffWriteResult => {
+          restoreStoreSlices(before);
+          const msg = err?.message || 'Server rejected staff creation.';
+          showToast({
+            type: 'error',
+            title: ul('User limit or license error', 'Limite atteinte', 'تم بلوغ الحد المسموح'),
+            message: msg,
+          });
+          return { success: false, queued: false, error: msg };
         });
-      });
+      pendingStaffSyncPromises.set(newStaff.id, syncPromise);
     }
 
     const after = captureStoreSlices(['staff']);
@@ -27693,7 +28014,7 @@ function createAtriumActions() {
     const biz = selectCurrentBusinessFromState(globalState);
     const promo: CategoryPromotion = {
       ...input,
-      id: `promo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: generateEntityUuid(),
       accountId: globalState.account.id,
       businessId: biz.id,
       branchId: input.branchId === undefined ? null : input.branchId,
@@ -28604,7 +28925,7 @@ function createAtriumActions() {
     const newProduct: Product = {
       ...getTraceContext(),
       ...productData,
-      id: `prod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
     };
@@ -28616,11 +28937,34 @@ function createAtriumActions() {
 
     if (isSupabaseConfigured()) {
       (tradingMode
-        ? tradingService.upsertProduct(newProduct)
-        : posService.upsertProduct(newProduct)
-      ).catch((err) => {
-        console.warn('[store] Failed to save product to Supabase:', err);
-      });
+        ? tradingService.upsertProductWithResult(newProduct)
+        : posService.upsertProductWithResult(newProduct)
+      )
+        .then((res) => {
+          if (!res.success && !res.queued) {
+            restoreStoreSlices(before);
+            showToast({
+              type: 'error',
+              title: ul('Product save failed', 'Échec de sauvegarde', 'فشل حفظ المنتج'),
+              message:
+                res.error ||
+                ul(
+                  'Could not save product to the server.',
+                  'Impossible d’enregistrer le produit sur le serveur.',
+                  'تعذر حفظ المنتج على الخادم.'
+                ),
+            });
+          }
+        })
+        .catch((err) => {
+          restoreStoreSlices(before);
+          console.warn('[store] Failed to save product to Supabase:', err);
+          showToast({
+            type: 'error',
+            title: ul('Product save failed', 'Échec de sauvegarde', 'فشل حفظ المنتج'),
+            message: err?.message || 'Could not save product to the server.',
+          });
+        });
     }
 
     const after = captureStoreSlices(['products']);
@@ -29152,7 +29496,7 @@ function createAtriumActions() {
   const openDesktopUpgradeModal = openDesktopUpgradeModalAction;
   const closeDesktopUpgradeModal = closeDesktopUpgradeModalAction;
 
-  const completeOnboarding = (params: OnboardingParams) => {
+  const completeOnboarding = (params: OnboardingParams, preProvisionedOnboardRes?: any) => {
     const requestedTradeId = params.onboardingContext?.selectedTradeId;
     if (requestedTradeId && isTradeComingSoon(requestedTradeId)) {
       const preset = getTradePresetById(requestedTradeId, params.category);
@@ -29428,6 +29772,9 @@ function createAtriumActions() {
 
       isOnboardingProvisioningInFlight = true;
       void (async () => {
+        if (preProvisionedOnboardRes) {
+          return preProvisionedOnboardRes;
+        }
         let ownerUuid = isUuid(accountId) ? accountId : '';
         if (!ownerUuid) {
           const session = await authService.getSession();
@@ -29488,10 +29835,25 @@ function createAtriumActions() {
           clearOAuthOriginMarkers();
           markOnboardedFlag();
 
-          // Adopt authoritative server UUIDs immediately so subsequent syncs never stay on acc_*/biz_*/branch_*
+          // Adopt authoritative server UUIDs immediately so subsequent syncs never stay on acc_*/biz_*/branch_*/stf_*
           const serverAccountId = onboardRes.account_id ? String(onboardRes.account_id) : accountId;
           const serverBusinessId = onboardRes.business_id ? String(onboardRes.business_id) : businessId;
           const serverBranchId = onboardRes.branch_id ? String(onboardRes.branch_id) : branchId;
+          let serverStaffId =
+            onboardRes.staff_id && isUuid(String(onboardRes.staff_id))
+              ? String(onboardRes.staff_id)
+              : '';
+          if (!serverStaffId) {
+            try {
+              const ctxAfterOnboard = await authService.resolveAuthContext(serverBranchId);
+              if (ctxAfterOnboard.staffId && isUuid(ctxAfterOnboard.staffId)) {
+                serverStaffId = ctxAfterOnboard.staffId;
+              }
+            } catch {
+              // Non-fatal fallback for offline/legacy DBs
+            }
+          }
+          const authoritativeOwnerStaffId = serverStaffId || newOwnerStaff.id;
           lastSyncedAuthUserId = serverAccountId;
             const remappedConfig = {
               ...newBusinessConfig,
@@ -29526,11 +29888,23 @@ function createAtriumActions() {
               currentBranchId:
                 globalState.currentBranchId === branchId ? serverBranchId : globalState.currentBranchId,
               currentUser:
-                globalState.currentUser.branchId === branchId
-                  ? { ...globalState.currentUser, branchId: serverBranchId }
+                globalState.currentUser.branchId === branchId || globalState.currentUser.id === staffId
+                  ? {
+                      ...globalState.currentUser,
+                      ...(globalState.currentUser.id === staffId && serverStaffId ? { id: serverStaffId } : {}),
+                      ...(globalState.currentUser.branchId === branchId ? { branchId: serverBranchId } : {}),
+                    }
                   : globalState.currentUser,
               staff: globalState.staff.map((st) =>
-                st.id === staffId ? { ...st, tenantId: serverAccountId, facilityId: serverBranchId } : st
+                st.id === staffId
+                  ? {
+                      ...st,
+                      ...(serverStaffId ? { id: serverStaffId } : {}),
+                      tenantId: serverAccountId,
+                      facilityId: serverBranchId,
+                      branchId: serverBranchId,
+                    }
+                  : st
               ),
               businessConfigs: {
                 ...(globalState.businessConfigs || {}),
@@ -29555,7 +29929,8 @@ function createAtriumActions() {
                   type: 'error',
                   title: 'License Verification Failed',
                   message:
-                    onboardRes?.voucher_error ||
+                    onboardRes?.message ||
+                    onboardRes?.error ||
                     'The supplied license voucher could not be verified. Workspace remains on Trial.',
                 });
               }
@@ -29564,7 +29939,7 @@ function createAtriumActions() {
               .upsertBusinessConfig(remappedConfig, {
                 accountId: serverAccountId,
                 branchId: serverBranchId,
-                staffId: newOwnerStaff.id,
+                staffId: authoritativeOwnerStaffId,
               })
               .catch((err) => {
                 console.warn('[store] Failed to upsert business_config after onboarding:', err);
@@ -29628,7 +30003,7 @@ function createAtriumActions() {
                   accountId: serverAccountId,
                   businessId: serverBusinessId,
                   branchId: serverBranchId,
-                  staffId: newOwnerStaff.id,
+                  staffId: authoritativeOwnerStaffId,
                 })
                 .catch((err) => {
                   console.warn('[store] Failed to upsert starter category formule after onboarding:', err);
@@ -29856,7 +30231,7 @@ function createAtriumActions() {
     const newProject: FreelanceProject = {
       ...getTraceContext(),
       ...projectData,
-      id: `fproj_${Date.now()}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       loggedHours: 0,
@@ -30041,7 +30416,7 @@ function createAtriumActions() {
     const prev = globalState.freelanceProjects.find((p) => p.id === projectId);
     const before = captureStoreSlices(['freelanceProjects']);
     const newDeliv: FreelanceDeliverable = {
-      id: `deliv_${Date.now()}`,
+      id: generateEntityUuid(),
       projectId,
       title,
       description,
@@ -30250,7 +30625,7 @@ function createAtriumActions() {
     const entry: TimeLogEntry = {
       ...trace,
       ...entryData,
-      id: `time_${Date.now()}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       isInvoiced: false,
@@ -30505,7 +30880,7 @@ function createAtriumActions() {
     const totalAmountDzdCentimes = computeInvoiceDzdEquivalentCentimes(totalAmount, client.currency, fxRateToDzd);
     const newInvoice: FreelanceInvoice = {
       ...getTraceContext(),
-      id: `inv_${Date.now()}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       clientId,
@@ -30634,7 +31009,7 @@ function createAtriumActions() {
     const newInv: FreelanceInvoice = {
       ...getTraceContext(),
       ...invoiceData,
-      id: `inv_${Date.now()}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       fxRateToDzd,
@@ -30957,7 +31332,7 @@ function createAtriumActions() {
     const newProp: FreelanceProposal = {
       ...getTraceContext(),
       ...proposalData,
-      id: `prop_${Date.now()}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       createdAt: new Date().toISOString(),
@@ -31102,7 +31477,7 @@ function createAtriumActions() {
     if (!client) {
       createdNewClient = {
         ...getTraceContext(),
-        id: `fcli_${Date.now()}`,
+        id: generateEntityUuid(),
         tenantId: globalState.account.id,
         facilityId: globalState.currentBranchId,
         name: prop.clientName,
@@ -31140,7 +31515,7 @@ function createAtriumActions() {
       startDate: new Date().toISOString().split('T')[0],
       deadline: prop.validUntil,
       deliverables: prop.scopeItems.map((item, idx) => ({
-        id: `deliv_${Date.now()}_${idx}`,
+        id: generateEntityUuid(),
         projectId: newProjectId,
         title: item,
         stage: idx === 0 ? 'InProgress' : 'Briefing',
@@ -31219,7 +31594,7 @@ function createAtriumActions() {
     const newExp: FreelanceExpense = {
       ...getTraceContext(),
       ...expenseData,
-      id: `exp_${Date.now()}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       createdAt: new Date().toISOString(),
@@ -35392,7 +35767,7 @@ function createAtriumActions() {
     const newEnrollment: EduEnrollment = {
       ...getTraceContext(),
       ...enrollmentData,
-      id: `enr_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       enrolledAt: new Date().toISOString(),
@@ -35457,7 +35832,7 @@ function createAtriumActions() {
     const newLead: EduAdmissionLead = {
       ...getTraceContext(),
       ...leadData,
-      id: `lead_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       createdAt: new Date().toISOString(),
@@ -35673,7 +36048,7 @@ function createAtriumActions() {
     const enrollmentStatus = cap.waitlisted ? ('Waitlisted' as const) : ('Active' as const);
     const newEnrollment: EduEnrollment = {
       ...trace,
-      id: `enr_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
       facilityId: globalState.currentBranchId,
       studentId: newStudent.id,
@@ -36713,7 +37088,7 @@ function createAtriumActions() {
     try {
       const headers = await getApiAuthHeaders();
       const rewardsSummary = buildPublicCardRewardSnapshot(card.clientId, card.businessId);
-      await fetch('/api/cards/sync', {
+      await authenticatedFetch('/api/cards/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify({ card, rewardsSummary }),
@@ -36757,9 +37132,10 @@ function createAtriumActions() {
     let serverCard: Partial<CardRecord> | null = null;
     let shortUrl = '';
     try {
-      const res = await fetch('/api/cards', {
+      const headers = await getApiAuthHeaders();
+      const res = await authenticatedFetch('/api/cards', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify({
           tenantId: ctx.accountId,
           businessId: ctx.businessId,
@@ -36945,7 +37321,7 @@ function createAtriumActions() {
     void (async () => {
       try {
         const headers = await getApiAuthHeaders();
-        await fetch(`/api/cards/${encodeURIComponent(cardId)}`, {
+        await authenticatedFetch(`/api/cards/${encodeURIComponent(cardId)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', ...headers },
           body: JSON.stringify(patch),
@@ -36977,7 +37353,7 @@ function createAtriumActions() {
 
     try {
       const headers = await getApiAuthHeaders();
-      await fetch(`/api/cards/${encodeURIComponent(cardId)}/revoke`, {
+      await authenticatedFetch(`/api/cards/${encodeURIComponent(cardId)}/revoke`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
         body: JSON.stringify({ reason }),
@@ -36998,13 +37374,13 @@ function createAtriumActions() {
     let shortUrl = '';
     try {
       const headers = await getApiAuthHeaders();
-      const res = await fetch(`/api/cards/${encodeURIComponent(cardId)}/regenerate`, {
+      const res = await authenticatedFetch(`/api/cards/${encodeURIComponent(cardId)}/regenerate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
       });
       if (res.ok) {
-        const json = (await res.json()) as { shortUrl?: string };
-        shortUrl = json.shortUrl || '';
+        const parsed = await parseJsonSafe<{ shortUrl?: string }>(res);
+        shortUrl = parsed.data?.shortUrl || '';
       }
     } catch {
       // offline fallback
@@ -39443,7 +39819,7 @@ function createAtriumActions() {
       ...expenseData,
       isEquipmentAutoCreated: shouldCreateEquipmentStock,
       missingReceiptFlagged: compliance.missingReceiptFlagged,
-      id: `exp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      id: generateEntityUuid(),
       status: 'pending_direction_approval',
       createdAt: new Date().toISOString(),
     };
@@ -45516,7 +45892,7 @@ function createAtriumActions() {
     const branchId = globalState.currentBranchId;
     const plan: MembershipPlan = {
       ...input,
-      id: `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: generateEntityUuid(),
       tenantId: globalState.account.id,
       facilityId: branchId,
       accountId: globalState.account.id,
@@ -45533,11 +45909,13 @@ function createAtriumActions() {
     };
     notify();
     if (isSupabaseConfigured()) {
+      const trace = getTraceContext();
       memberService
         .upsertPlan(plan, {
           accountId: globalState.account.id,
           businessId: biz.id,
           branchId,
+          staffId: trace.staffId,
         })
         .catch(() => {});
     }
@@ -45555,19 +45933,21 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          memberService.deletePlan(plan.id, globalState.currentUser?.id).catch(() => {});
+          memberService.deletePlan(plan.id, getTraceContext().staffId).catch(() => {});
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
+          const trace = getTraceContext();
           syncCoordinator
-            .restoreRow('gym_plans', plan.id, globalState.currentUser?.id)
+            .restoreRow('gym_plans', plan.id, trace.staffId)
             .then(() =>
               memberService.upsertPlan(plan, {
                 accountId: globalState.account.id,
                 businessId: biz.id,
                 branchId,
+                staffId: trace.staffId,
               })
             )
             .catch(() => {});
@@ -45715,9 +46095,10 @@ function createAtriumActions() {
     if (!ensureExecutiveGuard()) return null;
     const before = captureStoreSlices(['categoryFormules']);
     const biz = selectCurrentBusinessFromState(globalState);
+    const trace = getTraceContext();
     const frm: CategoryFormule = {
       ...input,
-      id: `frm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id: generateEntityUuid(),
       accountId: globalState.account.id,
       businessId: biz.id,
       branchId: globalState.currentBranchId,
@@ -45736,9 +46117,26 @@ function createAtriumActions() {
           accountId: frm.accountId || globalState.account.id,
           businessId: frm.businessId || biz.id,
           branchId: frm.branchId || globalState.currentBranchId,
-          staffId: globalState.currentUser?.id,
+          staffId: trace.staffId,
         })
-        .catch(() => {});
+        .then((res: any) => {
+          if (res && res.success === false && !res.queued) {
+            restoreStoreSlices(before);
+            showToast({
+              type: 'error',
+              title: ul('Formule save failed', 'Échec de sauvegarde', 'فشل حفظ الصيغة'),
+              message: res.error || 'Could not save formule to the server.',
+            });
+          }
+        })
+        .catch((err) => {
+          restoreStoreSlices(before);
+          showToast({
+            type: 'error',
+            title: ul('Formule save failed', 'Échec de sauvegarde', 'فشل حفظ الصيغة'),
+            message: err?.message || 'Could not save formule to the server.',
+          });
+        });
     }
     const after = captureStoreSlices(['categoryFormules']);
     registerUndoEntry({
@@ -45754,20 +46152,21 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          configService.deleteCategoryFormule(frm.id, globalState.currentUser?.id).catch(() => {});
+          configService.deleteCategoryFormule(frm.id, getTraceContext().staffId).catch(() => {});
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
+          const actorId = getTraceContext().staffId;
           syncCoordinator
-            .restoreRow('category_formules', frm.id, globalState.currentUser?.id)
+            .restoreRow('category_formules', frm.id, actorId)
             .then(() =>
               configService.upsertCategoryFormule(frm, {
                 accountId: frm.accountId || globalState.account.id,
                 businessId: frm.businessId || biz.id,
                 branchId: frm.branchId || globalState.currentBranchId,
-                staffId: globalState.currentUser?.id,
+                staffId: actorId,
               })
             )
             .catch(() => {});
@@ -45802,9 +46201,26 @@ function createAtriumActions() {
           businessId:
             updatedTarget.businessId || selectCurrentBusinessFromState(globalState)?.id || '',
           branchId: updatedTarget.branchId || globalState.currentBranchId,
-          staffId: globalState.currentUser?.id,
+          staffId: getTraceContext().staffId,
         })
-        .catch(() => {});
+        .then((res: any) => {
+          if (res && res.success === false && !res.queued) {
+            restoreStoreSlices(before);
+            showToast({
+              type: 'error',
+              title: ul('Formule update failed', 'Échec de mise à jour', 'فشل تحديث الصيغة'),
+              message: res.error || 'Could not update formule on the server.',
+            });
+          }
+        })
+        .catch((err) => {
+          restoreStoreSlices(before);
+          showToast({
+            type: 'error',
+            title: ul('Formule update failed', 'Échec de mise à jour', 'فشل تحديث الصيغة'),
+            message: err?.message || 'Could not update formule on the server.',
+          });
+        });
     }
     const after = captureStoreSlices(['categoryFormules']);
     const opType: UndoOperationType =
@@ -45828,7 +46244,7 @@ function createAtriumActions() {
               businessId:
                 existing.businessId || selectCurrentBusinessFromState(globalState)?.id || '',
               branchId: existing.branchId || globalState.currentBranchId,
-              staffId: globalState.currentUser?.id,
+              staffId: getTraceContext().staffId,
             })
             .catch(() => {});
         }
@@ -45842,7 +46258,7 @@ function createAtriumActions() {
               businessId:
                 updatedTarget.businessId || selectCurrentBusinessFromState(globalState)?.id || '',
               branchId: updatedTarget.branchId || globalState.currentBranchId,
-              staffId: globalState.currentUser?.id,
+              staffId: getTraceContext().staffId,
             })
             .catch(() => {});
         }
@@ -45921,7 +46337,7 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          syncCoordinator.restoreRow('category_formules', id, globalState.currentUser?.id).catch(() => {});
+          syncCoordinator.restoreRow('category_formules', id, getTraceContext().staffId).catch(() => {});
         }
       },
       redo: () => {
@@ -46078,7 +46494,7 @@ function createAtriumActions() {
     notify();
 
     if (isSupabaseConfigured()) {
-      invoicingService.upsertUnifiedDocument(newDoc, globalState.currentUser?.id).catch(() => {});
+      invoicingService.upsertUnifiedDocument(newDoc, getTraceContext().staffId).catch(() => {});
     }
 
     const after = captureStoreSlices(['unifiedDocuments']);
@@ -46095,15 +46511,16 @@ function createAtriumActions() {
       undo: () => {
         restoreStoreSlices(before);
         if (isSupabaseConfigured()) {
-          invoicingService.deleteUnifiedDraft(id, globalState.currentUser?.id).catch(() => {});
+          invoicingService.deleteUnifiedDraft(id, getTraceContext().staffId).catch(() => {});
         }
       },
       redo: () => {
         restoreStoreSlices(after);
         if (isSupabaseConfigured()) {
+          const actorId = getTraceContext().staffId;
           syncCoordinator
-            .restoreRow('unified_documents', id, globalState.currentUser?.id)
-            .then(() => invoicingService.upsertUnifiedDocument(newDoc, globalState.currentUser?.id))
+            .restoreRow('unified_documents', id, actorId)
+            .then(() => invoicingService.upsertUnifiedDocument(newDoc, actorId))
             .catch(() => {});
         }
       },
@@ -50604,19 +51021,23 @@ function createAtriumActions() {
     if (typeof fetch !== 'function') return;
     try {
       const headers = await getApiAuthHeaders();
-      await fetch('/api/funnel/track', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...headers,
+      await authenticatedFetch(
+        '/api/funnel/track',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...headers,
+          },
+          body: JSON.stringify({
+            eventName,
+            accountId: globalState.account?.id || null,
+            businessId: globalState.currentBusinessId || null,
+            metadata: metadata || {},
+          }),
         },
-        body: JSON.stringify({
-          eventName,
-          accountId: globalState.account?.id || null,
-          businessId: globalState.currentBusinessId || null,
-          metadata: metadata || {},
-        }),
-      });
+        { nonBlocking: true }
+      );
     } catch {
       // Non-blocking funnel telemetry
     }

@@ -41,30 +41,40 @@ function formatCategoryLabel(category: string | undefined, lang: SupportedLangua
       return mtxt(lang, 'Salon & Booking', 'Salon & Rendez-vous', 'صالون ومواعيد');
     case 'pos_inventory':
       return mtxt(lang, 'Retail & POS', 'Commerce & Caisse', 'تجارة ونقطة بيع');
+    case 'rental_booking':
     case 'rental_venue':
       return mtxt(lang, 'Rentals & Venue', 'Locations & Espaces', 'إيجار وقاعات');
+    case 'education_cohort':
     case 'education_academy':
       return mtxt(lang, 'Education', 'Formation & École', 'تعليم وأكاديمية');
     case 'project_milestone':
       return mtxt(lang, 'Projects & Agency', 'Projets & Agence', 'مشاريع ووكالة');
+    case 'trading_commercial':
     case 'b2b_trading':
       return mtxt(lang, 'Trading & B2B', 'Négoce & B2B', 'تجارة الجملة');
     case 'medical_clinic':
       return mtxt(lang, 'Clinic & Health', 'Clinique & Santé', 'عيادة وصحة');
+    case 'auto_garage':
     case 'garage_auto':
       return mtxt(lang, 'Auto Workshop', 'Garage & Auto', 'ورشة سيارات');
     case 'real_estate':
       return mtxt(lang, 'Real Estate', 'Immobilier', 'عقارات');
+    case 'manufacturing_production':
     case 'manufacturing':
       return mtxt(lang, 'Manufacturing', 'Production', 'تصنيع');
+    case 'legal_accounting':
     case 'legal_notary':
-      return mtxt(lang, 'Legal & Notary', 'Juridique & Notariat', 'قانون وتوثيق');
+      return mtxt(lang, 'Legal & Accounting', 'Juridique & Comptabilité', 'قانون ومحاسبة');
+    case 'logistics_delivery':
     case 'logistics_fleet':
-      return mtxt(lang, 'Logistics & Fleet', 'Logistique & Flotte', 'لوجستيك وأسطول');
+      return mtxt(lang, 'Logistics & Delivery', 'Logistique & Livraison', 'لوجستيك وتوصيل');
+    case 'construction_contractor':
     case 'contractor_construction':
       return mtxt(lang, 'Construction', 'BTP & Chantiers', 'مقاولات وبناء');
+    case 'agriculture_farming':
     case 'agri_commodity':
       return mtxt(lang, 'Agriculture', 'Agriculture', 'فلاحة');
+    case 'freelance_solo':
     case 'freelance_studio':
       return mtxt(lang, 'Freelance Studio', 'Studio Indépendant', 'استوديو مستقل');
     default:

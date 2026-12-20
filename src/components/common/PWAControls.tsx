@@ -121,12 +121,12 @@ export const PWAInstallButton: React.FC = () => {
   return null;
 };
 
-export const OfflineIndicator: React.FC = () => {
+export const OfflineIndicator: React.FC<{ suppressed?: boolean }> = ({ suppressed = false }) => {
   const isOnline = useOnlineStatus();
   const networkMode = useAtriumSelector((s) => s.networkMode);
   const language = useAtriumSelector((s) => s.language);
 
-  if (isOnline && networkMode !== 'offline') return null;
+  if (suppressed || (isOnline && networkMode !== 'offline')) return null;
 
   return (
     <div

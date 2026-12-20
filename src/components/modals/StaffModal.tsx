@@ -27,6 +27,7 @@ import { LiveSegmentedControl } from '../ui/live/LiveSegmentedControl';
 import { Button, notifyModalValidationError } from '@/atrium/core';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
 import { staffService } from '../../lib/supabase/services/staffService';
+import { awaitPendingStaffSync } from '../../services/store';
 import {
   evaluatePasswordStrength,
   generateSecurePassword,
@@ -463,6 +464,26 @@ export const StaffModal: React.FC<StaffModalProps> = ({
           allowedModules: ['all'],
         } as any);
         savedStaffId = created?.id;
+      }
+
+      // Wait for cloud staff row write before provisioning auth login so the server
+      // always finds existingStaffRow by real UUID and links auth_user_id atomically.
+      if (useCloudProvisioning && !staffToEdit && savedStaffId) {
+        const syncRes = await awaitPendingStaffSync(savedStaffId);
+        if (syncRes && !syncRes.success && !syncRes.queued) {
+          setErrors({
+            form:
+              syncRes.error ||
+              (isAr
+                ? 'تعذر حفظ ملف الموظف على الخادم.'
+                : isEn
+                ? 'Could not save staff profile to the server.'
+                : 'Impossible d’enregistrer le collaborateur sur le serveur.'),
+          });
+          notifyModalValidationError();
+          setIsSubmitting(false);
+          return;
+        }
       }
 
       // In Cloud mode, securely provision/update the Supabase Auth account on the server

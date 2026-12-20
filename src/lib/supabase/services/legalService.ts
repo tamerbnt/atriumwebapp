@@ -990,11 +990,12 @@ export const legalService = {
     }
   },
 
-  async upsertHoliday(entry: LegalHolidayEntry): Promise<boolean> {
+  async upsertHoliday(entry: LegalHolidayEntry, staffId?: string | null): Promise<boolean> {
     const trace = buildTraceEnvelope({
       accountId: entry.accountId,
       businessId: entry.businessId,
       branchId: entry.branchId,
+      staffId: staffId ?? (entry as any).staffId ?? null,
     });
     const payload = {
       id: toValidUuid(entry.id),
@@ -1086,11 +1087,12 @@ export const legalService = {
     return res.success;
   },
 
-  async upsertDocTemplate(tpl: LegalDocTemplate): Promise<boolean> {
+  async upsertDocTemplate(tpl: LegalDocTemplate, staffId?: string | null): Promise<boolean> {
     const trace = buildTraceEnvelope({
       accountId: tpl.accountId,
       businessId: tpl.businessId,
       branchId: tpl.branchId,
+      staffId: staffId ?? (tpl as any).staffId ?? null,
     });
     const payload = {
       id: toValidUuid(tpl.id),
@@ -1116,6 +1118,7 @@ export const legalService = {
     accountId?: string;
     businessId?: string;
     branchId: string;
+    staffId?: string | null;
     file: File;
   }): Promise<{ ok: boolean; sha256Hash?: string; storagePath?: string; fileUrl?: string; reason?: string }> {
     const check = validateVaultUploadFile({
@@ -1134,6 +1137,7 @@ export const legalService = {
       accountId: params.accountId,
       businessId: params.businessId,
       branchId: params.branchId,
+      staffId: params.staffId ?? null,
     });
     const storagePath = `${trace.account_id}/${trace.business_id}/${trace.branch_id}/${Date.now()}_${safeName}`;
 

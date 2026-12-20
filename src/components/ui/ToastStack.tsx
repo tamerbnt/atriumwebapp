@@ -42,6 +42,7 @@ export interface ToastStackProps {
   peek?: number;
   gap?: number;
   corner?: number;
+  suppressed?: boolean;
 }
 
 function getSyncPillTag(syncStatus: ToastSyncStatus | undefined, lang: SupportedLanguage): string | null {
@@ -77,7 +78,7 @@ function getToastIconTone(
   return "neutral";
 }
 
-export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
+export const ToastStack: React.FC<ToastStackProps> = ({ className = "", suppressed = false }) => {
   const { toasts, language } = useAtriumSelector(
     (s) => ({ toasts: s.toasts, language: s.language }),
     shallowEqualObjects
@@ -94,7 +95,7 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
       window.clearTimeout(animTimerRef.current);
       animTimerRef.current = null;
     }
-    if (!activeKey) {
+    if (!activeKey || suppressed) {
       setEnteredKey(null);
       setIsAnimating(false);
       return;
@@ -137,9 +138,9 @@ export const ToastStack: React.FC<ToastStackProps> = ({ className = "" }) => {
         animTimerRef.current = null;
       }
     };
-  }, [activeKey]);
+  }, [activeKey, suppressed]);
 
-  if (!activeToast) return null;
+  if (suppressed || !activeToast) return null;
 
   const isOpen = enteredKey === activeKey && !activeToast.isExiting;
   const showWillChange = isAnimating || Boolean(activeToast.isExiting);

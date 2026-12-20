@@ -309,9 +309,11 @@ export function getActiveDeviceId(): string {
 }
 
 export function normalizeUuidOrNull(val?: string | null): string | null {
-  if (!val) return null;
-  if (isUuid(val)) return val;
-  return toValidUuid(val);
+  if (typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  if (!trimmed) return null;
+  if (isUuid(trimmed)) return trimmed;
+  return toValidUuid(trimmed);
 }
 
 export function buildTraceEnvelope(ctx: TraceEnvelopeContext): DbTraceEnvelope {
@@ -319,16 +321,14 @@ export function buildTraceEnvelope(ctx: TraceEnvelopeContext): DbTraceEnvelope {
     accountId: ctx.accountId,
     branchId: ctx.branchId,
   });
+  const normalizedStaffId = normalizeUuidOrNull(ctx.staffId);
+  const normalizedUpdatedBy = normalizeUuidOrNull(ctx.updatedByStaffId) ?? normalizedStaffId;
   return {
     account_id: toValidUuid(validated.accountId),
-    business_id: ctx.businessId ? toValidUuid(ctx.businessId) : null,
+    business_id: ctx.businessId && ctx.businessId.trim() ? toValidUuid(ctx.businessId.trim()) : null,
     branch_id: toValidUuid(validated.branchId),
-    staff_id: ctx.staffId ? normalizeUuidOrNull(ctx.staffId) : null,
-    updated_by_staff_id: ctx.updatedByStaffId
-      ? normalizeUuidOrNull(ctx.updatedByStaffId)
-      : ctx.staffId
-      ? normalizeUuidOrNull(ctx.staffId)
-      : null,
+    staff_id: normalizedStaffId,
+    updated_by_staff_id: normalizedUpdatedBy,
     device_id: ctx.deviceId || getActiveDeviceId(),
     updated_at: new Date().toISOString(),
   };

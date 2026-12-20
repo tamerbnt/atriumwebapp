@@ -414,11 +414,12 @@ export const memberService = {
     }
   },
 
-  async upsertWalkInTicket(ticket: WalkInTicket, ctx: { accountId: string; businessId: string; branchId: string }) {
+  async upsertWalkInTicket(ticket: WalkInTicket, ctx: { accountId: string; businessId: string; branchId: string; staffId?: string | null }) {
     const trace = buildTraceEnvelope({
       accountId: ctx.accountId,
       businessId: ctx.businessId,
       branchId: ctx.branchId,
+      staffId: ctx.staffId ?? (ticket as any).staffId ?? null,
     });
     const payload: Record<string, any> = {
       id: toValidUuid(ticket.id),
@@ -468,7 +469,7 @@ export const memberService = {
     return rows.map(mapMembershipPlanFromDb);
   },
 
-  async upsertPlan(plan: MembershipPlan, ctx: { accountId: string; businessId: string; branchId: string }) {
+  async upsertPlan(plan: MembershipPlan, ctx: { accountId: string; businessId: string; branchId: string; staffId?: string | null }) {
     const trace = buildTraceEnvelope(ctx);
     const payload = {
       id: toValidUuid(plan.id),

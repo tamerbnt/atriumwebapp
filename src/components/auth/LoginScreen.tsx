@@ -16,13 +16,13 @@ import {
   cancelPendingLoginSpaceSelectionAction,
   clearAuthTransitionErrorAction,
   completeCloudSpaceLoginAction,
+  consumePendingLoginEmailAction,
   shallowEqualObjects,
   useAtriumActions,
   useAtriumSelector,
 } from '../../services/store';
 import {
   authService,
-  consumeOAuthPopupNeedsOnboarding,
   setOAuthPopupHandoffActive,
   type LoginSpaceOption,
 } from '../../lib/supabase/services/authService';
@@ -39,16 +39,27 @@ import { LoginSpaceSelectorModal } from './LoginSpaceSelectorModal';
 
 interface LoginScreenProps {
   onStartOnboarding: () => void;
+  onSignedInDirectly?: () => void;
 }
 
-export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) => {
+export const LoginScreen: React.FC<LoginScreenProps> = ({
+  onStartOnboarding,
+  onSignedInDirectly,
+}) => {
   const { login, setLanguage, setSystemDefaultLanguage } = useAtriumActions();
-  const { language, isLanguageAuto, pendingLoginSpaceSelection, authTransitionError } = useAtriumSelector(
+  const {
+    language,
+    isLanguageAuto,
+    pendingLoginSpaceSelection,
+    authTransitionError,
+    pendingLoginEmail,
+  } = useAtriumSelector(
     (s) => ({
       language: s.language,
       isLanguageAuto: s.isLanguageAuto,
       pendingLoginSpaceSelection: s.pendingLoginSpaceSelection,
       authTransitionError: s.authTransitionError,
+      pendingLoginEmail: s.pendingLoginEmail,
     }),
     shallowEqualObjects
   );
@@ -114,6 +125,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
     };
   }, []);
 
+  // Prefill email when redirected from onboarding duplicate-email notice
+  useEffect(() => {
+    if (!pendingLoginEmail) return;
+    setEmail(pendingLoginEmail);
+    setPassword('');
+    setRawError(null);
+    consumePendingLoginEmailAction();
+  }, [pendingLoginEmail]);
+
   // Surface store-level auth transition errors (e.g. PGRST002 / 503 / timeout from resolve_auth_context)
   // and immediately unlock the Google "Connected" button so the user is never stuck.
   useEffect(() => {
@@ -160,9 +180,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
 
   const markOnboardedSession = () => {
     try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('atrium_has_onboarded_v1', 'true');
-      }
       if (typeof sessionStorage !== 'undefined') {
         sessionStorage.removeItem('atrium_oauth_origin');
         sessionStorage.removeItem('atrium_oauth_instant_lang');
@@ -200,32 +217,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
         );
         return;
       }
-      // Popup succeeded: keep user on LoginScreen for 1s with a connected state
-      // before transitioning into onboarding so the animation is felt cleanly.
+      // Popup succeeded: let the store's onAuthStateChange deterministically route
+      // the user to Bon retour, space picker, invite screen, password setup, or onboarding.
       setIsGoogleConnected(true);
+      setOAuthPopupHandoffActive(false);
       if (googleHandoffTimerRef.current) {
         clearTimeout(googleHandoffTimerRef.current);
+        googleHandoffTimerRef.current = null;
       }
       if (googleStuckWatchdogRef.current) {
         clearTimeout(googleStuckWatchdogRef.current);
       }
-      googleHandoffTimerRef.current = setTimeout(() => {
-        googleHandoffTimerRef.current = null;
-        const needsOnboarding = consumeOAuthPopupNeedsOnboarding();
-        setOAuthPopupHandoffActive(false);
-        if (needsOnboarding) {
-          if (googleStuckWatchdogRef.current) {
-            clearTimeout(googleStuckWatchdogRef.current);
-            googleStuckWatchdogRef.current = null;
-          }
-          try {
-            sessionStorage.setItem('atrium_oauth_instant_lang', '1');
-          } catch {
-            // ignore storage errors
-          }
-          onStartOnboarding();
-        }
-      }, 1000);
       // Safety net: never leave the Google button permanently disabled on "Connected"
       // if workspace verification stalls or does not transition away from LoginScreen.
       googleStuckWatchdogRef.current = setTimeout(() => {
@@ -403,7 +405,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
             role: onlySpace.role || ctx.role,
             roleKey: onlySpace.roleKey || ctx.roleKey,
             customJobTitle: onlySpace.customJobTitle || ctx.customJobTitle,
-            accountId: ctx.accountId || onlySpace.accountId,
+            accountId: onlySpace.accountId || ctx.accountId,
             fullName: ctx.fullName,
             email: ctx.email || cleanEmail,
             businessCategory: onlySpace.businessCategory,
@@ -417,6 +419,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
             return;
           }
           markOnboardedSession();
+          if (ctx.hasPassword !== false && !ctx.mustChangePassword) {
+            onSignedInDirectly?.();
+          }
           return;
         }
 
@@ -488,7 +493,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
           role: verifiedCtx.role,
           roleKey: verifiedCtx.roleKey,
           customJobTitle: verifiedCtx.customJobTitle,
-          accountId: verifiedCtx.accountId || pendingSpacePick.accountId,
+          accountId: verifiedCtx.accountId || space.accountId || pendingSpacePick.accountId,
           fullName: verifiedCtx.fullName || pendingSpacePick.fullName,
           email: verifiedCtx.email || pendingSpacePick.email,
           businessCategory: space.businessCategory,
@@ -511,6 +516,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
         pendingCloudTokensRef.current = null;
         setPendingSpacePick(null);
         markOnboardedSession();
+        if (verifiedCtx.hasPassword !== false && !verifiedCtx.mustChangePassword) {
+          onSignedInDirectly?.();
+        }
         return;
       }
 
@@ -531,6 +539,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
         if (res.success) {
           setPendingSpacePick(null);
           markOnboardedSession();
+          onSignedInDirectly?.();
           return;
         }
         if (res.requires2fa) {
@@ -566,6 +575,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
           role: space.role,
           roleKey: space.roleKey,
           customJobTitle: space.customJobTitle,
+          accountId: space.accountId,
           businessCategory: space.businessCategory,
           businessName: space.businessName,
           branchName: space.branchName,
@@ -583,6 +593,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
           return;
         }
         markOnboardedSession();
+        onSignedInDirectly?.();
       }
     } finally {
       setIsEnteringSpace(false);
@@ -618,6 +629,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
       setPending2fa(null);
       setTwoFaCode('');
       setError(null);
+      onSignedInDirectly?.();
     } else {
       setError(res.message || t('phase2_sec_2fa_invalid_code', language));
       if ('locked' in res && res.locked) {

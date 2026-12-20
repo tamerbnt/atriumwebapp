@@ -4,7 +4,6 @@ import { EmptyState } from '../../../atrium/components/EmptyState';
 import { useTranslation } from '../../../utils/useTranslation';
 import { DashboardPod } from '../dashboard';
 import { AtriumButton } from '../../ui/AtriumButton';
-import { Seek } from '../../ui/Seek';
 import { KineticEmptyStateMotion } from '../../ui/kinetic/KineticEmptyStateMotion';
 import { LiveSegmentedControl, type SegmentedOption } from '../../ui/live/LiveSegmentedControl';
 import { HOME_POD_HISTORIQUE_CLASS, useHomeAccess } from './HomeShell';
@@ -34,13 +33,12 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
   const strings = getHomeStrings(language);
   const { canAccessScreen } = useHomeAccess();
   const [activeFilter, setActiveFilter] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState<string>('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState<number>(initialLimit);
 
   useEffect(() => {
     setVisibleCount(initialLimit);
-  }, [initialLimit, activeFilter, searchQuery]);
+  }, [initialLimit, activeFilter]);
 
   const accessibleEvents = useMemo(
     () =>
@@ -77,22 +75,13 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
     [filterChips]
   );
 
-  const filteredEvents = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return accessibleEvents.filter((ev) => {
-      if (activeFilter !== 'all' && ev.categoryKey !== activeFilter) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        ev.title.toLowerCase().includes(q) ||
-        ev.subtitle.toLowerCase().includes(q) ||
-        ev.statusLabel.toLowerCase().includes(q) ||
-        ev.categoryBadge.toLowerCase().includes(q) ||
-        ev.actorOrBranch.toLowerCase().includes(q)
-      );
-    });
-  }, [accessibleEvents, activeFilter, searchQuery]);
+  const filteredEvents = useMemo(
+    () =>
+      accessibleEvents.filter((ev) =>
+        activeFilter === 'all' ? true : ev.categoryKey === activeFilter
+      ),
+    [accessibleEvents, activeFilter]
+  );
 
   const visibleEvents = useMemo(
     () => filteredEvents.slice(0, visibleCount),
@@ -100,11 +89,10 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
   );
   const isShowingAll = visibleCount >= filteredEvents.length;
 
-  const hasFilters = activeFilter !== 'all' || searchQuery.trim().length > 0;
+  const hasFilters = activeFilter !== 'all';
 
   const resetFilters = () => {
     setActiveFilter('all');
-    setSearchQuery('');
   };
 
   return (
@@ -117,8 +105,8 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
         </span>
       }
       rightControls={
-        <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
-          {hasFilters && (
+        hasFilters ? (
+          <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
             <AtriumButton
               variant="outline"
               size="md"
@@ -129,18 +117,8 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
             >
               {strings.historiqueReset}
             </AtriumButton>
-          )}
-          <Seek
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder={strings.historiqueSearchPlaceholder}
-            shape="squircle"
-            squircleSize="ctl"
-            shutSize={40}
-            openWidth={300}
-            inputTestId="home-historique-search"
-          />
-        </div>
+          </div>
+        ) : undefined
       }
       className={`${HOME_POD_HISTORIQUE_CLASS} ${className}`.trim()}
     >
@@ -148,11 +126,11 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
         data-testid="home-row-historique"
         data-sq="card"
         data-sq-border="solid"
-        className="sq-elev-card relative overflow-hidden bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] p-[var(--card-pad,20px)] card-opt flex flex-col justify-between gap-[var(--s4,16px)] transition-colors duration-200 min-w-0"
+        className="sq-elev-card relative overflow-hidden bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] p-[var(--card-pad,20px)] flex flex-col justify-between gap-[var(--s4,16px)] transition-colors duration-200 min-w-0"
       >
         {/* Official Atrium Segmented Filter Control */}
         {segmentedOptions.length > 1 && (
-          <div className="max-w-full overflow-x-auto pb-0.5 shrink-0">
+          <div className="max-w-full overflow-x-auto flex items-center shrink-0">
             <LiveSegmentedControl
               size="md"
               aria-label={title || strings.historiqueTitle}
@@ -180,7 +158,7 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
         ) : (
           <div className="flex-1 flex flex-col justify-center">
             <KineticEmptyStateMotion
-              motionKey={`home-historique-${activeFilter}-${searchQuery}-${language}`}
+              motionKey={`home-historique-${activeFilter}-${language}`}
             >
               <EmptyState
                 variant="compact"

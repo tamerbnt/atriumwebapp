@@ -31,6 +31,7 @@ import { Toggle } from '@/atrium/core';
 import { useIsReadOnlyAuditor, useScreenAccessMode } from '../../../hooks/useIsReadOnlyAuditor';
 import { Modal } from '../../ui/Modal';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { authenticatedFetch, parseJsonSafe } from '../../../lib/supabase/authenticatedFetch';
 
 interface EmailWizardDraft {
   brevoOpened?: boolean;
@@ -243,21 +244,23 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
       try {
         const headers = await getApiAuthHeaders();
         const qs = new URLSearchParams({ limit: '10', offset: String(Math.max(0, nextOffset)) });
-        const resp = await fetch(`/api/integrations/email/audit?${qs.toString()}`, { headers });
-        const data = (await resp.json().catch(() => null)) as {
-          ok?: boolean;
-          logs?: Array<{
-            id: string;
-            businessId: string;
-            branchId: string | null;
-            recipientEmail: string;
-            subject: string;
-            status: 'sent' | 'failed' | 'queued';
-            errorCode: string | null;
-            createdAt: string;
-          }>;
-          total?: number;
-        } | null;
+        const resp = await authenticatedFetch(`/api/integrations/email/audit?${qs.toString()}`, { headers });
+        const data = (
+          await parseJsonSafe<{
+            ok?: boolean;
+            logs?: Array<{
+              id: string;
+              businessId: string;
+              branchId: string | null;
+              recipientEmail: string;
+              subject: string;
+              status: 'sent' | 'failed' | 'queued';
+              errorCode: string | null;
+              createdAt: string;
+            }>;
+            total?: number;
+          }>(resp)
+        ).data;
         if (resp.ok && data?.ok && Array.isArray(data.logs)) {
           setAuditLogs(data.logs);
           setAuditTotal(Number(data.total || data.logs.length));
@@ -281,12 +284,15 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
     setLoadError(null);
     try {
       const headers = await getApiAuthHeaders();
-      const resp = await fetch('/api/integrations/email', { headers });
-      const data = (await resp.json().catch(() => ({}))) as {
-        ok?: boolean;
-        state?: OwnerEmailState;
-        errorCode?: string;
-      };
+      const resp = await authenticatedFetch('/api/integrations/email', { headers });
+      const data =
+        (
+          await parseJsonSafe<{
+            ok?: boolean;
+            state?: OwnerEmailState;
+            errorCode?: string;
+          }>(resp)
+        ).data || {};
       if (!resp.ok || !data.ok || !data.state) {
         setLoadError(mapErrorCodeToFriendlyText(data.errorCode, L));
         setLoading(false);
@@ -350,7 +356,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
       if (!isOwner || effectiveViewOnly) return;
       try {
         const headers = await getApiAuthHeaders();
-        const resp = await fetch('/api/integrations/email/draft', {
+        const resp = await authenticatedFetch('/api/integrations/email/draft', {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
@@ -368,10 +374,13 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
             },
           }),
         });
-        const data = (await resp.json().catch(() => ({}))) as {
-          ok?: boolean;
-          connection?: EmailConnectionSummary;
-        };
+        const data =
+          (
+            await parseJsonSafe<{
+              ok?: boolean;
+              connection?: EmailConnectionSummary;
+            }>(resp)
+          ).data || {};
         if (resp.ok && data.ok && data.connection) {
           setSelectedConnectionId(data.connection.id);
           setEmailState((prev) => {
@@ -461,7 +470,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
     setWizardSuccessMsg(null);
     try {
       const headers = await getApiAuthHeaders();
-      const resp = await fetch('/api/integrations/email/test-connect', {
+      const resp = await authenticatedFetch('/api/integrations/email/test-connect', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -476,11 +485,14 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
           businessIds: currentBusiness?.id ? [currentBusiness.id] : undefined,
         }),
       });
-      const data = (await resp.json().catch(() => ({}))) as {
-        ok?: boolean;
-        connection?: EmailConnectionSummary;
-        errorCode?: string;
-      };
+      const data =
+        (
+          await parseJsonSafe<{
+            ok?: boolean;
+            connection?: EmailConnectionSummary;
+            errorCode?: string;
+          }>(resp)
+        ).data || {};
       if (resp.ok && data.ok && data.connection) {
         setWizardSuccessMsg(
           L(
@@ -518,7 +530,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
     setTestEmailStatus(null);
     try {
       const headers = await getApiAuthHeaders();
-      const resp = await fetch('/api/integrations/email/test-send', {
+      const resp = await authenticatedFetch('/api/integrations/email/test-send', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -532,11 +544,14 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
           locale: isAr ? 'ar' : isEn ? 'en' : 'fr',
         }),
       });
-      const data = (await resp.json().catch(() => ({}))) as {
-        ok?: boolean;
-        errorCode?: string;
-        sentTodayCount?: number;
-      };
+      const data =
+        (
+          await parseJsonSafe<{
+            ok?: boolean;
+            errorCode?: string;
+            sentTodayCount?: number;
+          }>(resp)
+        ).data || {};
       if (resp.ok && data.ok) {
         setTestEmailStatus({
           type: 'success',
@@ -568,7 +583,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
     setTogglingMode(true);
     try {
       const headers = await getApiAuthHeaders();
-      const resp = await fetch('/api/integrations/email/mode', {
+      const resp = await authenticatedFetch('/api/integrations/email/mode', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -579,7 +594,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
           defaultConnectionId: activeConnection?.id || null,
         }),
       });
-      const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; state?: OwnerEmailState };
+      const data = (await parseJsonSafe<{ ok?: boolean; state?: OwnerEmailState }>(resp)).data || {};
       if (resp.ok && data.ok && data.state) {
         setEmailState(data.state);
         showToast({
@@ -607,7 +622,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
   const handleAssignBusiness = async (businessId: string, branchId: string | null) => {
     if (!isOwner || effectiveViewOnly || !activeConnection) return;
     const headers = await getApiAuthHeaders();
-    const resp = await fetch('/api/integrations/email/assignments', {
+    const resp = await authenticatedFetch('/api/integrations/email/assignments', {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -619,7 +634,7 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
         connectionId: activeConnection.id,
       }),
     });
-    const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; state?: OwnerEmailState };
+    const data = (await parseJsonSafe<{ ok?: boolean; state?: OwnerEmailState }>(resp)).data || {};
     if (resp.ok && data.ok && data.state) {
       setEmailState(data.state);
       showToast({
@@ -635,11 +650,11 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
     setDisconnecting(true);
     try {
       const headers = await getApiAuthHeaders();
-      const resp = await fetch(`/api/integrations/email/${encodeURIComponent(confirmDisconnectConn.id)}`, {
+      const resp = await authenticatedFetch(`/api/integrations/email/${encodeURIComponent(confirmDisconnectConn.id)}`, {
         method: 'DELETE',
         headers,
       });
-      const data = (await resp.json().catch(() => ({}))) as { ok?: boolean; state?: OwnerEmailState };
+      const data = (await parseJsonSafe<{ ok?: boolean; state?: OwnerEmailState }>(resp)).data || {};
       if (resp.ok && data.ok && data.state) {
         setEmailState(data.state);
         setWizardSuccessMsg(null);

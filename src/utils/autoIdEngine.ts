@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { authenticatedFetch, parseJsonSafe } from '../lib/supabase/authenticatedFetch';
 
 export type AutoBarcodeFormat = 'auto' | 'ean13' | 'code128';
 
@@ -578,7 +579,7 @@ export async function signAutoIdWithServer(params: {
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (params.accessToken) headers.Authorization = `Bearer ${params.accessToken}`;
-    const res = await fetch('/api/autoid/sign', {
+    const res = await authenticatedFetch('/api/autoid/sign', {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -590,8 +591,8 @@ export async function signAutoIdWithServer(params: {
         ttlSeconds: params.ttlSeconds,
       }),
     });
-    const data = await res.json();
-    return data;
+    const parsed = await parseJsonSafe<{ ok: boolean; token?: string; signature?: string; error?: string }>(res);
+    return parsed.data || { ok: false, error: parsed.errorText || `HTTP ${res.status}` };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Sign failed' };
   }

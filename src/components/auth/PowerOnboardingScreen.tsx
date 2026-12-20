@@ -101,6 +101,7 @@ import {
   authService,
   setOAuthPopupHandoffActive,
 } from '../../lib/supabase/services/authService';
+import { tenantService } from '../../lib/supabase/services/tenantService';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
@@ -240,7 +241,7 @@ interface PowerOnboardingScreenProps {
   onComplete: () => void;
   onSkipToDashboard: () => void;
   onSwitchAccount?: () => void;
-  onSwitchToLogin?: () => void;
+  onSwitchToLogin?: (prefillEmail?: string) => void;
   authLandingMode?: 'onboarding' | 'returning_play';
   onRequestDashboardTransition?: (
     commitEnterDashboard: () => void,
@@ -644,6 +645,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const googleHandoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [authInfoNotice, setAuthInfoNotice] = useState<string | null>(null);
   const [step0Error, setStep0Error] = useState<string | null>(null);
+  const [step0EmailConflict, setStep0EmailConflict] = useState<'exists' | 'invite_pending' | null>(null);
+  const [isCheckingStep0Email, setIsCheckingStep0Email] = useState(false);
+  const [flowStepDuplicateEmail, setFlowStepDuplicateEmail] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -720,25 +724,39 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       if (userEmail) setEmail(userEmail);
       setAuthInfoNotice(null);
       setStep0Error(null);
-      void authService.getAuthPasswordStatus().then((pwStatus) => {
-        if (!cancelled) {
-          setOauthNeedsPasswordSetup(!pwStatus.hasPassword);
+      setStep0EmailConflict(null);
+      void authService.resolveAuthContext(null).then((ctx) => {
+        if (cancelled) return;
+        if (
+          ctx.state === 'owner' ||
+          ctx.state === 'staff' ||
+          ctx.state === 'invite_pending' ||
+          ctx.state === 'disabled'
+        ) {
+          setOAuthPopupHandoffActive(false);
+          setIsGoogleConnected(false);
+          return;
+        }
+        void authService.getAuthPasswordStatus().then((pwStatus) => {
+          if (!cancelled) {
+            setOauthNeedsPasswordSetup(!pwStatus.hasPassword);
+          }
+        });
+        if (instantLang) {
+          setShowLanguageStep(true);
+        } else {
+          setIsGoogleConnected(true);
+          if (googleHandoffTimerRef.current) {
+            clearTimeout(googleHandoffTimerRef.current);
+          }
+          googleHandoffTimerRef.current = setTimeout(() => {
+            googleHandoffTimerRef.current = null;
+            if (!cancelled) {
+              scheduleAfterContinueSlingshot(() => setShowLanguageStep(true));
+            }
+          }, 1000);
         }
       });
-      if (instantLang) {
-        setShowLanguageStep(true);
-      } else {
-        setIsGoogleConnected(true);
-        if (googleHandoffTimerRef.current) {
-          clearTimeout(googleHandoffTimerRef.current);
-        }
-        googleHandoffTimerRef.current = setTimeout(() => {
-          googleHandoffTimerRef.current = null;
-          if (!cancelled) {
-            scheduleAfterContinueSlingshot(() => setShowLanguageStep(true));
-          }
-        }, 1000);
-      }
       return true;
     };
 
@@ -824,8 +842,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         );
         return;
       }
-      // Popup succeeded: keep user on Step 0 for 1s with a connected state,
-      // then play the Continue slingshot transition into the language step.
+      // Popup succeeded: verify auth context first so existing owners/staff/invited users
+      // never enter discovery or language steps.
       const user = res.session?.user;
       if (user) {
         const metaName =
@@ -835,6 +853,23 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         const userEmail = (user.email || '').trim();
         if (metaName) setFullName(metaName);
         if (userEmail) setEmail(userEmail);
+      }
+      const ctx = await authService.resolveAuthContext(null);
+      if (
+        ctx.state === 'owner' ||
+        ctx.state === 'staff' ||
+        ctx.state === 'invite_pending' ||
+        ctx.state === 'disabled'
+      ) {
+        try {
+          sessionStorage.removeItem('atrium_oauth_origin');
+          sessionStorage.removeItem('atrium_oauth_instant_lang');
+        } catch {
+          // ignore storage errors
+        }
+        setOAuthPopupHandoffActive(false);
+        setIsGoogleConnected(false);
+        return;
       }
       void authService.getAuthPasswordStatus().then((pwStatus) => {
         setOauthNeedsPasswordSetup(!pwStatus.hasPassword);
@@ -1478,9 +1513,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       }
     };
 
-    const commitEnterDashboard = () => {
+    const commitEnterDashboard = (preProvisionedOnboardRes?: any) => {
       setOAuthPopupHandoffActive(false);
-      const result = completeOnboarding(params);
+      const result = completeOnboarding(params, preProvisionedOnboardRes);
       releaseLaunchPersistDeferral();
       setShowLaunchLoader(false);
       if (result && 'success' in result && result.success === false) {
@@ -1497,9 +1532,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       onComplete();
     };
 
-    const launchWithTransition = () => {
+    const launchWithTransition = (preProvisionedOnboardRes?: any) => {
       if (!onRequestDashboardTransition) {
-        commitEnterDashboard();
+        commitEnterDashboard(preProvisionedOnboardRes);
         return;
       }
 
@@ -1552,7 +1587,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           if (launchSessionRef.current !== sessionId) return;
 
           // 4. Hand off directly into the Stairs Curtain transition while loader remains mounted underneath
-          onRequestDashboardTransition(commitEnterDashboard, {
+          onRequestDashboardTransition(() => commitEnterDashboard(preProvisionedOnboardRes), {
             targetScreen: 'home',
             targetCategory: activeCategory,
           });
@@ -1560,7 +1595,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           releaseLaunchPersistDeferral();
           setShowLaunchLoader(false);
           if (launchSessionRef.current === sessionId) {
-            commitEnterDashboard();
+            commitEnterDashboard(preProvisionedOnboardRes);
           }
         }
       })();
@@ -1569,10 +1604,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     if (isSupabaseConfigured()) {
       setIsLaunchingToDashboard(true);
       setFlowStepError(null);
+      setFlowStepDuplicateEmail(false);
       void (async () => {
         try {
-          const existingSession = await authService.getSession();
-          if (!existingSession?.user) {
+          let activeSession = await authService.getSession();
+          if (!activeSession?.user) {
             if (!params.email || !params.password) {
               setIsLaunchingToDashboard(false);
               setFlowStepError(
@@ -1595,8 +1631,34 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               preferences_updated_at: Date.now(),
             });
             if (signUpRes.error) {
+              const isExistingEmail = /already registered|already exists|user already/i.test(
+                signUpRes.error.message || ''
+              );
               setIsLaunchingToDashboard(false);
-              setFlowStepError(signUpRes.error.message);
+              setFlowStepDuplicateEmail(isExistingEmail);
+              setFlowStepError(
+                isExistingEmail
+                  ? isAr
+                    ? 'هذا البريد الإلكتروني مسجل بالفعل. سجّل الدخول بهذا البريد أو استخدم بريداً آخر.'
+                    : isFr
+                    ? 'Cet e-mail est déjà enregistré. Connectez-vous avec cet e-mail ou utilisez une autre adresse.'
+                    : 'This email is already registered. Sign in with this email or use a different address.'
+                  : signUpRes.error.message
+              );
+              return;
+            }
+            // Handle Supabase obfuscated duplicate signup (identities: [])
+            const identities = (signUpRes.user as { identities?: unknown[] } | null)?.identities;
+            if (!signUpRes.session && Array.isArray(identities) && identities.length === 0) {
+              setIsLaunchingToDashboard(false);
+              setFlowStepDuplicateEmail(true);
+              setFlowStepError(
+                isAr
+                  ? 'هذا البريد الإلكتروني مسجل بالفعل. سجّل الدخول بهذا البريد أو استخدم بريداً آخر.'
+                  : isFr
+                  ? 'Cet e-mail est déjà enregistré. Connectez-vous avec cet e-mail ou utilisez une autre adresse.'
+                  : 'This email is already registered. Sign in with this email or use a different address.'
+              );
               return;
             }
             if (!signUpRes.session) {
@@ -1641,11 +1703,63 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               );
               return;
             }
+            activeSession = signUpRes.session;
           }
-          launchWithTransition();
+
+          const ownerUuid = activeSession?.user?.id || '';
+          const onboardRes = await tenantService.onboardOwnerAccount({
+            ownerId: ownerUuid,
+            fullName: params.fullName,
+            email: params.email,
+            phone: params.branchPhone || params.phone,
+            businessName: params.businessName,
+            branchName: params.branchName,
+            address: params.branchAddress,
+            wilayaCode,
+            category: params.category,
+            voucherCode: params.voucherCode,
+            planCode:
+              params.voucherCode?.trim()
+                ? params.planTier === 'free'
+                  ? 'free_web'
+                  : params.planTier || undefined
+                : 'free_web',
+            billingCycle:
+              params.voucherCode?.trim()
+                ? params.billingCycle || (params.isTrial ? 'trial' : undefined)
+                : 'trial',
+            onboardingContext: (params.onboardingContext || {}) as unknown as Record<string, unknown>,
+            preferences: (params.preferences || {}) as unknown as Record<string, unknown>,
+          });
+
+          if (!onboardRes || onboardRes.success === false) {
+            setIsLaunchingToDashboard(false);
+            setFlowStepError(
+              onboardRes?.message ||
+                onboardRes?.error ||
+                (isAr
+                  ? 'تعذر إنشاء مساحة العمل على الخادم. يرجى التحقق من البيانات والمحاولة مجدداً.'
+                  : isFr
+                  ? 'Impossible de provisionner votre espace sur le serveur. Vérifiez vos informations et réessayez.'
+                  : 'Could not provision your workspace on the server. Please verify your details and try again.')
+            );
+            return;
+          }
+
+          launchWithTransition(onboardRes);
         } catch (err: any) {
           setIsLaunchingToDashboard(false);
-          setFlowStepError(err?.message || 'Unable to verify cloud authentication.');
+          const msg = err?.message || 'Unable to verify cloud authentication.';
+          const isLicenseErr = /LICENSE_KEY_REQUIRED|VOUCHER|LICENSE/i.test(msg);
+          setFlowStepError(
+            isLicenseErr
+              ? isAr
+                ? 'مفتاح الترخيص غير صالح أو مطلوب للباقة المختارة. يرجى العودة لاختيار مفتاح صالح أو التجربة المجانية 14 يوماً.'
+                : isFr
+                ? 'Une clé de licence valide est requise pour ce forfait. Revenez à l’étape précédente pour saisir votre clé ou choisir l’essai 14 jours.'
+                : 'A valid license key is required for this plan. Go back to enter a valid key or select the 14-day free trial.'
+              : msg
+          );
         }
       })();
       return;
@@ -1858,7 +1972,32 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               return false;
             }
             if (!validateStep0()) return false;
-            scheduleAfterContinueSlingshot(() => setShowLanguageStep(true));
+            if (isCheckingStep0Email) return false;
+            const cleanEmail = email.trim();
+            setIsCheckingStep0Email(true);
+            setStep0EmailConflict(null);
+            return authService
+              .checkEmailAvailability(cleanEmail)
+              .then((res) => {
+                if (res.ok && res.exists) {
+                  notifyModalValidationError();
+                  setStep0EmailConflict(
+                    res.status === 'invite_pending' ? 'invite_pending' : 'exists'
+                  );
+                  return false;
+                }
+                scheduleAfterContinueSlingshot(() => setShowLanguageStep(true));
+                return true;
+              })
+              .catch(() => {
+                // If email pre-check is transiently unreachable, allow continuing;
+                // Step 11 signUp still verifies duplicates authoritatively.
+                scheduleAfterContinueSlingshot(() => setShowLanguageStep(true));
+                return true;
+              })
+              .finally(() => {
+                setIsCheckingStep0Email(false);
+              });
           },
         };
       case 1:
@@ -1962,7 +2101,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         {onSwitchToLogin ? (
           <button
             type="button"
-            onClick={onSwitchToLogin}
+            onClick={() => onSwitchToLogin(email.trim() || undefined)}
             className="t-small font-medium text-[var(--brand-on-dark,#FF8F63)] hover:underline cursor-pointer text-start whitespace-nowrap"
           >
             {isAr
@@ -2702,7 +2841,66 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
                     {/* Credentials Cluster */}
                     <div className="flex flex-col gap-[clamp(14px,2dvh,18px)]">
-                      {step0Error && (
+                      {step0EmailConflict && (
+                        <div
+                          role="alert"
+                          data-testid="onb-step-0-email-conflict"
+                          data-sq="card"
+                          data-sq-border="solid"
+                          className="p-[var(--s3,12px)] rounded-[var(--r-card,16px)] bg-white/[0.06] [--sq-stroke:rgba(255,143,99,0.45)] flex flex-col gap-[var(--s2,8px)]"
+                        >
+                          <div className="flex items-start gap-[var(--s2,8px)] t-small text-[#FFF5EE]">
+                            <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-0.5 text-[var(--brand-on-dark,#FF8F63)]" />
+                            <span>
+                              {step0EmailConflict === 'invite_pending'
+                                ? isAr
+                                  ? `البريد ${email.trim()} لديه دعوة فريق معلّقة بالفعل. سجّل الدخول لقبول الدعوة أو استخدم بريداً آخر.`
+                                  : isFr
+                                  ? `L’adresse ${email.trim()} a déjà une invitation d’équipe en attente. Connectez-vous pour l’accepter ou utilisez un autre e-mail.`
+                                  : `${email.trim()} already has a pending team invitation. Sign in to accept it or use a different email.`
+                                : isAr
+                                ? `البريد ${email.trim()} مسجل بالفعل في أتريوم. هل تريد تسجيل الدخول بهذا البريد أم استخدام بريد آخر؟`
+                                : isFr
+                                ? `L’adresse ${email.trim()} est déjà utilisée sur Atrium. Voulez-vous vous connecter avec cet e-mail ou en utiliser un autre ?`
+                                : `${email.trim()} is already registered on Atrium. Would you like to sign in with this email or use another one?`}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
+                            {onSwitchToLogin && (
+                              <AtriumButton
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                className="whitespace-nowrap shrink-0"
+                                onClick={() => onSwitchToLogin(email.trim())}
+                              >
+                                {isAr
+                                  ? 'تسجيل الدخول بهذا البريد'
+                                  : isFr
+                                  ? 'Se connecter avec cet e-mail'
+                                  : 'Sign in with this email'}
+                              </AtriumButton>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setStep0EmailConflict(null);
+                                setStep0Error(null);
+                                setEmail('');
+                              }}
+                              className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/[0.08] hover:bg-white/[0.14] text-white t-small font-medium cursor-pointer whitespace-nowrap shrink-0"
+                            >
+                              {isAr
+                                ? 'استخدام بريد آخر'
+                                : isFr
+                                ? 'Utiliser un autre e-mail'
+                                : 'Use a different email'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {step0Error && !step0EmailConflict && (
                         <div
                           role="alert"
                           data-testid="onb-step-0-error"
@@ -2745,7 +2943,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                           onChange={(val) => {
                             setEmail(String(val));
                             if (step0Error) setStep0Error(null);
+                            if (step0EmailConflict) setStep0EmailConflict(null);
                           }}
+                          invalid={Boolean(step0EmailConflict)}
                           prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]"><Mail size={20} strokeWidth={1.8} aria-hidden="true" /></span>}
                           height={isTightHeight ? 42 : isCompactHeight ? 44 : 48}
                           corner={12}
@@ -2862,16 +3062,31 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                     </div>
                   )}
 
-                  {currentStep >= 1 && currentStep <= 8 && flowStepError && (
+                  {currentStep >= 1 && flowStepError && (
                     <div
                       role="alert"
                       data-testid="onb-flow-error"
                       data-sq="ctl"
                       data-sq-border="solid"
-                      className="mb-[var(--s3,12px)] px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-ctl,12px)] bg-[var(--danger-bg)] text-[var(--danger-fg)] [--sq-stroke:var(--danger-bdr)] t-small font-medium flex items-center gap-[var(--s2,8px)] shrink-0"
+                      className="mb-[var(--s3,12px)] px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-ctl,12px)] bg-[var(--danger-bg)] text-[var(--danger-fg)] [--sq-stroke:var(--danger-bdr)] t-small font-medium flex flex-wrap items-center justify-between gap-[var(--s2,8px)] shrink-0"
                     >
-                      <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
-                      <span>{flowStepError}</span>
+                      <div className="flex items-center gap-[var(--s2,8px)] min-w-0">
+                        <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+                        <span>{flowStepError}</span>
+                      </div>
+                      {flowStepDuplicateEmail && onSwitchToLogin && (
+                        <button
+                          type="button"
+                          onClick={() => onSwitchToLogin(email.trim() || undefined)}
+                          className="h-[var(--btn-sm-h,28px)] px-[var(--s3,12px)] rounded-[var(--r-ctl-sm,8px)] bg-white/15 hover:bg-white/25 text-white t-small font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          {isAr
+                            ? 'تسجيل الدخول بهذا البريد'
+                            : isFr
+                            ? 'Se connecter avec cet e-mail'
+                            : 'Sign in with this email'}
+                        </button>
+                      )}
                     </div>
                   )}
 

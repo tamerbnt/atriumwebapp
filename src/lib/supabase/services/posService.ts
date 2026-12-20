@@ -1,7 +1,13 @@
 import { getSupabaseClient, isSupabaseConfigured, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
 import { mapProductFromDb, mapSaleFromDb } from '../mappers';
-import { buildTraceEnvelope, getActiveDeviceId, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, getActiveDeviceId, syncCoordinator, type MutateResult } from '../syncCoordinator';
+import {
+  executeWithColumnFallback,
+  extractMissingColumnName,
+  filterSelectColumns,
+  isMissingColumnSchemaError,
+} from '../columnFallback';
 import { sequenceService } from './sequenceService';
 import type {
   Product,
@@ -72,9 +78,36 @@ export const mapStockMovementFromDb = (row: any): StockMovement => {
   };
 };
 
-const POS_PRODUCT_BASE_SELECT =
-  'id, account_id, business_id, branch_id, staff_id, name, description, price_amount, cost_amount, stock_quantity, sku, barcode, category, image_url, reorder_level, is_active, is_pinned';
-const POS_PRODUCT_EXT_SELECT = `${POS_PRODUCT_BASE_SELECT}, variants, modifier_groups, recipe_bom, is_weighted, plu_code, unit, expiry_date, version`;
+const POS_PRODUCT_BASE_COLUMNS = [
+  'id',
+  'account_id',
+  'business_id',
+  'branch_id',
+  'staff_id',
+  'name',
+  'description',
+  'price_amount',
+  'cost_amount',
+  'stock_quantity',
+  'sku',
+  'barcode',
+  'category',
+  'image_url',
+  'reorder_level',
+  'is_active',
+  'is_pinned',
+];
+const POS_PRODUCT_OPTIONAL_COLUMNS = [
+  'variants',
+  'modifier_groups',
+  'recipe_bom',
+  'is_weighted',
+  'plu_code',
+  'unit',
+  'expiry_date',
+  'version',
+];
+const posProductsMissingColumns = new Set<string>();
 
 const POS_SALE_BASE_SELECT =
   'id, account_id, business_id, branch_id, staff_id, customer_id, customer_name, total_amount, payment_method, status, notes, sold_at, created_at, pos_sale_items(product_id, product_name, quantity, unit_price, total_price)';
@@ -89,18 +122,12 @@ const POS_MOVEMENT_BASE_SELECT =
   'id, account_id, business_id, branch_id, staff_id, product_id, product_name, movement_type, quantity, previous_stock, new_stock, reason, created_at';
 const POS_MOVEMENT_EXT_SELECT = `${POS_MOVEMENT_BASE_SELECT}, version`;
 
-let posProductsSupportsExtendedCols = true;
 let posSalesSupportsExtendedCols = true;
 let posParkedOrdersSupportsVersion = true;
 let posStockMovementsSupportsVersion = true;
 
 function isMissingColumnError(err: any): boolean {
-  const msg = String(err?.message || err || '');
-  return (
-    err?.code === '42703' ||
-    err?.code === 'PGRST204' ||
-    /column .* does not exist|could not find the .* column/i.test(msg)
-  );
+  return isMissingColumnSchemaError(err);
 }
 
 export const posService = {
@@ -128,29 +155,39 @@ export const posService = {
       );
 
     try {
-      let data: any[];
-      if (posProductsSupportsExtendedCols) {
+      const extSelect = [...POS_PRODUCT_BASE_COLUMNS, ...POS_PRODUCT_OPTIONAL_COLUMNS].join(', ');
+      const baseSelect = POS_PRODUCT_BASE_COLUMNS.join(', ');
+      const optionalSet = new Set<string>(POS_PRODUCT_OPTIONAL_COLUMNS);
+      let data: any[] = [];
+      let attempts = 0;
+      while (true) {
+        const selectCols = filterSelectColumns(extSelect, posProductsMissingColumns);
         try {
-          data = await runQuery(POS_PRODUCT_EXT_SELECT);
+          data = await runQuery(selectCols);
+          break;
         } catch (colErr: any) {
-          if (isMissingColumnError(colErr)) {
-            posProductsSupportsExtendedCols = false;
-            data = await runQuery(POS_PRODUCT_BASE_SELECT);
-          } else {
-            throw colErr;
+          if (isMissingColumnSchemaError(colErr) && attempts < optionalSet.size) {
+            const missingCol = extractMissingColumnName(colErr);
+            if (missingCol && optionalSet.has(missingCol) && !posProductsMissingColumns.has(missingCol)) {
+              posProductsMissingColumns.add(missingCol);
+              attempts += 1;
+              continue;
+            }
           }
+          if (isMissingColumnSchemaError(colErr)) {
+            data = await runQuery(baseSelect);
+            break;
+          }
+          throw colErr;
         }
-      } else {
-        data = await runQuery(POS_PRODUCT_BASE_SELECT);
       }
-
       return data.map(mapProductFromDb);
     } catch {
       return [];
     }
   },
 
-  async upsertProduct(product: Product): Promise<boolean> {
+  async upsertProductWithResult(product: Product): Promise<MutateResult> {
     const trace = buildTraceEnvelope({
       accountId: product.accountId || product.tenantId,
       businessId: product.businessId,
@@ -173,25 +210,36 @@ export const posService = {
       image_url: product.imageUrl || null,
       is_pinned: Boolean(product.isPinned),
       is_active: product.isActive,
-      ...(posProductsSupportsExtendedCols
-        ? {
-            variants: Array.isArray(product.variants) ? product.variants : [],
-            modifier_groups: Array.isArray(product.modifierGroups) ? product.modifierGroups : [],
-            recipe_bom: Array.isArray(product.recipeBom) ? product.recipeBom : [],
-            is_weighted: Boolean(product.isWeighted),
-            plu_code: product.pluCode || null,
-            unit: product.unit || 'pcs',
-            expiry_date: product.expiryDate || null,
-          }
-        : {}),
+      variants: Array.isArray(product.variants) ? product.variants : [],
+      modifier_groups: Array.isArray(product.modifierGroups) ? product.modifierGroups : [],
+      recipe_bom: Array.isArray(product.recipeBom) ? product.recipeBom : [],
+      is_weighted: Boolean(product.isWeighted),
+      plu_code: product.pluCode || null,
+      unit: product.unit || 'pcs',
+      expiry_date: product.expiryDate || null,
     };
 
-    const res = await syncCoordinator.mutateOrQueueUpsert('pos_products', payload, {
-      expectedVersion: posProductsSupportsExtendedCols ? product.version : undefined,
-      entityType: 'Product',
-      entityLabel: product.name,
-      localData: payload,
-    });
+    const { result } = await executeWithColumnFallback<MutateResult>(
+      payload,
+      (sanitizedPayload) =>
+        syncCoordinator.mutateOrQueueUpsert('pos_products', sanitizedPayload, {
+          expectedVersion: posProductsMissingColumns.has('version') ? undefined : product.version,
+          entityType: 'Product',
+          entityLabel: product.name,
+          localData: sanitizedPayload,
+        }),
+      {
+        optionalColumns: POS_PRODUCT_OPTIONAL_COLUMNS,
+        knownMissing: posProductsMissingColumns,
+        getError: (res) => res.error,
+        shouldRetry: (res) => !res.success && !res.queued,
+      }
+    );
+    return result;
+  },
+
+  async upsertProduct(product: Product): Promise<boolean> {
+    const res = await this.upsertProductWithResult(product);
     return res.success;
   },
 
@@ -420,7 +468,7 @@ export const posService = {
 
   async upsertReceiptConfig(
     config: ReceiptConfig,
-    ctx: { accountId: string; businessId: string; branchId: string }
+    ctx: { accountId: string; businessId: string; branchId: string; staffId?: string | null }
   ): Promise<boolean> {
     const trace = buildTraceEnvelope(ctx);
     const payload = {
@@ -1116,11 +1164,12 @@ export const posService = {
     }
   },
 
-  async upsertOpticalPrescription(rx: PosOpticalPrescription): Promise<boolean> {
+  async upsertOpticalPrescription(rx: PosOpticalPrescription, staffId?: string | null): Promise<boolean> {
     const trace = buildTraceEnvelope({
       accountId: rx.accountId,
       businessId: rx.businessId,
       branchId: rx.branchId,
+      staffId: staffId ?? (rx as any).staffId ?? null,
     });
     const payload = {
       id: toValidUuid(rx.id),

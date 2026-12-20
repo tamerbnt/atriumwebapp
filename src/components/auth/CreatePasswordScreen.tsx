@@ -15,16 +15,18 @@ import { OnboardingPasswordStep } from './OnboardingPasswordStep';
 
 export const CreatePasswordScreen: React.FC = () => {
   const { setLanguage, setSystemDefaultLanguage } = useAtriumActions();
-  const { language, isLanguageAuto, pendingPasswordSetupEmail, currentUserEmail } =
+  const { language, isLanguageAuto, pendingPasswordSetupEmail, passwordSetupReason, currentUserEmail } =
     useAtriumSelector(
       (s) => ({
         language: s.language,
         isLanguageAuto: s.isLanguageAuto,
         pendingPasswordSetupEmail: s.pendingPasswordSetupEmail,
+        passwordSetupReason: s.passwordSetupReason,
         currentUserEmail: s.currentUser?.email || '',
       }),
       shallowEqualObjects
     );
+  const isTempPasswordChange = passwordSetupReason === 'must_change_password';
 
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -154,7 +156,15 @@ export const CreatePasswordScreen: React.FC = () => {
                   {/* Editorial Header matching Onboarding */}
                   <div className="flex flex-col gap-[clamp(8px,1.1dvh,10px)] items-start text-start">
                     <h1 className="onboarding-title text-[var(--ob-text-heading,#FFF5EE)]">
-                      {isAr ? (
+                      {isTempPasswordChange ? (
+                        isAr ? (
+                          'تغيير كلمة المرور المؤقتة'
+                        ) : isFr ? (
+                          'Changez votre mot de passe temporaire'
+                        ) : (
+                          'Change your temporary password'
+                        )
+                      ) : isAr ? (
                         <>
                           أنشئ كلمة مرور <span className="text-[var(--ob-amber,#FF8F63)]">Atrium</span>
                         </>
@@ -173,7 +183,19 @@ export const CreatePasswordScreen: React.FC = () => {
                         isTightHeight ? 't-small line-clamp-2' : 't-small sm:text-[15px] leading-relaxed'
                       } max-w-[54ch]`}
                     >
-                      {displayEmail
+                      {isTempPasswordChange
+                        ? displayEmail
+                          ? isAr
+                            ? `لحماية حسابك (${displayEmail})، يرجى استبدال كلمة المرور المؤقتة بأخرى شخصية قبل الدخول.`
+                            : isFr
+                            ? `Pour sécuriser votre accès (${displayEmail}), veuillez remplacer votre mot de passe temporaire avant d’entrer.`
+                            : `To secure your access (${displayEmail}), replace your temporary password before entering your workspace.`
+                          : isAr
+                          ? 'يرجى استبدال كلمة المرور المؤقتة بكلمة مرور شخصية قبل الدخول.'
+                          : isFr
+                          ? 'Veuillez remplacer votre mot de passe temporaire avant d’entrer.'
+                          : 'Replace your temporary password before entering your workspace.'
+                        : displayEmail
                         ? isAr
                           ? `تم ربط حساب Google (${displayEmail}). قم بتعيين كلمة مرور لحماية حسابك والمتابعة.`
                           : isFr

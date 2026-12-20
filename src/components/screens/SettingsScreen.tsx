@@ -8,7 +8,6 @@ import {
   Trash2,
   CheckCircle2,
   AlertTriangle,
-  Sparkles,
   Database,
   Cloud,
   RotateCw,
@@ -417,7 +416,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     updateBranchDetails,
     registerDevice,
     revokeDevice,
-    openOnboarding,
     openDesktopUpgradeModal,
     syncWithSupabase,
     exportDatabase,
@@ -1113,30 +1111,17 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
 
           {!effectivePreferencesOnly && permissionContext.isExecutive && (
-            <>
-              <div className="sq-elev-card">
-                <button
-                  type="button"
-                  data-sq="ctl"
-                  onClick={() => openDesktopUpgradeModal('general')}
-                  className="h-[var(--btn-h,40px)] px-[var(--btn-px,14px)] bg-[var(--badge-bg)] hover:opacity-90 text-[var(--badge-fg)] t-btn flex items-center gap-[var(--btn-icon-gap,8px)] transition-opacity cursor-pointer"
-                >
-                  <Laptop size={16} strokeWidth={2} aria-hidden="true" />
-                  <span className="hidden md:inline">{t('topbar_desktop_app', language)}</span>
-                </button>
-              </div>
-
+            <div className="sq-elev-card">
               <button
                 type="button"
                 data-sq="ctl"
-                onClick={openOnboarding}
-                className="h-[var(--btn-h,40px)] px-[var(--btn-px,14px)] bg-[var(--tile)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn flex items-center gap-[var(--btn-icon-gap,8px)] transition-colors cursor-pointer"
-                title={t('action_relaunch_wizard', language)}
+                onClick={() => openDesktopUpgradeModal('general')}
+                className="h-[var(--btn-h,40px)] px-[var(--btn-px,14px)] bg-[var(--badge-bg)] hover:opacity-90 text-[var(--badge-fg)] t-btn flex items-center gap-[var(--btn-icon-gap,8px)] transition-opacity cursor-pointer"
               >
-                <Sparkles size={16} strokeWidth={2} aria-hidden="true" />
-                <span className="hidden lg:inline">{t('action_relaunch_wizard', language)}</span>
+                <Laptop size={16} strokeWidth={2} aria-hidden="true" />
+                <span className="hidden md:inline">{t('topbar_desktop_app', language)}</span>
               </button>
-            </>
+            </div>
           )}
         </div>
       </div>

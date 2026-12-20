@@ -81,6 +81,7 @@ import { useTabTransition, preloadTabModule, COLLECTION_MORPH_MODES } from '../.
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { WebsiteStudioTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
+import { authenticatedFetch } from '../../../lib/supabase/authenticatedFetch';
 
 const GUIDE_WEBSITE_TABS: readonly WebsiteTabId[] = [
   'overview',
@@ -608,7 +609,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           headers.Authorization = `Bearer ${token}`;
         }
         if (cancelled) return;
-        await fetch(`/api/sites/${encodeURIComponent(site.id)}/vouchers/sync`, {
+        await authenticatedFetch(`/api/sites/${encodeURIComponent(site.id)}/vouchers/sync`, {
           method: 'POST',
           headers,
           body: JSON.stringify({ businessId: currentBusiness.id, vouchers: rewardVouchers }),

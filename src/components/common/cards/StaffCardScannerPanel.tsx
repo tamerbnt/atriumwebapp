@@ -28,6 +28,7 @@ import {
 } from '../../../services/store';
 import { formatMoney } from '../../../utils/rules';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
+import { authenticatedFetch, parseJsonSafe } from '../../../lib/supabase/authenticatedFetch';
 
 export interface StaffCardScanResultPayload {
   ok: boolean;
@@ -242,7 +243,7 @@ export const StaffCardScannerPanel: React.FC<StaffCardScannerPanelProps> = ({
 
       try {
         const headers = await getApiAuthHeaders();
-        const res = await fetch('/api/cards/scan', {
+        const res = await authenticatedFetch('/api/cards/scan', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -256,7 +257,7 @@ export const StaffCardScannerPanel: React.FC<StaffCardScannerPanelProps> = ({
           }),
         });
 
-        const json = (await res.json().catch(() => null)) as StaffCardScanResultPayload | null;
+        const json = (await parseJsonSafe<StaffCardScanResultPayload>(res)).data;
         if (!res.ok || !json || !json.found) {
           const msg =
             json?.message ||

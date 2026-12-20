@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { MotionConfig } from 'motion/react';
 import {
   useAtriumSelector,
@@ -17,6 +17,9 @@ import {
   setFocusModeAction,
   loginWithPinAction,
   logoutAction,
+  cancelPendingLoginSpaceSelectionAction,
+  completeCloudSpaceLoginAction,
+  switchFromOnboardingToLoginAction,
   setScreenAction,
   selectMemberAction,
   showToastAction,
@@ -26,10 +29,12 @@ import {
   getGlobalState,
   getSessionLastActivityMs,
   setAtriumPersistDeferred,
+  setToastPresentationSuppressed,
   isMeshThemePalette,
 } from './services/store';
 import { securityService } from './lib/supabase/services/securityService';
 import { isSupabaseConfigured } from './lib/supabase/client';
+import { authenticatedFetch, parseJsonSafe } from './lib/supabase/authenticatedFetch';
 import { attachGlobalHidScanner, emitScanEvent, subscribeScanBus } from './services/scanBus';
 import { verifyAutoIdWithServer } from './utils/autoIdEngine';
 import { BusinessCategory, Member, MeshThemeId } from './types/index';
@@ -42,6 +47,16 @@ const LoginScreen = React.lazy(loadLoginScreen);
 const CreatePasswordScreen = React.lazy(() =>
   import('./components/auth/CreatePasswordScreen').then((m) => ({
     default: m.CreatePasswordScreen,
+  }))
+);
+const AcceptInviteScreen = React.lazy(() =>
+  import('./components/auth/AcceptInviteScreen').then((m) => ({
+    default: m.AcceptInviteScreen,
+  }))
+);
+const LoginSpaceSelectorModal = React.lazy(() =>
+  import('./components/auth/LoginSpaceSelectorModal').then((m) => ({
+    default: m.LoginSpaceSelectorModal,
   }))
 );
 import { ScreenSuspenseFallback } from './components/ui/skeleton/ScreenSuspenseFallback';
@@ -324,6 +339,8 @@ export default function App() {
     isLanguageAuto,
     isAuthenticated,
     requiresPasswordSetup,
+    pendingInvite,
+    pendingLoginSpaceSelection,
     isTopBarCollapsed,
     isTopBarAutoHide,
     isFocusMode,
@@ -344,6 +361,8 @@ export default function App() {
       isLanguageAuto: s.isLanguageAuto,
       isAuthenticated: s.isAuthenticated,
       requiresPasswordSetup: Boolean(s.requiresPasswordSetup),
+      pendingInvite: s.pendingInvite,
+      pendingLoginSpaceSelection: s.pendingLoginSpaceSelection,
       isTopBarCollapsed: s.isTopBarCollapsed || false,
       isTopBarAutoHide: s.isTopBarAutoHide ?? false,
       isFocusMode: s.isFocusMode ?? false,
@@ -492,6 +511,30 @@ export default function App() {
     preloadOnboardingShowcaseImages();
   }, []);
 
+  const [hasEnteredWorkspace, setHasEnteredWorkspace] = useState<boolean>(false);
+  const [rootSpacePickError, setRootSpacePickError] = useState<string | null>(null);
+  const [isEnteringRootSpace, setIsEnteringRootSpace] = useState<boolean>(false);
+
+  // Reset workspace-entry flag whenever user signs out so next session starts cleanly
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setHasEnteredWorkspace(false);
+    }
+  }, [isAuthenticated]);
+
+  // Unified store-driven visibility for Onboarding vs Bon retour (returning_play)
+  const hasRootSpaceSelection = Boolean(
+    pendingLoginSpaceSelection && pendingLoginSpaceSelection.spaces.length > 1
+  );
+  const showReturningPlayScreen =
+    isAuthenticated &&
+    !hasEnteredWorkspace &&
+    !isOnboardingOpen &&
+    !requiresPasswordSetup &&
+    !pendingInvite &&
+    !hasRootSpaceSelection;
+  const showPowerOnboarding = isOnboardingOpen || showReturningPlayScreen;
+
   // When intro animation finishes or replay is requested
   useEffect(() => {
     const handleIntroCompleteEvent = (ev: Event) => {
@@ -500,19 +543,6 @@ export default function App() {
       }
       setIsIntroActive(false);
       setIsBootIntroPending(false);
-      const authed = getGlobalState().isAuthenticated;
-      let hasOnboardedPreviously = false;
-      try {
-        hasOnboardedPreviously =
-          typeof localStorage !== 'undefined' &&
-          localStorage.getItem('atrium_has_onboarded_v1') === 'true';
-      } catch {
-        hasOnboardedPreviously = false;
-      }
-      // Remembered logged-in user -> show split screen with Play button.
-      // Returning logged-out user -> show split Login screen directly.
-      // Brand new user -> show split Onboarding Step 0.
-      setShowPowerOnboarding(authed || !hasOnboardedPreviously);
     };
     const handleReplayIntro = () => {
       try {
@@ -530,21 +560,23 @@ export default function App() {
     };
   }, []);
 
-  const [showPowerOnboarding, setShowPowerOnboarding] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    try {
-      return sessionStorage.getItem('atrium_oauth_origin') === 'onboarding';
-    } catch {
-      return false;
-    }
-  });
-
   const [dashboardCurtain, setDashboardCurtain] = useState<{
     id: number;
     columnCount: number;
     phase: StairsTransitionPhase;
     direction: 'forward' | 'reverse';
   } | null>(null);
+  const isNotificationsSuppressed = isIntroActive || Boolean(dashboardCurtain);
+
+  useLayoutEffect(() => {
+    setToastPresentationSuppressed(isNotificationsSuppressed);
+  }, [isNotificationsSuppressed]);
+
+  useEffect(() => {
+    return () => {
+      setToastPresentationSuppressed(false);
+    };
+  }, []);
   const [paywallState, setPaywallState] = useState<{
     isOpen: boolean;
     targetTier: PaidTierKey | null;
@@ -1244,9 +1276,9 @@ export default function App() {
     [subscription, canonicalCategory, language]
   );
 
-  // Hard-block entry into the app when the 14-day Free trial or paid subscription is expired/suspended/cancelled
+  // Hard-block entry into the app when the 14-day Free trial, paid subscription, or grace period is expired/suspended/cancelled
   const isSubscriptionHardLocked = useMemo(() => {
-    if (!isAuthenticated || showPowerOnboarding || isOnboardingOpen) return false;
+    if (!isAuthenticated || isOnboardingOpen) return false;
     if (!subscription) return false;
     const raw = (subscription.rawStatus || subscription.status || '').toLowerCase();
     if (raw === 'expired' || raw === 'suspended' || raw === 'cancelled' || raw === 'canceled') {
@@ -1257,12 +1289,16 @@ export default function App() {
       const endsMs = Date.parse(subscription.trialEndsAt);
       if (Number.isFinite(endsMs) && endsMs <= nowMs) return true;
     }
+    if (raw === 'grace_period' && subscription.graceEndsAt) {
+      const graceEndMs = Date.parse(subscription.graceEndsAt);
+      if (Number.isFinite(graceEndMs) && graceEndMs <= nowMs) return true;
+    }
     if (!subscription.isLifetime && !subscription.plan?.isFreeTier && subscription.currentPeriodEnd) {
       const periodEndMs = Date.parse(subscription.currentPeriodEnd);
       if (Number.isFinite(periodEndMs) && periodEndMs <= nowMs && raw !== 'grace_period') return true;
     }
     return false;
-  }, [isAuthenticated, showPowerOnboarding, isOnboardingOpen, subscription]);
+  }, [isAuthenticated, isOnboardingOpen, subscription]);
 
   useEffect(() => {
     if (prevAuthForUpgradeRef.current && !isAuthenticated) {
@@ -1484,7 +1520,7 @@ export default function App() {
             : /^\d{12}$/.test(event.raw.trim())
             ? 'barcode'
             : 'qr';
-        void fetch('/api/scan/resolve', {
+        void authenticatedFetch('/api/scan/resolve', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1493,8 +1529,8 @@ export default function App() {
             businessId: currentBusiness?.id,
           }),
         })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((res: { valid?: boolean; status?: string; card?: { id?: string; clientId?: string; clientName?: string; cardNumber?: string } } | null) => {
+          .then((r) => (r.ok ? parseJsonSafe<{ valid?: boolean; status?: string; card?: { id?: string; clientId?: string; clientName?: string; cardNumber?: string } }>(r).then((p) => p.data) : null))
+          .then((res) => {
             if (!res) return;
             if (res.valid === false && (res.status === 'revoked' || res.status === 'lost' || res.status === 'expired')) {
               showToastAction({
@@ -2641,15 +2677,7 @@ export default function App() {
   ]);
 
   const handleCompleteOrSkipOnboarding = () => {
-    if (
-      !isSupabaseConfigured() &&
-      getGlobalState().isAuthenticated &&
-      typeof window !== 'undefined' &&
-      typeof localStorage !== 'undefined'
-    ) {
-      localStorage.setItem('atrium_has_onboarded_v1', 'true');
-    }
-    setShowPowerOnboarding(false);
+    setHasEnteredWorkspace(true);
     closeOnboarding();
   };
 
@@ -2835,17 +2863,6 @@ export default function App() {
     []
   );
 
-  const hasOnboardedPreviously = (() => {
-    try {
-      return (
-        typeof localStorage !== 'undefined' &&
-        localStorage.getItem('atrium_has_onboarded_v1') === 'true'
-      );
-    } catch {
-      return false;
-    }
-  })();
-
   const commitIntroToOnboarding = useCallback(() => {
     try {
       sessionStorage.setItem('atrium-intro-seen', '1');
@@ -2854,16 +2871,6 @@ export default function App() {
     }
     setIsIntroActive(false);
     setIsBootIntroPending(false);
-    const authed = getGlobalState().isAuthenticated;
-    let onboardedBefore = false;
-    try {
-      onboardedBefore =
-        typeof localStorage !== 'undefined' &&
-        localStorage.getItem('atrium_has_onboarded_v1') === 'true';
-    } catch {
-      onboardedBefore = false;
-    }
-    setShowPowerOnboarding(authed || !onboardedBefore);
     try {
       document.dispatchEvent(
         new CustomEvent('atrium:introcomplete', { detail: { handledByApp: true } })
@@ -2888,16 +2895,6 @@ export default function App() {
   const handleIntroComplete = useCallback(() => {
     setIsIntroActive(false);
     setIsBootIntroPending(false);
-    const authed = getGlobalState().isAuthenticated;
-    let onboardedBefore = false;
-    try {
-      onboardedBefore =
-        typeof localStorage !== 'undefined' &&
-        localStorage.getItem('atrium_has_onboarded_v1') === 'true';
-    } catch {
-      onboardedBefore = false;
-    }
-    setShowPowerOnboarding(authed || !onboardedBefore);
   }, []);
 
   const handleRequestDashboardTransition = useCallback(
@@ -2958,9 +2955,9 @@ export default function App() {
     );
   }, [runCurtainTransition]);
 
-  const handleSwitchAccountFromOnboarding = () => {
-    logoutAction();
-    setShowPowerOnboarding(false);
+  const handleSwitchAccountFromOnboarding = (prefillEmail?: string) => {
+    setHasEnteredWorkspace(false);
+    switchFromOnboardingToLoginAction(prefillEmail);
     closeOnboarding();
   };
 
@@ -3044,7 +3041,7 @@ export default function App() {
         />
       )}
 
-      {isIntroActive && isBootIntroPending && !showPowerOnboarding && !isOnboardingOpen && !requiresPasswordSetup ? (
+      {isIntroActive && isBootIntroPending && !showPowerOnboarding && !requiresPasswordSetup && !pendingInvite && !hasRootSpaceSelection ? (
         <div className="min-h-dvh w-full bg-[#0C0A09]" />
       ) : isSupabaseConfigured() && requiresPasswordSetup ? (
         <div className="min-h-dvh w-full bg-[#0C0A09]">
@@ -3052,25 +3049,32 @@ export default function App() {
             <CreatePasswordScreen />
           </React.Suspense>
         </div>
-      ) : showPowerOnboarding || isOnboardingOpen ? (
+      ) : pendingInvite ? (
+        <div className="min-h-dvh w-full bg-[#0C0A09]">
+          <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#0C0A09]" />}>
+            <AcceptInviteScreen onAccepted={() => setHasEnteredWorkspace(true)} />
+          </React.Suspense>
+        </div>
+      ) : showPowerOnboarding ? (
         <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#0C0A09]" />}>
           <PowerOnboardingScreen
             authLandingMode={
-              !isOnboardingOpen && isAuthenticated && hasOnboardedPreviously
-                ? 'returning_play'
-                : 'onboarding'
+              showReturningPlayScreen ? 'returning_play' : 'onboarding'
             }
             onComplete={handleCompleteOrSkipOnboarding}
             onSkipToDashboard={handleCompleteOrSkipOnboarding}
-            onSwitchAccount={handleSwitchAccountFromOnboarding}
-            onSwitchToLogin={handleSwitchAccountFromOnboarding}
+            onSwitchAccount={() => handleSwitchAccountFromOnboarding()}
+            onSwitchToLogin={(emailToPrefill) => handleSwitchAccountFromOnboarding(emailToPrefill)}
             onRequestDashboardTransition={handleRequestDashboardTransition}
           />
         </React.Suspense>
       ) : !isAuthenticated ? (
         <div className="min-h-dvh w-full bg-[#121110]">
           <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#121110]" />}>
-            <LoginScreen onStartOnboarding={openOnboarding} />
+            <LoginScreen
+              onStartOnboarding={openOnboarding}
+              onSignedInDirectly={() => setHasEnteredWorkspace(true)}
+            />
           </React.Suspense>
         </div>
       ) : (
@@ -3284,10 +3288,54 @@ export default function App() {
             <FastSwitchModal
               isOpen={isFastSwitchOpen}
               onClose={closeFastSwitch}
-              onOpenOnboarding={() => setShowPowerOnboarding(true)}
+              onOpenOnboarding={() => openOnboarding()}
             />
           </React.Suspense>
         )}
+
+      {/* Top-Level Multi-Business / Multi-Branch Space Selector (never hidden behind onboarding) */}
+      {hasRootSpaceSelection && pendingLoginSpaceSelection && (
+        <React.Suspense fallback={null}>
+          <LoginSpaceSelectorModal
+            isOpen={true}
+            email={pendingLoginSpaceSelection.email}
+            spaces={pendingLoginSpaceSelection.spaces}
+            language={language}
+            isSubmitting={isEnteringRootSpace}
+            error={rootSpacePickError}
+            onSelect={async (space) => {
+              setRootSpacePickError(null);
+              setIsEnteringRootSpace(true);
+              try {
+                const res = await completeCloudSpaceLoginAction({
+                  businessId: space.businessId,
+                  branchId: space.branchId,
+                  staffId: space.staffId,
+                  role: space.role,
+                  roleKey: space.roleKey,
+                  customJobTitle: space.customJobTitle,
+                  accountId: space.accountId,
+                  businessCategory: space.businessCategory,
+                  businessName: space.businessName,
+                  branchName: space.branchName,
+                  email: pendingLoginSpaceSelection.email,
+                });
+                if (!res.success) {
+                  setRootSpacePickError(res.error || 'Unable to enter the selected space.');
+                  return;
+                }
+                setHasEnteredWorkspace(true);
+              } finally {
+                setIsEnteringRootSpace(false);
+              }
+            }}
+            onCancel={async () => {
+              setRootSpacePickError(null);
+              await cancelPendingLoginSpaceSelectionAction();
+            }}
+          />
+        </React.Suspense>
+      )}
 
       {/* Free Web to Desktop Lifetime Upgrade Gate Modal */}
       {(activatedModals.desktopUpgrade || isDesktopUpgradeModalOpen) && (
@@ -3376,8 +3424,8 @@ export default function App() {
       )}
 
       {/* Kinetic Category-Dedicated ToastStack */}
-      <ToastStack />
-      <OfflineIndicator />
+      <ToastStack suppressed={isNotificationsSuppressed} />
+      <OfflineIndicator suppressed={isNotificationsSuppressed} />
       <GlobalPrintRecoveryOverlay />
     </AppleOverscrollProvider>
     </MotionConfig>

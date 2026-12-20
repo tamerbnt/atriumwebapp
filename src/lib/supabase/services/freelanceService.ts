@@ -465,7 +465,7 @@ export const freelanceService = {
 
   async upsertDeliverable(
     deliverable: FreelanceDeliverable,
-    ctx: { accountId: string; businessId: string; branchId: string; projectId: string }
+    ctx: { accountId: string; businessId: string; branchId: string; projectId: string; staffId?: string | null }
   ): Promise<boolean> {
     const trace = buildTraceEnvelope(ctx);
     const payload = {
@@ -883,11 +883,12 @@ export const freelanceService = {
     }
   },
 
-  async upsertContractTemplate(tpl: FreelanceContractTemplate): Promise<boolean> {
+  async upsertContractTemplate(tpl: FreelanceContractTemplate, staffId?: string | null): Promise<boolean> {
     const trace = buildTraceEnvelope({
       accountId: tpl.accountId,
       businessId: tpl.businessId,
       branchId: tpl.branchId,
+      staffId: staffId ?? (tpl as any).staffId ?? null,
     });
     const payload = {
       id: toValidUuid(tpl.id),

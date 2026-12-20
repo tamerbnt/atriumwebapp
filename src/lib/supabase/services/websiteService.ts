@@ -12,6 +12,7 @@ import { dzdToCentimes } from '../../../utils/money';
 import { normalizeBusinessCategory } from '../../../utils/staffRules';
 import { storageService } from './storageService';
 import { isUuid, supabase } from '../client';
+import { authenticatedFetch, parseJsonSafe } from '../authenticatedFetch';
 import type {
   Appointment,
   Branch,
@@ -560,7 +561,7 @@ async function syncSiteSnapshotToServer(site: BusinessSiteRecord): Promise<SiteS
   }
   try {
     const headers = await getAuthHeaders();
-    const resp = await fetch('/api/sites/sync-public', {
+    const resp = await authenticatedFetch('/api/sites/sync-public', {
       method: 'POST',
       headers,
       body: JSON.stringify({ site }),
@@ -1016,18 +1017,20 @@ export const websiteService = {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return cached;
     try {
       const headers = await getAuthHeaders();
-      const resp = await fetch(`/api/sites/${encodeURIComponent(siteId)}/submissions`, {
+      const resp = await authenticatedFetch(`/api/sites/${encodeURIComponent(siteId)}/submissions`, {
         headers,
       });
       if (!resp.ok) {
         console.warn('[websiteService] submissions fetch returned', resp.status);
         return cached;
       }
-      const data = (await resp.json()) as {
-        ok?: boolean;
-        submissions?: SiteSubmissionRecord[];
-      };
-      if (Array.isArray(data.submissions)) {
+      const data = (
+        await parseJsonSafe<{
+          ok?: boolean;
+          submissions?: SiteSubmissionRecord[];
+        }>(resp)
+      ).data;
+      if (Array.isArray(data?.submissions)) {
         const mergedMap = new Map<string, SiteSubmissionRecord>();
         for (const c of cached) mergedMap.set(c.id, c);
         for (const s of data.submissions) {

@@ -472,6 +472,7 @@ export const authService = {
     reason?: string | null;
     errorCode?: string | null;
     hasPassword?: boolean;
+    mustChangePassword?: boolean;
   }> {
     const client = getSupabaseClient();
     if (!client) {
@@ -687,6 +688,7 @@ export const authService = {
             : null,
           reason: d.reason ? String(d.reason) : null,
           hasPassword: typeof d.has_password === 'boolean' ? d.has_password : undefined,
+          mustChangePassword: Boolean(d.must_change_password),
         };
         authContextResultCache.set(cacheKey, {
           value: resolved,
@@ -746,6 +748,8 @@ export const authService = {
       allowedBranchIds: string[];
       branchRoles: Record<string, string>;
       availableSpaces: LoginSpaceOption[];
+      hasPassword?: boolean;
+      mustChangePassword?: boolean;
     };
     sessionTokens?: {
       accessToken: string;
@@ -805,6 +809,8 @@ export const authService = {
               ? (ctx.branchRoles as Record<string, string>)
               : {},
           availableSpaces: normalizeAvailableSpaces(ctx.availableSpaces, accountId),
+          hasPassword: typeof ctx.hasPassword === 'boolean' ? ctx.hasPassword : undefined,
+          mustChangePassword: Boolean(ctx.mustChangePassword),
         },
         sessionTokens: data.sessionTokens as {
           accessToken: string;
@@ -838,6 +844,8 @@ export const authService = {
       allowedBusinessIds: string[];
       allowedBranchIds: string[];
       branchRoles: Record<string, string>;
+      hasPassword?: boolean;
+      mustChangePassword?: boolean;
       availableSpaces: LoginSpaceOption[];
     };
   }> {
@@ -886,6 +894,8 @@ export const authService = {
             ctx.branchRoles && typeof ctx.branchRoles === 'object' && !Array.isArray(ctx.branchRoles)
               ? (ctx.branchRoles as Record<string, string>)
               : {},
+          hasPassword: typeof ctx.hasPassword === 'boolean' ? ctx.hasPassword : undefined,
+          mustChangePassword: ctx.mustChangePassword === true,
           availableSpaces: normalizeAvailableSpaces(ctx.availableSpaces, accountId),
         },
       };
@@ -1301,22 +1311,18 @@ export const authService = {
         return { ok: true };
       }
     } catch {
-      // Fall through to direct Supabase update on static hosts without /api
-    }
-
-    try {
-      const { error } = await client.auth.updateUser({ password: params.password });
-      if (error) {
-        return { ok: false, errorCode: 'PASSWORD_UPDATE_FAILED', error: error.message };
-      }
-      return { ok: true };
-    } catch (err: any) {
       return {
         ok: false,
-        errorCode: 'PASSWORD_UPDATE_FAILED',
-        error: err?.message || 'Failed to set password.',
+        errorCode: 'PASSWORD_SERVICE_UNAVAILABLE',
+        error: 'Unable to reach the authentication server. Please try again in a moment.',
       };
     }
+
+    return {
+      ok: false,
+      errorCode: 'PASSWORD_SERVICE_UNAVAILABLE',
+      error: 'Password setup service is unavailable. Please ensure the server is running.',
+    };
   },
 
   async updatePassword(
@@ -1388,6 +1394,49 @@ export const authService = {
       await client.auth.updateUser({ data: meta });
     } catch (err) {
       console.warn('[authService] Failed to sync user appearance preferences:', err);
+    }
+  },
+
+  async checkEmailAvailability(email: string): Promise<{
+    ok: boolean;
+    exists: boolean;
+    status: 'available' | 'exists' | 'invite_pending';
+    unavailable?: boolean;
+    error?: string;
+  }> {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { ok: false, exists: false, status: 'available', error: 'Invalid email address.' };
+    }
+    try {
+      const resp = await fetch('/api/auth/check-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail }),
+      });
+      if (!resp.ok) {
+        const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+        return {
+          ok: false,
+          exists: false,
+          status: 'available',
+          unavailable: true,
+          error: typeof data.error === 'string' ? data.error : 'Unable to check email right now.',
+        };
+      }
+      const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      const status =
+        data.status === 'exists' || data.status === 'invite_pending'
+          ? data.status
+          : 'available';
+      return {
+        ok: true,
+        exists: Boolean(data.exists),
+        status,
+        unavailable: Boolean(data.unavailable),
+      };
+    } catch {
+      return { ok: false, exists: false, status: 'available', unavailable: true };
     }
   },
 };

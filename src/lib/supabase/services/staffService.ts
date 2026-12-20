@@ -8,7 +8,14 @@ import {
   mapPayrollRunFromDb,
   mapPayrollSlipFromDb,
 } from '../mappers';
-import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator, type MutateResult } from '../syncCoordinator';
+import { authenticatedFetch, parseJsonSafe } from '../authenticatedFetch';
+import {
+  executeWithColumnFallback,
+  extractMissingColumnName,
+  filterSelectColumns,
+  isMissingColumnSchemaError,
+} from '../columnFallback';
 import type {
   StaffMember,
   StaffAttendanceLogRecord,
@@ -16,6 +23,86 @@ import type {
   StaffPayrollRunRecord,
   StaffPayrollSlipRecord,
 } from '../../../types/index';
+
+const STAFF_OPTIONAL_COLUMNS = [
+  'avatar_id',
+  'role_key',
+  'custom_job_title',
+  'gender',
+  'age',
+  'address',
+  'can_login_email',
+  'can_login_phone',
+  'can_login_pin',
+  'must_change_password',
+  'chair_or_studio',
+  'service_commission_rate',
+  'retail_commission_rate',
+] as const;
+
+const staffKnownMissingColumns = new Set<string>();
+
+function buildStaffUpsertPayload(staff: StaffMember): Record<string, any> {
+  const trace = buildTraceEnvelope({
+    accountId: staff.accountId || staff.tenantId,
+    businessId: staff.businessId,
+    branchId: staff.branchId || staff.facilityId,
+    staffId: staff.staffId,
+  });
+
+  return {
+    id: toValidUuid(staff.id),
+    account_id: trace.account_id,
+    business_id: trace.business_id,
+    branch_id: trace.branch_id,
+    updated_by_staff_id: trace.updated_by_staff_id,
+    device_id: trace.device_id,
+    ...(staff.authUserId !== undefined
+      ? { auth_user_id: staff.authUserId && isUuid(staff.authUserId) ? staff.authUserId : null }
+      : {}),
+    full_name: staff.fullName,
+    email: staff.email || null,
+    phone: staff.phoneNumber || null,
+    ...(staff.avatarId !== undefined ? { avatar_id: staff.avatarId || null } : {}),
+    role: mapStaffRoleToDb(staff.role),
+    ...(staff.roleKey !== undefined ? { role_key: staff.roleKey || null } : {}),
+    ...(staff.customJobTitle !== undefined ? { custom_job_title: staff.customJobTitle || null } : {}),
+    ...(staff.gender !== undefined ? { gender: staff.gender || null } : {}),
+    ...(staff.age !== undefined ? { age: staff.age ?? null } : {}),
+    ...(staff.address !== undefined ? { address: staff.address || null } : {}),
+    ...(staff.canLoginEmail !== undefined ? { can_login_email: Boolean(staff.canLoginEmail) } : {}),
+    ...(staff.canLoginPhone !== undefined ? { can_login_phone: Boolean(staff.canLoginPhone) } : {}),
+    ...(staff.canLoginPin !== undefined ? { can_login_pin: Boolean(staff.canLoginPin) } : {}),
+    ...(staff.mustChangePassword !== undefined
+      ? { must_change_password: Boolean(staff.mustChangePassword) }
+      : {}),
+    salary: staff.salary || 0,
+    payment_day: staff.paymentDay || 1,
+    ccp_number: staff.ccpNumber || null,
+    ccp_key: staff.ccpKey || null,
+    bank_rib: staff.bankRib || null,
+    payment_method: staff.paymentMethod || 'cash',
+    card_id: staff.cardId || null,
+    badge_token: staff.badgeToken || null,
+    ...(staff.chairOrStudio !== undefined || staff.assignedChairOrStudio !== undefined
+      ? { chair_or_studio: staff.chairOrStudio ?? staff.assignedChairOrStudio ?? null }
+      : {}),
+    ...(staff.serviceCommissionRate !== undefined
+      ? { service_commission_rate: staff.serviceCommissionRate }
+      : {}),
+    ...(staff.retailCommissionRate !== undefined
+      ? { retail_commission_rate: staff.retailCommissionRate }
+      : {}),
+    status: staff.status || 'active',
+    is_active: staff.isActive ?? true,
+    updated_at: trace.updated_at,
+  };
+}
+
+export interface StaffWriteResult extends MutateResult {
+  staff?: StaffMember;
+  pinOk?: boolean;
+}
 
 export const staffService = {
   async getStaffProfiles(email: string) {
@@ -74,21 +161,15 @@ export const staffService = {
     errorCode?: string;
   }> {
     try {
-      const client = getSupabaseClient();
-      const sessionRes = client ? await client.auth.getSession() : null;
-      const accessToken = sessionRes?.data?.session?.access_token;
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
-      if (accessToken) {
-        headers.Authorization = `Bearer ${accessToken}`;
-      }
-      const resp = await fetch('/api/staff/provision-access', {
+      const resp = await authenticatedFetch('/api/staff/provision-access', {
         method: 'POST',
-        headers,
+        headers: {
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify(params),
       });
-      const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      const parsed = await parseJsonSafe<Record<string, unknown>>(resp);
+      const data = parsed.data || {};
       if (!resp.ok || data.ok !== true) {
         return {
           ok: false,
@@ -96,7 +177,7 @@ export const staffService = {
           error:
             typeof data.error === 'string'
               ? data.error
-              : 'Unable to provision staff login credentials.',
+              : parsed.errorText || 'Unable to provision staff login credentials.',
         };
       }
       return {
@@ -161,14 +242,25 @@ export const staffService = {
           { throwOnError: true }
         );
 
-      let rows: any[];
-      try {
-        rows = await runQuery(extCols);
-      } catch (err: any) {
-        const msg = String(err?.message || err || '');
-        if (err?.code === '42703' || err?.code === 'PGRST204' || /column .* does not exist/i.test(msg)) {
-          rows = await runQuery(baseCols);
-        } else {
+      const optionalSet = new Set<string>(STAFF_OPTIONAL_COLUMNS);
+      let rows: any[] = [];
+      let attempts = 0;
+      while (true) {
+        const cols = filterSelectColumns(extCols, staffKnownMissingColumns);
+        try {
+          rows = await runQuery(cols);
+          break;
+        } catch (err: any) {
+          if (isMissingColumnSchemaError(err) && attempts < optionalSet.size) {
+            const missingCol = extractMissingColumnName(err);
+            if (missingCol && optionalSet.has(missingCol) && !staffKnownMissingColumns.has(missingCol)) {
+              staffKnownMissingColumns.add(missingCol);
+              attempts += 1;
+              continue;
+            }
+            rows = await runQuery(baseCols);
+            break;
+          }
           throw err;
         }
       }
@@ -179,132 +271,96 @@ export const staffService = {
     }
   },
 
-  async createStaff(staff: StaffMember): Promise<StaffMember | null> {
-    const trace = buildTraceEnvelope({
-      accountId: staff.accountId || staff.tenantId,
-      businessId: staff.businessId,
-      branchId: staff.branchId || staff.facilityId,
-      staffId: staff.staffId,
-    });
+  async createStaffWithResult(staff: StaffMember): Promise<StaffWriteResult> {
+    const initialPayload = buildStaffUpsertPayload(staff);
+    const { result: res } = await executeWithColumnFallback(
+      initialPayload,
+      (payload) =>
+        syncCoordinator.mutateOrQueueUpsert('staff', payload, {
+          expectedVersion: staff.version,
+          entityType: 'Staff',
+          entityLabel: staff.fullName,
+          localData: payload,
+        }),
+      {
+        optionalColumns: STAFF_OPTIONAL_COLUMNS,
+        knownMissing: staffKnownMissingColumns,
+        getError: (r) => r.error,
+        shouldRetry: (r) => !r.success && !r.queued,
+      }
+    );
 
-    const payload: Record<string, any> = {
-      id: toValidUuid(staff.id),
-      account_id: trace.account_id,
-      business_id: trace.business_id,
-      branch_id: trace.branch_id,
-      updated_by_staff_id: trace.updated_by_staff_id,
-      device_id: trace.device_id,
-      full_name: staff.fullName,
-      email: staff.email || null,
-      phone: staff.phoneNumber || null,
-      ...(staff.avatarId !== undefined ? { avatar_id: staff.avatarId || null } : {}),
-      role: mapStaffRoleToDb(staff.role),
-      salary: staff.salary || 0,
-      payment_day: staff.paymentDay || 1,
-      ccp_number: staff.ccpNumber || null,
-      ccp_key: staff.ccpKey || null,
-      bank_rib: staff.bankRib || null,
-      payment_method: staff.paymentMethod || 'cash',
-      card_id: staff.cardId || null,
-      badge_token: staff.badgeToken || null,
-      ...(staff.chairOrStudio !== undefined || staff.assignedChairOrStudio !== undefined
-        ? { chair_or_studio: staff.chairOrStudio ?? staff.assignedChairOrStudio ?? null }
-        : {}),
-      ...(staff.serviceCommissionRate !== undefined
-        ? { service_commission_rate: staff.serviceCommissionRate }
-        : {}),
-      ...(staff.retailCommissionRate !== undefined
-        ? { retail_commission_rate: staff.retailCommissionRate }
-        : {}),
-      status: staff.status || 'active',
-      is_active: staff.isActive ?? true,
-      updated_at: trace.updated_at,
-    };
-
-    const res = await syncCoordinator.mutateOrQueueUpsert('staff', payload, {
-      expectedVersion: staff.version,
-      entityType: 'Staff',
-      entityLabel: staff.fullName,
-      localData: payload,
-    });
     if (!res.success && !res.queued) {
-      return null;
+      return { ...res, pinOk: false };
     }
+
+    let pinOk = true;
     if (res.success && staff.pinCode && staff.pinCode !== '****') {
-      const pinOk = await staffService.setPin(payload.id, staff.pinCode);
+      pinOk = await staffService.setPin(initialPayload.id, staff.pinCode);
       if (!pinOk) {
-        console.warn('[staffService] createStaff saved row but setPin failed for', payload.id);
-        recordSyncOutcome('staff', payload.id, {
+        console.warn('[staffService] createStaff saved row but setPin failed for', initialPayload.id);
+        recordSyncOutcome('staff', initialPayload.id, {
           success: false,
           queued: false,
           error: 'PIN_UPDATE_FAILED',
         });
       }
     }
-    return { ...staff, id: payload.id };
+    return {
+      ...res,
+      pinOk,
+      staff: { ...staff, id: initialPayload.id },
+    };
+  },
+
+  async createStaff(staff: StaffMember): Promise<StaffMember | null> {
+    const res = await staffService.createStaffWithResult(staff);
+    if (!res.success && !res.queued) {
+      throw new Error(res.error || 'Failed to save staff member to server.');
+    }
+    return res.staff ?? { ...staff, id: toValidUuid(staff.id) };
+  },
+
+  async updateStaffWithResult(staff: StaffMember): Promise<StaffWriteResult> {
+    const initialPayload = buildStaffUpsertPayload(staff);
+    const { result: res } = await executeWithColumnFallback(
+      initialPayload,
+      (payload) =>
+        syncCoordinator.mutateOrQueueUpsert('staff', payload, {
+          expectedVersion: staff.version,
+          entityType: 'Staff',
+          entityLabel: staff.fullName,
+          localData: payload,
+        }),
+      {
+        optionalColumns: STAFF_OPTIONAL_COLUMNS,
+        knownMissing: staffKnownMissingColumns,
+        getError: (r) => r.error,
+        shouldRetry: (r) => !r.success && !r.queued,
+      }
+    );
+
+    let pinOk = true;
+    if (res.success && staff.pinCode && staff.pinCode !== '****') {
+      pinOk = await staffService.setPin(initialPayload.id, staff.pinCode);
+      if (!pinOk) {
+        console.warn('[staffService] updateStaff saved row but setPin failed for', initialPayload.id);
+        recordSyncOutcome('staff', initialPayload.id, {
+          success: false,
+          queued: false,
+          error: 'PIN_UPDATE_FAILED',
+        });
+      }
+    }
+    return { ...res, pinOk };
   },
 
   async updateStaff(staff: StaffMember): Promise<boolean> {
-    const trace = buildTraceEnvelope({
-      accountId: staff.accountId || staff.tenantId,
-      businessId: staff.businessId,
-      branchId: staff.branchId || staff.facilityId,
-      staffId: staff.staffId,
-    });
-
-    const payload: Record<string, any> = {
-      id: toValidUuid(staff.id),
-      account_id: trace.account_id,
-      business_id: trace.business_id,
-      branch_id: trace.branch_id,
-      updated_by_staff_id: trace.updated_by_staff_id,
-      device_id: trace.device_id,
-      full_name: staff.fullName,
-      email: staff.email || null,
-      phone: staff.phoneNumber || null,
-      ...(staff.avatarId !== undefined ? { avatar_id: staff.avatarId || null } : {}),
-      role: mapStaffRoleToDb(staff.role),
-      salary: staff.salary || 0,
-      payment_day: staff.paymentDay || 1,
-      ccp_number: staff.ccpNumber || null,
-      ccp_key: staff.ccpKey || null,
-      bank_rib: staff.bankRib || null,
-      payment_method: staff.paymentMethod || 'cash',
-      card_id: staff.cardId || null,
-      badge_token: staff.badgeToken || null,
-      ...(staff.chairOrStudio !== undefined || staff.assignedChairOrStudio !== undefined
-        ? { chair_or_studio: staff.chairOrStudio ?? staff.assignedChairOrStudio ?? null }
-        : {}),
-      ...(staff.serviceCommissionRate !== undefined
-        ? { service_commission_rate: staff.serviceCommissionRate }
-        : {}),
-      ...(staff.retailCommissionRate !== undefined
-        ? { retail_commission_rate: staff.retailCommissionRate }
-        : {}),
-      status: staff.status || 'active',
-      is_active: staff.isActive ?? true,
-      updated_at: trace.updated_at,
-    };
-
-    const res = await syncCoordinator.mutateOrQueueUpsert('staff', payload, {
-      expectedVersion: staff.version,
-      entityType: 'Staff',
-      entityLabel: staff.fullName,
-      localData: payload,
-    });
-    let pinOk = true;
-    if (res.success && staff.pinCode && staff.pinCode !== '****') {
-      pinOk = await staffService.setPin(payload.id, staff.pinCode);
-      if (!pinOk) {
-        console.warn('[staffService] updateStaff saved row but setPin failed for', payload.id);
-        recordSyncOutcome('staff', payload.id, {
-          success: false,
-          queued: false,
-          error: 'PIN_UPDATE_FAILED',
-        });
-      }
+    const res = await staffService.updateStaffWithResult(staff);
+    if (!res.success && !res.queued) {
+      throw new Error(res.error || 'Failed to update staff member on server.');
     }
-    return res.success && pinOk;
+    return res.success && Boolean(res.pinOk);
   },
 
   async deleteStaff(staffId: string, deletedByStaffId?: string): Promise<boolean> {
@@ -507,11 +563,16 @@ export const staffService = {
     return rows.map(mapPayrollRunFromDb);
   },
 
-  async upsertPayrollRun(run: StaffPayrollRunRecord, category = 'membership_session'): Promise<boolean> {
+  async upsertPayrollRun(
+    run: StaffPayrollRunRecord,
+    category = 'membership_session',
+    actorStaffId?: string | null
+  ): Promise<boolean> {
     const trace = buildTraceEnvelope({
       accountId: run.accountId,
       businessId: run.businessId,
       branchId: run.branchId,
+      staffId: actorStaffId ?? run.approvedBy ?? null,
     });
     const validRateSetId = run.rateSetId && isUuid(run.rateSetId) ? run.rateSetId : null;
     const payload = {
@@ -679,7 +740,7 @@ export const staffService = {
   },
 
   async insertOnlyBackfillPayroll(params: {
-    ctx: { accountId: string; businessId: string; branchId: string; category?: string };
+    ctx: { accountId: string; businessId: string; branchId: string; staffId?: string | null; category?: string };
     attendanceLogs: StaffAttendanceLogRecord[];
     salaryAdvances: StaffSalaryAdvance[];
     payrollRuns: StaffPayrollRunRecord[];
@@ -785,6 +846,7 @@ export const staffService = {
         accountId: run.accountId || ctx.accountId,
         businessId: run.businessId || ctx.businessId,
         branchId: run.branchId || ctx.branchId,
+        staffId: ctx.staffId ?? run.approvedBy ?? null,
       });
       const mappedRunId = toValidUuid(run.id);
       const payload = {

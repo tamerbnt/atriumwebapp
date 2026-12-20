@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, syncCoordinator, type MutateResult } from '../syncCoordinator';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import type {
   B2bClient,
@@ -634,7 +634,7 @@ export const tradingService = {
     }
   },
 
-  async upsertProduct(product: Product, depotId?: string): Promise<boolean> {
+  async upsertProductWithResult(product: Product, depotId?: string): Promise<MutateResult> {
     const trace = buildTraceEnvelope({
       accountId: product.accountId || product.tenantId,
       businessId: product.businessId,
@@ -657,12 +657,16 @@ export const tradingService = {
       depot_stock_map: product.depotStockMap || {},
       is_active: product.isActive ?? true,
     };
-    const res = await syncCoordinator.mutateOrQueueUpsert('trading_products', payload, {
+    return syncCoordinator.mutateOrQueueUpsert('trading_products', payload, {
       expectedVersion: product.version,
       entityType: 'TradingProduct',
       entityLabel: product.name,
       localData: payload,
     });
+  },
+
+  async upsertProduct(product: Product, depotId?: string): Promise<boolean> {
+    const res = await this.upsertProductWithResult(product, depotId);
     return res.success;
   },
 

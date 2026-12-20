@@ -1,6 +1,7 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
 import { recordSyncOutcome, syncCoordinator, type MutateResult } from '../syncCoordinator';
+import { authenticatedFetch, parseJsonSafe } from '../authenticatedFetch';
 import type {
   DataConsentStatus,
   DataConsentSubjectType,
@@ -247,11 +248,11 @@ export const securityService = {
     try {
       const qs = new URLSearchParams({ businessId });
       if (terminalId) qs.set('terminalId', terminalId);
-      const res = await fetch(`/api/security/policy?${qs.toString()}`, {
+      const res = await authenticatedFetch(`/api/security/policy?${qs.toString()}`, {
         headers: await getAuthHeaders(),
       });
       if (!res.ok) return { ok: false };
-      return await res.json();
+      return (await parseJsonSafe<{ ok: boolean; policy?: SecurityWorkspacePolicy; lockout?: { locked: boolean; failedAttempts: number; remainingAttempts: number; retryAfterSeconds: number } }>(res)).data || { ok: false };
     } catch {
       return { ok: false };
     }
@@ -275,12 +276,12 @@ export const securityService = {
       if (stepUpToken) {
         headers['x-step-up-token'] = stepUpToken;
       }
-      const res = await fetch('/api/security/policy', {
+      const res = await authenticatedFetch('/api/security/policy', {
         method: 'PUT',
         headers,
         body: JSON.stringify(payload),
       });
-      return await res.json();
+      return (await parseJsonSafe<{ ok: boolean; policy?: SecurityWorkspacePolicy; error?: string; errorCode?: string }>(res)).data || { ok: false, error: `HTTP ${res.status}` };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
     }
@@ -292,12 +293,12 @@ export const securityService = {
     password: string;
   }): Promise<{ ok: boolean; stepUpToken?: string; expiresAt?: string; error?: string }> {
     try {
-      const res = await fetch('/api/security/step-up', {
+      const res = await authenticatedFetch('/api/security/step-up', {
         method: 'POST',
         headers: await getAuthHeaders(),
         body: JSON.stringify(input),
       });
-      return await res.json();
+      return (await parseJsonSafe<{ ok: boolean; stepUpToken?: string; expiresAt?: string; error?: string }>(res)).data || { ok: false, error: `HTTP ${res.status}` };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
     }
@@ -320,12 +321,12 @@ export const securityService = {
     error?: string;
   }> {
     try {
-      const res = await fetch('/api/security/2fa/enroll', {
+      const res = await authenticatedFetch('/api/security/2fa/enroll', {
         method: 'POST',
         headers: await getAuthHeaders(),
         body: JSON.stringify(input),
       });
-      return await res.json();
+      return (await parseJsonSafe<{ ok: boolean; enrollment?: { maskedSecret: string; manualKey: string; otpAuthUri: string; qrSvg: string; recoveryCodes: string[]; expiresAt: string }; errorCode?: string; error?: string }>(res)).data || { ok: false, error: `HTTP ${res.status}` };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
     }
@@ -337,12 +338,12 @@ export const securityService = {
     totpCode: string;
   }): Promise<{ ok: boolean; policy?: SecurityWorkspacePolicy; errorCode?: string; error?: string }> {
     try {
-      const res = await fetch('/api/security/2fa/confirm', {
+      const res = await authenticatedFetch('/api/security/2fa/confirm', {
         method: 'POST',
         headers: await getAuthHeaders(),
         body: JSON.stringify(input),
       });
-      return await res.json();
+      return (await parseJsonSafe<{ ok: boolean; policy?: SecurityWorkspacePolicy; errorCode?: string; error?: string }>(res)).data || { ok: false, error: `HTTP ${res.status}` };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
     }
@@ -354,12 +355,12 @@ export const securityService = {
     verificationCode: string;
   }): Promise<{ ok: boolean; policy?: SecurityWorkspacePolicy; errorCode?: string; error?: string }> {
     try {
-      const res = await fetch('/api/security/2fa/disable', {
+      const res = await authenticatedFetch('/api/security/2fa/disable', {
         method: 'POST',
         headers: await getAuthHeaders(),
         body: JSON.stringify(input),
       });
-      return await res.json();
+      return (await parseJsonSafe<{ ok: boolean; policy?: SecurityWorkspacePolicy; errorCode?: string; error?: string }>(res)).data || { ok: false, error: `HTTP ${res.status}` };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
     }
@@ -396,12 +397,12 @@ export const securityService = {
     error?: string;
   }> {
     try {
-      const res = await fetch('/api/security/unlock', {
+      const res = await authenticatedFetch('/api/security/unlock', {
         method: 'POST',
         headers: await getAuthHeaders(),
         body: JSON.stringify(input),
       });
-      return await res.json();
+      return (await parseJsonSafe<{ ok: boolean; fallbackToLocal?: boolean; requires2fa?: boolean; locked?: boolean; retryAfterSeconds?: number; remainingAttempts?: number; matchedUserName?: string; token?: string; staff?: { id: string; fullName: string; email: string; role: string; roleRank: number; branchId?: string }; policy?: SecurityWorkspacePolicy; error?: string }>(res)).data || { ok: false, error: `HTTP ${res.status}` };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
     }

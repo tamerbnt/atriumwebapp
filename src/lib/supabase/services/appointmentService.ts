@@ -859,7 +859,7 @@ export const appointmentService = {
 
   async upsertChairStation(
     station: SalonChairStation,
-    ctx: { accountId: string; businessId: string; branchId: string }
+    ctx: { accountId: string; businessId: string; branchId: string; staffId?: string | null }
   ): Promise<boolean> {
     const trace = buildTraceEnvelope(ctx);
     const dbStatus =
@@ -923,7 +923,7 @@ export const appointmentService = {
 
   async upsertWorkstation(
     ws: SalonWorkstation,
-    ctx: { accountId: string; businessId: string; branchId: string }
+    ctx: { accountId: string; businessId: string; branchId: string; staffId?: string | null }
   ): Promise<boolean> {
     const trace = buildTraceEnvelope(ctx);
     const payload = {
@@ -990,7 +990,7 @@ export const appointmentService = {
 
   async upsertStylistPayout(
     payout: StylistPayout,
-    ctx: { accountId: string; businessId: string; branchId: string }
+    ctx: { accountId: string; businessId: string; branchId: string; staffId?: string | null }
   ): Promise<boolean> {
     const trace = buildTraceEnvelope(ctx);
     const payload = {
@@ -1077,7 +1077,7 @@ export const appointmentService = {
 
   async upsertStylistSchedule(
     sched: StylistScheduleConfig,
-    ctx: { accountId: string; businessId: string; branchId: string }
+    ctx: { accountId: string; businessId: string; branchId: string; staffId?: string | null }
   ): Promise<boolean> {
     const trace = buildTraceEnvelope(ctx);
     const payload = {
@@ -1119,7 +1119,7 @@ export const appointmentService = {
 
   async upsertPrepaidPackage(
     pkg: SalonPrepaidPackage,
-    ctx: { accountId: string; businessId: string; branchId: string }
+    ctx: { accountId: string; businessId: string; branchId: string; staffId?: string | null }
   ): Promise<boolean> {
     const trace = buildTraceEnvelope(ctx);
     const payload = {
@@ -1173,7 +1173,7 @@ export const appointmentService = {
 
   async upsertGiftCard(
     gc: SalonGiftCard,
-    ctx: { accountId: string; businessId: string; branchId: string }
+    ctx: { accountId: string; businessId: string; branchId: string; staffId?: string | null }
   ): Promise<boolean> {
     const trace = buildTraceEnvelope(ctx);
     const payload = {
@@ -1225,7 +1225,7 @@ export const appointmentService = {
 
   async upsertLoyaltyEntry(
     entry: SalonLoyaltyEntry,
-    ctx: { accountId: string; businessId: string; branchId: string }
+    ctx: { accountId: string; businessId: string; branchId: string; staffId?: string | null }
   ): Promise<boolean> {
     const trace = buildTraceEnvelope(ctx);
     const payload = {
@@ -1269,7 +1269,7 @@ export const appointmentService = {
 
   async upsertConsentForm(
     form: SalonConsentForm,
-    ctx: { accountId: string; businessId: string; branchId: string }
+    ctx: { accountId: string; businessId: string; branchId: string; staffId?: string | null }
   ): Promise<boolean> {
     const trace = buildTraceEnvelope(ctx);
     const payload = {
@@ -1323,7 +1323,7 @@ export const appointmentService = {
 
   async upsertHammamSession(
     session: SalonHammamSession,
-    ctx: { accountId: string; businessId: string; branchId: string }
+    ctx: { accountId: string; businessId: string; branchId: string; staffId?: string | null }
   ): Promise<boolean> {
     const trace = buildTraceEnvelope(ctx);
     const payload = {

@@ -88,14 +88,35 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
     let active = true;
     setLoading(true);
     if (parsed.format === 'atrium_card_short') {
-      fetch('/api/scan/resolve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ channel: 'qr', value: parsed.raw }),
+      const publicToken = encodeURIComponent(parsed.raw.trim());
+      fetch(`/api/cards/public/${publicToken}`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
       })
-        .then((res) => res.json())
-        .then((data) => {
-          if (active) setCardResolveResult(data);
+        .then(async (res) => {
+          const data = await res.json().catch(() => null);
+          if (!data || typeof data !== 'object') {
+            return { ok: false, valid: false, status: res.status === 410 ? 'revoked' : 'not_found' };
+          }
+          const card = (data as any).card
+            ? {
+                displayName: (data as any).card.displayName,
+                cardNumber: (data as any).card.cardNumberMasked || (data as any).card.cardNumber,
+                templateKey: (data as any).card.templateKey,
+                status: (data as any).status,
+                validUntil: (data as any).card.validUntil ?? null,
+              }
+            : null;
+          return {
+            ok: Boolean((data as any).ok),
+            valid: Boolean((data as any).valid),
+            status: (data as any).status,
+            reason: (data as any).message || (data as any).reason,
+            card,
+          };
+        })
+        .then((result) => {
+          if (active) setCardResolveResult(result);
         })
         .catch((err) => {
           void err;

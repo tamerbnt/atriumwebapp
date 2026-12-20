@@ -33,6 +33,7 @@ import {
 } from '../../../utils/reminderEngine';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { isRemindersEligibleCategory } from '../../../utils/settingsPolicyResolver';
+import { authenticatedFetch, parseJsonSafe } from '../../../lib/supabase/authenticatedFetch';
 import { buildWhatsAppMeUrl, normalizePhoneNumber } from '../../../utils/phoneNumber';
 import type {
   ReminderChannel,
@@ -155,8 +156,8 @@ export const ReminderEngineWorkspace: React.FC<ReminderEngineWorkspaceProps> = (
         const headers = await getApiAuthHeaders();
         const params = new URLSearchParams({ businessId: currentBusiness.id });
         if (currentBranchId) params.set('branchId', currentBranchId);
-        const res = await fetch(`/api/email/availability?${params.toString()}`, { headers });
-        const data = res.ok ? await res.json().catch(() => null) : null;
+        const res = await authenticatedFetch(`/api/email/availability?${params.toString()}`, { headers });
+        const data = res.ok ? (await parseJsonSafe<any>(res)).data : null;
         if (!active) return;
         setGatewayReadiness({
           loaded: true,

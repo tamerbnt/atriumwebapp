@@ -2510,7 +2510,7 @@ async function createApp() {
       }
 
       let authUserId = existingStaffRow?.auth_user_id || null;
-      let action: 'created' | 'updated' | 'linked' = 'updated';
+      let action: 'created' | 'updated' | 'linked' | 'linked_existing' = 'updated';
 
       if (authUserId) {
         if (password || email) {
@@ -2613,6 +2613,39 @@ async function createApp() {
               }
               authUserId = String(sameTenantStaff.auth_user_id);
               action = 'linked';
+            } else if (existingStaffRow) {
+              // Safely link an existing verified auth user to this staff row without
+              // overwriting their existing password or touching their other tenants.
+              let foundExistingId: string | null = null;
+              let page = 1;
+              const maxPages = 10;
+              while (!foundExistingId && page <= maxPages) {
+                const { data: listData, error: listErr } = await admin.auth.admin.listUsers({
+                  page,
+                  perPage: 200,
+                });
+                if (listErr || !listData?.users?.length) break;
+                const matched = listData.users.find(
+                  (u) => (u.email || '').trim().toLowerCase() === email
+                );
+                if (matched?.id && matched.email_confirmed_at) {
+                  foundExistingId = matched.id;
+                  break;
+                }
+                if (listData.users.length < 200) break;
+                page += 1;
+              }
+              if (foundExistingId) {
+                authUserId = foundExistingId;
+                action = 'linked_existing';
+              } else {
+                res.status(409).json({
+                  ok: false,
+                  errorCode: 'EMAIL_ALREADY_REGISTERED',
+                  error: 'This email is already registered and unverified. Send an email invitation or use a different work email.',
+                });
+                return;
+              }
             } else {
               res.status(409).json({
                 ok: false,
@@ -2636,7 +2669,7 @@ async function createApp() {
           auth_user_id: authUserId,
           email,
           can_login_email: true,
-          must_change_password: mustChangePassword,
+          must_change_password: action === 'linked_existing' ? false : mustChangePassword,
           role_key: roleKey,
           updated_at: new Date().toISOString(),
         };
@@ -3666,6 +3699,123 @@ async function createApp() {
     });
   }
 
+  const isTransientAuthRpcError = (err: { code?: string; message?: string } | null | undefined): boolean => {
+    if (!err) return false;
+    const code = String(err.code || '').toUpperCase();
+    const msg = String(err.message || '').toLowerCase();
+    return (
+      code === 'PGRST002' ||
+      code === 'PGRST003' ||
+      code === '57014' ||
+      code === '53300' ||
+      msg.includes('schema cache') ||
+      msg.includes('timeout') ||
+      msg.includes('temporarily unavailable') ||
+      msg.includes('503')
+    );
+  };
+
+  // Rate-limited, privacy-preserving email availability check used on Onboarding Step 0.
+  // Never returns tenant names, staff rosters, or account IDs.
+  app.post('/api/auth/check-email', async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+      res.status(400).json({
+        ok: false,
+        errorCode: 'INVALID_EMAIL',
+        error: 'A valid email address is required.',
+      });
+      return;
+    }
+
+    const clientIp = getClientIp(req);
+    const rl = await checkCardScanRateLimitPersistent(`check_email_ip:${clientIp}`, 30);
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).json({
+        ok: false,
+        errorCode: 'RATE_LIMITED',
+        retryAfterSeconds: rl.retryAfterSec,
+        error: 'Too many checks. Please wait a moment and try again.',
+      });
+      return;
+    }
+
+    const admin = getAdminSupabase();
+    if (!admin) {
+      res.json({ ok: true, exists: false, status: 'available', unavailable: true });
+      return;
+    }
+
+    try {
+      const [acctRes, staffRes, inviteRes] = await Promise.all([
+        admin
+          .from('accounts')
+          .select('id')
+          .ilike('email', rawEmail)
+          .is('deleted_at', null)
+          .limit(1),
+        admin
+          .from('staff')
+          .select('id')
+          .ilike('email', rawEmail)
+          .is('deleted_at', null)
+          .limit(1),
+        admin
+          .from('staff_invites')
+          .select('id')
+          .ilike('email', rawEmail)
+          .is('accepted_at', null)
+          .is('revoked_at', null)
+          .gt('expires_at', new Date().toISOString())
+          .limit(1),
+      ]);
+
+      const hasAccount = Boolean(acctRes.data && acctRes.data.length > 0);
+      const hasStaff = Boolean(staffRes.data && staffRes.data.length > 0);
+      const hasInvite = Boolean(inviteRes.data && inviteRes.data.length > 0);
+
+      if (hasAccount || hasStaff) {
+        res.json({ ok: true, exists: true, status: 'exists' });
+        return;
+      }
+      if (hasInvite) {
+        res.json({ ok: true, exists: true, status: 'invite_pending' });
+        return;
+      }
+
+      // Check auth.users for accounts created via OAuth/signup that haven't finished onboarding yet
+      let authExists = false;
+      let page = 1;
+      while (!authExists && page <= 10) {
+        const { data: listData, error: listErr } = await admin.auth.admin.listUsers({
+          page,
+          perPage: 200,
+        });
+        if (listErr || !listData?.users?.length) break;
+        if (listData.users.some((u) => (u.email || '').trim().toLowerCase() === rawEmail)) {
+          authExists = true;
+          break;
+        }
+        if (listData.users.length < 200) break;
+        page += 1;
+      }
+
+      res.json({
+        ok: true,
+        exists: authExists,
+        status: authExists ? 'exists' : 'available',
+      });
+    } catch {
+      res.status(503).json({
+        ok: false,
+        errorCode: 'CHECK_UNAVAILABLE',
+        error: 'Unable to verify email availability right now.',
+      });
+    }
+  });
+
   app.post('/api/auth/login-resolve', async (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -3761,6 +3911,14 @@ async function createApp() {
     }
 
     if (rpcRes.error || !rpcRes.data || typeof rpcRes.data !== 'object') {
+      if (isTransientAuthRpcError(rpcRes.error)) {
+        res.status(503).json({
+          ok: false,
+          errorCode: 'SERVICE_UNAVAILABLE',
+          error: 'Workspace authentication service is temporarily unavailable. Please retry in a moment.',
+        });
+        return;
+      }
       await userClient.auth.signOut().catch(() => {});
       res.status(403).json({
         ok: false,
@@ -3841,13 +3999,14 @@ async function createApp() {
         customJobTitle:
           singleSpace?.customJobTitle ??
           (typeof d.custom_job_title === 'string' ? d.custom_job_title : null),
-        businessId: singleSpace?.businessId || allowedBusinessIds[0] || null,
-        branchId: singleSpace?.branchId || (d.branch_id ? String(d.branch_id) : allowedBranchIds[0] || null),
+        businessId: singleSpace ? singleSpace.businessId : (availableSpaces.length > 1 ? null : allowedBusinessIds[0] || null),
+        branchId: singleSpace ? singleSpace.branchId : (availableSpaces.length > 1 ? null : (d.branch_id ? String(d.branch_id) : allowedBranchIds[0] || null)),
         allowedBusinessIds,
         allowedBranchIds,
         branchRoles,
         availableSpaces,
-        hasPassword: true,
+        hasPassword: typeof d.has_password === 'boolean' ? d.has_password : true,
+        mustChangePassword: Boolean(d.must_change_password),
       },
       sessionTokens: {
         accessToken,
@@ -3903,6 +4062,14 @@ async function createApp() {
     }
 
     if (rpcRes.error || !rpcRes.data || typeof rpcRes.data !== 'object') {
+      if (isTransientAuthRpcError(rpcRes.error)) {
+        res.status(503).json({
+          ok: false,
+          errorCode: 'SERVICE_UNAVAILABLE',
+          error: 'Workspace authentication service is temporarily unavailable. Please retry in a moment.',
+        });
+        return;
+      }
       res.status(403).json({
         ok: false,
         errorCode: 'CONTEXT_RESOLUTION_FAILED',
@@ -3981,7 +4148,7 @@ async function createApp() {
       ok: true,
       context: {
         state: resolvedState,
-        accountId: resolvedAccountId,
+        accountId: matchedSpace.accountId || resolvedAccountId,
         staffId: matchedSpace?.staffId ?? (d.staff_id ? String(d.staff_id) : null),
         fullName: (typeof d.full_name === 'string' && d.full_name.trim()) || '',
         email: (typeof d.email === 'string' && d.email.trim()) || '',
@@ -3996,6 +4163,8 @@ async function createApp() {
         allowedBranchIds,
         branchRoles,
         availableSpaces,
+        hasPassword: typeof d.has_password === 'boolean' ? d.has_password : true,
+        mustChangePassword: Boolean(d.must_change_password),
       },
     });
   });
@@ -4112,7 +4281,28 @@ async function createApp() {
     const statusData = (statusRpc.data && typeof statusRpc.data === 'object'
       ? statusRpc.data
       : {}) as Record<string, unknown>;
-    if (statusData.has_password === true) {
+
+    // Also allow forced password change when staff.must_change_password is true
+    let mustChangePassword = false;
+    const adminForCheck = getAdminSupabase();
+    if (adminForCheck) {
+      const { data: staffFlagRows } = await adminForCheck
+        .from('staff')
+        .select('id, must_change_password')
+        .eq('auth_user_id', user.id)
+        .eq('must_change_password', true)
+        .is('deleted_at', null)
+        .limit(1);
+      mustChangePassword = Boolean(staffFlagRows && staffFlagRows.length > 0);
+    } else {
+      const ctxCheck = await userClient.rpc('resolve_auth_context', { p_target_branch_id: null });
+      const ctxObj = (ctxCheck.data && typeof ctxCheck.data === 'object'
+        ? ctxCheck.data
+        : {}) as Record<string, unknown>;
+      mustChangePassword = Boolean(ctxObj.must_change_password);
+    }
+
+    if (statusData.has_password === true && !mustChangePassword) {
       res.status(409).json({
         ok: false,
         errorCode: 'PASSWORD_ALREADY_SET',
@@ -4137,6 +4327,13 @@ async function createApp() {
         return;
       }
 
+      // Clear must_change_password across all linked staff rows for this user
+      await adminClient
+        .from('staff')
+        .update({ must_change_password: false, updated_at: new Date().toISOString() })
+        .eq('auth_user_id', user.id)
+        .eq('must_change_password', true);
+
       // Best-effort metadata timestamp + audit trail (non-fatal)
       await adminClient
         .from('accounts')
@@ -4147,9 +4344,9 @@ async function createApp() {
         .from('account_audit_logs')
         .insert({
           account_id: user.id,
-          action: 'initial_password_set',
+          action: mustChangePassword ? 'temporary_password_changed' : 'initial_password_set',
           details: {
-            source: 'oauth_password_gate',
+            source: mustChangePassword ? 'must_change_password_gate' : 'oauth_password_gate',
             actor_user_id: user.id,
           },
         })
@@ -4164,9 +4361,14 @@ async function createApp() {
         });
         return;
       }
+      await userClient
+        .from('staff')
+        .update({ must_change_password: false, updated_at: new Date().toISOString() })
+        .eq('auth_user_id', user.id)
+        .eq('must_change_password', true);
     }
 
-    res.json({ ok: true, hasPassword: true });
+    res.json({ ok: true, hasPassword: true, mustChangePassword: false });
   });
 
   app.post('/api/sites/:siteId/vouchers/sync', requireValidUserIfConfigured, async (req, res) => {

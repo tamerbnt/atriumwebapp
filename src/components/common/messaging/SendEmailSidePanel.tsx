@@ -33,6 +33,7 @@ import {
 import { resolveCrmText } from '../../../utils/crmPartyEngine';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { ModalMorphProvider, notifyModalValidationError } from '@/atrium/core';
+import { authenticatedFetch, parseJsonSafe } from '../../../lib/supabase/authenticatedFetch';
 
 export interface EmailAvailabilityInfo {
   connected: boolean;
@@ -243,8 +244,8 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
       const headers = await getApiAuthHeaders();
       const qs = new URLSearchParams({ businessId: targetBusinessId });
       if (targetBranchId) qs.set('branchId', targetBranchId);
-      const res = await fetch(`/api/email/availability?${qs.toString()}`, { headers });
-      const data = await res.json().catch(() => null);
+      const res = await authenticatedFetch(`/api/email/availability?${qs.toString()}`, { headers });
+      const data = (await parseJsonSafe<any>(res)).data;
       if (res.ok && data) {
         setAvailability({
           connected: Boolean(data.connected),
@@ -398,7 +399,7 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
       }
 
       const headers = await getApiAuthHeaders();
-      const res = await fetch('/api/email/send', {
+      const res = await authenticatedFetch('/api/email/send', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -427,7 +428,7 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
         }),
       });
 
-      const data = await res.json().catch(() => null);
+      const data = (await parseJsonSafe<any>(res)).data;
       if (res.ok && data?.ok) {
         if (!opts.isTestToSelf && party) {
           logCrmCommunicationEvent({
