@@ -360,6 +360,7 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
   { key: 'atrium_doc_numbering_counters_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Local atomic sequence counters per business and document numbering series' },
   { key: 'atrium_business_subtab_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Active Mon Entreprise governance sub-tab selection in Settings' },
   { key: 'atrium_search_recents_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Per-business recent enterprise search selections' },
+  { key: 'atrium_guide_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Prefix for canonical per-account/business/category/role onboarding guide completion keys (synced with user_preferences.preferences_json.guideState)' },
 ];
 
 export const REGISTERED_LOCAL_STORAGE_KEYS = new Set(LOCAL_STORAGE_REGISTRY.map((e) => e.key));

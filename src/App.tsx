@@ -3350,6 +3350,7 @@ export default function App() {
           Boolean(dashboardCurtain) ||
           isPostCurtainSettling ||
           !isAuthenticated ||
+          Boolean(sessionLockState?.isLocked) ||
           Boolean(verifyParamToken) ||
           isVoucherModalOpen ||
           isMemberModalOpen ||

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { invokeSearchCacheReset } from '../utils/search/searchCacheRegistry';
-import { emitGuideAction } from '../guide/guideStore';
+import { emitGuideAction, guideController } from '../guide/guideStore';
 import { notifyModalActionFeedback } from '../atrium/motion/modalMorphContext';
 import {
   runAppearanceTransition,
@@ -4580,6 +4580,7 @@ function hydrateUserPreferencesLocally(prefs: {
   motionTier?: AppMotionTier | null;
   soundMuted?: boolean | null;
   soundVolume?: number | null;
+  preferencesJson?: Record<string, unknown>;
 }) {
   let changed = false;
   let nextState = globalState;
@@ -4678,7 +4679,98 @@ function hydrateUserPreferencesLocally(prefs: {
       updatedAt: Date.now(),
     });
   }
+
+  if (
+    prefs.preferencesJson &&
+    typeof prefs.preferencesJson.guideState === 'object' &&
+    prefs.preferencesJson.guideState !== null &&
+    !Array.isArray(prefs.preferencesJson.guideState)
+  ) {
+    guideController.hydrateFromRemote(
+      prefs.preferencesJson.guideState as Record<string, unknown>
+    );
+  }
 }
+
+export function shouldIgnoreRedundantAuthEvent(params: {
+  event?: string;
+  isAuthenticated: boolean;
+  sessionUserId?: string | null;
+  lastSyncedAuthUserId: string | null;
+  hasPendingLoginTargetSpace: boolean;
+  cameFromOnboardingOAuth: boolean;
+  hasPendingLoginSpaceSelection: boolean;
+  requiresPasswordSetup: boolean;
+}): boolean {
+  if (params.event === 'TOKEN_REFRESHED') {
+    return true;
+  }
+  if (params.event !== 'SIGNED_IN') {
+    return false;
+  }
+  return (
+    params.isAuthenticated &&
+    Boolean(params.sessionUserId) &&
+    params.lastSyncedAuthUserId === params.sessionUserId &&
+    !params.hasPendingLoginTargetSpace &&
+    !params.cameFromOnboardingOAuth &&
+    !params.hasPendingLoginSpaceSelection &&
+    !params.requiresPasswordSetup
+  );
+}
+
+const GUIDE_REMOTE_HYDRATION_TIMEOUT_MS = 1800;
+let guideRemoteHydrationTimer: ReturnType<typeof setTimeout> | null = null;
+let guideRemoteHydrationSeq = 0;
+
+function clearGuideRemoteHydrationTimer() {
+  if (guideRemoteHydrationTimer) {
+    clearTimeout(guideRemoteHydrationTimer);
+    guideRemoteHydrationTimer = null;
+  }
+}
+
+function beginGuideRemoteHydration(): number {
+  clearGuideRemoteHydrationTimer();
+  const seq = ++guideRemoteHydrationSeq;
+  guideController.setRemoteHydrationReady(false);
+  guideRemoteHydrationTimer = setTimeout(() => {
+    if (guideRemoteHydrationSeq === seq) {
+      guideRemoteHydrationTimer = null;
+      guideController.setRemoteHydrationReady(true);
+    }
+  }, GUIDE_REMOTE_HYDRATION_TIMEOUT_MS);
+  return seq;
+}
+
+function finishGuideRemoteHydration(seq: number) {
+  if (guideRemoteHydrationSeq !== seq) return;
+  clearGuideRemoteHydrationTimer();
+  guideController.setRemoteHydrationReady(true);
+}
+
+function resetGuideRemoteStateOnSignOut() {
+  guideRemoteHydrationSeq++;
+  clearGuideRemoteHydrationTimer();
+  userPreferencesService.clearPreferencesCache();
+  guideController.resetSessionMemory();
+  guideController.setRemoteHydrationReady(true);
+}
+
+guideController.registerRemotePersistence((scopeKey, snapshot) => {
+  if (!isSupabaseConfigured() || globalState.actingStaffSession?.staffId) return;
+  const accountId =
+    globalState.account?.id && isUuid(globalState.account.id)
+      ? globalState.account.id
+      : undefined;
+  void userPreferencesService.mergeUserPreferencesJson(
+    {},
+    {
+      ...(accountId ? { accountId } : {}),
+      guideStateDelta: { [scopeKey]: snapshot },
+    }
+  );
+});
 
 function applyResolvedLanguage(language: SupportedLanguage, isAuto: boolean) {
   try {
@@ -6358,6 +6450,7 @@ export function logoutAction(options?: { skipRemoteSignOut?: boolean }) {
   clearOAuthOriginMarkers();
   syncCoordinator.clearCursors();
   lastSyncedAuthUserId = null;
+  resetGuideRemoteStateOnSignOut();
   liveLastActivityMs = Date.now();
   globalState = {
     ...globalState,
@@ -11226,7 +11319,32 @@ export function useAtriumStoreLifecycle() {
     }
 
     const unsubscribe = authService.onAuthStateChange((session, event) => {
-      if (event === 'TOKEN_REFRESHED') {
+      const activeTargetLockAtEvent =
+        pendingLoginTargetSpace && pendingLoginTargetSpace.expiresAt > Date.now()
+          ? pendingLoginTargetSpace
+          : null;
+      const cameFromOnboardingOAuthAtEvent = (() => {
+        try {
+          return (
+            typeof window !== 'undefined' &&
+            sessionStorage.getItem('atrium_oauth_origin') === 'onboarding'
+          );
+        } catch {
+          return false;
+        }
+      })();
+      if (
+        shouldIgnoreRedundantAuthEvent({
+          event,
+          isAuthenticated: globalState.isAuthenticated,
+          sessionUserId: session?.user?.id ?? null,
+          lastSyncedAuthUserId,
+          hasPendingLoginTargetSpace: Boolean(activeTargetLockAtEvent),
+          cameFromOnboardingOAuth: cameFromOnboardingOAuthAtEvent,
+          hasPendingLoginSpaceSelection: Boolean(globalState.pendingLoginSpaceSelection),
+          requiresPasswordSetup: Boolean(globalState.requiresPasswordSetup),
+        })
+      ) {
         return;
       }
 
@@ -11691,11 +11809,20 @@ export function useAtriumStoreLifecycle() {
                 : undefined,
           });
         }
-        // Then hydrate authoritative preferences from public.user_preferences (non-blocking)
-        void userPreferencesService.fetchUserPreferences(userId).then((remotePrefs) => {
-          if (!remotePrefs || lastSyncedAuthUserId !== userId) return;
-          hydrateUserPreferencesLocally(remotePrefs);
-        });
+        // Then hydrate authoritative preferences from public.user_preferences (bounded wait for guide auto-boot)
+        const guideHydrationSeq = beginGuideRemoteHydration();
+        void userPreferencesService
+          .fetchUserPreferences(userId)
+          .then((remotePrefs) => {
+            if (!remotePrefs || lastSyncedAuthUserId !== userId) return;
+            hydrateUserPreferencesLocally(remotePrefs);
+          })
+          .catch(() => {
+            // Fall back cleanly to local guide state & session latch
+          })
+          .finally(() => {
+            finishGuideRemoteHydration(guideHydrationSeq);
+          });
         notify();
 
         const isDuplicateInitialSession =
@@ -11707,6 +11834,7 @@ export function useAtriumStoreLifecycle() {
       } else if (event === 'SIGNED_OUT') {
         const hadCloudSession = Boolean(lastSyncedAuthUserId);
         lastSyncedAuthUserId = null;
+        resetGuideRemoteStateOnSignOut();
         if (hadCloudSession && globalState.isAuthenticated) {
           logoutAction({ skipRemoteSignOut: true });
         }
@@ -11735,6 +11863,7 @@ export function useAtriumStoreLifecycle() {
     });
     return () => {
       unsubscribe();
+      clearGuideRemoteHydrationTimer();
       if (typeof window !== 'undefined') {
         window.removeEventListener('focus', onWindowFocus);
         window.removeEventListener('online', onWindowOnline);
@@ -15495,8 +15624,7 @@ function createAtriumActions() {
     };
     notify();
 
-    const runEnrollmentBilling = () => {
-      if (cat !== 'membership_session' || !options?.billingMode || resolvedFeeDzd <= 0) return;
+    if (cat === 'membership_session' && options?.billingMode && resolvedFeeDzd > 0) {
       try {
         const ensured = ensurePartyForEntity({
           sourceVertical: 'membership_session',
@@ -15546,18 +15674,6 @@ function createAtriumActions() {
       } catch (err) {
         console.warn('[store] Member enrollment billing failed cleanly:', err);
       }
-    };
-
-    const rollbackFailedMember = () => {
-      globalState = {
-        ...globalState,
-        members: globalState.members.filter((m) => m.id !== member.id),
-      };
-      notify();
-    };
-
-    if (!isSupabaseConfigured()) {
-      runEnrollmentBilling();
     }
 
     const lang = globalState.language || 'fr';
@@ -15648,7 +15764,6 @@ function createAtriumActions() {
               notify(false, true);
             }
             if (result.conflict) {
-              rollbackFailedMember();
               settleSyncOperation(opId, 'conflict', {
                 category: cat,
                 table: 'gym_members',
@@ -15656,7 +15771,6 @@ function createAtriumActions() {
                 errorMessage: result.error,
               });
             } else if (result.permanentError) {
-              rollbackFailedMember();
               if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, result.error);
               settleSyncOperation(opId, 'error', {
                 category: cat,
@@ -15665,14 +15779,12 @@ function createAtriumActions() {
                 errorMessage: result.error || 'Member rejected by server',
               });
             } else if (result.queued) {
-              runEnrollmentBilling();
               settleSyncOperation(opId, 'queued_offline', {
                 category: cat,
                 table: 'gym_members',
                 entityLabel: member.fullName,
               });
             } else if (!result.success) {
-              rollbackFailedMember();
               settleSyncOperation(opId, 'error', {
                 category: cat,
                 table: 'gym_members',
@@ -15680,7 +15792,6 @@ function createAtriumActions() {
                 errorMessage: result.error || 'Failed to save member',
               });
             } else {
-              runEnrollmentBilling();
               settleSyncOperation(opId, 'synced', {
                 category: cat,
                 table: 'gym_members',
@@ -15689,7 +15800,6 @@ function createAtriumActions() {
             }
           })
           .catch((err) => {
-            rollbackFailedMember();
             if (undoEntry?.id) invalidateUndoEntry(undoEntry.id, err?.message);
             settleSyncOperation(opId, 'error', {
               category: cat,
@@ -29522,17 +29632,6 @@ function createAtriumActions() {
                 })
                 .catch((err) => {
                   console.warn('[store] Failed to upsert starter category formule after onboarding:', err);
-                });
-            });
-            samplePlans.forEach((plan) => {
-              memberService
-                .upsertPlan(plan, {
-                  accountId: serverAccountId,
-                  businessId: serverBusinessId,
-                  branchId: serverBranchId,
-                })
-                .catch((err) => {
-                  console.warn('[store] Failed to upsert starter plan after onboarding:', err);
                 });
             });
         })
@@ -45440,24 +45539,7 @@ function createAtriumActions() {
           businessId: biz.id,
           branchId,
         })
-        .then((res) => {
-          if (!res.success && !res.queued) {
-            console.warn('[store] Failed to sync new membership plan:', res.error);
-            showToast({
-              type: 'error',
-              title: ul('Plan Sync Failed', 'Échec de synchronisation de la formule', 'فشل مزامنة الباقة'),
-              message: res.error || ul('Could not save plan to server.', 'Impossible d’enregistrer la formule sur le serveur.', 'تعذر حفظ الباقة على الخادم.'),
-            });
-          }
-        })
-        .catch((err) => {
-          console.warn('[store] Failed to sync new membership plan:', err);
-          showToast({
-            type: 'error',
-            title: ul('Plan Sync Failed', 'Échec de synchronisation de la formule', 'فشل مزامنة الباقة'),
-            message: err?.message || ul('Could not save plan to server.', 'Impossible d’enregistrer la formule sur le serveur.', 'تعذر حفظ الباقة على الخادم.'),
-          });
-        });
+        .catch(() => {});
     }
     const after = captureStoreSlices(['plansByBranch']);
     registerUndoEntry({

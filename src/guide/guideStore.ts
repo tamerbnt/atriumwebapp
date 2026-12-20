@@ -24,6 +24,7 @@ import {
 import {
   getEffectiveUserRole,
   normalizeBusinessCategory,
+  normalizeOperationalRole,
 } from '../utils/staffRules';
 import {
   resolveCategoryCapabilities,
@@ -101,6 +102,22 @@ export function resolvePreferredToolbarScreen(
 }
 
 const STORAGE_PREFIX = 'atrium_guide_v1';
+const MAX_STORED_GUIDE_SCOPES = 50;
+
+const OWNER_ROLE_ALIASES = new Set([
+  'owner',
+  'proprietaire',
+  'propriétaire',
+  'admin_owner',
+]);
+
+export function normalizeGuideRole(role?: string | null): string {
+  const canonical = normalizeOperationalRole(role ?? undefined).trim();
+  if (!canonical) return 'owner';
+  const lower = canonical.toLowerCase();
+  if (OWNER_ROLE_ALIASES.has(lower)) return 'owner';
+  return lower;
+}
 
 export function buildGuideStorageKey(scope: {
   accountId?: string | null;
@@ -108,15 +125,56 @@ export function buildGuideStorageKey(scope: {
   category: string;
   role: string;
 }): string {
-  const acc = scope.accountId || 'anon';
-  const biz = scope.businessId || 'default';
+  const acc = (scope.accountId || '').trim() || 'anon';
+  const biz = (scope.businessId || '').trim() || 'default';
   const cat = normalizeBusinessCategory(scope.category);
-  const role = scope.role || 'owner';
+  const role = normalizeGuideRole(scope.role);
   return `${STORAGE_PREFIX}:${acc}:${biz}:${cat}:${role}`;
 }
 
-function readPersistedSnapshot(key: string): GuidePersistedSnapshot {
-  const empty: GuidePersistedSnapshot = {
+function buildLegacyGuideStorageKeys(scope: {
+  accountId?: string | null;
+  businessId?: string | null;
+  category: string;
+  role: string;
+}): string[] {
+  const acc = (scope.accountId || '').trim() || 'anon';
+  const biz = (scope.businessId || '').trim() || 'default';
+  const cat = normalizeBusinessCategory(scope.category);
+  const canonicalKey = buildGuideStorageKey(scope);
+  const candidates = new Set<string>();
+  const rawRole = (scope.role || '').trim();
+  if (rawRole) {
+    candidates.add(`${STORAGE_PREFIX}:${acc}:${biz}:${cat}:${rawRole}`);
+  }
+  const normalizedRole = normalizeGuideRole(scope.role);
+  if (normalizedRole === 'owner') {
+    candidates.add(`${STORAGE_PREFIX}:${acc}:${biz}:${cat}:Owner`);
+    candidates.add(`${STORAGE_PREFIX}:${acc}:${biz}:${cat}:Proprietaire`);
+    candidates.add(`${STORAGE_PREFIX}:${acc}:${biz}:${cat}:Propriétaire`);
+  } else if (normalizedRole) {
+    const cap = normalizedRole.charAt(0).toUpperCase() + normalizedRole.slice(1);
+    candidates.add(`${STORAGE_PREFIX}:${acc}:${biz}:${cat}:${cap}`);
+  }
+  candidates.delete(canonicalKey);
+  return Array.from(candidates);
+}
+
+export function canonicalizeGuideStorageKey(rawKey: string): string {
+  if (!rawKey || !rawKey.startsWith(`${STORAGE_PREFIX}:`)) return rawKey;
+  const parts = rawKey.split(':');
+  if (parts.length < 5) return rawKey;
+  const [, acc, biz, cat, ...roleParts] = parts;
+  return buildGuideStorageKey({
+    accountId: acc,
+    businessId: biz,
+    category: cat,
+    role: roleParts.join(':'),
+  });
+}
+
+function emptyGuideSnapshot(): GuidePersistedSnapshot {
+  return {
     version: 1,
     hasCompletedTour: false,
     tourSkipped: false,
@@ -124,27 +182,113 @@ function readPersistedSnapshot(key: string): GuidePersistedSnapshot {
     completedModules: {},
     updatedAt: '',
   };
-  try {
-    if (typeof localStorage === 'undefined') return empty;
-    const raw = localStorage.getItem(key);
-    if (!raw) return empty;
-    const parsed = JSON.parse(raw) as Partial<GuidePersistedSnapshot>;
+}
+
+function parseSnapshotRecord(raw: unknown): GuidePersistedSnapshot | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const parsed = raw as Partial<GuidePersistedSnapshot>;
+  return {
+    version: 1,
+    hasCompletedTour: Boolean(parsed.hasCompletedTour),
+    tourSkipped: Boolean(parsed.tourSkipped),
+    missionDotsEnabled:
+      parsed.missionDotsEnabled === undefined ? true : Boolean(parsed.missionDotsEnabled),
+    completedModules:
+      parsed.completedModules && typeof parsed.completedModules === 'object'
+        ? { ...parsed.completedModules }
+        : {},
+    updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+  };
+}
+
+function parseTimestampMs(iso: string | undefined): number {
+  if (!iso) return 0;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+export function mergeGuideSnapshots(
+  base: GuidePersistedSnapshot,
+  incoming: GuidePersistedSnapshot
+): GuidePersistedSnapshot {
+  const baseTs = parseTimestampMs(base.updatedAt);
+  const incTs = parseTimestampMs(incoming.updatedAt);
+  if (incTs > baseTs) {
     return {
-      version: 1,
-      hasCompletedTour: Boolean(parsed.hasCompletedTour),
-      tourSkipped: Boolean(parsed.tourSkipped),
-      missionDotsEnabled:
-        parsed.missionDotsEnabled === undefined ? true : Boolean(parsed.missionDotsEnabled),
-      completedModules:
-        parsed.completedModules && typeof parsed.completedModules === 'object'
-          ? { ...parsed.completedModules }
-          : {},
-      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+      ...incoming,
+      completedModules: { ...incoming.completedModules },
     };
-  } catch (err) {
-    void err;
-    return empty;
   }
+  if (baseTs > incTs) {
+    return {
+      ...base,
+      completedModules: { ...base.completedModules },
+    };
+  }
+  // Exact timestamp tie (or both missing): never accidentally reopen a completed/skipped guide
+  return {
+    version: 1,
+    hasCompletedTour: base.hasCompletedTour || incoming.hasCompletedTour,
+    tourSkipped: base.tourSkipped || incoming.tourSkipped,
+    missionDotsEnabled: incoming.missionDotsEnabled,
+    completedModules: { ...base.completedModules, ...incoming.completedModules },
+    updatedAt: base.updatedAt || incoming.updatedAt || '',
+  };
+}
+
+export function pruneGuideStateMap(
+  map: Record<string, GuidePersistedSnapshot>,
+  maxEntries = MAX_STORED_GUIDE_SCOPES
+): Record<string, GuidePersistedSnapshot> {
+  const entries = Object.entries(map);
+  if (entries.length <= maxEntries) return map;
+  entries.sort(([, a], [, b]) => parseTimestampMs(b.updatedAt) - parseTimestampMs(a.updatedAt));
+  return Object.fromEntries(entries.slice(0, maxEntries));
+}
+
+function readRawLocalSnapshot(key: string): GuidePersistedSnapshot | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    return parseSnapshotRecord(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedSnapshot(key: string, snap: GuidePersistedSnapshot): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(key, JSON.stringify(snap));
+  } catch {
+    // ignore storage quota / privacy mode errors (in-memory session latch still protects the tab)
+  }
+}
+
+function readPersistedSnapshot(
+  key: string,
+  legacyScope?: {
+    accountId?: string | null;
+    businessId?: string | null;
+    category: string;
+    role: string;
+  }
+): GuidePersistedSnapshot {
+  let merged = readRawLocalSnapshot(key);
+  if (legacyScope) {
+    const legacyKeys = buildLegacyGuideStorageKeys(legacyScope);
+    for (const legacyKey of legacyKeys) {
+      const legacySnap = readRawLocalSnapshot(legacyKey);
+      if (!legacySnap) continue;
+      merged = merged ? mergeGuideSnapshots(merged, legacySnap) : legacySnap;
+      // Promote legacy snapshot forward to canonical key so future reads hit directly
+      if (legacySnap.hasCompletedTour || legacySnap.tourSkipped || Object.keys(legacySnap.completedModules).length > 0) {
+        writePersistedSnapshot(key, merged);
+      }
+    }
+  }
+  return merged ?? emptyGuideSnapshot();
 }
 
 export function getGuidePersistedCompletion(scope: {
@@ -158,21 +302,12 @@ export function getGuidePersistedCompletion(scope: {
   isFirstRunDoneOrSkipped: boolean;
 } {
   const key = buildGuideStorageKey(scope);
-  const snap = readPersistedSnapshot(key);
+  const snap = guideController.getEffectivePersistedSnapshot(key, scope);
   return {
     hasCompletedTour: snap.hasCompletedTour,
     tourSkipped: snap.tourSkipped,
     isFirstRunDoneOrSkipped: snap.hasCompletedTour || snap.tourSkipped,
   };
-}
-
-function writePersistedSnapshot(key: string, snap: GuidePersistedSnapshot): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(key, JSON.stringify({ ...snap, updatedAt: new Date().toISOString() }));
-  } catch {
-    // ignore storage quota / privacy mode errors
-  }
 }
 
 export function computeGuideProgress(
@@ -468,12 +603,20 @@ type Listener = () => void;
 
 export class GuideController {
   private scopeKey = buildGuideStorageKey({ category: 'membership_session', role: 'owner' });
+  private lastScope: GuideScopeContext | null = null;
   private listeners = new Set<Listener>();
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private activeMissions: GuideMissionDef[] = [];
   private lastPermState: RolePermissionState | null = null;
   private lastTourOptions: GuideTourContextOptions = {};
   private tabReqNonce = 0;
+  private sessionSnapshots = new Map<string, GuidePersistedSnapshot>();
+  private sessionSettledScopes = new Set<string>();
+  private remotePersistHandler:
+    | ((scopeKey: string, snapshot: GuidePersistedSnapshot) => void)
+    | null = null;
+  private remoteHydrationReady = true;
+  private storageListener: ((ev: StorageEvent) => void) | null = null;
   private navCallback: ((screen: string) => void) | null = null;
   private settingsTabCallback: ((tab: string, subTab?: string | null) => void) | null = null;
   private ensureHomeCallback: (() => void) | null = null;
@@ -499,6 +642,49 @@ export class GuideController {
     targetWaiting: false,
   };
 
+  constructor() {
+    this.attachStorageListener();
+  }
+
+  private attachStorageListener(): void {
+    if (
+      this.storageListener ||
+      typeof window === 'undefined' ||
+      typeof window.addEventListener !== 'function'
+    ) {
+      return;
+    }
+    this.storageListener = (ev: StorageEvent) => {
+      if (!ev.key || !ev.key.startsWith(`${STORAGE_PREFIX}:`) || !ev.newValue) return;
+      try {
+        const parsed = parseSnapshotRecord(JSON.parse(ev.newValue));
+        if (!parsed) return;
+        const canonicalKey = canonicalizeGuideStorageKey(ev.key);
+        const existing = this.sessionSnapshots.get(canonicalKey) ?? emptyGuideSnapshot();
+        const merged = mergeGuideSnapshots(existing, parsed);
+        this.sessionSnapshots.set(canonicalKey, merged);
+        if (merged.hasCompletedTour || merged.tourSkipped) {
+          this.sessionSettledScopes.add(canonicalKey);
+        }
+        if (canonicalKey === this.scopeKey) {
+          const isNowDone = merged.hasCompletedTour || merged.tourSkipped;
+          const shouldCloseActiveTour = isNowDone && this.state.mode === 'tour';
+          this.state = {
+            ...this.state,
+            mode: shouldCloseActiveTour ? 'closed' : this.state.mode,
+            hasCompletedTour: merged.hasCompletedTour,
+            missionDotsEnabled: merged.missionDotsEnabled,
+            completedModules: merged.completedModules,
+          };
+          this.emit();
+        }
+      } catch {
+        // ignore malformed storage payloads
+      }
+    };
+    window.addEventListener('storage', this.storageListener);
+  }
+
   subscribe = (listener: Listener): (() => void) => {
     this.listeners.add(listener);
     return () => {
@@ -510,6 +696,109 @@ export class GuideController {
 
   private emit(): void {
     this.listeners.forEach((fn) => fn());
+  }
+
+  registerRemotePersistence(
+    handler: ((scopeKey: string, snapshot: GuidePersistedSnapshot) => void) | null
+  ): void {
+    this.remotePersistHandler = handler;
+  }
+
+  setRemoteHydrationReady(ready: boolean): void {
+    if (this.remoteHydrationReady === ready) return;
+    this.remoteHydrationReady = ready;
+    this.emit();
+  }
+
+  isRemoteHydrationReady(): boolean {
+    return this.remoteHydrationReady;
+  }
+
+  getEffectivePersistedSnapshot(
+    key: string,
+    legacyScope?: {
+      accountId?: string | null;
+      businessId?: string | null;
+      category: string;
+      role: string;
+    }
+  ): GuidePersistedSnapshot {
+    const localSnap = readPersistedSnapshot(key, legacyScope);
+    const memSnap = this.sessionSnapshots.get(key);
+    const merged = memSnap ? mergeGuideSnapshots(localSnap, memSnap) : localSnap;
+    if (this.sessionSettledScopes.has(key) && !merged.hasCompletedTour && !merged.tourSkipped) {
+      return {
+        ...merged,
+        hasCompletedTour: true,
+      };
+    }
+    return merged;
+  }
+
+  hydrateFromRemote(remoteGuideState: Record<string, unknown> | null | undefined): void {
+    if (!remoteGuideState || typeof remoteGuideState !== 'object' || Array.isArray(remoteGuideState)) {
+      return;
+    }
+    let activeChanged = false;
+    for (const [rawKey, rawVal] of Object.entries(remoteGuideState)) {
+      if (!rawKey.startsWith(`${STORAGE_PREFIX}:`)) continue;
+      const incoming = parseSnapshotRecord(rawVal);
+      if (!incoming) continue;
+      const canonicalKey = canonicalizeGuideStorageKey(rawKey);
+      const localBase = this.getEffectivePersistedSnapshot(
+        canonicalKey,
+        canonicalKey === this.scopeKey && this.lastScope ? this.lastScope : undefined
+      );
+      const merged = mergeGuideSnapshots(localBase, incoming);
+      this.sessionSnapshots.set(canonicalKey, merged);
+      writePersistedSnapshot(canonicalKey, merged);
+      if (merged.hasCompletedTour || merged.tourSkipped) {
+        this.sessionSettledScopes.add(canonicalKey);
+      } else if (parseTimestampMs(incoming.updatedAt) > parseTimestampMs(localBase.updatedAt)) {
+        this.sessionSettledScopes.delete(canonicalKey);
+      }
+      if (canonicalKey === this.scopeKey) {
+        const isDone = merged.hasCompletedTour || merged.tourSkipped;
+        const shouldCloseActiveTour = isDone && this.state.mode === 'tour';
+        if (
+          shouldCloseActiveTour ||
+          this.state.hasCompletedTour !== merged.hasCompletedTour ||
+          this.state.missionDotsEnabled !== merged.missionDotsEnabled ||
+          JSON.stringify(this.state.completedModules) !== JSON.stringify(merged.completedModules)
+        ) {
+          this.state = {
+            ...this.state,
+            mode: shouldCloseActiveTour ? 'closed' : this.state.mode,
+            hasCompletedTour: merged.hasCompletedTour,
+            missionDotsEnabled: merged.missionDotsEnabled,
+            completedModules: merged.completedModules,
+          };
+          activeChanged = true;
+        }
+      }
+    }
+    if (activeChanged) {
+      this.emit();
+    }
+  }
+
+  resetSessionMemory(): void {
+    this.sessionSnapshots.clear();
+    this.sessionSettledScopes.clear();
+    this.lastScope = null;
+    this.state = {
+      ...this.state,
+      mode: 'closed',
+      stepIndex: 0,
+      activeModuleId: null,
+      activeNavId: null,
+      pendingTab: null,
+      completedModules: {},
+      hasCompletedTour: false,
+      targetNotFoundFallback: false,
+      targetWaiting: false,
+    };
+    this.emit();
   }
 
   registerNavigationAdapters(adapters: {
@@ -544,6 +833,7 @@ export class GuideController {
   }
 
   syncContext(scope: GuideScopeContext, autoStartIfFirstRun: boolean): void {
+    this.lastScope = scope;
     this.lastPermState = scope.permState;
     this.lastTourOptions = {
       accountId: scope.accountId,
@@ -566,11 +856,20 @@ export class GuideController {
 
     if (scopeChanged) {
       this.scopeKey = nextKey;
-      const persisted = readPersistedSnapshot(nextKey);
-      const shouldAutoBoot =
-        autoStartIfFirstRun &&
-        !persisted.hasCompletedTour &&
-        !persisted.tourSkipped;
+      const persisted = this.getEffectivePersistedSnapshot(nextKey, {
+        accountId: scope.accountId,
+        businessId: scope.businessId,
+        category: canonicalCat,
+        role: scope.role,
+      });
+      if (persisted.hasCompletedTour || persisted.tourSkipped) {
+        this.sessionSettledScopes.add(nextKey);
+      }
+      const isAlreadyDone =
+        persisted.hasCompletedTour ||
+        persisted.tourSkipped ||
+        this.sessionSettledScopes.has(nextKey);
+      const shouldAutoBoot = autoStartIfFirstRun && !isAlreadyDone;
 
       this.state = {
         ...this.state,
@@ -601,27 +900,45 @@ export class GuideController {
     } else if (
       autoStartIfFirstRun &&
       this.state.mode === 'closed' &&
-      !this.state.hasCompletedTour
+      !this.state.hasCompletedTour &&
+      !this.sessionSettledScopes.has(nextKey)
     ) {
-      const persisted = readPersistedSnapshot(nextKey);
+      const persisted = this.getEffectivePersistedSnapshot(nextKey, {
+        accountId: scope.accountId,
+        businessId: scope.businessId,
+        category: canonicalCat,
+        role: scope.role,
+      });
       if (!persisted.hasCompletedTour && !persisted.tourSkipped) {
         this.startTour(0);
+      } else {
+        this.sessionSettledScopes.add(nextKey);
       }
     }
   }
 
   private persistCurrent(partial: Partial<GuidePersistedSnapshot> = {}): void {
-    const current = readPersistedSnapshot(this.scopeKey);
+    const current = this.getEffectivePersistedSnapshot(
+      this.scopeKey,
+      this.lastScope ?? undefined
+    );
+    const prevMs = parseTimestampMs(current.updatedAt);
+    const nextIso = new Date(Math.max(Date.now(), prevMs + 1)).toISOString();
     const next: GuidePersistedSnapshot = {
       ...current,
       hasCompletedTour: this.state.hasCompletedTour,
       missionDotsEnabled: this.state.missionDotsEnabled,
-      completedModules: this.state.completedModules,
+      completedModules: { ...this.state.completedModules },
       ...partial,
       version: 1,
-      updatedAt: new Date().toISOString(),
+      updatedAt: nextIso,
     };
+    this.sessionSnapshots.set(this.scopeKey, next);
+    if (next.hasCompletedTour || next.tourSkipped) {
+      this.sessionSettledScopes.add(this.scopeKey);
+    }
     writePersistedSnapshot(this.scopeKey, next);
+    this.remotePersistHandler?.(this.scopeKey, next);
   }
 
   private findNextRelevantStepIndex(fromIndex: number): number {
@@ -732,6 +1049,7 @@ export class GuideController {
   }
 
   replayTourFull(): void {
+    this.sessionSettledScopes.delete(this.scopeKey);
     this.state = {
       ...this.state,
       mode: 'tour',
@@ -1051,6 +1369,14 @@ export class GuideController {
       clearTimeout(this.toastTimer);
       this.toastTimer = null;
     }
+    if (
+      this.storageListener &&
+      typeof window !== 'undefined' &&
+      typeof window.removeEventListener === 'function'
+    ) {
+      window.removeEventListener('storage', this.storageListener);
+      this.storageListener = null;
+    }
   }
 }
 
@@ -1065,5 +1391,13 @@ export function useGuideSnapshot(): GuideRuntimeState {
     guideController.subscribe,
     guideController.getSnapshot,
     guideController.getSnapshot
+  );
+}
+
+export function useGuideRemoteHydrationReady(): boolean {
+  return useSyncExternalStore(
+    guideController.subscribe,
+    () => guideController.isRemoteHydrationReady(),
+    () => guideController.isRemoteHydrationReady()
   );
 }

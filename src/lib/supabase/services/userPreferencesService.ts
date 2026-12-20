@@ -8,6 +8,7 @@ import type {
   OnboardingContext,
   SupportedLanguage,
 } from '../../../types/index';
+import { canonicalizeGuideStorageKey } from '../../../guide/guideStore';
 
 export interface UserPreferencesRecord {
   userId: string;
@@ -48,7 +49,97 @@ export interface OnboardingResponsePayload {
   voucherCodeSupplied?: boolean;
 }
 
+const MAX_GUIDE_STATE_ENTRIES = 50;
+const cachedPreferencesJsonByUser = new Map<string, Record<string, unknown>>();
+const preferencesWriteQueueByUser = new Map<string, Promise<boolean>>();
+
+export function mergePreferencesJsonPayload(
+  base: Record<string, unknown> | null | undefined,
+  extraPatch: Record<string, unknown>,
+  guideStateDelta?: Record<string, unknown>
+): Record<string, unknown> {
+  const next: Record<string, unknown> = {
+    ...(base && typeof base === 'object' && !Array.isArray(base) ? base : {}),
+    ...extraPatch,
+  };
+  if (guideStateDelta && typeof guideStateDelta === 'object' && !Array.isArray(guideStateDelta)) {
+    const mergeEntry = (
+      target: Record<string, unknown>,
+      rawScopeKey: string,
+      incomingRaw: unknown
+    ) => {
+      if (!incomingRaw || typeof incomingRaw !== 'object' || Array.isArray(incomingRaw)) return;
+      const scopeKey = canonicalizeGuideStorageKey(rawScopeKey);
+      const incoming = incomingRaw as Record<string, unknown>;
+      const prevRaw = target[scopeKey];
+      if (!prevRaw || typeof prevRaw !== 'object' || Array.isArray(prevRaw)) {
+        target[scopeKey] = { ...incoming };
+        return;
+      }
+      const prev = prevRaw as Record<string, unknown>;
+      const prevTs = typeof prev.updatedAt === 'string' ? Date.parse(prev.updatedAt) : 0;
+      const incTs = typeof incoming.updatedAt === 'string' ? Date.parse(incoming.updatedAt) : 0;
+      const safePrevTs = Number.isFinite(prevTs) ? prevTs : 0;
+      const safeIncTs = Number.isFinite(incTs) ? incTs : 0;
+      if (safeIncTs > safePrevTs) {
+        target[scopeKey] = { ...incoming };
+      } else if (safePrevTs === safeIncTs) {
+        target[scopeKey] = {
+          ...prev,
+          ...incoming,
+          hasCompletedTour: Boolean(prev.hasCompletedTour || incoming.hasCompletedTour),
+          tourSkipped: Boolean(prev.tourSkipped || incoming.tourSkipped),
+          completedModules: {
+            ...(prev.completedModules && typeof prev.completedModules === 'object'
+              ? (prev.completedModules as Record<string, unknown>)
+              : {}),
+            ...(incoming.completedModules && typeof incoming.completedModules === 'object'
+              ? (incoming.completedModules as Record<string, unknown>)
+              : {}),
+          },
+        };
+      }
+    };
+
+    const existingGuide: Record<string, unknown> = {};
+    if (next.guideState && typeof next.guideState === 'object' && !Array.isArray(next.guideState)) {
+      for (const [rawKey, val] of Object.entries(next.guideState as Record<string, unknown>)) {
+        mergeEntry(existingGuide, rawKey, val);
+      }
+    }
+    for (const [rawKey, incomingRaw] of Object.entries(guideStateDelta)) {
+      mergeEntry(existingGuide, rawKey, incomingRaw);
+    }
+    const entries = Object.entries(existingGuide);
+    if (entries.length > MAX_GUIDE_STATE_ENTRIES) {
+      entries.sort(([, a], [, b]) => {
+        const aTs =
+          a && typeof a === 'object' && typeof (a as Record<string, unknown>).updatedAt === 'string'
+            ? Date.parse((a as Record<string, unknown>).updatedAt as string) || 0
+            : 0;
+        const bTs =
+          b && typeof b === 'object' && typeof (b as Record<string, unknown>).updatedAt === 'string'
+            ? Date.parse((b as Record<string, unknown>).updatedAt as string) || 0
+            : 0;
+        return bTs - aTs;
+      });
+      next.guideState = Object.fromEntries(entries.slice(0, MAX_GUIDE_STATE_ENTRIES));
+    } else {
+      next.guideState = existingGuide;
+    }
+  }
+  return next;
+}
+
 export const userPreferencesService = {
+  clearPreferencesCache(userId?: string): void {
+    if (userId) {
+      cachedPreferencesJsonByUser.delete(userId);
+    } else {
+      cachedPreferencesJsonByUser.clear();
+    }
+  },
+
   async fetchUserPreferences(userId?: string): Promise<UserPreferencesRecord | null> {
     const client = getSupabaseClient();
     if (!client) return null;
@@ -71,6 +162,12 @@ export const userPreferencesService = {
 
       if (error || !data) return null;
 
+      const preferencesJson =
+        data.preferences_json && typeof data.preferences_json === 'object' && !Array.isArray(data.preferences_json)
+          ? { ...(data.preferences_json as Record<string, unknown>) }
+          : {};
+      cachedPreferencesJsonByUser.set(String(data.user_id), preferencesJson);
+
       return {
         userId: String(data.user_id),
         accountId: data.account_id ? String(data.account_id) : null,
@@ -85,10 +182,7 @@ export const userPreferencesService = {
             : null,
         soundMuted: typeof data.sound_muted === 'boolean' ? data.sound_muted : null,
         soundVolume: typeof data.sound_volume === 'number' ? data.sound_volume : null,
-        preferencesJson:
-          data.preferences_json && typeof data.preferences_json === 'object'
-            ? data.preferences_json
-            : {},
+        preferencesJson: { ...preferencesJson },
         updatedAt: data.updated_at ? String(data.updated_at) : undefined,
       };
     } catch (err) {
@@ -119,7 +213,14 @@ export const userPreferencesService = {
       if (patch.motionTier !== undefined) row.motion_tier = patch.motionTier;
       if (patch.soundMuted !== undefined) row.sound_muted = patch.soundMuted;
       if (patch.soundVolume !== undefined) row.sound_volume = patch.soundVolume;
-      if (patch.preferencesJson) row.preferences_json = patch.preferencesJson;
+      if (patch.preferencesJson) {
+        const mergedJson = mergePreferencesJsonPayload(
+          cachedPreferencesJsonByUser.get(user.id),
+          patch.preferencesJson
+        );
+        row.preferences_json = mergedJson;
+        cachedPreferencesJsonByUser.set(user.id, mergedJson);
+      }
 
       const { error } = await (client as any)
         .from('user_preferences')
@@ -133,6 +234,81 @@ export const userPreferencesService = {
     } catch (err) {
       console.warn('[userPreferencesService] upsertUserPreferences skipped:', err);
       return false;
+    }
+  },
+
+  async mergeUserPreferencesJson(
+    extraPatch: Record<string, unknown>,
+    options?: {
+      accountId?: string;
+      guideStateDelta?: Record<string, unknown>;
+    }
+  ): Promise<boolean> {
+    const client = getSupabaseClient();
+    if (!client) return false;
+
+    let userId: string | undefined;
+    try {
+      const { data: sess } = await client.auth.getSession();
+      userId = sess?.session?.user?.id;
+    } catch {
+      return false;
+    }
+    if (!userId || !isUuid(userId)) return false;
+
+    const prevWrite = preferencesWriteQueueByUser.get(userId) ?? Promise.resolve(true);
+    const runWrite = prevWrite
+      .catch(() => false)
+      .then(async () => {
+        try {
+          let baseJson = cachedPreferencesJsonByUser.get(userId!);
+          if (!baseJson) {
+            const { data, error } = await (client as any)
+              .from('user_preferences')
+              .select('preferences_json')
+              .eq('user_id', userId)
+              .maybeSingle();
+            if (!error && data?.preferences_json && typeof data.preferences_json === 'object' && !Array.isArray(data.preferences_json)) {
+              baseJson = { ...(data.preferences_json as Record<string, unknown>) };
+            } else {
+              baseJson = {};
+            }
+          }
+          const merged = mergePreferencesJsonPayload(
+            baseJson,
+            extraPatch,
+            options?.guideStateDelta
+          );
+          const row: Record<string, unknown> = {
+            user_id: userId,
+            preferences_json: merged,
+            updated_at: new Date().toISOString(),
+          };
+          if (options?.accountId && isUuid(options.accountId)) {
+            row.account_id = options.accountId;
+          }
+          const { error } = await (client as any)
+            .from('user_preferences')
+            .upsert(row, { onConflict: 'user_id' });
+          if (error) {
+            console.warn('[userPreferencesService] mergeUserPreferencesJson error:', error.message);
+            return false;
+          }
+          cachedPreferencesJsonByUser.set(userId!, merged);
+          return true;
+        } catch (err) {
+          console.warn('[userPreferencesService] mergeUserPreferencesJson skipped:', err);
+          return false;
+        }
+      });
+
+    preferencesWriteQueueByUser.set(userId, runWrite);
+    try {
+      return await runWrite;
+    } finally {
+      if (preferencesWriteQueueByUser.get(userId) === runWrite) {
+        preferencesWriteQueueByUser.delete(userId);
+      }
     }
   },
 

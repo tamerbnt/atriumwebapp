@@ -27,15 +27,22 @@ import {
 import { SHARED_TOUR_STEPS, getGuideUiStrings } from './tour/sharedTour';
 import {
   buildGuideStorageKey,
+  canonicalizeGuideStorageKey,
   computeGuideProgress,
   filterMissionsForRole,
+  getGuidePersistedCompletion,
   getVisibleTourSteps,
   GuideController,
   isTourStepRelevant,
+  mergeGuideSnapshots,
+  normalizeGuideRole,
+  pruneGuideStateMap,
   resolveMissionTargetForRole,
 } from './guideStore';
 import { splitGuideSelectors } from './targetResolver';
 import { CATEGORY_EMBLEM_SPECS } from './emblems/v7NativeEmblems';
+import { mergePreferencesJsonPayload } from '../lib/supabase/services/userPreferencesService';
+import { shouldIgnoreRedundantAuthEvent } from '../services/store';
 
 const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 
@@ -539,4 +546,397 @@ test('GuideController: tour -> explore -> micro -> end -> closed state machine &
   controller.closeAll();
   assert.equal(controller.getSnapshot().mode, 'closed');
   assert.equal(controller.getSnapshot().pendingTab, null);
+});
+
+function withMockBrowserGlobals(
+  opts: {
+    initialStorage?: Record<string, string>;
+    throwOnSet?: boolean;
+  },
+  fn: (ctx: {
+    store: Map<string, string>;
+    dispatchStorage: (key: string | null, newValue: string | null) => void;
+  }) => void
+) {
+  const store = new Map<string, string>(Object.entries(opts.initialStorage ?? {}));
+  const listeners = new Map<string, Set<(ev: any) => void>>();
+  const prevWindow = (globalThis as any).window;
+  const prevLocalStorage = (globalThis as any).localStorage;
+
+  const mockLocalStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      if (opts.throwOnSet) {
+        const err = new Error('QuotaExceededError');
+        err.name = 'QuotaExceededError';
+        throw err;
+      }
+      store.set(k, v);
+    },
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
+    clear: () => store.clear(),
+  };
+
+  const mockWindow = {
+    addEventListener: (type: string, cb: (ev: any) => void) => {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type)!.add(cb);
+    },
+    removeEventListener: (type: string, cb: (ev: any) => void) => {
+      listeners.get(type)?.delete(cb);
+    },
+  };
+
+  (globalThis as any).localStorage = mockLocalStorage;
+  (globalThis as any).window = mockWindow;
+
+  const dispatchStorage = (key: string | null, newValue: string | null) => {
+    const fns = listeners.get('storage');
+    if (!fns) return;
+    for (const cb of fns) {
+      cb({ key, newValue });
+    }
+  };
+
+  try {
+    fn({ store, dispatchStorage });
+  } finally {
+    if (prevWindow === undefined) delete (globalThis as any).window;
+    else (globalThis as any).window = prevWindow;
+    if (prevLocalStorage === undefined) delete (globalThis as any).localStorage;
+    else (globalThis as any).localStorage = prevLocalStorage;
+  }
+}
+
+test('guideStore: normalizeGuideRole & buildGuideStorageKey canonicalize role aliases and casing', () => {
+  assert.equal(normalizeGuideRole('Owner'), 'owner');
+  assert.equal(normalizeGuideRole('owner'), 'owner');
+  assert.equal(normalizeGuideRole('Propriétaire'), 'owner');
+  assert.equal(normalizeGuideRole('proprietaire'), 'owner');
+  assert.equal(normalizeGuideRole('admin_owner'), 'owner');
+  assert.equal(normalizeGuideRole('  DIRECTION  '), 'direction');
+
+  const k1 = buildGuideStorageKey({
+    accountId: ' acc-1 ',
+    businessId: ' biz-1 ',
+    category: 'membership_session',
+    role: 'Owner',
+  });
+  const k2 = buildGuideStorageKey({
+    accountId: 'acc-1',
+    businessId: 'biz-1',
+    category: 'membership_session',
+    role: 'owner',
+  });
+  const k3 = buildGuideStorageKey({
+    accountId: 'acc-1',
+    businessId: 'biz-1',
+    category: 'membership_session',
+    role: 'Propriétaire',
+  });
+  assert.equal(k1, k2);
+  assert.equal(k2, k3);
+  assert.equal(k1, 'atrium_guide_v1:acc-1:biz-1:membership_session:owner');
+  assert.equal(
+    canonicalizeGuideStorageKey('atrium_guide_v1:acc-1:biz-1:membership_session:Owner'),
+    k1
+  );
+});
+
+test('guideStore: legacy capitalized Owner key migrates forward and satisfies completion parity', () => {
+  const legacyKey = 'atrium_guide_v1:acc-legacy:biz-legacy:membership_session:Owner';
+  const canonicalKey = 'atrium_guide_v1:acc-legacy:biz-legacy:membership_session:owner';
+
+  withMockBrowserGlobals(
+    {
+      initialStorage: {
+        [legacyKey]: JSON.stringify({
+          version: 1,
+          hasCompletedTour: true,
+          tourSkipped: false,
+          missionDotsEnabled: true,
+          completedModules: { mem_members: true },
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        }),
+      },
+    },
+    ({ store }) => {
+      const completionOwner = getGuidePersistedCompletion({
+        accountId: 'acc-legacy',
+        businessId: 'biz-legacy',
+        category: 'membership_session',
+        role: 'Owner',
+      });
+      const completionLower = getGuidePersistedCompletion({
+        accountId: 'acc-legacy',
+        businessId: 'biz-legacy',
+        category: 'membership_session',
+        role: 'owner',
+      });
+      assert.equal(completionOwner.isFirstRunDoneOrSkipped, true);
+      assert.equal(completionLower.hasCompletedTour, true);
+      assert.ok(store.has(canonicalKey), 'legacy entry should be promoted to canonical key');
+
+      const controller = new GuideController();
+      try {
+        controller.syncContext(
+          {
+            accountId: 'acc-legacy',
+            businessId: 'biz-legacy',
+            category: 'membership_session',
+            role: 'owner',
+            language: 'en',
+            permState: { currentUser: { id: 'u1', role: 'owner', roleRank: 100 } },
+          },
+          true
+        );
+        assert.equal(controller.getSnapshot().mode, 'closed');
+      } finally {
+        controller.dispose();
+      }
+    }
+  );
+});
+
+test('guideStore: QuotaExceededError falls back to in-memory session latch and prevents reopening', () => {
+  withMockBrowserGlobals({ throwOnSet: true }, () => {
+    const controller = new GuideController();
+    try {
+      const ctx = {
+        accountId: 'acc-quota',
+        businessId: 'biz-quota',
+        category: 'membership_session' as const,
+        role: 'owner',
+        language: 'en' as const,
+        permState: { currentUser: { id: 'u1', role: 'owner', roleRank: 100 } },
+      };
+      controller.syncContext(ctx, true);
+      assert.equal(controller.getSnapshot().mode, 'tour');
+
+      controller.skipTour();
+      assert.equal(controller.getSnapshot().mode, 'explore');
+      assert.equal(controller.getSnapshot().hasCompletedTour, true);
+      assert.equal(
+        controller.getEffectivePersistedSnapshot(buildGuideStorageKey(ctx)).tourSkipped,
+        true
+      );
+
+      // Re-sync with autoBoot allowed — even with localStorage throwing, latch keeps guide out of tour
+      controller.syncContext({ ...ctx, role: 'Owner' }, true);
+      assert.notEqual(controller.getSnapshot().mode, 'tour');
+
+      // Re-sync after temporarily switching scope and returning
+      controller.syncContext({ ...ctx, businessId: 'biz-other' }, false);
+      controller.syncContext(ctx, true);
+      assert.notEqual(controller.getSnapshot().mode, 'tour');
+    } finally {
+      controller.dispose();
+    }
+  });
+});
+
+test('guideStore: hydrateFromRemote respects timestamps, tie-preserves completion, and manual replay wins monotonically', () => {
+  const baseDone = {
+    version: 1 as const,
+    hasCompletedTour: true,
+    tourSkipped: false,
+    missionDotsEnabled: true,
+    completedModules: { m1: true },
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+  const tieOpen = {
+    version: 1 as const,
+    hasCompletedTour: false,
+    tourSkipped: false,
+    missionDotsEnabled: true,
+    completedModules: { m2: true },
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+  const tieMerged = mergeGuideSnapshots(baseDone, tieOpen);
+  assert.equal(tieMerged.hasCompletedTour, true);
+  assert.ok(tieMerged.completedModules.m1 && tieMerged.completedModules.m2);
+
+  withMockBrowserGlobals({}, () => {
+    const remoteWrites: Array<{ key: string; snap: any }> = [];
+    const controller = new GuideController();
+    try {
+      controller.registerRemotePersistence((key, snap) => {
+        remoteWrites.push({ key, snap });
+      });
+
+      const ctx = {
+        accountId: 'acc-rem',
+        businessId: 'biz-rem',
+        category: 'membership_session' as const,
+        role: 'Owner',
+        language: 'en' as const,
+        permState: { currentUser: { id: 'u1', role: 'Owner', roleRank: 100 } },
+      };
+      const canonicalKey = buildGuideStorageKey(ctx);
+      const legacyKey = 'atrium_guide_v1:acc-rem:biz-rem:membership_session:Owner';
+
+      controller.hydrateFromRemote({
+        [legacyKey]: {
+          version: 1,
+          hasCompletedTour: false,
+          tourSkipped: true,
+          missionDotsEnabled: true,
+          completedModules: {},
+          updatedAt: '2026-06-01T12:00:00.000Z',
+        },
+      });
+      controller.syncContext(ctx, true);
+      assert.equal(controller.getSnapshot().mode, 'closed');
+      assert.equal(controller.getEffectivePersistedSnapshot(canonicalKey).tourSkipped, true);
+
+      // Manual replay clears latch and bumps updatedAt monotonically
+      controller.replayTourFull();
+      assert.equal(controller.getSnapshot().mode, 'tour');
+      assert.ok(remoteWrites.length >= 1);
+      const replayWrite = remoteWrites[remoteWrites.length - 1];
+      assert.equal(replayWrite.key, canonicalKey);
+      assert.equal(replayWrite.snap.hasCompletedTour, false);
+      assert.equal(replayWrite.snap.tourSkipped, false);
+
+      // Older remote completion must NOT override the newer replay
+      controller.hydrateFromRemote({
+        [canonicalKey]: {
+          version: 1,
+          hasCompletedTour: true,
+          tourSkipped: false,
+          missionDotsEnabled: true,
+          completedModules: {},
+          updatedAt: '2026-06-01T12:00:00.000Z',
+        },
+      });
+      assert.equal(controller.getSnapshot().mode, 'tour');
+    } finally {
+      controller.dispose();
+    }
+  });
+});
+
+test('guideStore: cross-tab storage event closes an active tour for the same canonical scope', () => {
+  withMockBrowserGlobals({}, ({ dispatchStorage }) => {
+    const controller = new GuideController();
+    try {
+      const ctx = {
+        accountId: 'acc-tab',
+        businessId: 'biz-tab',
+        category: 'membership_session' as const,
+        role: 'owner',
+        language: 'en' as const,
+        permState: { currentUser: { id: 'u1', role: 'owner', roleRank: 100 } },
+      };
+      controller.syncContext(ctx, true);
+      assert.equal(controller.getSnapshot().mode, 'tour');
+
+      const canonicalKey = buildGuideStorageKey(ctx);
+      dispatchStorage(
+        canonicalKey,
+        JSON.stringify({
+          version: 1,
+          hasCompletedTour: false,
+          tourSkipped: true,
+          missionDotsEnabled: true,
+          completedModules: {},
+          updatedAt: new Date(Date.now() + 5000).toISOString(),
+        })
+      );
+
+      assert.equal(controller.getSnapshot().mode, 'closed');
+      assert.equal(controller.getEffectivePersistedSnapshot(canonicalKey).tourSkipped, true);
+    } finally {
+      controller.dispose();
+    }
+  });
+});
+
+test('userPreferencesService: mergePreferencesJsonPayload preserves unrelated keys, merges by timestamp, and prunes >50', () => {
+  const existing = {
+    sidebarCollapsed: true,
+    customFlag: 'keep-me',
+    guideState: {
+      'atrium_guide_v1:a1:b1:membership_session:Owner': {
+        version: 1,
+        hasCompletedTour: true,
+        tourSkipped: false,
+        missionDotsEnabled: true,
+        completedModules: { m1: true },
+        updatedAt: '2026-05-01T00:00:00.000Z',
+      },
+    },
+  };
+
+  const merged = mergePreferencesJsonPayload(
+    existing,
+    { extraPref: 42 },
+    {
+      'atrium_guide_v1:a1:b1:membership_session:owner': {
+        version: 1,
+        hasCompletedTour: false,
+        tourSkipped: false,
+        missionDotsEnabled: true,
+        completedModules: {},
+        updatedAt: '2026-04-01T00:00:00.000Z',
+      },
+    }
+  );
+  assert.equal(merged.sidebarCollapsed, true);
+  assert.equal(merged.customFlag, 'keep-me');
+  assert.equal(merged.extraPref, 42);
+  const guideState = merged.guideState as Record<string, any>;
+  assert.equal(
+    guideState['atrium_guide_v1:a1:b1:membership_session:owner'].hasCompletedTour,
+    true,
+    'newer existing entry should win over older delta'
+  );
+
+  // Pruning > 50 entries keeps most recently updated
+  const many: Record<string, any> = {};
+  for (let i = 0; i < 60; i++) {
+    many[`atrium_guide_v1:a${i}:b${i}:membership_session:owner`] = {
+      version: 1,
+      hasCompletedTour: true,
+      tourSkipped: false,
+      missionDotsEnabled: true,
+      completedModules: {},
+      updatedAt: new Date(Date.UTC(2026, 0, 1 + i)).toISOString(),
+    };
+  }
+  const prunedDirect = pruneGuideStateMap(many, 50);
+  assert.equal(Object.keys(prunedDirect).length, 50);
+  assert.ok(prunedDirect['atrium_guide_v1:a59:b59:membership_session:owner']);
+  assert.ok(!prunedDirect['atrium_guide_v1:a0:b0:membership_session:owner']);
+
+  const prunedMerged = mergePreferencesJsonPayload({}, {}, many);
+  assert.equal(Object.keys(prunedMerged.guideState as Record<string, unknown>).length, 50);
+});
+
+test('auth: shouldIgnoreRedundantAuthEvent suppresses tab-return SIGNED_IN while allowing real transitions', () => {
+  const base = {
+    event: 'SIGNED_IN',
+    isAuthenticated: true,
+    sessionUserId: 'user-1',
+    lastSyncedAuthUserId: 'user-1',
+    hasPendingLoginTargetSpace: false,
+    cameFromOnboardingOAuth: false,
+    hasPendingLoginSpaceSelection: false,
+    requiresPasswordSetup: false,
+  };
+
+  assert.equal(shouldIgnoreRedundantAuthEvent(base), true);
+  assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, event: 'TOKEN_REFRESHED' }), true);
+  assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, event: 'INITIAL_SESSION' }), false);
+  assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, event: 'SIGNED_OUT' }), false);
+  assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, isAuthenticated: false }), false);
+  assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, lastSyncedAuthUserId: 'user-2' }), false);
+  assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, lastSyncedAuthUserId: null }), false);
+  assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, sessionUserId: null }), false);
+  assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, hasPendingLoginTargetSpace: true }), false);
+  assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, cameFromOnboardingOAuth: true }), false);
+  assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, hasPendingLoginSpaceSelection: true }), false);
+  assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, requiresPasswordSetup: true }), false);
 });

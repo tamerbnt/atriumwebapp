@@ -21,6 +21,7 @@ import {
   type RolePermissionState,
 } from '../../utils/routePermissions';
 import { resolveCategoryCapabilities } from '../../utils/categoryCapabilities';
+import { isSupabaseConfigured } from '../../lib/supabase/client';
 import { getCachedCategoryGuidePack, loadCategoryGuidePack } from '../categories';
 import { SHARED_TOUR_STEPS, getGuideUiStrings } from '../tour/sharedTour';
 import {
@@ -50,6 +51,7 @@ import {
   guideController,
   resolveMissionTargetForRole,
   resolvePreferredToolbarScreen,
+  useGuideRemoteHydrationReady,
   useGuideSnapshot,
 } from '../guideStore';
 import type { CategoryGuidePack, GuideCardSide, RectBox } from '../guideTypes';
@@ -70,6 +72,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
 }) => {
   const { isRtl } = useTranslation();
   const snap = useGuideSnapshot();
+  const remoteHydrationReady = useGuideRemoteHydrationReady();
   const { isCurrentSessionOwner } = useAtriumActions();
   const isOwnerSession = isCurrentSessionOwner();
 
@@ -279,6 +282,14 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     guideController.setActiveMissions(roleMissions);
   }, [roleMissions]);
 
+  const supabaseConfigured = isSupabaseConfigured();
+  const isScopeResolved =
+    !supabaseConfigured ||
+    (Boolean(accountId && accountId !== 'anon') &&
+      Boolean(currentBusiness?.id && currentBusiness.id !== 'default'));
+  const canAutoBoot =
+    !autoBootBlocked && isScopeResolved && (!supabaseConfigured || remoteHydrationReady);
+
   // Sync context & trigger first-run guide only when safe
   useEffect(() => {
     if (!categoryPack) return;
@@ -295,7 +306,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
         preferencesOnly,
         capabilities: categoryCapabilities,
       },
-      !autoBootBlocked
+      canAutoBoot
     );
   }, [
     categoryPack,
@@ -309,7 +320,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
     isOwnerSession,
     preferencesOnly,
     categoryCapabilities,
-    autoBootBlocked,
+    canAutoBoot,
   ]);
 
   // DOM refs driven imperatively at 60/120fps without React state re-renders
