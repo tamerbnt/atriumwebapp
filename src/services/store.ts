@@ -1358,6 +1358,7 @@ export interface AppState {
     spaces: LoginSpaceOption[];
     source: 'cloud_oauth';
   } | null;
+  authTransitionError: string | null;
   requiresPasswordSetup: boolean;
   pendingPasswordSetupEmail: string | null;
   // Business Configuration & Formules Engine
@@ -1774,6 +1775,7 @@ const DEFAULT_STATE: AppState = {
   tenantLifecycleModal: { isOpen: false, mode: 'create_business' },
   pendingFacilitySwitch: null,
   pendingLoginSpaceSelection: null,
+  authTransitionError: null,
   requiresPasswordSetup: false,
   pendingPasswordSetupEmail: null,
   businessConfigs: INITIAL_BUSINESS_CONFIGS,
@@ -2821,6 +2823,7 @@ const TRANSIENT_UI_KEYS = new Set<keyof AppState>([
   'tenantLifecycleModal',
   'pendingFacilitySwitch',
   'pendingLoginSpaceSelection',
+  'authTransitionError',
   'requiresPasswordSetup',
   'pendingPasswordSetupEmail',
   'isTopBarCollapsed',
@@ -2860,6 +2863,7 @@ function buildPersistableState(state: AppState): Partial<AppState> {
     tenantLifecycleModal: _tenantLifecycleModal,
     pendingFacilitySwitch: _pendingFacilitySwitch,
     pendingLoginSpaceSelection: _pendingLoginSpaceSelection,
+    authTransitionError: _authTransitionError,
     requiresPasswordSetup: _requiresPasswordSetup,
     pendingPasswordSetupEmail: _pendingPasswordSetupEmail,
     ...persistable
@@ -6314,12 +6318,22 @@ export function confirmFacilitySwitchAction() {
   return false;
 }
 
-export function logoutAction() {
+export function clearAuthTransitionErrorAction() {
+  if (!globalState.authTransitionError) return;
+  globalState = {
+    ...globalState,
+    authTransitionError: null,
+  };
+  notify();
+}
+
+export function logoutAction(options?: { skipRemoteSignOut?: boolean }) {
   flushAllPendingLocalStorageAndVault();
   invokeSearchCacheReset();
   clearScanLookupMemory();
   setActiveScanScope(null);
   activeBranchSyncEpoch += 1;
+  authTransitionEpoch += 1;
   activeBranchSyncAbort?.abort();
   activeBranchSyncAbort = null;
   if (branchSubDebounceTimer !== null) {
@@ -6338,6 +6352,7 @@ export function logoutAction() {
   setPendingLoginTargetSpace(null);
   clearOAuthOriginMarkers();
   syncCoordinator.clearCursors();
+  lastSyncedAuthUserId = null;
   liveLastActivityMs = Date.now();
   globalState = {
     ...globalState,
@@ -6346,6 +6361,7 @@ export function logoutAction() {
     isFocusMode: false,
     actingStaffSession: null,
     pendingLoginSpaceSelection: null,
+    authTransitionError: null,
     sessionLockState: {
       isLocked: false,
       lastActivityAtMs: liveLastActivityMs,
@@ -6355,6 +6371,11 @@ export function logoutAction() {
   syncResolvedSoundPrefFromGlobalState();
   syncResolvedTooltipsPrefFromGlobalState();
   notify();
+  if (!options?.skipRemoteSignOut) {
+    void authService.signOut().catch((err) => {
+      console.warn('[store] Remote signOut on logout failed:', err);
+    });
+  }
 }
 
 export function setActingStaffSessionAction(session: ActingStaffSession | null) {
@@ -11133,33 +11154,95 @@ export function useAtriumStoreLifecycle() {
       window.addEventListener('online', onWindowOnline);
     }
 
-    const unsubscribe = authService.onAuthStateChange(async (session, event) => {
+    const unsubscribe = authService.onAuthStateChange((session, event) => {
       if (event === 'TOKEN_REFRESHED') {
         return;
       }
 
-      if (session?.user) {
-        const userId = session.user.id;
-        const activeTargetLock =
-          pendingLoginTargetSpace && pendingLoginTargetSpace.expiresAt > Date.now()
-            ? pendingLoginTargetSpace
-            : null;
-        // Resolve authoritative single-account role on the server BEFORE touching accounts table
-        const targetBranchForAuth =
-          activeTargetLock?.branchId ||
-          globalState.pendingFacilitySwitch?.branchId ||
-          globalState.currentBranchId;
-        const authCtx = await authService.resolveAuthContext(targetBranchForAuth);
+      const myEpoch = ++authTransitionEpoch;
 
-        if (authCtx.state === 'error') {
-          console.warn('[store] Skipping auth transition because resolveAuthContext failed:', authCtx.reason);
-          return;
-        }
+      // Defer async Supabase RPC/table calls off GoTrue's awaited _notifyAllSubscribers stack
+      // so exchangeCodeForSession / setSession never stall waiting for app hydration.
+      setTimeout(() => {
+        void (async () => {
+          if (myEpoch !== authTransitionEpoch) return;
 
-        if (authCtx.state === 'disabled') {
-          setPendingLoginTargetSpace(null);
-          await authService.signOut();
-          logoutAction();
+          if (session?.user) {
+            const userId = session.user.id;
+            const activeTargetLock =
+              pendingLoginTargetSpace && pendingLoginTargetSpace.expiresAt > Date.now()
+                ? pendingLoginTargetSpace
+                : null;
+            // Resolve authoritative single-account role on the server BEFORE touching accounts table
+            const targetBranchForAuth =
+              activeTargetLock?.branchId ||
+              globalState.pendingFacilitySwitch?.branchId ||
+              globalState.currentBranchId;
+            const authCtx = await authService.resolveAuthContext(targetBranchForAuth);
+            if (myEpoch !== authTransitionEpoch) return;
+
+            if (authCtx.state === 'error') {
+              console.warn(
+                '[store] Skipping auth transition because resolveAuthContext failed:',
+                authCtx.errorCode,
+                authCtx.reason
+              );
+              const code = String(authCtx.errorCode || '').toUpperCase();
+              const reasonLower = String(authCtx.reason || '').toLowerCase();
+              const isBackendUnavailable =
+                code === 'PGRST002' ||
+                code === '503' ||
+                code === '504' ||
+                reasonLower.includes('schema cache') ||
+                reasonLower.includes('service unavailable') ||
+                reasonLower.includes('temporarily unavailable');
+              const isTimeout = code === 'TIMEOUT' || reasonLower.includes('timed out');
+              const userMessage = isBackendUnavailable
+                ? ul(
+                    'Our database service is temporarily unavailable (PGRST002). Your sign-in succeeded, but we could not load your workspace yet. Please try again in a moment.',
+                    'Notre base de données est temporairement indisponible (PGRST002). Votre connexion a réussi, mais votre espace n’a pas pu être chargé. Veuillez réessayer dans un instant.',
+                    'خدمة قاعدة البيانات غير متاحة مؤقتًا (PGRST002). نجح تسجيل الدخول، لكن تعذر تحميل مساحة عملك حاليًا. يرجى المحاولة بعد لحظات.'
+                  )
+                : isTimeout
+                ? ul(
+                    'Connection timed out while verifying your workspace. Please check your connection and try again.',
+                    'Le délai de connexion a expiré lors de la vérification de votre espace. Vérifiez votre connexion et réessayez.',
+                    'انتهت مهلة الاتصال أثناء التحقق من مساحة عملك. يرجى التحقق من اتصالك والمحاولة مجددًا.'
+                  )
+                : ul(
+                    'Unable to verify your workspace access right now. Please try signing in again.',
+                    'Impossible de vérifier l’accès à votre espace pour le moment. Veuillez vous reconnecter.',
+                    'تعذر التحقق من صلاحية الوصول إلى مساحة عملك حاليًا. يرجى إعادة المحاولة.'
+                  );
+              globalState = {
+                ...globalState,
+                authTransitionError: userMessage,
+              };
+              notify();
+              showToast({
+                type: 'error',
+                title: isBackendUnavailable
+                  ? ul('Service Unavailable', 'Service indisponible', 'الخدمة غير متاحة')
+                  : isTimeout
+                  ? ul('Connection Timed Out', 'Délai dépassé', 'انتهت مهلة الاتصال')
+                  : ul('Sign-In Error', 'Erreur de connexion', 'خطأ في تسجيل الدخول'),
+                message: userMessage,
+                duration: 8000,
+              });
+              return;
+            }
+
+            if (globalState.authTransitionError) {
+              globalState = {
+                ...globalState,
+                authTransitionError: null,
+              };
+            }
+
+            if (authCtx.state === 'disabled') {
+              setPendingLoginTargetSpace(null);
+              await authService.signOut();
+              logoutAction({ skipRemoteSignOut: true });
           showToast({
             type: 'error',
             title: 'Account Suspended',
@@ -11539,9 +11622,30 @@ export function useAtriumStoreLifecycle() {
         const hadCloudSession = Boolean(lastSyncedAuthUserId);
         lastSyncedAuthUserId = null;
         if (hadCloudSession && globalState.isAuthenticated) {
-          logoutAction();
+          logoutAction({ skipRemoteSignOut: true });
         }
       }
+        })().catch((err) => {
+          if (myEpoch !== authTransitionEpoch) return;
+          console.warn('[store] Unhandled auth transition error:', err);
+          const msg = ul(
+            'Something went wrong while signing you in. Please try again.',
+            'Une erreur est survenue lors de la connexion. Veuillez réessayer.',
+            'حدث خطأ أثناء تسجيل الدخول. يرجى المحاولة مجددًا.'
+          );
+          globalState = {
+            ...globalState,
+            authTransitionError: msg,
+          };
+          notify();
+          showToast({
+            type: 'error',
+            title: ul('Sign-In Error', 'Erreur de connexion', 'خطأ في تسجيل الدخول'),
+            message: msg,
+            duration: 8000,
+          });
+        });
+      }, 0);
     });
     return () => {
       unsubscribe();
@@ -11629,6 +11733,7 @@ const EMPTY_PLANS: MembershipPlan[] = [];
 // Module-level singletons to prevent race conditions across multiple hook consumers
 let hasInitialSynced = false;
 let lastSyncedAuthUserId: string | null = null;
+let authTransitionEpoch = 0;
 let isOnboardingProvisioningInFlight = false;
 let activeBranchSub: (() => void) | null = null;
 let activeSubscribedScopeKey: string | null = null;

@@ -451,6 +451,7 @@ export const authService = {
     invitedEmail?: string | null;
     accountName?: string | null;
     reason?: string | null;
+    errorCode?: string | null;
     hasPassword?: boolean;
   }> {
     const client = getSupabaseClient();
@@ -458,31 +459,105 @@ export const authService = {
       return { state: 'unauthenticated', accountId: null, staffId: null, role: null, branchId: null };
     }
 
+    const isTransientContextError = (code?: string | null, msg?: string | null): boolean => {
+      const c = String(code || '').toUpperCase();
+      const m = String(msg || '').toLowerCase();
+      return (
+        c === 'PGRST002' ||
+        c === '503' ||
+        c === '504' ||
+        c === 'TIMEOUT' ||
+        m.includes('schema cache') ||
+        m.includes('service unavailable') ||
+        m.includes('temporarily unavailable') ||
+        m.includes('timed out') ||
+        m.includes('timeout') ||
+        m.includes('failed to fetch') ||
+        m.includes('networkerror')
+      );
+    };
+
+    const callRpcWithTimeout = async <T,>(fn: () => Promise<T>, timeoutMs = 10_000): Promise<T> => {
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      try {
+        return await Promise.race([
+          fn(),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => {
+              const err = new Error('Authentication context request timed out') as Error & { code?: string };
+              err.code = 'TIMEOUT';
+              reject(err);
+            }, timeoutMs);
+          }),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+
+    const retryDelaysMs = [600, 1400];
+    let lastErrorCode: string | null = null;
+    let lastErrorMsg = 'Unable to verify account context';
+
     try {
       const rpcFn = client.rpc.bind(client) as unknown as (
         fn: string,
         args?: Record<string, unknown>
-      ) => Promise<{ data: unknown; error: { message: string } | null }>;
+      ) => Promise<{ data: unknown; error: { message: string; code?: string | null } | null }>;
 
       const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
       const cleanTarget = targetBranchId && UUID_RE.test(targetBranchId) ? targetBranchId : null;
-      let { data, error } = await rpcFn('resolve_auth_context', {
-        p_target_branch_id: cleanTarget,
-      });
-      if (error && /function .* does not exist|p_target_branch_id/i.test(error.message || '')) {
-        const fallback = await rpcFn('resolve_auth_context', {});
-        data = fallback.data;
-        error = fallback.error;
+
+      let data: unknown = null;
+      let error: { message: string; code?: string | null } | null = null;
+
+      for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
+        try {
+          let res = await callRpcWithTimeout(() =>
+            rpcFn('resolve_auth_context', {
+              p_target_branch_id: cleanTarget,
+            })
+          );
+          if (res.error && /function .* does not exist|p_target_branch_id/i.test(res.error.message || '')) {
+            res = await callRpcWithTimeout(() => rpcFn('resolve_auth_context', {}));
+          }
+          data = res.data;
+          error = res.error;
+        } catch (attemptErr) {
+          const code =
+            attemptErr && typeof attemptErr === 'object' && 'code' in attemptErr
+              ? String((attemptErr as { code?: unknown }).code || '') || null
+              : null;
+          const message =
+            attemptErr instanceof Error ? attemptErr.message : 'Unable to verify account context';
+          error = { message, code };
+          data = null;
+        }
+
+        if (!error && data && typeof data === 'object') {
+          break;
+        }
+
+        lastErrorCode = error?.code ? String(error.code) : null;
+        lastErrorMsg = error?.message || 'Unable to verify account context';
+
+        if (attempt < retryDelaysMs.length && isTransientContextError(lastErrorCode, lastErrorMsg)) {
+          await new Promise((r) => setTimeout(r, retryDelaysMs[attempt]));
+          continue;
+        }
+        break;
       }
+
       if (error || !data || typeof data !== 'object') {
-        console.warn('[authService] resolveAuthContext failed:', error?.message);
+        console.warn('[authService] resolveAuthContext failed:', lastErrorCode, lastErrorMsg);
         return {
           state: 'error',
           accountId: null,
           staffId: null,
           role: null,
           branchId: null,
-          reason: error?.message || 'Unable to verify account context',
+          reason: lastErrorMsg,
+          errorCode: lastErrorCode,
         };
       }
 
@@ -567,6 +642,10 @@ export const authService = {
         role: null,
         branchId: null,
         reason: err instanceof Error ? err.message : 'Unable to verify account context',
+        errorCode:
+          err && typeof err === 'object' && 'code' in err
+            ? String((err as { code?: unknown }).code || '') || null
+            : null,
       };
     }
   },

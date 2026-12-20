@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   cancelPendingLoginSpaceSelectionAction,
+  clearAuthTransitionErrorAction,
   completeCloudSpaceLoginAction,
   shallowEqualObjects,
   useAtriumActions,
@@ -42,11 +43,12 @@ interface LoginScreenProps {
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) => {
   const { login, setLanguage, setSystemDefaultLanguage } = useAtriumActions();
-  const { language, isLanguageAuto, pendingLoginSpaceSelection } = useAtriumSelector(
+  const { language, isLanguageAuto, pendingLoginSpaceSelection, authTransitionError } = useAtriumSelector(
     (s) => ({
       language: s.language,
       isLanguageAuto: s.isLanguageAuto,
       pendingLoginSpaceSelection: s.pendingLoginSpaceSelection,
+      authTransitionError: s.authTransitionError,
     }),
     shallowEqualObjects
   );
@@ -70,6 +72,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isGoogleConnected, setIsGoogleConnected] = useState(false);
   const googleHandoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const googleStuckWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pending2fa, setPending2fa] = useState<{
     identifier: string;
     password: string;
@@ -103,9 +106,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
         clearTimeout(googleHandoffTimerRef.current);
         googleHandoffTimerRef.current = null;
       }
+      if (googleStuckWatchdogRef.current) {
+        clearTimeout(googleStuckWatchdogRef.current);
+        googleStuckWatchdogRef.current = null;
+      }
       setOAuthPopupHandoffActive(false);
     };
   }, []);
+
+  // Surface store-level auth transition errors (e.g. PGRST002 / 503 / timeout from resolve_auth_context)
+  // and immediately unlock the Google "Connected" button so the user is never stuck.
+  useEffect(() => {
+    if (!authTransitionError) return;
+    if (googleHandoffTimerRef.current) {
+      clearTimeout(googleHandoffTimerRef.current);
+      googleHandoffTimerRef.current = null;
+    }
+    if (googleStuckWatchdogRef.current) {
+      clearTimeout(googleStuckWatchdogRef.current);
+      googleStuckWatchdogRef.current = null;
+    }
+    setOAuthPopupHandoffActive(false);
+    setIsGoogleConnected(false);
+    setIsGoogleLoading(false);
+    setError(authTransitionError);
+  }, [authTransitionError]);
 
   // Forgot Password state (real Supabase reset flow + explicit non-cloud fallback notice)
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
@@ -151,6 +176,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
     if (isGoogleLoading || isGoogleConnected) return;
     setIsGoogleLoading(true);
     setError(null);
+    clearAuthTransitionErrorAction();
     setOAuthPopupHandoffActive(true);
     try {
       const res = await authService.signInWithGoogle();
@@ -180,11 +206,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
       if (googleHandoffTimerRef.current) {
         clearTimeout(googleHandoffTimerRef.current);
       }
+      if (googleStuckWatchdogRef.current) {
+        clearTimeout(googleStuckWatchdogRef.current);
+      }
       googleHandoffTimerRef.current = setTimeout(() => {
         googleHandoffTimerRef.current = null;
         const needsOnboarding = consumeOAuthPopupNeedsOnboarding();
         setOAuthPopupHandoffActive(false);
         if (needsOnboarding) {
+          if (googleStuckWatchdogRef.current) {
+            clearTimeout(googleStuckWatchdogRef.current);
+            googleStuckWatchdogRef.current = null;
+          }
           try {
             sessionStorage.setItem('atrium_oauth_instant_lang', '1');
           } catch {
@@ -193,6 +226,20 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
           onStartOnboarding();
         }
       }, 1000);
+      // Safety net: never leave the Google button permanently disabled on "Connected"
+      // if workspace verification stalls or does not transition away from LoginScreen.
+      googleStuckWatchdogRef.current = setTimeout(() => {
+        googleStuckWatchdogRef.current = null;
+        setOAuthPopupHandoffActive(false);
+        setIsGoogleConnected(false);
+        setError(
+          isAr
+            ? 'نجح تسجيل الدخول عبر Google، لكن تعذر تحميل مساحة عملك. يرجى المحاولة مجددًا.'
+            : isFr
+            ? 'La connexion Google a réussi, mais votre espace n’a pas pu être chargé. Veuillez réessayer.'
+            : 'Google Sign-In succeeded, but we could not finish loading your workspace. Please try again.'
+        );
+      }, 15000);
     } catch (err: any) {
       setOAuthPopupHandoffActive(false);
       setError(err?.message || 'Google Sign-in encountered an issue.');
@@ -204,6 +251,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    clearAuthTransitionErrorAction();
     if (!email.trim()) {
       setError(
         isAr
