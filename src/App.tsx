@@ -29,6 +29,7 @@ import {
   isMeshThemePalette,
 } from './services/store';
 import { securityService } from './lib/supabase/services/securityService';
+import { isSupabaseConfigured } from './lib/supabase/client';
 import { attachGlobalHidScanner, emitScanEvent, subscribeScanBus } from './services/scanBus';
 import { verifyAutoIdWithServer } from './utils/autoIdEngine';
 import { BusinessCategory, Member, MeshThemeId } from './types/index';
@@ -2634,6 +2635,7 @@ export default function App() {
 
   const handleCompleteOrSkipOnboarding = () => {
     if (
+      !isSupabaseConfigured() &&
       getGlobalState().isAuthenticated &&
       typeof window !== 'undefined' &&
       typeof localStorage !== 'undefined'

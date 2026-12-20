@@ -1444,6 +1444,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     };
 
     const commitEnterDashboard = () => {
+      setOAuthPopupHandoffActive(false);
       const result = completeOnboarding(params);
       releaseLaunchPersistDeferral();
       setShowLaunchLoader(false);

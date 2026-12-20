@@ -11057,6 +11057,9 @@ export function useAtriumStoreLifecycle() {
         })();
 
         if (authCtx.state === 'onboarding_required' || (cameFromOnboardingOAuth && !isStaffSession && authCtx.state !== 'owner')) {
+          if (isOnboardingProvisioningInFlight && globalState.isAuthenticated) {
+            return;
+          }
           setPendingLoginTargetSpace(null);
           // Do NOT blindly auto-create a ghost account row; send user to onboarding
           // Persist the OAuth onboarding marker so PowerOnboardingScreen advances past Step 0
@@ -11074,7 +11077,8 @@ export function useAtriumStoreLifecycle() {
             (typeof oauthMeta.name === 'string' && oauthMeta.name.trim()) ||
             session.user.email?.split('@')[0] ||
             globalState.currentUser.fullName;
-          const deferOnboardingOpen = isOAuthPopupHandoffActive();
+          const deferOnboardingOpen =
+            isOAuthPopupHandoffActive() && !globalState.isAuthenticated;
           if (deferOnboardingOpen) {
             markOAuthPopupNeedsOnboarding(true);
           }
@@ -11428,6 +11432,7 @@ const EMPTY_PLANS: MembershipPlan[] = [];
 // Module-level singletons to prevent race conditions across multiple hook consumers
 let hasInitialSynced = false;
 let lastSyncedAuthUserId: string | null = null;
+let isOnboardingProvisioningInFlight = false;
 let activeBranchSub: (() => void) | null = null;
 let activeSubscribedScopeKey: string | null = null;
 let activeTimerInterval: ReturnType<typeof setInterval> | null = null;
@@ -28872,62 +28877,93 @@ function createAtriumActions() {
     notify();
 
     if (isSupabaseConfigured()) {
-      const syncOnboardingRemote = () => {
-        void (async () => {
-          let ownerUuid = isUuid(accountId) ? accountId : '';
-          if (!ownerUuid) {
-            const session = await authService.getSession();
-            if (session?.user?.id && isUuid(session.user.id)) {
-              ownerUuid = session.user.id;
-            }
+      const clearOnboardedFlag = () => {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.removeItem('atrium_has_onboarded_v1');
           }
-          if (!ownerUuid) {
-            console.warn('[store] Skipping onboard_owner_account RPC: no authenticated Supabase UUID available.');
+        } catch {
+          // ignore storage errors
+        }
+      };
+
+      const markOnboardedFlag = () => {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('atrium_has_onboarded_v1', 'true');
+          }
+        } catch {
+          // ignore storage errors
+        }
+      };
+
+      isOnboardingProvisioningInFlight = true;
+      void (async () => {
+        let ownerUuid = isUuid(accountId) ? accountId : '';
+        if (!ownerUuid) {
+          const session = await authService.getSession();
+          if (session?.user?.id && isUuid(session.user.id)) {
+            ownerUuid = session.user.id;
+          }
+        }
+        if (!ownerUuid) {
+          console.warn('[store] Skipping onboard_owner_account RPC: no authenticated Supabase UUID available.');
+          clearOnboardedFlag();
+          showToast({
+            type: 'error',
+            title: 'Onboarding Sync Failed',
+            message: 'Please sign in before completing workspace provisioning.',
+          });
+          return;
+        }
+        return tenantService.onboardOwnerAccount({
+          ownerId: ownerUuid,
+          fullName: params.fullName,
+          email: params.email,
+          phone: params.branchPhone || params.phone,
+          businessName: params.businessName,
+          branchName: params.branchName,
+          address: params.branchAddress,
+          wilayaCode: onboardingCtx.wilayaCode,
+          category: params.category,
+          voucherCode: params.voucherCode,
+          planCode:
+            params.voucherCode?.trim()
+              ? params.planTier === 'free'
+                ? 'free_web'
+                : params.planTier || undefined
+              : 'free_web',
+          billingCycle:
+            params.voucherCode?.trim()
+              ? params.billingCycle || (params.isTrial ? 'trial' : undefined)
+              : 'trial',
+          onboardingContext: onboardingCtx as unknown as Record<string, unknown>,
+          preferences: resolvedPrefs as unknown as Record<string, unknown>,
+        });
+      })()
+        .then(async (onboardRes) => {
+          if (onboardRes === undefined) return;
+          if (!onboardRes || onboardRes.success === false) {
+            clearOnboardedFlag();
             showToast({
               type: 'error',
               title: 'Onboarding Sync Failed',
-              message: 'Please sign in before completing workspace provisioning.',
+              message:
+                onboardRes?.message ||
+                onboardRes?.error ||
+                'Could not complete workspace provisioning on the server.',
             });
             return;
           }
-          return tenantService
-            .onboardOwnerAccount({
-              ownerId: ownerUuid,
-              fullName: params.fullName,
-              email: params.email,
-              phone: params.branchPhone || params.phone,
-              businessName: params.businessName,
-              branchName: params.branchName,
-              address: params.branchAddress,
-              wilayaCode: onboardingCtx.wilayaCode,
-              category: params.category,
-              voucherCode: params.voucherCode,
-              planCode: params.planTier === 'free' ? 'free_web' : params.planTier || undefined,
-              billingCycle: params.billingCycle || (params.isTrial ? 'trial' : undefined),
-              onboardingContext: onboardingCtx as unknown as Record<string, unknown>,
-              preferences: resolvedPrefs as unknown as Record<string, unknown>,
-            });
-        })()
-          .then(async (onboardRes) => {
-            if (onboardRes === undefined) return;
-            if (!onboardRes || onboardRes.success === false) {
-              showToast({
-                type: 'error',
-                title: 'Onboarding Sync Failed',
-                message:
-                  onboardRes?.message ||
-                  onboardRes?.error ||
-                  'Could not complete workspace provisioning on the server.',
-              });
-              return;
-            }
 
-            clearOAuthOriginMarkers();
+          clearOAuthOriginMarkers();
+          markOnboardedFlag();
 
-            // Adopt authoritative server UUIDs immediately so subsequent syncs never stay on acc_*/biz_*/branch_*
-            const serverAccountId = onboardRes.account_id ? String(onboardRes.account_id) : accountId;
-            const serverBusinessId = onboardRes.business_id ? String(onboardRes.business_id) : businessId;
-            const serverBranchId = onboardRes.branch_id ? String(onboardRes.branch_id) : branchId;
+          // Adopt authoritative server UUIDs immediately so subsequent syncs never stay on acc_*/biz_*/branch_*
+          const serverAccountId = onboardRes.account_id ? String(onboardRes.account_id) : accountId;
+          const serverBusinessId = onboardRes.business_id ? String(onboardRes.business_id) : businessId;
+          const serverBranchId = onboardRes.branch_id ? String(onboardRes.branch_id) : branchId;
+          lastSyncedAuthUserId = serverAccountId;
             const remappedConfig = {
               ...newBusinessConfig,
               id: toValidUuid(`cfg_${serverBusinessId}`),
@@ -29069,22 +29105,19 @@ function createAtriumActions() {
                   console.warn('[store] Failed to upsert starter category formule after onboarding:', err);
                 });
             });
-          })
-          .catch((err) => {
-            console.warn('[store] Supabase onboard_owner_account RPC notice:', err);
-            showToast({
-              type: 'error',
-              title: 'Onboarding Sync Failed',
-              message: err?.message || 'Could not complete workspace provisioning on the server.',
-            });
+        })
+        .catch((err) => {
+          clearOnboardedFlag();
+          console.warn('[store] Supabase onboard_owner_account RPC notice:', err);
+          showToast({
+            type: 'error',
+            title: 'Onboarding Sync Failed',
+            message: err?.message || 'Could not complete workspace provisioning on the server.',
           });
-      };
-
-      if (persistDeferDepth > 0) {
-        deferredPostCurtainTasks.push(syncOnboardingRemote);
-      } else {
-        syncOnboardingRemote();
-      }
+        })
+        .finally(() => {
+          isOnboardingProvisioningInFlight = false;
+        });
     }
 
     return { success: true, account: newAccount, business: newBusiness, branch: newBranch };

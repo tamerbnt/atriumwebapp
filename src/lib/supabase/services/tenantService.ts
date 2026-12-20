@@ -78,6 +78,7 @@ export const tenantService = {
       }
     }
 
+    const hasVoucher = Boolean(params.voucherCode && params.voucherCode.trim());
     const baseArgs: Record<string, unknown> = {
       p_owner_id: resolvedOwnerId,
       p_full_name: params.fullName,
@@ -86,10 +87,10 @@ export const tenantService = {
       p_branch_name: params.branchName,
       p_category: params.category,
       p_device_label: 'Web App',
-      p_voucher_code: params.voucherCode || null,
+      p_voucher_code: hasVoucher ? params.voucherCode!.trim() : null,
       p_modules: params.modules ?? null,
-      p_plan_code: params.planCode || null,
-      p_billing_cycle: params.billingCycle || null,
+      p_plan_code: hasVoucher ? params.planCode || null : 'free_web',
+      p_billing_cycle: hasVoucher ? params.billingCycle || null : 'trial',
     };
 
     const extendedArgs: Record<string, unknown> = {
