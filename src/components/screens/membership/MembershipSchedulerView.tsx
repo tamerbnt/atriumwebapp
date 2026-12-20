@@ -178,7 +178,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
   const [enrollDeductSession, setEnrollDeductSession] = useState(false);
   const [enrollError, setEnrollError] = useState<string | null>(null);
   const [commissionPromptEvent, setCommissionPromptEvent] = useLiveEntityState<ScheduleEvent>(schedule);
-  const [commissionGrossDzd, setCommissionGrossDzd] = useState('3000');
+  const [commissionGrossDzd, setCommissionGrossDzd] = useState('');
   const [commissionRatePct, setCommissionRatePct] = useState('20');
   const [isDuplicateWeekOpen, setIsDuplicateWeekOpen] = useState(false);
   const [duplicateTargetIds, setDuplicateTargetIds] = useState<string[]>([]);
@@ -1304,7 +1304,7 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                             disabled: Boolean(ev.coachConfirmed),
                             onClick: () => {
                               confirmScheduleCoach(ev.id);
-                              setCommissionGrossDzd('3000');
+                              setCommissionGrossDzd('');
                               setCommissionRatePct('20');
                               setCommissionPromptEvent(ev);
                             },

@@ -54,7 +54,7 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
   const [editingCommission, setEditingCommission] = useState<GymTrainerCommission | null>(null);
   const [staffId, setStaffId] = useState(() => staffList[0]?.id || '');
   const [sourceLabel, setSourceLabel] = useState('');
-  const [grossDzd, setGrossDzd] = useState('5000');
+  const [grossDzd, setGrossDzd] = useState('');
   const [ratePct, setRatePct] = useState('15');
 
   const pendingCommissions = useMemo(
@@ -77,7 +77,7 @@ export const TrainerCommissionsPanel: React.FC<TrainerCommissionsPanelProps> = (
     setEditingCommission(null);
     if (!staffId && staffList[0]) setStaffId(staffList[0].id);
     setSourceLabel('');
-    setGrossDzd('5000');
+    setGrossDzd('');
     setRatePct('15');
     setIsModalOpen(true);
   };

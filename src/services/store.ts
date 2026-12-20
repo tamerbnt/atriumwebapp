@@ -1408,6 +1408,7 @@ const buildInitialBusinessConfigs = (): Record<string, BusinessCategoryConfig> =
 const buildInitialCategoryFormules = (
   configs: Record<string, BusinessCategoryConfig>
 ): CategoryFormule[] => {
+  if (!isDemoModeEnabled()) return [];
   const all: CategoryFormule[] = [];
   for (const biz of INITIAL_BUSINESSES) {
     const mainBranch =
@@ -26456,14 +26457,16 @@ function createAtriumActions() {
     };
 
     const newCfg = createDefaultBusinessConfig(newBiz, undefined, newBranch.id);
-    const starterFormules = createStarterFormulesForCategory(
-      newBiz.category,
-      newBiz.id,
-      newBiz.accountId,
-      newBranch.id,
-      newCfg.currency || 'DZD',
-      newCfg.defaultTvaRate ?? 19
-    );
+    const starterFormules = isDemoModeEnabled()
+      ? createStarterFormulesForCategory(
+          newBiz.category,
+          newBiz.id,
+          newBiz.accountId,
+          newBranch.id,
+          newCfg.currency || 'DZD',
+          newCfg.defaultTvaRate ?? 19
+        )
+      : [];
 
     const shouldSwitch = params.switchToNew === true;
     let nextState: AppState = {
@@ -26867,14 +26870,16 @@ function createAtriumActions() {
         createdAt: nowIso,
       };
       const newCfg = createDefaultBusinessConfig(newBiz, undefined, newBranch.id);
-      const starterFormules = createStarterFormulesForCategory(
-        newBiz.category,
-        newBiz.id,
-        newBiz.accountId,
-        newBranch.id,
-        newCfg.currency || 'DZD',
-        newCfg.defaultTvaRate ?? 19
-      );
+      const starterFormules = isDemoModeEnabled()
+        ? createStarterFormulesForCategory(
+            newBiz.category,
+            newBiz.id,
+            newBiz.accountId,
+            newBranch.id,
+            newCfg.currency || 'DZD',
+            newCfg.defaultTvaRate ?? 19
+          )
+        : [];
 
       globalState = {
         ...globalState,
@@ -29185,23 +29190,31 @@ function createAtriumActions() {
     };
     const newBusinessConfig = createDefaultBusinessConfig(newBusiness, onboardingCtx, branchId);
 
-    // Data-driven starter catalog seed
+    // Only seed hardcoded starter catalog data in demo mode; production workspaces start clean.
     const {
       starterFormules,
       starterPlans: samplePlans,
       starterProducts: sampleProducts,
       starterMembers: sampleMembers,
       starterLeads: sampleLeads,
-    } = buildTradeStarterSeed({
-      businessId,
-      accountId,
-      branchId,
-      category: params.category,
-      tradeId: isPhase2_5Enabled() ? requestedTradeId || newBusinessConfig.tradePresetId : undefined,
-      language: globalState.language || 'fr',
-      currency: newBusinessConfig.currency,
-      taxRate: newBusinessConfig.defaultTvaRate,
-    });
+    } = isDemoModeEnabled()
+      ? buildTradeStarterSeed({
+          businessId,
+          accountId,
+          branchId,
+          category: params.category,
+          tradeId: isPhase2_5Enabled() ? requestedTradeId || newBusinessConfig.tradePresetId : undefined,
+          language: globalState.language || 'fr',
+          currency: newBusinessConfig.currency,
+          taxRate: newBusinessConfig.defaultTvaRate,
+        })
+      : {
+          starterFormules: [] as CategoryFormule[],
+          starterPlans: [] as MembershipPlan[],
+          starterProducts: [] as Product[],
+          starterMembers: [] as Member[],
+          starterLeads: [] as RegistrationLead[],
+        };
 
     const newCurrentUser: CurrentUser = {
       id: staffId,
@@ -45294,7 +45307,7 @@ function createAtriumActions() {
     );
 
     let nextFormules = globalState.categoryFormules || [];
-    if (options?.replaceStarterFormules !== false) {
+    if (options?.replaceStarterFormules === true) {
       const seeded = buildTradeStarterSeed({
         businessId: biz.id,
         accountId: biz.accountId,

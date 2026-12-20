@@ -97,7 +97,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
     setEditingUnit(null);
     setUnitName('Padel Court 1');
     setUnitType('court');
-    setHourlyRate('3500');
+    setHourlyRate('');
     setIsAddUnitOpen(true);
   };
 
@@ -105,7 +105,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
     setEditingUnit(unit);
     setUnitName(unit.name);
     setUnitType((unit.type as 'court' | 'lane' | 'studio') || 'court');
-    setHourlyRate(String(unit.hourlyRate || unit.dailyRate || 3000));
+    setHourlyRate(String(unit.hourlyRate ?? unit.dailyRate ?? 0));
     setIsAddUnitOpen(true);
   };
 
@@ -113,7 +113,11 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
     const target = courtUnits.find((u) => u.id === unitId) || courtUnits[0];
     setEditingBooking(null);
     setSelectedUnitId(target?.id || '');
-    setBookingAmount(String(target?.hourlyRate || target?.dailyRate || 3500));
+    setBookingAmount(
+      target?.hourlyRate || target?.dailyRate
+        ? String(target.hourlyRate || target.dailyRate)
+        : ''
+    );
     setRenterName(members[0]?.fullName || '');
     setRenterPhone(members[0]?.phoneNumber || '');
     setBookingDate(new Date().toISOString().slice(0, 10));
@@ -154,7 +158,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
       notifyModalValidationError();
       return;
     }
-    const rate = Math.max(0, parseFloat(hourlyRate) || 3000);
+    const rate = Math.max(0, parseFloat(hourlyRate) || 0);
     if (editingUnit) {
       updateRentableUnit(editingUnit.id, {
         name: unitName.trim(),
@@ -199,7 +203,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
       notifyModalValidationError();
       return;
     }
-    const amount = Math.max(0, parseFloat(bookingAmount) || unit.hourlyRate || 3000);
+    const amount = Math.max(0, parseFloat(bookingAmount) || unit.hourlyRate || unit.dailyRate || 0);
     const startDt = `${bookingDate}T${startTime}:00`;
     const endDt = `${bookingDate}T${endTime}:00`;
     const diffHours = Math.max(
