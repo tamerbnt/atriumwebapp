@@ -1298,31 +1298,40 @@ export const authService = {
           confirmPassword: params.confirmPassword,
         }),
       });
-      if (resp.status !== 404 && resp.status !== 405) {
-        const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
-        if (!resp.ok || data.ok !== true) {
-          return {
-            ok: false,
-            errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
-            alreadySet: data.errorCode === 'PASSWORD_ALREADY_SET',
-            error: typeof data.error === 'string' ? data.error : 'Unable to set password.',
-          };
-        }
-        return { ok: true };
+      if (resp.status === 404 || resp.status === 405) {
+        return {
+          ok: false,
+          errorCode: 'PASSWORD_SETUP_UNAVAILABLE',
+          error:
+            params.language === 'ar'
+              ? 'خدمة تعيين كلمة المرور غير متاحة مؤقتاً. يرجى المحاولة لاحقاً.'
+              : params.language === 'en'
+              ? 'Password setup service is temporarily unavailable. Please try again shortly.'
+              : 'Le service de création de mot de passe est temporairement indisponible. Veuillez réessayer.',
+        };
       }
+      const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!resp.ok || data.ok !== true) {
+        return {
+          ok: false,
+          errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
+          alreadySet: data.errorCode === 'PASSWORD_ALREADY_SET',
+          error: typeof data.error === 'string' ? data.error : 'Unable to set password.',
+        };
+      }
+      return { ok: true };
     } catch {
       return {
         ok: false,
-        errorCode: 'PASSWORD_SERVICE_UNAVAILABLE',
-        error: 'Unable to reach the authentication server. Please try again in a moment.',
+        errorCode: 'NETWORK_ERROR',
+        error:
+          params.language === 'ar'
+            ? 'تعذر الاتصال بالخادم لتعيين كلمة المرور. يرجى التحقق من الاتصال والمحاولة مجدداً.'
+            : params.language === 'en'
+            ? 'Could not reach the server to save your password. Please check your connection and try again.'
+            : 'Impossible de joindre le serveur pour enregistrer votre mot de passe. Vérifiez votre connexion et réessayez.',
       };
     }
-
-    return {
-      ok: false,
-      errorCode: 'PASSWORD_SERVICE_UNAVAILABLE',
-      error: 'Password setup service is unavailable. Please ensure the server is running.',
-    };
   },
 
   async updatePassword(

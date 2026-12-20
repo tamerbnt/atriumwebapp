@@ -438,6 +438,12 @@ export function resolveAuthorizedWorkspaceScope(params: {
   businesses: Business[];
   branches: Branch[];
   regionalAssignments: RegionalBranchAssignment[];
+  authAccessScope?: {
+    state: 'owner' | 'staff';
+    allowedBusinessIds: string[];
+    allowedBranchIds: string[];
+    availableSpaces?: Array<{ businessId: string; branchId: string }>;
+  } | null;
 }): {
   canAccessWorkspace: boolean;
   isOwnerOrExecutive: boolean;
@@ -449,8 +455,12 @@ export function resolveAuthorizedWorkspaceScope(params: {
   const activeBiz = getActiveBusinesses(params.businesses);
   const activeBranches = getActiveBranches(params.branches);
   const roleDef = getRoleDefinition(ctx.category, ctx.effectiveRole);
+  const userRoleLower = String(params.permState.currentUser?.role || '').trim().toLowerCase();
+  const isLiteralOwner = params.authAccessScope
+    ? params.authAccessScope.state === 'owner'
+    : userRoleLower === 'owner' || userRoleLower === 'proprietaire';
 
-  if (ctx.isExecutive) {
+  if (isLiteralOwner) {
     return {
       canAccessWorkspace: true,
       isOwnerOrExecutive: true,
@@ -460,16 +470,39 @@ export function resolveAuthorizedWorkspaceScope(params: {
     };
   }
 
+  // Cloud-verified non-owner scope (covers primary branch + staff_branch_assignments + multi-branch email spaces)
+  if (params.authAccessScope && params.authAccessScope.state === 'staff') {
+    const allowedBrSet = new Set<string>(params.authAccessScope.allowedBranchIds || []);
+    const allowedBizSet = new Set<string>(params.authAccessScope.allowedBusinessIds || []);
+    for (const sp of params.authAccessScope.availableSpaces || []) {
+      if (sp.branchId) allowedBrSet.add(sp.branchId);
+      if (sp.businessId) allowedBizSet.add(sp.businessId);
+    }
+    const scopedBranches = activeBranches.filter((br) => allowedBrSet.has(br.id));
+    for (const br of scopedBranches) {
+      allowedBizSet.add(br.businessId);
+    }
+    const finalBizIds = new Set(activeBiz.filter((b) => allowedBizSet.has(b.id)).map((b) => b.id));
+    const finalBrIds = new Set(scopedBranches.map((br) => br.id));
+    const canViewMulti =
+      finalBrIds.size > 1 || ctx.isExecutive || roleDef?.biReportsDefault !== false;
+    return {
+      canAccessWorkspace: canViewMulti && finalBrIds.size > 0,
+      isOwnerOrExecutive: false,
+      isRegionalManager: finalBrIds.size > 1,
+      allowedBusinessIds: finalBizIds,
+      allowedBranchIds: finalBrIds,
+    };
+  }
+
   const staffId = params.permState.currentUser?.id;
   const activeAssignments = (params.regionalAssignments || []).filter(
     (a) => !a.deletedAt && Boolean(staffId) && a.staffId === staffId
   );
 
-  if (activeAssignments.length > 0 && roleDef?.biReportsDefault !== false) {
+  if (activeAssignments.length > 0 && (ctx.isExecutive || roleDef?.biReportsDefault !== false)) {
     const allowedBranchIds = new Set(activeAssignments.map((a) => a.branchId));
-    const allowedBusinessIds = new Set(
-      activeAssignments.map((a) => a.businessId)
-    );
+    const allowedBusinessIds = new Set(activeAssignments.map((a) => a.businessId));
     return {
       canAccessWorkspace: allowedBranchIds.size > 0,
       isOwnerOrExecutive: false,
@@ -479,7 +512,7 @@ export function resolveAuthorizedWorkspaceScope(params: {
     };
   }
 
-  if (roleDef?.biReportsDefault) {
+  if (ctx.isExecutive || roleDef?.biReportsDefault) {
     const branchId = params.permState.branchId || activeBranches[0]?.id;
     const bizId = params.permState.businessId || activeBiz[0]?.id;
     return {

@@ -1331,10 +1331,10 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       setStep0Error(
         pwCheck.error ||
           (isAr
-            ? 'يرجى إدخال كلمة مرور قوية من 8 أحرف على الأقل تتضمن حروفاً وأرقاماً.'
+            ? 'يرجى إدخال كلمة مرور قوية من 10 أحرف على الأقل تتضمن حروفاً وأرقاماً.'
             : isFr
-            ? 'Veuillez saisir un mot de passe robuste (8 caractères min., lettres et chiffres).'
-            : 'Please enter a strong password (at least 8 characters with letters and numbers).')
+            ? 'Veuillez saisir un mot de passe robuste (10 caractères min., lettres et chiffres).'
+            : 'Please enter a strong password (at least 10 characters with letters and numbers).')
       );
       return false;
     }

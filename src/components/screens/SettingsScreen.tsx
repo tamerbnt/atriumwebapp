@@ -297,6 +297,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     soundVolume,
     tooltipsEnabled,
     actingStaffSession,
+    authAccessScope,
   } = useAtriumSelector(
     (s) => ({
       account: s.account,
@@ -319,6 +320,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       soundVolume: typeof s.soundVolume === 'number' ? s.soundVolume : 75,
       tooltipsEnabled: s.tooltipsEnabled !== false,
       actingStaffSession: s.actingStaffSession,
+      authAccessScope: s.authAccessScope || null,
       language: s.language,
       isLanguageAuto: s.isLanguageAuto,
       isTopBarAutoHide: s.isTopBarAutoHide ?? false,
@@ -412,7 +414,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setSystemDefaultLanguage,
     toggleTopBarAutoHide,
     toggleFocusMode,
-    addBranch,
     updateBranchDetails,
     registerDevice,
     revokeDevice,
@@ -431,8 +432,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setSoundVolume,
     setTooltipsEnabled,
     isCurrentSessionOwner,
+    openTenantLifecycleModal,
   } = useAtriumActions();
   const isOwnerSession = isCurrentSessionOwner();
+  const visibleBranches = useMemo(() => {
+    if (isOwnerSession) return branches;
+    const allowedIds = new Set<string>();
+    if (authAccessScope && authAccessScope.state === 'staff') {
+      for (const id of authAccessScope.allowedBranchIds || []) {
+        if (id) allowedIds.add(id);
+      }
+      for (const sp of authAccessScope.availableSpaces || []) {
+        if (sp.branchId) allowedIds.add(sp.branchId);
+      }
+      return branches.filter((b) => allowedIds.has(b.id));
+    }
+    const staffId = currentUser?.id;
+    for (const a of regionalBranchAssignments || []) {
+      if (!a.deletedAt && staffId && a.staffId === staffId && a.branchId) {
+        allowedIds.add(a.branchId);
+      }
+    }
+    if (allowedIds.size === 0 && currentBranchId && !authAccessScope) {
+      return [];
+    }
+    if (currentBranchId && allowedIds.size > 0) allowedIds.add(currentBranchId);
+    return branches.filter((b) => allowedIds.has(b.id));
+  }, [isOwnerSession, branches, authAccessScope, regionalBranchAssignments, currentUser?.id, currentBranchId]);
   const phase2_5On = isPhase2_5Enabled();
   const isRequestedTabVisible = isSettingsTabVisibleForContext({
     tab: settingsTab,
@@ -652,13 +678,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     validation: BackupValidationResult;
   } | null>(null);
 
-  const [isAddBranchOpen, setIsAddBranchOpen] = useState(false);
-  const [branchName, setBranchName] = useState('');
-  const [branchCode, setBranchCode] = useState('');
-  const [branchAddress, setBranchAddress] = useState('');
-  const [branchPhone, setBranchPhone] = useState('');
-  const [branchError, setBranchError] = useState<string | null>(null);
-
   const [isAddDeviceOpen, setIsAddDeviceOpen] = useState(false);
   const [deviceLabel, setDeviceLabel] = useState('');
   const [deviceHwId, setDeviceHwId] = useState('');
@@ -838,34 +857,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const handleOpenAddBranch = () => {
+    if (!isOwnerSession) return;
     const activeBranchCount = getActiveBranches(branches).length;
     const ent = evaluateDynamicTenantEntitlement(subscription, 'branches', activeBranchCount);
     if (!ent.allowed) {
       openDesktopUpgradeModal('branch_limit');
     } else {
-      setIsAddBranchOpen(true);
-    }
-  };
-
-  const handleCreateBranch = (e: React.FormEvent) => {
-    e.preventDefault();
-    setBranchError(null);
-    try {
-      addBranch(branchName, branchCode, branchAddress, branchPhone);
-      setIsAddBranchOpen(false);
-      setBranchName('');
-      setBranchCode('');
-      setBranchAddress('');
-      setBranchPhone('');
-    } catch (err: any) {
-      setBranchError(err.message || 'Failed to create branch');
-      notifyModalValidationError();
+      openTenantLifecycleModal({ mode: 'create_branch', businessId: currentBusinessId });
     }
   };
 
   const handleSaveBranchEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingBranch) return;
+    if (!isOwnerSession || !editingBranch) return;
     setEditBranchError(null);
     try {
       updateBranchDetails({
@@ -2874,23 +2878,31 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             id="branches_list"
             icon={<Building2 size={20} strokeWidth={1.8} aria-hidden="true" />}
             title={t('settings_branches_title', language)}
-            summary={`${branches.length} / ${subscription.plan.maxBranches} · ${subscription.plan.name}`}
+            summary={
+              isOwnerSession
+                ? `${branches.length} / ${subscription.plan.maxBranches} · ${subscription.plan.name}`
+                : `${visibleBranches.length} ${
+                    language === 'ar' ? 'فرع مصرح' : language === 'fr' ? 'site(s) autorisé(s)' : 'assigned site(s)'
+                  }`
+            }
             isExpanded={isCoreExpanded('branches_list')}
             isHighlighted={highlightedCoreRow === 'branches_list'}
             onToggle={toggleCoreRow}
             inlineControl={
-              <AtriumButton
-                disabled={isSettingsViewOnly}
-                onClick={handleOpenAddBranch}
-                icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                size="xs"
-              >
-                {t('settings_add_branch', language)}
-              </AtriumButton>
+              isOwnerSession ? (
+                <AtriumButton
+                  disabled={isSettingsViewOnly}
+                  onClick={handleOpenAddBranch}
+                  icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
+                  size="xs"
+                >
+                  {t('settings_add_branch', language)}
+                </AtriumButton>
+              ) : undefined
             }
           >
             <div className="flex flex-col gap-[var(--card-gap,12px)]">
-              {branches.length >= subscription.plan.maxBranches && (
+              {isOwnerSession && branches.length >= subscription.plan.maxBranches && (
                 <div data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]">
                   <div className="flex items-center gap-[var(--card-head-gap,12px)]">
                     <span className="inline-flex items-center justify-center shrink-0 text-[var(--ink)]"><Building2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
@@ -2915,7 +2927,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               )}
 
               <div className="flex flex-col gap-[var(--row-gap,8px)]">
-                {branches.map((b) => (
+                {visibleBranches.map((b) => (
                   <div key={b.id} data-sq="card" className="p-[var(--s4,16px)] card-opt bg-[var(--card)] flex items-center justify-between gap-[var(--s4,16px)]">
                     <div className="flex flex-col gap-[var(--s1,4px)]">
                       <div className="flex items-center gap-[var(--s2,8px)] flex-wrap">
@@ -2940,23 +2952,25 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           ? language === 'ar' ? 'متوقف مؤقتاً' : language === 'fr' ? 'En pause' : 'Paused'
                           : language === 'ar' ? 'مفتوح' : language === 'fr' ? 'Ouvert' : 'Configured'}
                       </span>
-                      <button
-                        type="button"
-                        disabled={isSettingsViewOnly}
-                        onClick={() =>
-                          setEditingBranch({
-                            id: b.id,
-                            name: b.name,
-                            code: b.code || '',
-                            address: b.address || '',
-                            phone: b.phone || '',
-                          })
-                        }
-                        aria-label={`Edit ${b.name}`}
-                        className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center text-[var(--ink)] hover:bg-[var(--hover)] rounded-full cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        <Pencil size={15} strokeWidth={2} aria-hidden="true" />
-                      </button>
+                      {isOwnerSession && (
+                        <button
+                          type="button"
+                          disabled={isSettingsViewOnly}
+                          onClick={() =>
+                            setEditingBranch({
+                              id: b.id,
+                              name: b.name,
+                              code: b.code || '',
+                              address: b.address || '',
+                              phone: b.phone || '',
+                            })
+                          }
+                          aria-label={`Edit ${b.name}`}
+                          className="w-[var(--btn-sm-h,32px)] h-[var(--btn-sm-h,32px)] flex items-center justify-center text-[var(--ink)] hover:bg-[var(--hover)] rounded-full cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <Pencil size={15} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -3044,91 +3058,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </SettingsAccordionRow>
         </div>
       )}
-
-      {/* Add Branch Modal */}
-      <Modal
-        isOpen={isAddBranchOpen}
-        onClose={() => setIsAddBranchOpen(false)}
-        title={language === 'ar' ? 'إضافة فرع' : language === 'fr' ? 'Ajouter Succursale' : 'Add Branch'}
-      >
-        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleCreateBranch} className="flex flex-col gap-[var(--modal-gap,20px)]">
-          {branchError && (
-            <div
-              role="alert"
-              data-sq="card"
-              style={{ '--sq-stroke': 'rgba(244,63,94,0.4)' } as React.CSSProperties}
-              className="p-[var(--s3,12px)] bg-rose-50 dark:bg-rose-950/40 text-rose-700 t-cap"
-            >
-              {branchError}
-            </div>
-          )}
-
-          <LabelInput
-            field="BranchName"
-            label={language === 'ar' ? 'اسم الفرع *' : language === 'fr' ? 'Nom *' : 'Branch Name *'}
-            required
-            value={branchName}
-            onChange={setBranchName}
-            placeholder="Sidi Yahia"
-            width="100%"
-            height={40}
-            corner={12}
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--card-gap,12px)]">
-            <LabelInput
-              field="BranchCode"
-              label={language === 'ar' ? 'الرمز *' : language === 'fr' ? 'Code *' : 'Code *'}
-              required
-              value={branchCode}
-              onChange={setBranchCode}
-              placeholder="APX-WEST"
-              width="100%"
-              height={40}
-              corner={12}
-            />
-            <LabelInput
-              field="BranchPhone"
-              label={language === 'ar' ? 'الهاتف' : language === 'fr' ? 'Téléphone' : 'Phone'}
-              type="tel"
-              value={branchPhone}
-              onChange={setBranchPhone}
-              placeholder="+213 21 00 00 00"
-              width="100%"
-              height={40}
-              corner={12}
-            />
-          </div>
-
-          <LabelInput
-            field="BranchAddress"
-            label={language === 'ar' ? 'العنوان' : language === 'fr' ? 'Adresse' : 'Address'}
-            value={branchAddress}
-            onChange={setBranchAddress}
-            placeholder="Alger"
-            width="100%"
-            height={40}
-            corner={12}
-          />
-
-          <div className="sticky bottom-[-24px] z-10 -mx-[var(--modal-pad,24px)] px-[var(--modal-pad,24px)] py-[var(--s4,16px)] -mb-[var(--modal-pad,24px)] bg-[var(--atr-pop)] border-t border-[var(--atr-divider)] flex justify-end gap-[var(--s3,12px)]">
-            <Button
-              type="button"
-              tone="soft"
-              size={40}
-              onClick={() => setIsAddBranchOpen(false)}
-            >
-              {language === 'ar' ? 'إلغاء' : language === 'fr' ? 'Annuler' : 'Cancel'}
-            </Button>
-            <AtriumButton
-              type="submit"
-              size="md"
-            >
-              {language === 'ar' ? 'إنشاء' : language === 'fr' ? 'Créer' : 'Create'}
-            </AtriumButton>
-          </div>
-        </form>
-      </Modal>
 
       {/* Add Device Modal */}
       <Modal

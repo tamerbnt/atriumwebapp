@@ -2336,6 +2336,9 @@ async function createApp() {
     'password', 'password1', 'password123', '12345678', '123456789', '1234567890',
     'azerty123', 'azertyui', 'qwerty123', 'qwertyui', 'admin123', 'welcome1',
     'atrium123', 'staff123', '00000000', '11111111',
+    'password1234', 'qwerty1234', 'azerty1234', 'letmein123', 'welcome123',
+    'changeme123', 'algeria123', 'algerie123', '123456789a', 'a123456789',
+    'iloveyou123', 'sunshine123', 'football123',
   ]);
 
   app.post('/api/staff/provision-access', requireValidUserIfConfigured, async (req, res) => {
@@ -2389,17 +2392,18 @@ async function createApp() {
     if (password.length > 0) {
       const emailLocal = email.split('@')[0] || '';
       if (
-        password.length < 8 ||
+        password.length < 10 ||
         password.length > 128 ||
         !/[A-Za-z]/.test(password) ||
         !/\d/.test(password) ||
         WEAK_STAFF_PASSWORDS.has(password.toLowerCase()) ||
+        /(.)\1{4,}/.test(password) ||
         (emailLocal.length >= 4 && password.toLowerCase().includes(emailLocal))
       ) {
         res.status(400).json({
           ok: false,
           errorCode: 'WEAK_PASSWORD',
-          error: 'Password must be 8–128 characters with letters and numbers, and avoid common patterns or the email.',
+          error: 'Password must be 10–128 characters with letters and numbers, and avoid common patterns or the email.',
         });
         return;
       }
@@ -3407,22 +3411,16 @@ async function createApp() {
         return;
       }
 
-      const isOwner = resolvedState === 'owner' || resolvedRole === 'owner';
-      const isAdmin = isOwner || resolvedRole === 'manager' || resolvedRole === 'agency_director';
+      const isOwner = resolvedState === 'owner';
 
-      if (entityType === 'business' && !isOwner) {
+      if (!isOwner) {
         res.status(403).json({
           ok: false,
           errorCode: 'OWNER_REQUIRED',
-          error: 'Only the organization owner can create a new business.',
-        });
-        return;
-      }
-      if (entityType === 'branch' && !isAdmin) {
-        res.status(403).json({
-          ok: false,
-          errorCode: 'ADMIN_REQUIRED',
-          error: 'Only an owner or administrator can create a new branch.',
+          error:
+            entityType === 'business'
+              ? 'Only the organization owner can create a new business.'
+              : 'Only the organization owner can create a new branch.',
         });
         return;
       }
@@ -4235,25 +4233,20 @@ async function createApp() {
 
     const userEmail = (user.email || '').trim().toLowerCase();
     const emailLocal = userEmail.split('@')[0] || '';
-    const COMMON_WEAK = new Set([
-      'password', 'password1', 'password123', '12345678', '123456789', '1234567890',
-      'azerty123', 'azertyui', 'qwerty123', 'qwertyui', 'admin123', 'welcome1',
-      'atrium123', 'staff123', '00000000', '11111111',
-    ]);
-
     if (
       !password ||
-      password.length < 8 ||
+      password.length < 10 ||
       password.length > 128 ||
       !/[A-Za-z]/.test(password) ||
       !/\d/.test(password) ||
-      COMMON_WEAK.has(password.toLowerCase()) ||
+      WEAK_STAFF_PASSWORDS.has(password.toLowerCase()) ||
+      /(.)\1{4,}/.test(password) ||
       (emailLocal.length >= 4 && password.toLowerCase().includes(emailLocal))
     ) {
       res.status(400).json({
         ok: false,
         errorCode: 'WEAK_PASSWORD',
-        error: 'Password must be 8–128 characters with letters and numbers, and avoid common patterns or your email.',
+        error: 'Password must be 10–128 characters with letters and numbers, and avoid common patterns or your email.',
       });
       return;
     }
@@ -4351,6 +4344,13 @@ async function createApp() {
           },
         })
         .then(() => {}, () => {});
+    } else if (process.env.NODE_ENV === 'production') {
+      res.status(503).json({
+        ok: false,
+        errorCode: 'ADMIN_AUTH_UNCONFIGURED',
+        error: 'Server password configuration is incomplete. Please contact support.',
+      });
+      return;
     } else {
       const { error: updErr } = await userClient.auth.updateUser({ password });
       if (updErr) {

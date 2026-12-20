@@ -72,6 +72,8 @@ export interface LabelInputProps {
   onFocus?: (e: React.FocusEvent<HTMLInputElement>) => void;
   onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
   autoComplete?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
+  disableAutofill?: boolean;
   testId?: string;
 }
 
@@ -107,6 +109,8 @@ export function LabelInput({
   onFocus: explicitOnFocus,
   onBlur: explicitOnBlur,
   autoComplete,
+  inputMode,
+  disableAutofill = false,
   testId,
 }: LabelInputProps) {
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -390,7 +394,10 @@ export function LabelInput({
             explicitOnBlur?.(e);
           }}
           onKeyDown={onKeyDown}
-          autoComplete={autoComplete}
+          autoComplete={disableAutofill ? (isSecret ? "new-password" : "off") : autoComplete}
+          data-lpignore={disableAutofill ? "true" : undefined}
+          data-1p-ignore={disableAutofill ? "true" : undefined}
+          data-form-type={disableAutofill ? "other" : undefined}
           spellCheck={false}
           disabled={disabled}
           autoFocus={autoFocus}
@@ -400,7 +407,7 @@ export function LabelInput({
           min={min}
           max={max}
           step={step}
-          inputMode={quiet ? "none" : undefined}
+          inputMode={quiet ? "none" : inputMode}
           style={{
             paddingLeft: isRtl ? (isSecret ? 48 : suffix ? 44 : (prefix ? 38 : initialPaths.lx)) : (prefix ? 38 : initialPaths.lx),
             paddingRight: isRtl ? (prefix ? 38 : (isSecret ? 48 : suffix ? 44 : initialPaths.lx)) : (isSecret ? 48 : suffix ? 44 : initialPaths.lx),

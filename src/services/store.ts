@@ -1366,6 +1366,13 @@ export interface AppState {
     spaces: LoginSpaceOption[];
     source: 'cloud_oauth';
   } | null;
+  authAccessScope: {
+    state: 'owner' | 'staff';
+    allowedBusinessIds: string[];
+    allowedBranchIds: string[];
+    branchRoles: Record<string, string>;
+    availableSpaces: LoginSpaceOption[];
+  } | null;
   authTransitionError: string | null;
   requiresPasswordSetup: boolean;
   pendingPasswordSetupEmail: string | null;
@@ -1793,6 +1800,7 @@ const DEFAULT_STATE: AppState = {
   tenantLifecycleModal: { isOpen: false, mode: 'create_business' },
   pendingFacilitySwitch: null,
   pendingLoginSpaceSelection: null,
+  authAccessScope: null,
   authTransitionError: null,
   requiresPasswordSetup: false,
   pendingPasswordSetupEmail: null,
@@ -2580,6 +2588,7 @@ let globalState: AppState = backfillTraceability((() => {
           tenantLifecycleModal: { isOpen: false, mode: 'create_business' },
           pendingFacilitySwitch: null,
           pendingLoginSpaceSelection: null,
+          authAccessScope: null,
           currentUser:
             parsed.currentUser === undefined
               ? DEFAULT_USER
@@ -2844,6 +2853,7 @@ const TRANSIENT_UI_KEYS = new Set<keyof AppState>([
   'tenantLifecycleModal',
   'pendingFacilitySwitch',
   'pendingLoginSpaceSelection',
+  'authAccessScope',
   'authTransitionError',
   'requiresPasswordSetup',
   'pendingPasswordSetupEmail',
@@ -2887,6 +2897,7 @@ function buildPersistableState(state: AppState): Partial<AppState> {
     tenantLifecycleModal: _tenantLifecycleModal,
     pendingFacilitySwitch: _pendingFacilitySwitch,
     pendingLoginSpaceSelection: _pendingLoginSpaceSelection,
+    authAccessScope: _authAccessScope,
     authTransitionError: _authTransitionError,
     requiresPasswordSetup: _requiresPasswordSetup,
     pendingPasswordSetupEmail: _pendingPasswordSetupEmail,
@@ -5392,6 +5403,25 @@ export function openTenantLifecycleModalAction(params: {
   branchId?: string;
   entityType?: 'business' | 'branch';
 }) {
+  if (!isStoreSessionOwner(globalState)) {
+    const lang = globalState.language || 'fr';
+    showToast({
+      type: 'error',
+      title:
+        lang === 'ar'
+          ? 'صلاحية المالك مطلوبة'
+          : lang === 'en'
+          ? 'Owner permission required'
+          : 'Autorisation propriétaire requise',
+      message:
+        lang === 'ar'
+          ? 'يمكن لمالك المنشأة فقط إنشاء أو تعديل المنشآت والفروع.'
+          : lang === 'en'
+          ? 'Only the organization owner can create, edit, or archive businesses and branches.'
+          : 'Seul le propriétaire de l’organisation peut créer, modifier ou archiver les établissements et succursales.',
+    });
+    return;
+  }
   globalState = {
     ...globalState,
     tenantLifecycleModal: {
@@ -6049,6 +6079,19 @@ export async function completeCloudSpaceLoginAction(params: {
     pendingInvite: null,
     authTransitionError: null,
     isOnboardingOpen: false,
+    authAccessScope: {
+      state: authCtx.state === 'owner' ? 'owner' : 'staff',
+      allowedBusinessIds:
+        authCtx.allowedBusinessIds && authCtx.allowedBusinessIds.length > 0
+          ? authCtx.allowedBusinessIds
+          : [params.businessId],
+      allowedBranchIds:
+        authCtx.allowedBranchIds && authCtx.allowedBranchIds.length > 0
+          ? authCtx.allowedBranchIds
+          : [params.branchId],
+      branchRoles: authCtx.branchRoles || {},
+      availableSpaces: authCtx.availableSpaces || [],
+    },
     isAuthenticated: true,
     isFastSwitchOpen: false,
     sessionLockState: {
@@ -6541,6 +6584,7 @@ export function logoutAction(options?: { skipRemoteSignOut?: boolean }) {
     requiresPasswordSetup: false,
     pendingPasswordSetupEmail: null,
     passwordSetupReason: null,
+    authAccessScope: null,
     authTransitionError: null,
     sessionLockState: {
       isLocked: false,
@@ -6790,19 +6834,11 @@ function isStoreSessionOwner(state: AppState): boolean {
   if (state.actingStaffSession) {
     return false;
   }
-  const biz = selectCurrentBusinessFromState(state);
-  const activeRole = getEffectiveUserRole(biz?.category || 'membership_session', state as any);
-  const lower = String(activeRole || '').toLowerCase();
-  const userRole = String(state.currentUser?.role || 'owner').toLowerCase();
-  return (
-    (userRole === 'owner' || userRole === 'proprietaire') &&
-    (lower === 'owner' ||
-      lower === 'proprietaire' ||
-      lower === 'direction' ||
-      lower === 'gerant' ||
-      lower === 'avocat_associe' ||
-      lower === 'medecin_chef')
-  );
+  if (state.authAccessScope) {
+    return state.authAccessScope.state === 'owner';
+  }
+  const userRole = String(state.currentUser?.role || '').trim().toLowerCase();
+  return userRole === 'owner' || userRole === 'proprietaire';
 }
 
 export function openSettingsTabAction(
@@ -11944,6 +11980,23 @@ export function useAtriumStoreLifecycle() {
           pendingInvite: null,
           isOnboardingOpen: false,
           authTransitionError: null,
+          authAccessScope: {
+            state: authCtx.state === 'owner' ? 'owner' : 'staff',
+            allowedBusinessIds:
+              authCtx.allowedBusinessIds && authCtx.allowedBusinessIds.length > 0
+                ? authCtx.allowedBusinessIds
+                : resolvedBusinessId
+                ? [resolvedBusinessId]
+                : [],
+            allowedBranchIds:
+              authCtx.allowedBranchIds && authCtx.allowedBranchIds.length > 0
+                ? authCtx.allowedBranchIds
+                : resolvedBranchId
+                ? [resolvedBranchId]
+                : [],
+            branchRoles: authCtx.branchRoles || {},
+            availableSpaces,
+          },
           isAuthenticated: true,
           ...(!globalState.isAuthenticated
             ? {
@@ -26820,6 +26873,24 @@ function createAtriumActions() {
     mainBranchCode?: string;
     switchToNew?: boolean;
   }): { business: Business; branch: Branch } => {
+    if (!isStoreSessionOwner(globalState)) {
+      throw new Error(
+        ul(
+          'Only the organization owner can create a new business.',
+          'Seul le propriétaire de l’organisation peut créer un établissement.',
+          'يمكن لمالك المنشأة فقط إنشاء منشأة جديدة.'
+        )
+      );
+    }
+    if (isSupabaseConfigured() && !isDemoModeEnabled()) {
+      throw new Error(
+        ul(
+          'Owner email and password verification is required to create a new business.',
+          'La vérification par e-mail et mot de passe du propriétaire est requise pour créer un établissement.',
+          'يلزم التحقق من البريد الإلكتروني وكلمة مرور المالك لإنشاء منشأة جديدة.'
+        )
+      );
+    }
     const activeBizCount = getActiveBusinesses(globalState.businesses || []).length;
     const bizEntitlement = evaluateDynamicTenantEntitlement(
       globalState.subscription,
@@ -27035,6 +27106,25 @@ function createAtriumActions() {
     cloneFromBranchId?: string;
     switchToNew?: boolean;
   }): Branch => {
+    if (!isStoreSessionOwner(globalState)) {
+      throw new Error(
+        ul(
+          'Only the organization owner can create a new branch.',
+          'Seul le propriétaire de l’organisation peut créer une succursale.',
+          'يمكن لمالك المنشأة فقط إنشاء فرع جديد.'
+        )
+      );
+    }
+    if (isSupabaseConfigured() && !isDemoModeEnabled()) {
+      throw new Error(
+        ul(
+          'Owner email and password verification is required to create a new branch.',
+          'La vérification par e-mail et mot de passe du propriétaire est requise pour créer une succursale.',
+          'يلزم التحقق من البريد الإلكتروني وكلمة مرور المالك لإنشاء فرع جديد.'
+        )
+      );
+    }
+
     const targetBizId = params.businessId || globalState.currentBusinessId;
     const targetBiz = (globalState.businesses || []).find((b) => b.id === targetBizId);
     if (!targetBiz || targetBiz.isActive === false || targetBiz.archivedAt) {
@@ -27340,6 +27430,19 @@ function createAtriumActions() {
           [newBiz.id]: newCfg,
         },
         categoryFormules: [...(globalState.categoryFormules || []), ...starterFormules],
+        ...(globalState.authAccessScope
+          ? {
+              authAccessScope: {
+                ...globalState.authAccessScope,
+                allowedBusinessIds: Array.from(
+                  new Set([...globalState.authAccessScope.allowedBusinessIds, newBiz.id])
+                ),
+                allowedBranchIds: Array.from(
+                  new Set([...globalState.authAccessScope.allowedBranchIds, newBranch.id])
+                ),
+              },
+            }
+          : {}),
       };
       notify();
 
@@ -27512,6 +27615,16 @@ function createAtriumActions() {
         ...globalState,
         branches: [...globalState.branches.filter((br) => br.id !== newBranch.id), newBranch],
         plansByBranch: nextPlansByBranch,
+        ...(globalState.authAccessScope
+          ? {
+              authAccessScope: {
+                ...globalState.authAccessScope,
+                allowedBranchIds: Array.from(
+                  new Set([...globalState.authAccessScope.allowedBranchIds, newBranch.id])
+                ),
+              },
+            }
+          : {}),
       };
       notify();
 
@@ -27527,23 +27640,15 @@ function createAtriumActions() {
       return newBranch;
     }
 
-    // Local / Demo verification
+    // Local / Demo verification — strictly owner email only
     const ownerEmail = (globalState.account?.email || '').trim().toLowerCase();
     const isOwnerEmail = Boolean(ownerEmail && cleanEmail === ownerEmail);
-    const matchingAdmin = (globalState.staff || []).some((st) => {
-      const r = String(st.role || '').trim().toLowerCase();
-      return (
-        st.isActive !== false &&
-        (st.email || '').trim().toLowerCase() === cleanEmail &&
-        (r === 'owner' || r === 'manager' || r === 'agency_director' || Number(st.roleRank) >= 8)
-      );
-    });
-    if (!isOwnerEmail && !matchingAdmin) {
+    if (!isOwnerEmail) {
       throw new Error(
         ul(
-          'Only an owner or administrator can create a new branch.',
-          'Seul un propriétaire ou administrateur peut créer une succursale.',
-          'يمكن للمالك أو المسؤول فقط إنشاء فرع جديد.'
+          'Only the organization owner can create a new branch.',
+          'Seul le propriétaire de l’organisation peut créer une succursale.',
+          'يمكن لمالك المنشأة فقط إنشاء فرع جديد.'
         )
       );
     }
@@ -27569,6 +27674,18 @@ function createAtriumActions() {
     address?: string;
     phone?: string;
   }): Business | null => {
+    if (!isStoreSessionOwner(globalState)) {
+      showToast({
+        type: 'error',
+        title: ul('Owner required', 'Propriétaire requis', 'يتطلب صلاحية المالك'),
+        message: ul(
+          'Only the organization owner can edit business details.',
+          'Seul le propriétaire peut modifier les informations de l’établissement.',
+          'يمكن لمالك المنشأة فقط تعديل بيانات المنشأة.'
+        ),
+      });
+      return null;
+    }
     const existing = (globalState.businesses || []).find((b) => b.id === params.businessId);
     if (!existing) return null;
     const cleanName = params.name.trim();
@@ -27596,7 +27713,20 @@ function createAtriumActions() {
           address: updated.address,
           phone: updated.phone,
         })
-        .catch(() => {});
+        .catch((err) => {
+          restoreStoreSlices(before);
+          showToast({
+            type: 'error',
+            title: ul('Update blocked', 'Mise à jour bloquée', 'تم حظر التحديث'),
+            message:
+              err?.message ||
+              ul(
+                'Unable to update business details.',
+                'Impossible de mettre à jour l’établissement.',
+                'تعذر تحديث بيانات المنشأة.'
+              ),
+          });
+        });
     }
     const after = captureStoreSlices(['businesses']);
     registerUndoEntry({
@@ -27621,7 +27751,14 @@ function createAtriumActions() {
               address: existing.address,
               phone: existing.phone,
             })
-            .catch(() => {});
+            .catch((err) => {
+              restoreStoreSlices(after);
+              showToast({
+                type: 'error',
+                title: ul('Undo blocked', 'Annulation bloquée', 'تم حظر التراجع'),
+                message: err?.message || 'Unable to revert business details.',
+              });
+            });
         }
       },
       redo: () => {
@@ -27636,7 +27773,14 @@ function createAtriumActions() {
               address: updated.address,
               phone: updated.phone,
             })
-            .catch(() => {});
+            .catch((err) => {
+              restoreStoreSlices(before);
+              showToast({
+                type: 'error',
+                title: ul('Redo blocked', 'Rétablissement bloqué', 'تم حظر الإعادة'),
+                message: err?.message || 'Unable to reapply business details.',
+              });
+            });
         }
       },
     });
@@ -27654,6 +27798,18 @@ function createAtriumActions() {
     capacityCount?: number | null;
     setMain?: boolean;
   }): Branch | null => {
+    if (!isStoreSessionOwner(globalState)) {
+      showToast({
+        type: 'error',
+        title: ul('Owner required', 'Propriétaire requis', 'يتطلب صلاحية المالك'),
+        message: ul(
+          'Only the organization owner can edit branch details.',
+          'Seul le propriétaire peut modifier les informations de la succursale.',
+          'يمكن لمالك المنشأة فقط تعديل بيانات الفرع.'
+        ),
+      });
+      return null;
+    }
     const existing = (globalState.branches || []).find((b) => b.id === params.branchId);
     if (!existing) return null;
     const cleanName = params.name.trim();
@@ -27714,7 +27870,20 @@ function createAtriumActions() {
           capacityCount: updated.capacityCount ?? null,
           setMain: params.setMain,
         })
-        .catch(() => {});
+        .catch((err) => {
+          restoreStoreSlices(before);
+          showToast({
+            type: 'error',
+            title: ul('Update blocked', 'Mise à jour bloquée', 'تم حظر التحديث'),
+            message:
+              err?.message ||
+              ul(
+                'Unable to update branch details.',
+                'Impossible de mettre à jour la succursale.',
+                'تعذر تحديث بيانات الفرع.'
+              ),
+          });
+        });
     }
 
     const after = captureStoreSlices(['branches']);
@@ -27744,7 +27913,14 @@ function createAtriumActions() {
               capacityCount: existing.capacityCount ?? null,
               setMain: existing.isMainBranch,
             })
-            .catch(() => {});
+            .catch((err) => {
+              restoreStoreSlices(after);
+              showToast({
+                type: 'error',
+                title: ul('Undo blocked', 'Annulation bloquée', 'تم حظر التراجع'),
+                message: err?.message || 'Unable to revert branch details.',
+              });
+            });
         }
       },
       redo: () => {
@@ -27763,7 +27939,14 @@ function createAtriumActions() {
               capacityCount: updated.capacityCount ?? null,
               setMain: params.setMain,
             })
-            .catch(() => {});
+            .catch((err) => {
+              restoreStoreSlices(before);
+              showToast({
+                type: 'error',
+                title: ul('Redo blocked', 'Rétablissement bloqué', 'تم حظر الإعادة'),
+                message: err?.message || 'Unable to reapply branch details.',
+              });
+            });
         }
       },
     });
@@ -27900,6 +28083,16 @@ function createAtriumActions() {
     businessId: string,
     mode: 'archive' | 'delete'
   ): { success: boolean; error?: string } => {
+    if (!isStoreSessionOwner(globalState)) {
+      return {
+        success: false,
+        error: ul(
+          'Only the organization owner can archive or delete a business.',
+          'Seul le propriétaire peut archiver ou supprimer un établissement.',
+          'يمكن لمالك المنشأة فقط أرشفة المنشأة أو حذفها.'
+        ),
+      };
+    }
     const impact = computeLocalTenantDeletionImpact('business', businessId);
     if (impact.isOnlyActiveBusiness) {
       return {
@@ -27963,6 +28156,7 @@ function createAtriumActions() {
               : br
           );
 
+    const before = captureStoreSlices(['businesses', 'branches', 'currentBusinessId', 'currentBranchId']);
     const switchingNeeded = globalState.currentBusinessId === businessId && Boolean(fallbackBiz);
     globalState = {
       ...globalState,
@@ -27989,7 +28183,20 @@ function createAtriumActions() {
           entityId: businessId,
           mode,
         })
-        .catch(() => {});
+        .catch((err) => {
+          restoreStoreSlices(before);
+          showToast({
+            type: 'error',
+            title: ul('Action blocked', 'Action bloquée', 'تم حظر الإجراء'),
+            message:
+              err?.message ||
+              ul(
+                'Unable to update business status on server.',
+                'Impossible de mettre à jour le statut sur le serveur.',
+                'تعذر تحديث حالة المنشأة على الخادم.'
+              ),
+          });
+        });
     }
 
     showToast({
@@ -28317,6 +28524,16 @@ function createAtriumActions() {
     branchId: string,
     mode: 'archive' | 'delete'
   ): { success: boolean; error?: string } => {
+    if (!isStoreSessionOwner(globalState)) {
+      return {
+        success: false,
+        error: ul(
+          'Only the organization owner can archive or delete a branch.',
+          'Seul le propriétaire peut archiver ou supprimer une succursale.',
+          'يمكن لمالك المنشأة فقط أرشفة الفرع أو حذفه.'
+        ),
+      };
+    }
     const impact = computeLocalTenantDeletionImpact('branch', branchId);
     if (impact.isOnlyActiveBranch) {
       return {
@@ -28379,6 +28596,7 @@ function createAtriumActions() {
               : br
           );
 
+    const before = captureStoreSlices(['branches', 'currentBusinessId', 'currentBranchId']);
     const switchingNeeded = globalState.currentBranchId === branchId && Boolean(fallbackBranch);
     globalState = {
       ...globalState,
@@ -28400,7 +28618,20 @@ function createAtriumActions() {
           entityId: branchId,
           mode,
         })
-        .catch(() => {});
+        .catch((err) => {
+          restoreStoreSlices(before);
+          showToast({
+            type: 'error',
+            title: ul('Action blocked', 'Action bloquée', 'تم حظر الإجراء'),
+            message:
+              err?.message ||
+              ul(
+                'Unable to update branch status on server.',
+                'Impossible de mettre à jour le statut sur le serveur.',
+                'تعذر تحديث حالة الفرع على الخادم.'
+              ),
+          });
+        });
     }
 
     showToast({
@@ -28421,6 +28652,16 @@ function createAtriumActions() {
     entityType: 'business' | 'branch',
     entityId: string
   ): { success: boolean; error?: string } => {
+    if (!isStoreSessionOwner(globalState)) {
+      return {
+        success: false,
+        error: ul(
+          'Only the organization owner can restore archived businesses or branches.',
+          'Seul le propriétaire peut restaurer des établissements ou succursales archivés.',
+          'يمكن لمالك المنشأة فقط استعادة المنشآت أو الفروع المؤرشفة.'
+        ),
+      };
+    }
     const before = captureStoreSlices(['businesses', 'branches']);
     if (entityType === 'business') {
       const ent = evaluateDynamicTenantEntitlement(

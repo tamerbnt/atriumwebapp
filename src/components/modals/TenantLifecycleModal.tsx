@@ -118,7 +118,7 @@ export const TenantLifecycleModal: React.FC = () => {
     archiveOrDeleteBusiness,
     archiveOrDeleteBranch,
     restoreTenantEntity,
-    requestFacilitySwitch,
+    switchFacility,
     openDesktopUpgradeModal,
   } = useAtriumActions();
 
@@ -349,11 +349,7 @@ export const TenantLifecycleModal: React.FC = () => {
       });
       setAuthPassword('');
       closeTenantLifecycleModal();
-      requestFacilitySwitch({
-        businessId: created.business.id,
-        branchId: created.branch.id,
-        source: 'global',
-      });
+      switchFacility(created.business.id, created.branch.id, { skipUndo: true });
     } catch (err: any) {
       notifyModalValidationError();
       setFormError(err?.message || txt(language, 'Unable to create business.', 'Création impossible.', 'تعذر إنشاء المنشأة.'));
@@ -414,11 +410,7 @@ export const TenantLifecycleModal: React.FC = () => {
       });
       setAuthPassword('');
       closeTenantLifecycleModal();
-      requestFacilitySwitch({
-        businessId: created.businessId,
-        branchId: created.id,
-        source: 'global',
-      });
+      switchFacility(created.businessId, created.id, { skipUndo: true });
     } catch (err: any) {
       notifyModalValidationError();
       setFormError(err?.message || txt(language, 'Unable to add branch.', 'Ajout impossible.', 'تعذر إضافة الفرع.'));
@@ -549,22 +541,24 @@ export const TenantLifecycleModal: React.FC = () => {
             )
           : txt(
               language,
-              'Confirm your email and password to authorize creating this branch.',
-              'Confirmez votre e-mail et mot de passe pour autoriser la création de cette succursale.',
-              'أكد البريد الإلكتروني وكلمة المرور للموافقة على إنشاء هذا الفرع.'
+              'Confirm the organization owner’s email and password to authorize creating this branch.',
+              'Confirmez l’e-mail et le mot de passe du propriétaire pour autoriser la création de cette succursale.',
+              'أكد البريد الإلكتروني وكلمة المرور الخاصة بالمالك للموافقة على إنشاء هذا الفرع.'
             )}
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <LabelInput
-          field={`TenantCreateEmail_${entityKind}`}
-          label={txt(language, 'Work Email *', 'E-mail professionnel *', 'البريد الإلكتروني المهني *')}
+          field={`TenantOwnerVerifyContact_${entityKind}`}
+          name={`tenant_owner_verify_id_${entityKind}`}
+          label={txt(language, 'Owner Email *', 'E-mail du propriétaire *', 'بريد المالك الإلكتروني *')}
           value={authEmail}
           onChange={(val) => {
             setAuthEmail(String(val));
             if (formError) setFormError(null);
           }}
-          type="email"
-          autoComplete="email"
+          type="text"
+          inputMode="email"
+          disableAutofill
           required
           disabled={isSubmitting}
           prefix={
@@ -576,15 +570,16 @@ export const TenantLifecycleModal: React.FC = () => {
           corner={12}
         />
         <LabelInput
-          field={`TenantCreatePassword_${entityKind}`}
-          label={txt(language, 'Password *', 'Mot de passe *', 'كلمة المرور *')}
+          field={`TenantOwnerVerifySecret_${entityKind}`}
+          name={`tenant_owner_verify_secret_${entityKind}`}
+          label={txt(language, 'Owner Password *', 'Mot de passe du propriétaire *', 'كلمة مرور المالك *')}
           value={authPassword}
           onChange={(val) => {
             setAuthPassword(String(val));
             if (formError) setFormError(null);
           }}
           type="password"
-          autoComplete="current-password"
+          disableAutofill
           required
           disabled={isSubmitting}
           prefix={
@@ -602,7 +597,7 @@ export const TenantLifecycleModal: React.FC = () => {
   return (
     <Modal isOpen={isOpen} onClose={isSubmitting ? () => {} : closeTenantLifecycleModal} title={modalTitle} maxWidth="lg">
       {mode === 'create_business' ? (
-        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmitCreateBusiness} noValidate className="space-y-4">
+        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmitCreateBusiness} noValidate autoComplete="off" className="space-y-4">
           {renderPlanQuotaBanner(bizEntitlement, 'businesses')}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -769,7 +764,7 @@ export const TenantLifecycleModal: React.FC = () => {
           </div>
         </form>
       ) : mode === 'create_branch' ? (
-        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmitCreateBranch} noValidate className="space-y-4">
+        <form dir={language === 'ar' ? 'rtl' : 'ltr'} onSubmit={handleSubmitCreateBranch} noValidate autoComplete="off" className="space-y-4">
           {renderPlanQuotaBanner(brEntitlement, 'branches')}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

@@ -266,6 +266,7 @@ export const WorkspaceScreen: React.FC = () => {
       workspaceAlerts: s.workspaceAlerts || [],
       workspaceBranchVisits: s.workspaceBranchVisits || [],
       regionalBranchAssignments: s.regionalBranchAssignments || [],
+      authAccessScope: s.authAccessScope || null,
       currentBusinessConfig: selectCurrentBusinessConfigFromState(s),
       activePmRole: s.activePmRole,
       activeGarageRole: s.activeGarageRole,
@@ -367,6 +368,7 @@ export const WorkspaceScreen: React.FC = () => {
         businesses,
         branches,
         regionalAssignments: state.regionalBranchAssignments,
+        authAccessScope: state.authAccessScope,
       }),
     [
       activeCategory,
@@ -393,6 +395,7 @@ export const WorkspaceScreen: React.FC = () => {
       businesses,
       branches,
       state.regionalBranchAssignments,
+      state.authAccessScope,
     ]
   );
 

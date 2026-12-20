@@ -150,6 +150,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
     currentBranchId,
     accountId,
     regionalBranchAssignments,
+    authAccessScope,
+    actingStaffSession,
     language,
   } = useAtriumSelector(
     (s) => ({
@@ -170,6 +172,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
       currentBranchId: s.currentBranchId,
       accountId: s.account?.id || null,
       regionalBranchAssignments: s.regionalBranchAssignments || [],
+      authAccessScope: s.authAccessScope || null,
+      actingStaffSession: s.actingStaffSession || null,
       activePmRole: s.activePmRole || 'direction',
       activeGarageRole: s.activeGarageRole || 'gerant',
       activeRealEstateRole: s.activeRealEstateRole || 'direction',
@@ -692,64 +696,69 @@ const SidebarInner: React.FC<SidebarProps> = ({
       : 'Main Branch');
 
   const isExecutiveOwner = useMemo(() => {
-    return getEffectivePermissionContext(category, {
-      currentUser,
-      accountId,
-      businessId: currentBusinessId,
-      branchId: currentBranchId,
-      activePmRole,
-      activeGarageRole,
-      activeRealEstateRole,
-      activeManufacturingRole,
-      activeLegalRole,
-      activeLogisticsRole,
-      activeContractorRole,
-      activeAgriRole,
-      activeMembershipRole,
-      activeAppointmentRole,
-      activePosRole,
-      activeEducationRole,
-      activeTradingRole,
-      activeMedicalRole,
-      activeRentalRole,
-      activeFreelanceRole,
-      regionalBranchAssignments,
-      businessConfig,
-    }).isExecutive;
+    if (actingStaffSession) return false;
+    if (authAccessScope) {
+      return authAccessScope.state === 'owner';
+    }
+    const roleLower = String(currentUser?.role || '').trim().toLowerCase();
+    return roleLower === 'owner' || roleLower === 'proprietaire';
+  }, [actingStaffSession, authAccessScope, currentUser?.role]);
+
+  const allowedSwitcherScope = useMemo(() => {
+    if (isExecutiveOwner) {
+      return null; // Owner sees all active businesses and branches
+    }
+    const bizIds = new Set<string>();
+    const branchIds = new Set<string>();
+    if (authAccessScope && authAccessScope.state === 'staff') {
+      for (const id of authAccessScope.allowedBusinessIds || []) {
+        if (id) bizIds.add(id);
+      }
+      for (const id of authAccessScope.allowedBranchIds || []) {
+        if (id) branchIds.add(id);
+      }
+      for (const sp of authAccessScope.availableSpaces || []) {
+        if (sp.businessId) bizIds.add(sp.businessId);
+        if (sp.branchId) branchIds.add(sp.branchId);
+      }
+    } else {
+      const staffId = currentUser?.id;
+      for (const a of regionalBranchAssignments || []) {
+        if (!a.deletedAt && staffId && a.staffId === staffId) {
+          if (a.businessId) bizIds.add(a.businessId);
+          if (a.branchId) branchIds.add(a.branchId);
+        }
+      }
+    }
+    if (currentBusinessId) bizIds.add(currentBusinessId);
+    if (currentBranchId) branchIds.add(currentBranchId);
+    return { bizIds, branchIds };
   }, [
-    accountId,
+    isExecutiveOwner,
+    authAccessScope,
+    regionalBranchAssignments,
+    currentUser?.id,
     currentBusinessId,
     currentBranchId,
-    category,
-    currentUser,
-    activePmRole,
-    activeGarageRole,
-    activeRealEstateRole,
-    activeManufacturingRole,
-    activeLegalRole,
-    activeLogisticsRole,
-    activeContractorRole,
-    activeAgriRole,
-    activeMembershipRole,
-    activeAppointmentRole,
-    activePosRole,
-    activeEducationRole,
-    activeTradingRole,
-    activeMedicalRole,
-    activeRentalRole,
-    activeFreelanceRole,
-    regionalBranchAssignments,
-    businessConfig,
   ]);
 
-  const activeSwitcherBusinesses = useMemo(
-    () => getActiveBusinesses(businesses),
-    [businesses]
-  );
+  const activeSwitcherBusinesses = useMemo(() => {
+    const allActive = getActiveBusinesses(businesses);
+    if (!allowedSwitcherScope) return allActive;
+    return allActive.filter((biz) => {
+      if (allowedSwitcherScope.bizIds.has(biz.id)) return true;
+      return getActiveBranches(branches, biz.id).some((br) =>
+        allowedSwitcherScope.branchIds.has(br.id)
+      );
+    });
+  }, [businesses, branches, allowedSwitcherScope]);
 
   const archivedSwitcherCount = useMemo(
-    () => getArchivedBusinesses(businesses).length + getArchivedBranches(branches).length,
-    [businesses, branches]
+    () =>
+      isExecutiveOwner
+        ? getArchivedBusinesses(businesses).length + getArchivedBranches(branches).length
+        : 0,
+    [isExecutiveOwner, businesses, branches]
   );
 
   const canOpenBusinessSettings = useMemo(() => {
@@ -988,7 +997,9 @@ const SidebarInner: React.FC<SidebarProps> = ({
           const bizAccent = bizBranding?.brandHex || DEFAULT_ATRIUM_BRAND_HEX;
           const bizHasTransparency = bizBranding?.logoHasTransparency;
           const bizName = biz.displayName || biz.name;
-          const bizBranches = getActiveBranches(branches, biz.id);
+          const bizBranches = getActiveBranches(branches, biz.id).filter(
+            (br) => !allowedSwitcherScope || allowedSwitcherScope.branchIds.has(br.id)
+          );
           const isBizActive = biz.id === currentBusinessId;
           const singleBranch = bizBranches.length <= 1 ? bizBranches[0] : undefined;
           const branchSubtitle = singleBranch

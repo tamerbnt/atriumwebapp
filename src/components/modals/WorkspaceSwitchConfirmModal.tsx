@@ -279,6 +279,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
       <form
         onSubmit={handleSubmit}
         noValidate
+        autoComplete="off"
         data-sq="panel"
         data-sq-border="solid"
         data-workspace-switch-modal="true"
@@ -440,15 +441,17 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
           ) : (
             <div className="flex flex-col gap-[var(--s3,12px)]">
               <LabelInput
-                field="SwitchEmail"
+                field="SwitchVerifyContact"
+                name="workspace_switch_verify_id"
                 label={mtxt(language, 'Work Email', 'E-mail professionnel', 'البريد الإلكتروني المهني')}
                 value={email}
                 onChange={(val) => {
                   setEmail(String(val));
                   if (error) setError(null);
                 }}
-                type="email"
-                autoComplete="email"
+                type="text"
+                inputMode="email"
+                disableAutofill
                 autoFocus
                 disabled={isSubmitting}
                 prefix={
@@ -461,7 +464,8 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
               />
 
               <LabelInput
-                field="SwitchPassword"
+                field="SwitchVerifySecret"
+                name="workspace_switch_verify_secret"
                 label={mtxt(language, 'Password', 'Mot de passe', 'كلمة المرور')}
                 value={password}
                 onChange={(val) => {
@@ -469,7 +473,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
                   if (error) setError(null);
                 }}
                 type="password"
-                autoComplete="current-password"
+                disableAutofill
                 disabled={isSubmitting}
                 prefix={
                   <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]">

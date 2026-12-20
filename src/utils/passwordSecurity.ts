@@ -30,9 +30,22 @@ const COMMON_WEAK_PASSWORDS = new Set([
   'staff123',
   '00000000',
   '11111111',
+  'password1234',
+  'qwerty1234',
+  'azerty1234',
+  'letmein123',
+  'welcome123',
+  'changeme123',
+  'algeria123',
+  'algerie123',
+  '123456789a',
+  'a123456789',
+  'iloveyou123',
+  'sunshine123',
+  'football123',
 ]);
 
-export const MIN_STAFF_PASSWORD_LENGTH = 8;
+export const MIN_STAFF_PASSWORD_LENGTH = 10;
 export const MAX_STAFF_PASSWORD_LENGTH = 128;
 
 export interface PasswordStrengthResult {
@@ -182,7 +195,7 @@ export function validateStaffPassword(params: {
     };
   }
 
-  if (COMMON_WEAK_PASSWORDS.has(pw.toLowerCase())) {
+  if (COMMON_WEAK_PASSWORDS.has(pw.toLowerCase()) || /(.)\1{4,}/.test(pw)) {
     return {
       ok: false,
       error:

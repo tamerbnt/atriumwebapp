@@ -194,10 +194,10 @@ export const OnboardingPasswordStep: React.FC<OnboardingPasswordStepProps> = ({
           }}
           placeholder={
             isAr
-              ? '8 أحرف على الأقل مع أرقام'
+              ? '10 أحرف على الأقل مع أرقام'
               : isFr
-              ? '8 caractères min., lettres et chiffres'
-              : 'Min. 8 chars with letters & numbers'
+              ? '10 caractères min., lettres et chiffres'
+              : 'Min. 10 chars with letters & numbers'
           }
           prefix={<Lock size={16} strokeWidth={2} />}
           required
@@ -235,7 +235,7 @@ export const OnboardingPasswordStep: React.FC<OnboardingPasswordStepProps> = ({
                 }`}
               >
                 <Check size={12} strokeWidth={2.5} aria-hidden="true" />
-                {isAr ? '8+ أحرف' : isFr ? '8+ caractères' : '8+ chars'}
+                {isAr ? '10+ أحرف' : isFr ? '10+ caractères' : '10+ chars'}
               </span>
               <span
                 className={`inline-flex items-center gap-[4px] ${
