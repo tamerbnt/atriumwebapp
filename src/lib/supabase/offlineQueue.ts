@@ -9,6 +9,12 @@ import {
   setQueueSyncProgress,
   updateQueueMetrics,
 } from './syncStatusStore';
+import {
+  canAttemptBackendRequest,
+  extractBackendErrorCode,
+  isTransientBackendOverloadError,
+  recordBackendFailure,
+} from './backendCircuitBreaker';
 export { generateIdempotencyKey } from './syncStatusStore';
 
 export type OfflineMutationKind = 'upsert' | 'update' | 'soft_delete' | 'restore' | 'rpc';
@@ -891,6 +897,29 @@ export function cancelQueuedMutations(
   return removed;
 }
 
+function computeMutationDedupKey(mutation: {
+  table?: string;
+  onConflict?: string;
+  recordId?: string;
+  payload?: Record<string, any>;
+}): string | null {
+  if (!mutation.table) return null;
+  if (mutation.onConflict && mutation.payload) {
+    const cols = mutation.onConflict
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
+    if (cols.length > 0) {
+      const vals = cols.map((c) => mutation.payload?.[c]);
+      if (vals.every((v) => v !== undefined && v !== null && String(v) !== '')) {
+        return `conflict:${cols.join(',')}:${vals.map((v) => String(v)).join('|')}`;
+      }
+    }
+  }
+  const targetId = mutation.recordId || mutation.payload?.id;
+  return targetId ? `id:${String(targetId)}` : null;
+}
+
 export function enqueueMutation(
   mutation: Omit<OfflineMutationItem, 'id' | 'enqueuedAt' | 'attempts'>
 ): OfflineMutationItem {
@@ -935,15 +964,17 @@ export function enqueueMutation(
     attempts: 0,
   };
 
-  // Deduplicate identical upsert / update / soft_delete for the same table + record id so queue stays compact
+  // Deduplicate identical upsert / update / soft_delete for the same table + conflict key / record id so queue stays compact
+  const incomingDedupKey = computeMutationDedupKey(item);
   const filtered =
-    targetId && item.table
+    incomingDedupKey && item.table
       ? queue.filter(
           (q) =>
             !(
               q.table === item.table &&
-              (q.recordId === targetId || q.payload?.id === targetId) &&
-              q.kind === item.kind
+              q.kind === item.kind &&
+              (computeMutationDedupKey(q) === incomingDedupKey ||
+                (Boolean(targetId) && (q.recordId === targetId || q.payload?.id === targetId)))
             )
         )
       : queue;
@@ -1128,6 +1159,11 @@ export async function flushOfflineQueue(
         return { processed: 0, succeeded: 0, failed: 0, conflicts: 0 };
       }
 
+      if (!canAttemptBackendRequest()) {
+        syncOfflineQueueMetrics();
+        return { processed: 0, succeeded: 0, failed: 0, conflicts: 0 };
+      }
+
       if (getDevNetworkMode() === 'slow_3g') {
         await new Promise((r) => setTimeout(r, 900));
       }
@@ -1151,7 +1187,8 @@ export async function flushOfflineQueue(
       setQueueSyncProgress(true, { processed: 0, total: orderedQueue.length });
 
       try {
-        for (const item of orderedQueue) {
+        for (let idx = 0; idx < orderedQueue.length; idx++) {
+          const item = orderedQueue[idx];
           // Never replay another branch's queued mutations while scoped to targetBranchId
           const itemBranchId = getItemBranchId(item);
           if (targetBranchId && itemBranchId && itemBranchId !== targetBranchId) {
@@ -1326,6 +1363,22 @@ export async function flushOfflineQueue(
 
               if (isNonRetryableError(errorObj)) {
                 moveToQuarantine({ ...item, attempts: nextAttempts }, 'non_retryable_error', errMessage, errCode);
+              } else if (isTransientBackendOverloadError(errorObj)) {
+                const overloadCode = extractBackendErrorCode(errorObj);
+                recordBackendFailure({
+                  status: Number(errorObj?.status || errorObj?.statusCode || 0) || null,
+                  code: overloadCode,
+                  immediate: overloadCode === 'PGRST003',
+                });
+                remaining.push({
+                  ...item,
+                  lastError: errMessage,
+                });
+                // Pause the flush loop immediately so remaining items are not hammered against an overloaded pool
+                for (let restIdx = idx + 1; restIdx < orderedQueue.length; restIdx++) {
+                  remaining.push(orderedQueue[restIdx]);
+                }
+                break;
               } else if (nextAttempts >= MAX_RETRY_ATTEMPTS) {
                 moveToQuarantine({ ...item, attempts: nextAttempts }, 'max_attempts', errMessage, errCode);
               } else {
@@ -1359,6 +1412,21 @@ export async function flushOfflineQueue(
               const errMessage = err?.message || 'Network exception';
               if (isNonRetryableError(err)) {
                 moveToQuarantine({ ...item, attempts: nextAttempts }, 'non_retryable_error', errMessage, err?.code);
+              } else if (isTransientBackendOverloadError(err)) {
+                const overloadCode = extractBackendErrorCode(err);
+                recordBackendFailure({
+                  status: Number(err?.status || err?.statusCode || 0) || null,
+                  code: overloadCode,
+                  immediate: overloadCode === 'PGRST003',
+                });
+                remaining.push({
+                  ...item,
+                  lastError: errMessage,
+                });
+                for (let restIdx = idx + 1; restIdx < orderedQueue.length; restIdx++) {
+                  remaining.push(orderedQueue[restIdx]);
+                }
+                break;
               } else if (nextAttempts >= MAX_RETRY_ATTEMPTS) {
                 moveToQuarantine({ ...item, attempts: nextAttempts }, 'max_attempts', errMessage, err?.code);
               } else {

@@ -420,6 +420,27 @@ export const crmService = {
   },
 
   async upsertParty(party: CrmParty, staffId?: string): Promise<boolean> {
+    if (!party.accountId || !party.businessId) {
+      console.warn('[crmService] upsertParty aborted: missing accountId or businessId', {
+        id: party.id,
+        accountId: party.accountId,
+        businessId: party.businessId,
+      });
+      recordSyncOutcome('crm_parties', party.id, {
+        success: false,
+        queued: false,
+        permanentError: true,
+        error: 'MISSING_TENANT_SCOPE',
+      });
+      return false;
+    }
+    const resolvedBranchId = party.branchId ? toValidUuid(party.branchId) : null;
+    if (!resolvedBranchId) {
+      console.warn('[crmService] upsertParty proceeding with null branch_id (tenant-wide party)', {
+        id: party.id,
+        businessId: party.businessId,
+      });
+    }
     const trace = buildTraceEnvelope({
       accountId: party.accountId,
       businessId: party.businessId,
@@ -430,7 +451,7 @@ export const crmService = {
       id: toValidUuid(party.id),
       account_id: trace.account_id,
       business_id: toValidUuid(party.businessId),
-      branch_id: party.branchId ? toValidUuid(party.branchId) : null,
+      branch_id: resolvedBranchId,
       party_kind: party.partyKind,
       display_name: party.displayName.trim(),
       phone_raw: party.phoneRaw || null,

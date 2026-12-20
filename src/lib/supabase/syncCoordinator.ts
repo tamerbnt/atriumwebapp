@@ -28,6 +28,47 @@ import {
   setDevNetworkMode,
 } from './syncStatusStore';
 import {
+  canAttemptBackendRequest,
+  extractBackendErrorCode,
+  isTransientBackendOverloadError,
+  recordBackendFailure,
+} from './backendCircuitBreaker';
+
+interface CoalescedUpsertEntry {
+  pending?: {
+    execute: (carryForwardVersion?: number) => Promise<MutateResult>;
+    resolve: (res: MutateResult) => void;
+    reject: (err: unknown) => void;
+  };
+  supersededResolvers: Array<(res: MutateResult) => void>;
+}
+
+const coalescedUpsertEntries = new Map<string, CoalescedUpsertEntry>();
+
+function computeUpsertCoalesceKey(
+  table: string,
+  payload: Record<string, any>,
+  onConflict?: string
+): string | null {
+  if (!table || !payload) return null;
+  if (onConflict) {
+    const cols = onConflict
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
+    if (cols.length > 0) {
+      const vals = cols.map((c) => payload[c]);
+      if (vals.every((v) => v !== undefined && v !== null && String(v) !== '')) {
+        return `upsert:${table}:conflict:${cols.join(',')}:${vals.map((v) => String(v)).join('|')}`;
+      }
+    }
+  }
+  if (payload.id !== undefined && payload.id !== null && String(payload.id) !== '') {
+    return `upsert:${table}:id:${String(payload.id)}`;
+  }
+  return null;
+}
+import {
   getKnownServerVersion,
   invalidateKnownServerVersion,
   isApplyingUndoContext,
@@ -742,7 +783,9 @@ export const syncCoordinator = {
     payload: Record<string, any>,
     options?: MutateOptions
   ): Promise<MutateResult> {
-    const promise = (async (): Promise<MutateResult> => {
+    const coalesceKey = computeUpsertCoalesceKey(table, payload, options?.onConflict);
+
+    const executeSingle = async (carryForwardVersion?: number): Promise<MutateResult> => {
     if (isPhase2_5TableQuarantined(table)) {
       return { success: false, queued: false, permanentError: true, error: 'PHASE2_5_QUARANTINED' };
     }
@@ -752,10 +795,16 @@ export const syncCoordinator = {
     const knownVer =
       inUndoContext && recordIdStr ? getKnownServerVersion(table, recordIdStr) : undefined;
     const rawExpectedVersion = options?.expectedVersion ?? payload?.[versionCol];
-    const expectedVersion =
+    const baseExpectedVersion =
       inUndoContext && knownVer !== undefined && (typeof rawExpectedVersion !== 'number' || knownVer > rawExpectedVersion)
         ? knownVer
         : rawExpectedVersion;
+    // When coalesced behind an in-flight write for the same key, carry forward the server's
+    // returned newVersion so optimistic locking does not trigger a false conflict.
+    const expectedVersion =
+      typeof carryForwardVersion === 'number'
+        ? carryForwardVersion
+        : baseExpectedVersion;
     const effectivePayload =
       expectedVersion !== undefined
         ? { ...payload, [versionCol]: expectedVersion }
@@ -800,7 +849,7 @@ export const syncCoordinator = {
     }
 
     const client = getSupabaseClient();
-    if (!client || !isSupabaseConfigured() || !isEffectiveOnline()) {
+    if (!client || !isSupabaseConfigured() || !isEffectiveOnline() || !canAttemptBackendRequest()) {
       const q = tryEnqueueMutation({
         kind: 'upsert',
         table,
@@ -878,6 +927,15 @@ export const syncCoordinator = {
           };
           recordSyncOutcome(table, effectivePayload?.id ? String(effectivePayload.id) : undefined, permRes);
           return permRes;
+        }
+
+        if (isTransientBackendOverloadError(error)) {
+          const overloadCode = extractBackendErrorCode(error);
+          recordBackendFailure({
+            status: Number((error as any)?.status || (error as any)?.statusCode || 0) || null,
+            code: overloadCode,
+            immediate: overloadCode === 'PGRST003',
+          });
         }
 
         const q = tryEnqueueMutation({
@@ -973,7 +1031,76 @@ export const syncCoordinator = {
         error: q.blockedByCapacity ? q.error : err?.message || 'Network exception',
       };
     }
-    })();
+    };
+
+    // Per-key latest-payload coalescing: at most 1 in-flight + 1 pending latest payload.
+    // Prevents concurrent Lock: transactionid / Lock: tuple chains AND unbounded FIFO queues.
+    let promise: Promise<MutateResult>;
+    if (!coalesceKey) {
+      promise = executeSingle();
+    } else {
+      const activeEntry = coalescedUpsertEntries.get(coalesceKey);
+      if (activeEntry) {
+        promise = new Promise<MutateResult>((resolve, reject) => {
+          if (activeEntry.pending) {
+            activeEntry.supersededResolvers.push(activeEntry.pending.resolve);
+          }
+          activeEntry.pending = { execute: executeSingle, resolve, reject };
+        });
+      } else {
+        const entry: CoalescedUpsertEntry = {
+          supersededResolvers: [],
+        };
+        coalescedUpsertEntries.set(coalesceKey, entry);
+
+        promise = new Promise<MutateResult>((resolveFirst, rejectFirst) => {
+          const drain = async () => {
+            let lastVersion: number | undefined;
+            try {
+              const firstRes = await executeSingle();
+              if (firstRes.success && typeof firstRes.newVersion === 'number') {
+                lastVersion = firstRes.newVersion;
+              }
+              resolveFirst(firstRes);
+            } catch (err) {
+              rejectFirst(err);
+            }
+
+            while (entry.pending) {
+              const next = entry.pending;
+              const superseded = entry.supersededResolvers.splice(0);
+              entry.pending = undefined;
+              try {
+                const nextRes = await next.execute(lastVersion);
+                if (nextRes.success && typeof nextRes.newVersion === 'number') {
+                  lastVersion = nextRes.newVersion;
+                }
+                next.resolve(nextRes);
+                for (const sr of superseded) {
+                  sr(nextRes);
+                }
+              } catch (err) {
+                next.reject(err);
+                const errRes: MutateResult = {
+                  success: false,
+                  queued: false,
+                  error: err instanceof Error ? err.message : 'Upsert failed',
+                };
+                for (const sr of superseded) {
+                  sr(errRes);
+                }
+              }
+            }
+
+            if (coalescedUpsertEntries.get(coalesceKey) === entry) {
+              coalescedUpsertEntries.delete(coalesceKey);
+            }
+          };
+          void drain();
+        });
+      }
+    }
+
     if (isApplyingUndoContext()) {
       trackUndoDbPromise(table, payload?.id ? String(payload.id) : undefined, promise);
     }

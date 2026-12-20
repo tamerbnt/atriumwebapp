@@ -573,6 +573,10 @@ import {
 } from '../lib/supabase/syncStatusStore';
 import { subscribeNetworkHealth } from '../lib/supabase/networkHealth';
 import {
+  canAttemptBackendRequest,
+  getBackendCircuitSnapshot,
+} from '../lib/supabase/backendCircuitBreaker';
+import {
   flushPendingVaultWrites,
   hasPendingVaultWrites,
 } from '../lib/supabase/indexedDbVault';
@@ -9186,14 +9190,18 @@ export async function ensureCategoryHydratedAction(
   });
 
   const run = (async () => {
+    if (!canAttemptBackendRequest()) {
+      inFlightCategoryHydrations.delete(key);
+      return;
+    }
     setHydratingPhase(targetBranchId, 'tier1');
     try {
       if (plan.tier1Tasks.length > 0) {
-        await runWithConcurrency(plan.tier1Tasks, 6);
+        await runWithConcurrency(plan.tier1Tasks, 2);
       }
       if (plan.tier2Tasks.length > 0 && targetBranchId === globalState.currentBranchId) {
         setHydratingPhase(targetBranchId, 'tier2');
-        await runWithConcurrency(plan.tier2Tasks, 4);
+        await runWithConcurrency(plan.tier2Tasks, 2);
       }
       hydratedUnifiedCategories.add(key);
     } catch (err) {
@@ -9213,7 +9221,32 @@ export async function ensureCategoryHydratedAction(
 export interface SyncActionOptions {
   onlyTables?: string[];
   deletedIdsByTable?: Record<string, string[]>;
+  force?: boolean;
 }
+
+const BUSINESS_CONFIG_SYNC_DEBOUNCE_MS = 300;
+const businessConfigSyncTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function scheduleDebouncedBusinessConfigSync(
+  businessId: string,
+  config: BusinessCategoryConfig,
+  onError?: (err: any) => void
+): void {
+  const existingTimer = businessConfigSyncTimers.get(businessId);
+  if (existingTimer) {
+    clearTimeout(existingTimer);
+  }
+  const timer = setTimeout(() => {
+    businessConfigSyncTimers.delete(businessId);
+    configService.upsertBusinessConfig(config).catch((err) => {
+      onError?.(err);
+    });
+  }, BUSINESS_CONFIG_SYNC_DEBOUNCE_MS);
+  businessConfigSyncTimers.set(businessId, timer);
+}
+
+const FULL_SYNC_COOLDOWN_MS = 15_000;
+const lastFullSyncByScope = new Map<string, number>();
 
 export async function syncWithSupabaseAction(options?: SyncActionOptions) {
   if (!isSupabaseConfigured()) {
@@ -9221,6 +9254,18 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       ...globalState,
       supabaseStatus: 'unconfigured',
       isSyncing: false,
+    };
+    notify();
+    return;
+  }
+
+  if (!canAttemptBackendRequest()) {
+    const snap = getBackendCircuitSnapshot();
+    const errCode = snap.lastErrorCode || (snap.lastStatus ? String(snap.lastStatus) : '503');
+    globalState = {
+      ...globalState,
+      isSyncing: false,
+      syncErrorMessage: `Backend temporarily unavailable (${errCode})`,
     };
     notify();
     return;
@@ -9251,6 +9296,16 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
   const singleFlightKey = tableFilterSet
     ? `branch:${branchId}:delta:${Array.from(tableFilterSet).sort().join(',')}`
     : `branch:${branchId}:${activeCategory}`;
+
+  if (!tableFilterSet && !options?.force) {
+    const prevTs = lastFullSyncByScope.get(singleFlightKey) || 0;
+    if (prevTs > 0 && Date.now() - prevTs < FULL_SYNC_COOLDOWN_MS) {
+      return;
+    }
+  }
+  if (!tableFilterSet) {
+    lastFullSyncByScope.set(singleFlightKey, Date.now());
+  }
 
   return syncCoordinator.runSingleFlight(singleFlightKey, async () => {
     const syncEpoch = activeBranchSyncEpoch;
@@ -10936,7 +10991,7 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       };
 
       if (tableFilterSet) {
-        await runWithConcurrency([...tier1Tasks, ...tasks], 6);
+        await runWithConcurrency([...tier1Tasks, ...tasks], 2);
         if (isCurrentSync()) {
           applyPartialErrorIfAny();
           if (failedTables.size === 0) {
@@ -10957,7 +11012,7 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
       } else {
         // Tier 1: Critical tenant + active vertical primary entities (screen-first render)
         if (tier1Tasks.length > 0) {
-          await runWithConcurrency(tier1Tasks, 6);
+          await runWithConcurrency(tier1Tasks, 2);
           if (isCurrentSync() && Object.keys(updates).length > 0) {
             const tier1Merged = { ...globalState, ...updates };
             const postDeletePatch1 = pruneDeletedRecords(tier1Merged, options?.deletedIdsByTable);
@@ -10971,7 +11026,7 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
 
         if (tasks.length > 0 && isCurrentSync()) {
           setHydratingPhase(branchId, 'tier2');
-          await runWithConcurrency(tasks, 4);
+          await runWithConcurrency(tasks, 2);
         }
 
         if (isCurrentSync()) {
@@ -11126,11 +11181,26 @@ export function useAtriumStoreLifecycle() {
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
+    let lastSubscriptionRefreshAt = 0;
+    let lastSubscriptionRefreshKey = '';
+    const SUBSCRIPTION_REFRESH_COOLDOWN_MS = 60_000;
+
     const refreshLiveSubscription = async () => {
       const accountId = globalState.account?.id;
       if (!accountId || !isUuid(accountId) || !globalState.isAuthenticated) return;
+      if (!canAttemptBackendRequest()) return;
+      const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
+      const refreshKey = `${accountId}::${activeCat || ''}`;
+      const now = Date.now();
+      if (
+        refreshKey === lastSubscriptionRefreshKey &&
+        now - lastSubscriptionRefreshAt < SUBSCRIPTION_REFRESH_COOLDOWN_MS
+      ) {
+        return;
+      }
+      lastSubscriptionRefreshKey = refreshKey;
+      lastSubscriptionRefreshAt = now;
       try {
-        const activeCat = getActiveCategoryForBranch(globalState.currentBranchId);
         const eff = await licenseService.fetchEffectiveSubscription(accountId, activeCat);
         if (!eff) return;
         const mapped = mapEffectiveSubscriptionToAccountSubscription(eff, accountId);
@@ -11191,17 +11261,32 @@ export function useAtriumStoreLifecycle() {
               const reasonLower = String(authCtx.reason || '').toLowerCase();
               const isBackendUnavailable =
                 code === 'PGRST002' ||
+                code === 'PGRST003' ||
+                code === '502' ||
                 code === '503' ||
                 code === '504' ||
                 reasonLower.includes('schema cache') ||
+                reasonLower.includes('timed out acquiring connection') ||
                 reasonLower.includes('service unavailable') ||
                 reasonLower.includes('temporarily unavailable');
               const isTimeout = code === 'TIMEOUT' || reasonLower.includes('timed out');
+              const displayCode =
+                code === 'PGRST003' || reasonLower.includes('timed out acquiring connection')
+                  ? 'PGRST003'
+                  : code === 'PGRST002' || reasonLower.includes('schema cache')
+                  ? 'PGRST002'
+                  : code === '504'
+                  ? '504'
+                  : code === '502'
+                  ? '502'
+                  : code === '503'
+                  ? '503'
+                  : code || '503';
               const userMessage = isBackendUnavailable
                 ? ul(
-                    'Our database service is temporarily unavailable (PGRST002). Your sign-in succeeded, but we could not load your workspace yet. Please try again in a moment.',
-                    'Notre base de données est temporairement indisponible (PGRST002). Votre connexion a réussi, mais votre espace n’a pas pu être chargé. Veuillez réessayer dans un instant.',
-                    'خدمة قاعدة البيانات غير متاحة مؤقتًا (PGRST002). نجح تسجيل الدخول، لكن تعذر تحميل مساحة عملك حاليًا. يرجى المحاولة بعد لحظات.'
+                    `Our database service is temporarily unavailable (${displayCode}). Your sign-in succeeded, but we could not load your workspace yet. Please try again in a moment.`,
+                    `Notre base de données est temporairement indisponible (${displayCode}). Votre connexion a réussi, mais votre espace n’a pas pu être chargé. Veuillez réessayer dans un instant.`,
+                    `خدمة قاعدة البيانات غير متاحة مؤقتًا (${displayCode}). نجح تسجيل الدخول، لكن تعذر تحميل مساحة عملك حاليًا. يرجى المحاولة بعد لحظات.`
                   )
                 : isTimeout
                 ? ul(
@@ -44924,7 +45009,7 @@ function createAtriumActions() {
     }
     notify(true);
     if (isSupabaseConfigured()) {
-      configService.upsertBusinessConfig(nextConfig).catch((err) => {
+      scheduleDebouncedBusinessConfigSync(biz.id, nextConfig, (err) => {
         console.warn('[store] Failed to sync business configuration:', err);
         showToast({
           type: 'warning',

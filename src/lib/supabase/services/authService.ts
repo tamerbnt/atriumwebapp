@@ -1,6 +1,25 @@
 import { getSupabaseClient } from '../client';
 import type { User, Session } from '@supabase/supabase-js';
 import { validateStaffPassword } from '../../../utils/passwordSecurity';
+import {
+  acquireBackendRequestSlot,
+  getBackendCircuitSnapshot,
+  isTransientBackendOverloadCode,
+  isTransientBackendOverloadError,
+  recordBackendFailure,
+  recordBackendSuccess,
+} from '../backendCircuitBreaker';
+
+const AUTH_CONTEXT_CACHE_TTL_MS = 3_000;
+const UUID_RE_AUTH = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const inFlightAuthContextPromises = new Map<string, Promise<any>>();
+const authContextResultCache = new Map<string, { value: any; expiresAt: number }>();
+
+export function clearAuthContextCache(): void {
+  inFlightAuthContextPromises.clear();
+  authContextResultCache.clear();
+}
 
 export interface LoginSpaceOption {
   accountId: string;
@@ -459,15 +478,42 @@ export const authService = {
       return { state: 'unauthenticated', accountId: null, staffId: null, role: null, branchId: null };
     }
 
+    const cleanTarget = targetBranchId && UUID_RE_AUTH.test(targetBranchId) ? targetBranchId : null;
+    const cacheKey = cleanTarget || '__default__';
+
+    // Short TTL cache for successful auth context resolutions to absorb boot / rapid onAuthStateChange bursts
+    const cached = authContextResultCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value;
+    }
+
+    // Deduplicate concurrent in-flight calls for the same targetBranchId
+    const existingInFlight = inFlightAuthContextPromises.get(cacheKey);
+    if (existingInFlight) {
+      return existingInFlight;
+    }
+
+    // Respect global backend health circuit breaker
+    if (!acquireBackendRequestSlot()) {
+      const snap = getBackendCircuitSnapshot();
+      const errCode = snap.lastErrorCode || (snap.lastStatus ? String(snap.lastStatus) : '503');
+      return {
+        state: 'error',
+        accountId: null,
+        staffId: null,
+        role: null,
+        branchId: null,
+        reason: `Backend service temporarily unavailable (${errCode})`,
+        errorCode: errCode,
+      };
+    }
+
     const isTransientContextError = (code?: string | null, msg?: string | null): boolean => {
-      const c = String(code || '').toUpperCase();
+      if (isTransientBackendOverloadCode(code)) return true;
       const m = String(msg || '').toLowerCase();
       return (
-        c === 'PGRST002' ||
-        c === '503' ||
-        c === '504' ||
-        c === 'TIMEOUT' ||
         m.includes('schema cache') ||
+        m.includes('timed out acquiring connection') ||
         m.includes('service unavailable') ||
         m.includes('temporarily unavailable') ||
         m.includes('timed out') ||
@@ -495,158 +541,180 @@ export const authService = {
       }
     };
 
-    const retryDelaysMs = [600, 1400];
-    let lastErrorCode: string | null = null;
-    let lastErrorMsg = 'Unable to verify account context';
+    const runPromise = (async () => {
+      const maxNetworkRetries = 1;
+      let lastErrorCode: string | null = null;
+      let lastErrorMsg = 'Unable to verify account context';
 
-    try {
-      const rpcFn = client.rpc.bind(client) as unknown as (
-        fn: string,
-        args?: Record<string, unknown>
-      ) => Promise<{ data: unknown; error: { message: string; code?: string | null } | null }>;
+      try {
+        const rpcFn = client.rpc.bind(client) as unknown as (
+          fn: string,
+          args?: Record<string, unknown>
+        ) => Promise<{ data: unknown; error: { message: string; code?: string | null } | null }>;
 
-      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-      const cleanTarget = targetBranchId && UUID_RE.test(targetBranchId) ? targetBranchId : null;
+        let data: unknown = null;
+        let error: { message: string; code?: string | null } | null = null;
 
-      let data: unknown = null;
-      let error: { message: string; code?: string | null } | null = null;
-
-      for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
-        try {
-          let res = await callRpcWithTimeout(() =>
-            rpcFn('resolve_auth_context', {
-              p_target_branch_id: cleanTarget,
-            })
-          );
-          if (res.error && /function .* does not exist|p_target_branch_id/i.test(res.error.message || '')) {
-            res = await callRpcWithTimeout(() => rpcFn('resolve_auth_context', {}));
+        for (let attempt = 0; attempt <= maxNetworkRetries; attempt++) {
+          try {
+            let res = await callRpcWithTimeout(() =>
+              rpcFn('resolve_auth_context', {
+                p_target_branch_id: cleanTarget,
+              })
+            );
+            if (res.error && /function .* does not exist|p_target_branch_id/i.test(res.error.message || '')) {
+              res = await callRpcWithTimeout(() => rpcFn('resolve_auth_context', {}));
+            }
+            data = res.data;
+            error = res.error;
+          } catch (attemptErr) {
+            const code =
+              attemptErr && typeof attemptErr === 'object' && 'code' in attemptErr
+                ? String((attemptErr as { code?: unknown }).code || '') || null
+                : null;
+            const message =
+              attemptErr instanceof Error ? attemptErr.message : 'Unable to verify account context';
+            error = { message, code };
+            data = null;
           }
-          data = res.data;
-          error = res.error;
-        } catch (attemptErr) {
-          const code =
-            attemptErr && typeof attemptErr === 'object' && 'code' in attemptErr
-              ? String((attemptErr as { code?: unknown }).code || '') || null
-              : null;
-          const message =
-            attemptErr instanceof Error ? attemptErr.message : 'Unable to verify account context';
-          error = { message, code };
-          data = null;
-        }
 
-        if (!error && data && typeof data === 'object') {
+          if (!error && data && typeof data === 'object') {
+            recordBackendSuccess();
+            break;
+          }
+
+          lastErrorCode = error?.code ? String(error.code) : null;
+          lastErrorMsg = error?.message || 'Unable to verify account context';
+
+          // Never hammer PostgREST with aggressive retries on PGRST002 / PGRST003 / 503 / 504
+          if (isTransientBackendOverloadError(error)) {
+            recordBackendFailure({
+              code: lastErrorCode,
+              immediate: String(lastErrorCode || '').toUpperCase() === 'PGRST003',
+            });
+            break;
+          }
+
+          if (attempt < maxNetworkRetries && isTransientContextError(lastErrorCode, lastErrorMsg)) {
+            const jitteredDelayMs = 800 + Math.floor(Math.random() * 600);
+            await new Promise((r) => setTimeout(r, jitteredDelayMs));
+            continue;
+          }
           break;
         }
 
-        lastErrorCode = error?.code ? String(error.code) : null;
-        lastErrorMsg = error?.message || 'Unable to verify account context';
-
-        if (attempt < retryDelaysMs.length && isTransientContextError(lastErrorCode, lastErrorMsg)) {
-          await new Promise((r) => setTimeout(r, retryDelaysMs[attempt]));
-          continue;
+        if (error || !data || typeof data !== 'object') {
+          console.warn('[authService] resolveAuthContext failed:', lastErrorCode, lastErrorMsg);
+          return {
+            state: 'error' as const,
+            accountId: null,
+            staffId: null,
+            role: null,
+            branchId: null,
+            reason: lastErrorMsg,
+            errorCode: lastErrorCode,
+          };
         }
-        break;
-      }
 
-      if (error || !data || typeof data !== 'object') {
-        console.warn('[authService] resolveAuthContext failed:', lastErrorCode, lastErrorMsg);
+        const d = data as Record<string, unknown>;
+        const pendingInvite =
+          d.pending_invite && typeof d.pending_invite === 'object'
+            ? (d.pending_invite as Record<string, unknown>)
+            : null;
+        const accountId = d.account_id ? String(d.account_id) : null;
+        const allowedBusinessIds = Array.isArray(d.allowed_business_ids)
+          ? d.allowed_business_ids.map((id) => String(id))
+          : [];
+        const allowedBranchIds = Array.isArray(d.allowed_branch_ids)
+          ? d.allowed_branch_ids.map((id) => String(id))
+          : [];
+        const branchRolesRaw =
+          d.branch_roles && typeof d.branch_roles === 'object' && !Array.isArray(d.branch_roles)
+            ? (d.branch_roles as Record<string, unknown>)
+            : {};
+        const branchRoles: Record<string, string> = {};
+        for (const [k, v] of Object.entries(branchRolesRaw)) {
+          if (typeof v === 'string' && v.trim()) {
+            branchRoles[k] = v.trim();
+          }
+        }
+        const availableSpaces = normalizeAvailableSpaces(d.available_spaces, accountId);
+        const matchedSpace = cleanTarget
+          ? availableSpaces.find((sp) => sp.branchId === cleanTarget) || null
+          : availableSpaces.length === 1
+          ? availableSpaces[0]
+          : null;
+        const resolvedState = String(d.state || d.role_kind || 'onboarding_required') as
+          | 'owner'
+          | 'staff'
+          | 'invite_pending'
+          | 'onboarding_required'
+          | 'unauthenticated'
+          | 'disabled';
+        const resolved = {
+          state: resolvedState,
+          accountId,
+          staffId: matchedSpace?.staffId ?? (d.staff_id ? String(d.staff_id) : null),
+          role:
+            matchedSpace?.role ||
+            (cleanTarget && branchRoles[cleanTarget]) ||
+            (d.role ? String(d.role) : d.staff_role ? String(d.staff_role) : pendingInvite?.role ? String(pendingInvite.role) : null),
+          roleKey:
+            matchedSpace?.roleKey ??
+            (typeof d.role_key === 'string' && d.role_key.trim() ? d.role_key.trim() : null),
+          customJobTitle:
+            matchedSpace?.customJobTitle ??
+            (typeof d.custom_job_title === 'string' && d.custom_job_title.trim()
+              ? d.custom_job_title.trim()
+              : null),
+          branchId: matchedSpace?.branchId
+            ? matchedSpace.branchId
+            : d.branch_id
+            ? String(d.branch_id)
+            : pendingInvite?.branch_id
+            ? String(pendingInvite.branch_id)
+            : allowedBranchIds[0] || null,
+          allowedBusinessIds,
+          allowedBranchIds,
+          branchRoles,
+          availableSpaces,
+          inviteId: d.invite_id ? String(d.invite_id) : pendingInvite?.id ? String(pendingInvite.id) : null,
+          invitedEmail: d.email ? String(d.email) : pendingInvite?.email ? String(pendingInvite.email) : null,
+          accountName: d.account_name
+            ? String(d.account_name)
+            : pendingInvite?.business_name
+            ? String(pendingInvite.business_name)
+            : null,
+          reason: d.reason ? String(d.reason) : null,
+          hasPassword: typeof d.has_password === 'boolean' ? d.has_password : undefined,
+        };
+        authContextResultCache.set(cacheKey, {
+          value: resolved,
+          expiresAt: Date.now() + AUTH_CONTEXT_CACHE_TTL_MS,
+        });
+        return resolved;
+      } catch (err) {
+        console.warn('[authService] resolveAuthContext error:', err);
         return {
-          state: 'error',
+          state: 'error' as const,
           accountId: null,
           staffId: null,
           role: null,
           branchId: null,
-          reason: lastErrorMsg,
-          errorCode: lastErrorCode,
+          reason: err instanceof Error ? err.message : 'Unable to verify account context',
+          errorCode:
+            err && typeof err === 'object' && 'code' in err
+              ? String((err as { code?: unknown }).code || '') || null
+              : null,
         };
       }
+    })();
 
-      const d = data as Record<string, unknown>;
-      const pendingInvite =
-        d.pending_invite && typeof d.pending_invite === 'object'
-          ? (d.pending_invite as Record<string, unknown>)
-          : null;
-      const accountId = d.account_id ? String(d.account_id) : null;
-      const allowedBusinessIds = Array.isArray(d.allowed_business_ids)
-        ? d.allowed_business_ids.map((id) => String(id))
-        : [];
-      const allowedBranchIds = Array.isArray(d.allowed_branch_ids)
-        ? d.allowed_branch_ids.map((id) => String(id))
-        : [];
-      const branchRolesRaw =
-        d.branch_roles && typeof d.branch_roles === 'object' && !Array.isArray(d.branch_roles)
-          ? (d.branch_roles as Record<string, unknown>)
-          : {};
-      const branchRoles: Record<string, string> = {};
-      for (const [k, v] of Object.entries(branchRolesRaw)) {
-        if (typeof v === 'string' && v.trim()) {
-          branchRoles[k] = v.trim();
-        }
-      }
-      const availableSpaces = normalizeAvailableSpaces(d.available_spaces, accountId);
-      const matchedSpace = cleanTarget
-        ? availableSpaces.find((sp) => sp.branchId === cleanTarget) || null
-        : availableSpaces.length === 1
-        ? availableSpaces[0]
-        : null;
-      const resolvedState = String(d.state || d.role_kind || 'onboarding_required') as
-        | 'owner'
-        | 'staff'
-        | 'invite_pending'
-        | 'onboarding_required'
-        | 'unauthenticated'
-        | 'disabled';
-      return {
-        state: resolvedState,
-        accountId,
-        staffId: matchedSpace?.staffId ?? (d.staff_id ? String(d.staff_id) : null),
-        role:
-          matchedSpace?.role ||
-          (cleanTarget && branchRoles[cleanTarget]) ||
-          (d.role ? String(d.role) : d.staff_role ? String(d.staff_role) : pendingInvite?.role ? String(pendingInvite.role) : null),
-        roleKey:
-          matchedSpace?.roleKey ??
-          (typeof d.role_key === 'string' && d.role_key.trim() ? d.role_key.trim() : null),
-        customJobTitle:
-          matchedSpace?.customJobTitle ??
-          (typeof d.custom_job_title === 'string' && d.custom_job_title.trim()
-            ? d.custom_job_title.trim()
-            : null),
-        branchId: matchedSpace?.branchId
-          ? matchedSpace.branchId
-          : d.branch_id
-          ? String(d.branch_id)
-          : pendingInvite?.branch_id
-          ? String(pendingInvite.branch_id)
-          : allowedBranchIds[0] || null,
-        allowedBusinessIds,
-        allowedBranchIds,
-        branchRoles,
-        availableSpaces,
-        inviteId: d.invite_id ? String(d.invite_id) : pendingInvite?.id ? String(pendingInvite.id) : null,
-        invitedEmail: d.email ? String(d.email) : pendingInvite?.email ? String(pendingInvite.email) : null,
-        accountName: d.account_name
-          ? String(d.account_name)
-          : pendingInvite?.business_name
-          ? String(pendingInvite.business_name)
-          : null,
-        reason: d.reason ? String(d.reason) : null,
-        hasPassword: typeof d.has_password === 'boolean' ? d.has_password : undefined,
-      };
-    } catch (err) {
-      console.warn('[authService] resolveAuthContext error:', err);
-      return {
-        state: 'error',
-        accountId: null,
-        staffId: null,
-        role: null,
-        branchId: null,
-        reason: err instanceof Error ? err.message : 'Unable to verify account context',
-        errorCode:
-          err && typeof err === 'object' && 'code' in err
-            ? String((err as { code?: unknown }).code || '') || null
-            : null,
-      };
+    inFlightAuthContextPromises.set(cacheKey, runPromise);
+    try {
+      return await runPromise;
+    } finally {
+      inFlightAuthContextPromises.delete(cacheKey);
     }
   },
 

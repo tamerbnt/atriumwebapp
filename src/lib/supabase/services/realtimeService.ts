@@ -30,14 +30,16 @@ interface TableListenerRegistration {
 
 const CORE_REALTIME_BRANCH_TABLES = [
   'staff',
-  'staff_attendance_logs',
-  'staff_salary_advances',
-  'staff_payroll_runs',
-  'staff_payroll_slips',
   'devices',
 ] as const;
 
-const DEBOUNCE_WINDOW_MS = 250;
+const CORE_REALTIME_ACCOUNT_TABLES = [
+  'businesses',
+  'branches',
+  'business_configs',
+] as const;
+
+const DEBOUNCE_WINDOW_MS = 1000;
 const REALTIME_LEADER_LOCK_NAME = 'atrium:realtime_leader';
 
 let activeChannel: RealtimeChannel | null = null;
@@ -224,14 +226,7 @@ export const realtimeService = {
         }
 
         if (normalizedAccountId) {
-          for (const accountTable of [
-            'businesses',
-            'branches',
-            'business_configs',
-            'category_formules',
-            'category_promotions',
-            'promotion_redemptions',
-          ] as const) {
+          for (const accountTable of CORE_REALTIME_ACCOUNT_TABLES) {
             channel = channel.on(
               'postgres_changes',
               {

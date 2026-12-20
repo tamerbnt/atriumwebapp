@@ -1,5 +1,8 @@
 import { getSupabaseClient } from '../client';
 import { normalizeSubscriptionStatus } from '../../../utils/rules';
+import { canAttemptBackendRequest } from '../backendCircuitBreaker';
+
+const inFlightSubscriptionFetches = new Map<string, Promise<EffectiveSubscriptionPayload | null>>();
 import type {
   AccountSubscription,
   BusinessCategory,
@@ -701,26 +704,40 @@ export const licenseService = {
   ): Promise<EffectiveSubscriptionPayload | null> {
     const client = getSupabaseClient();
     if (!client || !accountId) return null;
+    if (!canAttemptBackendRequest()) return null;
 
-    const rpcFn = client.rpc.bind(client) as unknown as (
-      fn: string,
-      args: Record<string, unknown>
-    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const dedupKey = `${accountId}::${category || '__all__'}`;
+    const existing = inFlightSubscriptionFetches.get(dedupKey);
+    if (existing) return existing;
 
-    const { data, error } = await rpcFn('get_effective_subscription', {
-      p_account_id: accountId,
-      p_category: category || null,
-    });
+    const promise = (async () => {
+      const rpcFn = client.rpc.bind(client) as unknown as (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message: string } | null }>;
 
-    if (error) {
-      console.warn('[licenseService] fetchEffectiveSubscription failed:', error);
+      const { data, error } = await rpcFn('get_effective_subscription', {
+        p_account_id: accountId,
+        p_category: category || null,
+      });
+
+      if (error) {
+        console.warn('[licenseService] fetchEffectiveSubscription failed:', error);
+        return null;
+      }
+
+      if (data && typeof data === 'object' && (data as EffectiveSubscriptionPayload).found === true) {
+        return data as EffectiveSubscriptionPayload;
+      }
       return null;
-    }
+    })();
 
-    if (data && typeof data === 'object' && (data as EffectiveSubscriptionPayload).found === true) {
-      return data as EffectiveSubscriptionPayload;
+    inFlightSubscriptionFetches.set(dedupKey, promise);
+    try {
+      return await promise;
+    } finally {
+      inFlightSubscriptionFetches.delete(dedupKey);
     }
-    return null;
   },
 
   async redeemVoucher(

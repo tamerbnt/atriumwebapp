@@ -12,6 +12,13 @@
  * - Visibility-aware: pauses timing while the browser tab is hidden to avoid false alerts.
  */
 
+import {
+  extractBackendErrorCode,
+  isTransientBackendOverloadStatus,
+  recordBackendFailure,
+  recordBackendSuccess,
+} from './backendCircuitBreaker';
+
 export type NetworkOpKind = 'request' | 'save' | 'hydration' | 'chunk';
 export type NetworkHealthState = 'healthy' | 'slow' | 'offline';
 export type NetworkHealthReason = 'slow_request' | 'slow_save' | 'slow_hydration' | 'slow_chunk' | 'slow_link';
@@ -639,6 +646,15 @@ export function setNetworkHealthEnvironment(env: {
  */
 export function createTrackedFetch(baseFetch: typeof fetch): typeof fetch {
   return async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const rawUrl =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+        ? input.href
+        : typeof input === 'object' && input && 'url' in input
+        ? String((input as Request).url)
+        : '';
+    const isRestEndpoint = rawUrl.includes('/rest/v1/');
     const method = (init?.method || 'GET').toUpperCase();
     const isWrite = method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE';
     const kind: NetworkOpKind = isWrite ? 'save' : 'request';
@@ -655,6 +671,25 @@ export function createTrackedFetch(baseFetch: typeof fetch): typeof fetch {
         skipBaseline = true;
       } else if (response.status >= 500) {
         ok = false;
+        if (isRestEndpoint && isTransientBackendOverloadStatus(response.status)) {
+          let detectedCode: string | null = String(response.status);
+          if (response.status === 503 && typeof response.clone === 'function') {
+            try {
+              const cloned = response.clone();
+              const text = await cloned.text();
+              detectedCode = extractBackendErrorCode(text) || String(response.status);
+            } catch {
+              // ignore body clone/read error
+            }
+          }
+          recordBackendFailure({
+            status: response.status,
+            code: detectedCode,
+            immediate: detectedCode === 'PGRST003',
+          });
+        }
+      } else if (isRestEndpoint && response.status >= 200 && response.status < 400) {
+        recordBackendSuccess();
       }
       return response;
     } catch (err) {
