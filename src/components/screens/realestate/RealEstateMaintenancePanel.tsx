@@ -67,7 +67,7 @@ export const RealEstateMaintenancePanel: React.FC<RealEstateMaintenancePanelProp
   const [title, setTitle] = useState('');
   const [vendorName, setVendorName] = useState('');
   const [vendorPhone, setVendorPhone] = useState('');
-  const [estimatedCostDzd, setEstimatedCostDzd] = useState('15000');
+  const [estimatedCostDzd, setEstimatedCostDzd] = useState('');
 
   const ownerDebitsTotal = useMemo(
     () =>

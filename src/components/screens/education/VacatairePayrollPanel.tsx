@@ -50,7 +50,7 @@ export const VacatairePayrollPanel: React.FC<VacatairePayrollPanelProps> = ({
   const [cohortId, setCohortId] = useState(() => eduCohorts[0]?.id || '');
   const [workDate, setWorkDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [hoursWorked, setHoursWorked] = useState('2');
-  const [hourlyRateDzd, setHourlyRateDzd] = useState('2500');
+  const [hourlyRateDzd, setHourlyRateDzd] = useState('');
   const [notes, setNotes] = useState('');
 
   const summary = useMemo(

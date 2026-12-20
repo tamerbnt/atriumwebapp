@@ -221,8 +221,8 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
 
   // Local creation inputs
   const [newPlanTitle, setNewPlanTitle] = useState('');
-  const [newPlanPrice, setNewPlanPrice] = useState('4500');
-  const [newPlanYearly, setNewPlanYearly] = useState('3600');
+  const [newPlanPrice, setNewPlanPrice] = useState('');
+  const [newPlanYearly, setNewPlanYearly] = useState('');
   const [newPlanPerks, setNewPlanPerks] = useState('');
 
   const [newCardTitle, setNewCardTitle] = useState('');
@@ -239,7 +239,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
 
   const [newPriceTitle, setNewPriceTitle] = useState('');
   const [newPriceMeta, setNewPriceMeta] = useState('');
-  const [newPriceAmount, setNewPriceAmount] = useState('2500');
+  const [newPriceAmount, setNewPriceAmount] = useState('');
 
   const [newSlotDay, setNewSlotDay] = useState('LUN');
   const [newSlotTime, setNewSlotTime] = useState('09:00');

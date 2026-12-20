@@ -114,7 +114,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
   const [startTime, setStartTime] = useState('10:00');
   const [endTime, setEndTime] = useState('11:30');
   const [bookedCount, setBookedCount] = useState('1');
-  const [basePriceDzd, setBasePriceDzd] = useState('3500');
+  const [basePriceDzd, setBasePriceDzd] = useState('');
   const [selectedAddons, setSelectedAddons] = useState<string[]>(() =>
     configuredAddons[0] ? [configuredAddons[0].id] : []
   );
@@ -213,7 +213,7 @@ export const SalonHammamPanel: React.FC = React.memo(() => {
     setSelectedClientId('');
     setAttendantId('');
     setBookedCount('1');
-    setBasePriceDzd('3500');
+    setBasePriceDzd('');
   };
 
   const handleStartEdit = (sess: SalonHammamSession) => {

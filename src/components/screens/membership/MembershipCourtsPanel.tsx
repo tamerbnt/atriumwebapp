@@ -76,7 +76,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
   const [editingUnit, setEditingUnit] = useState<RentableUnit | null>(null);
   const [unitName, setUnitName] = useState('Padel Court 1');
   const [unitType, setUnitType] = useState<'court' | 'lane' | 'studio'>('court');
-  const [hourlyRate, setHourlyRate] = useState('3500');
+  const [hourlyRate, setHourlyRate] = useState('');
 
   const [isAddBookingOpen, setIsAddBookingOpen] = useState(false);
   const [editingBooking, setEditingBooking] = useState<RentalBooking | null>(null);
@@ -86,7 +86,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
   const [bookingDate, setBookingDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [startTime, setStartTime] = useState('18:00');
   const [endTime, setEndTime] = useState('19:00');
-  const [bookingAmount, setBookingAmount] = useState('3500');
+  const [bookingAmount, setBookingAmount] = useState('');
 
   const [payingBooking, setPayingBooking] = useState<RentalBooking | null>(null);
   const [payMode, setPayMode] = useState<'pay_now' | 'bill_member'>('pay_now');

@@ -90,9 +90,7 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
 
   const isFrozen = member.status === 'Frozen';
   const [daysRequested, setDaysRequested] = useState('7');
-  const [feeDzd, setFeeDzd] = useState(
-    String(centimesToDzd(DEFAULT_FREEZE_POLICY.defaultFreezeFeeCentimes))
-  );
+  const [feeDzd, setFeeDzd] = useState('');
   const [allowActiveOverride, setAllowActiveOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState('');
   const [freezeBillingMode, setFreezeBillingMode] = useState<'paid' | 'unpaid'>('paid');
@@ -101,7 +99,7 @@ export const MemberFreezeModal: React.FC<MemberFreezeModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setDaysRequested('7');
-      setFeeDzd(String(centimesToDzd(DEFAULT_FREEZE_POLICY.defaultFreezeFeeCentimes)));
+      setFeeDzd('');
       setAllowActiveOverride(false);
       setOverrideReason('');
       setFreezeBillingMode('paid');

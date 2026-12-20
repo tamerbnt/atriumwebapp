@@ -268,7 +268,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   const [payrollWorkerName, setPayrollWorkerName] = useState('');
   const [payrollRole, setPayrollRole] = useState('Coffreur');
   const [payrollDays, setPayrollDays] = useState('1');
-  const [payrollRate, setPayrollRate] = useState('3500');
+  const [payrollRate, setPayrollRate] = useState('');
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 

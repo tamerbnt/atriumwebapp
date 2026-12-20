@@ -353,8 +353,8 @@ export const SettingsRentalUnitsSection: React.FC<SharedCatalogSectionProps> = (
   const [unitType, setUnitType] = useState<RentableUnitType>('Hall');
   const [status, setStatus] = useState<RentableUnitStatus>('Available');
   const [capacity, setCapacity] = useState('20');
-  const [hourlyRate, setHourlyRate] = useState('4500');
-  const [dailyRate, setDailyRate] = useState('28000');
+  const [hourlyRate, setHourlyRate] = useState('');
+  const [dailyRate, setDailyRate] = useState('');
   const [description, setDescription] = useState('');
 
   const openNew = () => {
@@ -365,8 +365,8 @@ export const SettingsRentalUnitsSection: React.FC<SharedCatalogSectionProps> = (
     setUnitType('Hall');
     setStatus('Available');
     setCapacity('20');
-    setHourlyRate('4500');
-    setDailyRate('28000');
+    setHourlyRate('');
+    setDailyRate('');
     setDescription('');
     setIsOpen(true);
   };
@@ -1204,7 +1204,7 @@ export const SettingsGarageTariffsSection: React.FC<SharedCatalogSectionProps> =
   const [rateLabel, setRateLabel] = useState('');
   const [rateCategory, setRateCategory] = useState('Entretien');
   const [rateHours, setRateHours] = useState('1.5');
-  const [rateHourlyDzd, setRateHourlyDzd] = useState('2500');
+  const [rateHourlyDzd, setRateHourlyDzd] = useState('');
 
   const [detOpen, setDetOpen] = useState(false);
   const [editingDet, setEditingDet] = useState<DetailingPackage | null>(null);
@@ -1212,7 +1212,7 @@ export const SettingsGarageTariffsSection: React.FC<SharedCatalogSectionProps> =
   const [detName, setDetName] = useState('');
   const [detTier, setDetTier] = useState<DetailingPackage['tier']>('standard');
   const [detMinutes, setDetMinutes] = useState('120');
-  const [detPrice, setDetPrice] = useState('8000');
+  const [detPrice, setDetPrice] = useState('');
 
   return (
     <>
@@ -1247,7 +1247,7 @@ export const SettingsGarageTariffsSection: React.FC<SharedCatalogSectionProps> =
                     setRateLabel('');
                     setRateCategory('Entretien');
                     setRateHours('1.5');
-                    setRateHourlyDzd('2500');
+                    setRateHourlyDzd('');
                     setRateOpen(true);
                   }}
                   icon={<Plus size={14} strokeWidth={2} aria-hidden="true" />}
@@ -1320,7 +1320,7 @@ export const SettingsGarageTariffsSection: React.FC<SharedCatalogSectionProps> =
                     setDetName('');
                     setDetTier('standard');
                     setDetMinutes('120');
-                    setDetPrice('8000');
+                    setDetPrice('');
                     setDetOpen(true);
                   }}
                   icon={<Plus size={14} strokeWidth={2} aria-hidden="true" />}
@@ -1646,8 +1646,8 @@ export const SettingsMedicalNgapActsSection: React.FC<SharedCatalogSectionProps>
   const [actCode, setActCode] = useState<NgapActDefinition['code']>('C');
   const [actLabel, setActLabel] = useState('');
   const [actCategory, setActCategory] = useState('Consultation');
-  const [actFee, setActFee] = useState('2500');
-  const [actCnas, setActCnas] = useState('2000');
+  const [actFee, setActFee] = useState('');
+  const [actCnas, setActCnas] = useState('');
 
   return (
     <>
@@ -1673,8 +1673,8 @@ export const SettingsMedicalNgapActsSection: React.FC<SharedCatalogSectionProps>
                 setActCode('C');
                 setActLabel('');
                 setActCategory('Consultation');
-                setActFee('2500');
-                setActCnas('2000');
+                setActFee('');
+                setActCnas('');
                 setActOpen(true);
               }}
               icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}

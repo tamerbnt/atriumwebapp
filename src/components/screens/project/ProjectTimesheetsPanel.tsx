@@ -62,8 +62,8 @@ export const ProjectTimesheetsPanel: React.FC<ProjectTimesheetsPanelProps> = ({
   const [workDate, setWorkDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [hoursWorked, setHoursWorked] = useState('4');
   const [capacityHours, setCapacityHours] = useState('8');
-  const [hourlyCostDzd, setHourlyCostDzd] = useState('1500');
-  const [hourlyBillDzd, setHourlyBillDzd] = useState('3500');
+  const [hourlyCostDzd, setHourlyCostDzd] = useState('');
+  const [hourlyBillDzd, setHourlyBillDzd] = useState('');
   const [billable, setBillable] = useState(true);
   const [taskSummary, setTaskSummary] = useState('');
 
