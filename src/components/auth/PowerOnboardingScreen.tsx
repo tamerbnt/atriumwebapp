@@ -882,10 +882,10 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       setAppliedVoucherCycle(null);
       setLicenseKeyError(
         isAr
-          ? 'رمز الترخيص غير صالح. الصيغة المطلوبة: ATR-GROWTH-YR-XXXX-XXXX'
+          ? 'رمز الترخيص غير صالح. الصيغة المطلوبة: ATR-GROWTH-YR-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX'
           : isFr
-          ? 'Clé de licence invalide. Format attendu : ATR-GROWTH-YR-XXXX-XXXX'
-          : 'Invalid license key. Expected format: ATR-GROWTH-YR-XXXX-XXXX'
+          ? 'Clé de licence invalide. Format attendu : ATR-GROWTH-YR-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX'
+          : 'Invalid license key. Expected format: ATR-GROWTH-YR-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX'
       );
       return false;
     }
@@ -909,27 +909,78 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     return true;
   };
 
+  const validateForfaitLicenseForContinue = (): boolean => {
+    if (appliedVoucherCode && appliedVoucherTier && appliedVoucherCycle) {
+      return true;
+    }
+    if (licenseKeyInput.trim()) {
+      return handleApplyLicenseKey();
+    }
+    setShowLicenseKeyPanel(true);
+    notifyModalValidationError();
+    setLicenseKeyError(
+      isAr
+        ? 'يلزم إدخال مفتاح ترخيص صالح للمتابعة مع باقة مدفوعة، أو اضغط على زر «بدء تجربة مجانية 14 يوماً».'
+        : isFr
+        ? 'Une clé de licence valide est requise pour continuer avec un forfait payant. Saisissez votre clé ci-dessus ou cliquez sur « Démarrer l’essai 14 jours ».'
+        : 'A valid license key is required to continue with a paid plan. Enter your key above, or click "Start 14-day free trial".'
+    );
+    mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    return false;
+  };
+
   const commitForfaitSelectionAndContinue = (forceSkipFreeTrial = false) => {
-    if (!forceSkipFreeTrial && appliedVoucherCode && appliedVoucherTier && appliedVoucherCycle) {
+    if (forceSkipFreeTrial) {
+      setLicenseKeyError(null);
+      setSelectedPlanLaunch({
+        planTier: 'free',
+        billingCycle: 'monthly',
+        voucherCode: undefined,
+        isTrial: true,
+      });
+      triggerStageTransition(11);
+      return;
+    }
+    if (appliedVoucherCode && appliedVoucherTier && appliedVoucherCycle) {
+      setLicenseKeyError(null);
       setSelectedPlanLaunch({
         planTier: appliedVoucherTier,
         billingCycle: appliedVoucherCycle,
         voucherCode: appliedVoucherCode,
         isTrial: false,
       });
-    } else {
-      const effectiveCycle: BillingCycleKey =
-        TIER_CATALOG_SPECS[selectedPlanTier].lifetimeDzd === null && selectedBillingCycle === 'lifetime'
-          ? 'yearly'
-          : selectedBillingCycle;
-      setSelectedPlanLaunch({
-        planTier: selectedPlanTier,
-        billingCycle: effectiveCycle,
-        voucherCode: undefined,
-        isTrial: true,
-      });
+      triggerStageTransition(11);
+      return;
     }
-    triggerStageTransition(11);
+    const trimmed = licenseKeyInput.trim().toUpperCase();
+    if (trimmed) {
+      const res = validateVoucherCode(trimmed);
+      if (res.isValid && res.tierRank) {
+        const tierKey: PaidTierKey =
+          res.tierRank === 1
+            ? 'essential'
+            : res.tierRank === 2
+            ? 'growth'
+            : res.tierRank === 3
+            ? 'business'
+            : 'scale';
+        const cycleKey: BillingCycleKey = res.billingCycle ?? 'yearly';
+        setLicenseKeyError(null);
+        setAppliedVoucherCode(trimmed);
+        setAppliedVoucherTier(tierKey);
+        setAppliedVoucherCycle(cycleKey);
+        setSelectedPlanTier(tierKey);
+        setSelectedPlanLaunch({
+          planTier: tierKey,
+          billingCycle: cycleKey,
+          voucherCode: trimmed,
+          isTrial: false,
+        });
+        triggerStageTransition(11);
+        return;
+      }
+    }
+    validateForfaitLicenseForContinue();
   };
 
   // Auto-advancement transitions (Higgsfield single-selection UX: select & jump smoothly)
@@ -1280,7 +1331,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       wilayaCode,
       voucherCode: planParams.voucherCode,
       planTier: planParams.planTier,
-      billingCycle: planParams.billingCycle,
+      billingCycle: planParams.isTrial ? undefined : planParams.billingCycle,
       isTrial: planParams.isTrial,
       preferences: {
         language,
@@ -1771,7 +1822,10 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       case 10:
         return {
           id: 'onb-step-10-continue',
-          onClick: () => scheduleAfterContinueSlingshot(() => commitForfaitSelectionAndContinue(false)),
+          onClick: () => {
+            if (!validateForfaitLicenseForContinue()) return false;
+            scheduleAfterContinueSlingshot(() => commitForfaitSelectionAndContinue(false));
+          },
         };
       default:
         return null;
@@ -3959,7 +4013,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-2 t-cap text-[var(--ob-text-dim,#BFA395)]">
                           <span dir="ltr" className="font-mono tabular-nums">
-                            {isAr ? 'صيغة المفتاح:' : isFr ? 'Format :' : 'Format:'} ATR-GROWTH-YR-XXXX-XXXX
+                            {isAr ? 'صيغة المفتاح:' : isFr ? 'Format :' : 'Format:'} ATR-GROWTH-YR-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX
                           </span>
                         </div>
                       </div>
@@ -4524,10 +4578,10 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                     ? `Licence ${selectedTierSpec.name} prête`
                     : `${selectedTierSpec.name} License Ready`
                   : isAr
-                  ? `تجربة مجانية 14 يوماً · ${selectedTierSpec.name}`
+                  ? 'تجربة مجانية 14 يوماً'
                   : isFr
-                  ? `Essai gratuit 14 jours · ${selectedTierSpec.name}`
-                  : `14-day Free Trial · ${selectedTierSpec.name}`;
+                  ? 'Essai gratuit 14 jours'
+                  : '14-day Free Trial';
 
                 const coreModulesCount = (CORE_MODULE_DEFS_BY_CATEGORY[activeCategory] || []).length;
                 const configurableModules = getConfigurableModulesForCategory(activeCategory);
