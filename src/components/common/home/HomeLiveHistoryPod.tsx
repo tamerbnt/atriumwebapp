@@ -121,10 +121,10 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
           {hasFilters && (
             <AtriumButton
               variant="outline"
-              size="sm"
+              size="md"
               morph={false}
               onClick={resetFilters}
-              icon={<RotateCcw size={15} strokeWidth={2} aria-hidden="true" />}
+              icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}
               className="whitespace-nowrap shrink-0"
             >
               {strings.historiqueReset}
@@ -135,9 +135,9 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
             onChange={setSearchQuery}
             placeholder={strings.historiqueSearchPlaceholder}
             shape="squircle"
-            squircleSize="ctl-sm"
-            shutSize={32}
-            openWidth={260}
+            squircleSize="ctl"
+            shutSize={40}
+            openWidth={300}
             inputTestId="home-historique-search"
           />
         </div>

@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  Rocket,
   Menu as MenuIcon,
   Lock,
-  Sparkles,
   LogOut,
   Play,
   Pause,
@@ -18,7 +16,6 @@ import {
   Maximize2,
   Minimize2,
   Focus,
-  Shield,
   QrCode,
   CheckSquare,
   Globe,
@@ -42,7 +39,6 @@ import {
   toggleTopBarAutoHideAction as toggleTopBarAutoHide,
   setFocusModeAction as setFocusMode,
   openFastSwitchAction as openFastSwitch,
-  openOnboardingAction as openOnboarding,
   logoutAction as logout,
   pauseTimerAction as pauseTimer,
   resumeTimerAction as resumeTimer,
@@ -821,27 +817,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 description: language === 'ar' ? 'دخول سريع بالرمز' : language === 'fr' ? 'Accès rapide PIN' : 'Quick PIN switch',
                 icon: <Lock size={16} strokeWidth={2} aria-hidden="true" />,
                 onSelect: () => openFastSwitch(),
-              },
-              {
-                id: 'lock_session',
-                label: t('phase2_sec_lock_now', language),
-                description: t('phase2_sec_lock_now_desc', language),
-                icon: <Shield size={16} strokeWidth={2} aria-hidden="true" />,
-                onSelect: () => atriumActions.lockActiveSession('manual_lock'),
-              },
-              {
-                id: 'wizard',
-                label: language === 'ar' ? 'إعداد النشاط' : language === 'fr' ? 'Assistant Début' : 'Setup Wizard',
-                description: language === 'ar' ? 'تخصيص النشاط' : language === 'fr' ? 'Configuration' : 'Setup guide',
-                icon: <Sparkles size={16} strokeWidth={2} aria-hidden="true" />,
-                onSelect: () => openOnboarding(),
-              },
-              {
-                id: 'voucher',
-                label: language === 'ar' ? 'تفعيل قسيمة' : language === 'fr' ? 'Code Licence' : 'Redeem Key',
-                description: language === 'ar' ? 'ترخيص دائم' : language === 'fr' ? 'Licence à vie' : 'Lifetime key',
-                icon: <Rocket size={16} strokeWidth={2} aria-hidden="true" />,
-                onSelect: () => onOpenVoucherModal?.(),
               },
               {
                 id: 'autohide',
