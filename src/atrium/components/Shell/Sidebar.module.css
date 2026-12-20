@@ -659,14 +659,14 @@
 
 [dir="rtl"] .panelMid {
   left: auto;
-  right: 34px;
+  right: 32px;
   transform-origin: 100% 50%;
   transform: scaleX(max(0, var(--open)));
 }
 
 [dir="rtl"] .panelShadow {
   left: auto;
-  right: 34px;
+  right: 32px;
   border-radius: var(--r) 0 0 var(--r);
   transform: translate3d(calc(var(--span) * -1 * max(0, var(--open))), 0, 0);
 }
@@ -683,7 +683,7 @@
 
 [dir="rtl"] .panelCapR {
   left: auto;
-  right: 34px;
+  right: 32px;
   border-radius: var(--r) 0 0 var(--r);
   transform: translate3d(calc(var(--span) * -1 * max(0, var(--open))), 0, 0);
 }
