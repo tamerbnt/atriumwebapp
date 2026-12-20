@@ -39,6 +39,11 @@ import { TopBar } from './components/layout/TopBar';
 const loadLoginScreen = () =>
   import('./components/auth/LoginScreen').then((m) => ({ default: m.LoginScreen }));
 const LoginScreen = React.lazy(loadLoginScreen);
+const CreatePasswordScreen = React.lazy(() =>
+  import('./components/auth/CreatePasswordScreen').then((m) => ({
+    default: m.CreatePasswordScreen,
+  }))
+);
 import { ScreenSuspenseFallback } from './components/ui/skeleton/ScreenSuspenseFallback';
 import { motion } from '@/atrium/motion/env';
 import { setMotionGovernorPaused } from '@/atrium/motion/loop';
@@ -318,6 +323,7 @@ export default function App() {
     language,
     isLanguageAuto,
     isAuthenticated,
+    requiresPasswordSetup,
     isTopBarCollapsed,
     isTopBarAutoHide,
     isFocusMode,
@@ -337,6 +343,7 @@ export default function App() {
       language: s.language,
       isLanguageAuto: s.isLanguageAuto,
       isAuthenticated: s.isAuthenticated,
+      requiresPasswordSetup: Boolean(s.requiresPasswordSetup),
       isTopBarCollapsed: s.isTopBarCollapsed || false,
       isTopBarAutoHide: s.isTopBarAutoHide ?? false,
       isFocusMode: s.isFocusMode ?? false,
@@ -3037,8 +3044,14 @@ export default function App() {
         />
       )}
 
-      {isIntroActive && isBootIntroPending && !showPowerOnboarding && !isOnboardingOpen ? (
+      {isIntroActive && isBootIntroPending && !showPowerOnboarding && !isOnboardingOpen && !requiresPasswordSetup ? (
         <div className="min-h-dvh w-full bg-[#0C0A09]" />
+      ) : isSupabaseConfigured() && requiresPasswordSetup ? (
+        <div className="min-h-dvh w-full bg-[#0C0A09]">
+          <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#0C0A09]" />}>
+            <CreatePasswordScreen />
+          </React.Suspense>
+        </div>
       ) : showPowerOnboarding || isOnboardingOpen ? (
         <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#0C0A09]" />}>
           <PowerOnboardingScreen

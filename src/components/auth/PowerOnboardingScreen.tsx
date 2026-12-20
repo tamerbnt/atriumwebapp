@@ -105,6 +105,8 @@ import { resolveTransitionOrigin } from '../../utils/themeTransition';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
 import { OnboardingLanguageStep } from './OnboardingLanguageStep';
+import { OnboardingPasswordStep } from './OnboardingPasswordStep';
+import { validateStaffPassword } from '../../utils/passwordSecurity';
 import { OnboardingAppearanceStep } from './OnboardingAppearanceStep';
 import { AtriumLaunchLoader } from './AtriumLaunchLoader';
 import {
@@ -347,6 +349,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   // Stage Flow: 0 (account) -> 0 (language sub-step) -> 1..7 Discovery -> 8 Category -> 9 Business Info -> 10 Forfait -> 11 Appearance & Launch
   const [currentStep, setCurrentStep] = useState<number>(0);
   const [showLanguageStep, setShowLanguageStep] = useState<boolean>(false);
+  const [showPasswordStep, setShowPasswordStep] = useState<boolean>(false);
+  const [oauthNeedsPasswordSetup, setOauthNeedsPasswordSetup] = useState<boolean>(false);
   const [maxDiscoveryStep, setMaxDiscoveryStep] = useState<number>(1);
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const step6ListRef = useRef<HTMLDivElement | null>(null);
@@ -364,7 +368,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     }
     setStep0Error(null);
     setFlowStepError(null);
-  }, [currentStep, showLanguageStep]);
+  }, [currentStep, showLanguageStep, showPasswordStep]);
 
   type CurtainState = {
     id: number;
@@ -534,8 +538,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
       document.documentElement.getAttribute('data-atr-motion') === 'off');
 
-  const isAuthStage = currentStep === 0 && !showLanguageStep;
-  const isLanguageStage = currentStep === 0 && showLanguageStep;
+  const isAuthStage = currentStep === 0 && !showLanguageStep && !showPasswordStep;
+  const isLanguageStage = currentStep === 0 && showLanguageStep && !showPasswordStep;
+  const isPasswordStage = currentStep === 0 && showPasswordStep;
   const isReturningPlayStage =
     isAuthStage && authLandingMode === 'returning_play' && isAuthenticated && !forceCreateWorkspace;
   const isAr = language === 'ar';
@@ -581,7 +586,16 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       const movingForward = isAr ? deltaX > 0 : deltaX < 0;
       if (movingForward) {
         if (isLanguageStage) {
+          if (oauthNeedsPasswordSetup) {
+            setShowPasswordStep(true);
+            setTouchStartX(null);
+            return;
+          }
           triggerStageTransition(1);
+          setTouchStartX(null);
+          return;
+        }
+        if (isPasswordStage) {
           setTouchStartX(null);
           return;
         }
@@ -597,6 +611,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         const target = Math.min(9, currentStep + 1);
         if (target !== currentStep) goToStepImmediate(target);
       } else {
+        if (isPasswordStage) {
+          setShowPasswordStep(false);
+          setShowLanguageStep(true);
+          setTouchStartX(null);
+          return;
+        }
         if (isLanguageStage) {
           setShowLanguageStep(false);
           setTouchStartX(null);
@@ -700,6 +720,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       if (userEmail) setEmail(userEmail);
       setAuthInfoNotice(null);
       setStep0Error(null);
+      void authService.getAuthPasswordStatus().then((pwStatus) => {
+        if (!cancelled) {
+          setOauthNeedsPasswordSetup(!pwStatus.hasPassword);
+        }
+      });
       if (instantLang) {
         setShowLanguageStep(true);
       } else {
@@ -811,6 +836,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         if (metaName) setFullName(metaName);
         if (userEmail) setEmail(userEmail);
       }
+      void authService.getAuthPasswordStatus().then((pwStatus) => {
+        setOauthNeedsPasswordSetup(!pwStatus.hasPassword);
+      });
       setIsGoogleConnected(true);
       if (googleHandoffTimerRef.current) {
         clearTimeout(googleHandoffTimerRef.current);
@@ -1257,14 +1285,21 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       );
       return false;
     }
-    if (password.trim().length < 6) {
+    const pwCheck = validateStaffPassword({
+      password,
+      required: true,
+      email,
+      language,
+    });
+    if (!pwCheck.ok) {
       notifyModalValidationError();
       setStep0Error(
-        isAr
-          ? 'يرجى إدخال كلمة مرور من 6 أحرف على الأقل للمتابعة.'
-          : isFr
-          ? 'Veuillez saisir un mot de passe d’au moins 6 caractères pour continuer.'
-          : 'Please enter a password of at least 6 characters to continue.'
+        pwCheck.error ||
+          (isAr
+            ? 'يرجى إدخال كلمة مرور قوية من 8 أحرف على الأقل تتضمن حروفاً وأرقاماً.'
+            : isFr
+            ? 'Veuillez saisir un mot de passe robuste (8 caractères min., lettres et chiffres).'
+            : 'Please enter a strong password (at least 8 characters with letters and numbers).')
       );
       return false;
     }
@@ -1810,8 +1845,17 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           id: isLanguageStage ? 'onb-lang-continue' : 'onb-step-0-continue',
           onClick: () => {
             if (isLanguageStage) {
-              scheduleAfterContinueSlingshot(() => triggerStageTransition(1));
+              scheduleAfterContinueSlingshot(() => {
+                if (oauthNeedsPasswordSetup) {
+                  setShowPasswordStep(true);
+                  return;
+                }
+                triggerStageTransition(1);
+              });
               return;
+            }
+            if (isPasswordStage) {
+              return false;
             }
             if (!validateStep0()) return false;
             scheduleAfterContinueSlingshot(() => setShowLanguageStep(true));
@@ -1956,7 +2000,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     const isStep8 = currentStep === 8;
     const isStep11 = currentStep === 11;
     const primaryBtnHeight = isStep8 ? 44 : 36;
-    const navGroupKey = isLanguageStage
+    const navGroupKey = isPasswordStage
+      ? 'nav-password'
+      : isLanguageStage
       ? 'nav-lang'
       : currentStep <= DISCOVERY_STEP_COUNT
       ? 'nav-disc'
@@ -1984,6 +2030,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               ? 'max-w-[1120px]'
               : isStep11
               ? 'max-w-[960px]'
+              : isPasswordStage
+              ? 'max-w-[560px]'
               : isLanguageStage
               ? 'max-w-[780px]'
               : 'max-w-[880px]'
@@ -1995,6 +2043,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             data-sq="ctl-sm"
             data-sq-border="solid"
             onClick={() => {
+              if (isPasswordStage) {
+                setShowPasswordStep(false);
+                setShowLanguageStep(true);
+                return;
+              }
               if (isLanguageStage) {
                 setShowLanguageStep(false);
                 return;
@@ -2093,6 +2146,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 />
               </button>
             ) : (
+              !isPasswordStage &&
               continueConfig && (
                 <LiquidButton
                   key={`onb-continue-btn-${isStep8 ? 'lg' : 'std'}`}
@@ -2120,12 +2174,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
   // Shared Renderer: Minimal segmented progress indicator matching OnboardingShowcaseCard (zero text)
   const renderProgressTrack = (centered: boolean) => {
-    const activeIndex = isLanguageStage ? 0 : Math.min(MAX_ONBOARDING_STEP, Math.max(0, currentStep));
+    const activeIndex = isLanguageStage || isPasswordStage ? 0 : Math.min(MAX_ONBOARDING_STEP, Math.max(0, currentStep));
     const segments: Array<{ idx: number; label: string; canNavigate: boolean; onClick: () => void }> = [
       {
         idx: 0,
         label: isAr ? 'اللغة' : isFr ? 'Langue' : 'Language',
-        canNavigate: !isLanguageStage,
+        canNavigate: !isLanguageStage && !isPasswordStage,
         onClick: () => {
           setShowLanguageStep(true);
           goToStepImmediate(0);
@@ -2136,7 +2190,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         return {
           idx: stepNum,
           label: isAr ? `المرحلة ${stepNum}` : isFr ? `Étape ${stepNum}` : `Step ${stepNum}`,
-          canNavigate: !isLanguageStage && stepNum <= maxDiscoveryStep && stepNum !== currentStep,
+          canNavigate: !isLanguageStage && !isPasswordStage && stepNum <= maxDiscoveryStep && stepNum !== currentStep,
           onClick: () => {
             setShowLanguageStep(false);
             goToStepImmediate(stepNum);
@@ -2225,7 +2279,21 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     showStepEyebrow = true,
     showSubtext = true
   ) => {
-    const meta = isLanguageStage
+    const meta = isPasswordStage
+      ? {
+          eyebrow: isAr ? 'أمان الحساب' : isFr ? 'Sécurité du compte' : 'Account Security',
+          title: isAr
+            ? 'أنشئ كلمة مرور Atrium'
+            : isFr
+            ? 'Créez votre mot de passe Atrium'
+            : 'Create your Atrium password',
+          subtext: isAr
+            ? 'تم ربط حساب Google الخاص بك. أنشئ كلمة مرور لتسجيل الدخول لاحقاً واستخدام جميع ميزات الأمان.'
+            : isFr
+            ? 'Votre compte Google est connecté. Créez un mot de passe pour vous reconnecter et accéder à toutes les fonctions de sécurité.'
+            : 'Your Google account is connected. Create a password so you can sign in again and use all security features.',
+        }
+      : isLanguageStage
       ? {
           eyebrow: isAr ? 'تفضيلات اللغة' : isFr ? 'Préférence linguistique' : 'Language Preference',
           title: isAr
@@ -2243,7 +2311,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     if (!meta) return null;
     return (
       <div
-        key={isLanguageStage ? 'hdr-lang' : `hdr-${currentStep}`}
+        key={isPasswordStage ? 'hdr-password' : isLanguageStage ? 'hdr-lang' : `hdr-${currentStep}`}
         className={`flex flex-col gap-[clamp(8px,1.1dvh,10px)] shrink-0 ${
           centered ? 'items-center text-center mx-auto max-w-[840px]' : 'items-start text-start'
         }`}
@@ -2259,10 +2327,10 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         <h1
           style={{ '--cascade-idx': 1, '--cascade-step': '52ms' } as React.CSSProperties}
           className={`onb-cascade-item onb-cascade-text text-[var(--ob-text-heading,#FFF5EE)] ${
-            currentStep === 0 && !isLanguageStage ? 'onboarding-auth-title' : 'onboarding-title'
+            currentStep === 0 && !isLanguageStage && !isPasswordStage ? 'onboarding-auth-title' : 'onboarding-title'
           }`}
         >
-          {currentStep === 0 && !isLanguageStage ? (
+          {currentStep === 0 && !isLanguageStage && !isPasswordStage ? (
             isAr ? (
               <>
                 أنشئ حساب <span className="text-[var(--ob-amber,#FF8F63)]">أتريوم</span> الخاص بك
@@ -2768,7 +2836,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               {/* Zone 3: Centered Active Step Body (cards & text drive their own full-contrast cascade) */}
               <div className={`w-full flex-1 min-h-0 flex flex-col ${currentStep === 6 || currentStep === 8 || currentStep === 10 || currentStep === 11 ? 'justify-start' : 'justify-center'} mt-[clamp(10px,1.8dvh,20px)]`}>
                 <div
-                  key={isLanguageStage ? 'step-language' : currentStep}
+                  key={isPasswordStage ? 'step-password' : isLanguageStage ? 'step-language' : currentStep}
                   className={`w-full ${currentStep === 6 ? 'h-full flex-1 min-h-0 flex flex-col' : ''}`}
                 >
 
@@ -2777,6 +2845,21 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       language={language}
                       onSelectLanguage={(lang) => setLanguage(lang, false)}
                     />
+                  )}
+
+                  {isPasswordStage && (
+                    <div className="w-full max-w-[540px] mx-auto">
+                      <OnboardingPasswordStep
+                        language={language}
+                        email={email}
+                        onSuccess={() => {
+                          setOauthNeedsPasswordSetup(false);
+                          setShowPasswordStep(false);
+                          setShowLanguageStep(false);
+                          triggerStageTransition(1);
+                        }}
+                      />
+                    </div>
                   )}
 
                   {currentStep >= 1 && currentStep <= 8 && flowStepError && (
@@ -4798,7 +4881,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         </main>
 
         {/* Universal Branded Scroll Jump Pill for Onboarding Lists (Step 6 trades, Step 8 categories, Step 10 plans) */}
-        {!isAuthStage && !isLanguageStage && (
+        {!isAuthStage && !isLanguageStage && !isPasswordStage && (
           <ScrollJumpPill
             key={currentStep === 6 ? 'onb-jump-step6' : `onb-jump-step-${currentStep}`}
             containerRef={currentStep === 6 ? step6ListRef : mainScrollRef}

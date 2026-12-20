@@ -3847,6 +3847,7 @@ async function createApp() {
         allowedBranchIds,
         branchRoles,
         availableSpaces,
+        hasPassword: true,
       },
       sessionTokens: {
         accessToken,
@@ -3997,6 +3998,175 @@ async function createApp() {
         availableSpaces,
       },
     });
+  });
+
+  // Authoritative initial password setup for passwordless OAuth (e.g. Google) users.
+  // Refuses to overwrite an already-set password (returns 409 PASSWORD_ALREADY_SET).
+  app.post('/api/auth/set-initial-password', async (req, res) => {
+    const authHeader = req.headers.authorization || '';
+    const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const body = (req.body || {}) as Record<string, unknown>;
+    const password = typeof body.password === 'string' ? body.password : '';
+    const confirmPassword =
+      typeof body.confirmPassword === 'string' ? body.confirmPassword : undefined;
+
+    if (!accessToken) {
+      res.status(401).json({ ok: false, errorCode: 'AUTH_REQUIRED', error: 'Authentication required.' });
+      return;
+    }
+
+    const clientIp = getClientIp(req);
+    const ipRl = await checkCardScanRateLimitPersistent(`set_init_pw_ip:${clientIp}`, 20);
+    if (!ipRl.allowed) {
+      res.setHeader('Retry-After', String(ipRl.retryAfterSec));
+      res.status(429).json({
+        ok: false,
+        errorCode: 'RATE_LIMITED',
+        retryAfterSeconds: ipRl.retryAfterSec,
+        error: 'Too many requests. Please wait before trying again.',
+      });
+      return;
+    }
+
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+    const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (!supabaseUrl || !anonKey) {
+      res.status(503).json({
+        ok: false,
+        errorCode: 'CLOUD_AUTH_NOT_CONFIGURED',
+        error: 'Cloud authentication is not configured on this server.',
+      });
+      return;
+    }
+
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data: userData, error: userErr } = await userClient.auth.getUser();
+    const user = userData?.user;
+    if (userErr || !user) {
+      res.status(401).json({ ok: false, errorCode: 'INVALID_SESSION', error: 'Invalid or expired session.' });
+      return;
+    }
+
+    const userRl = await checkCardScanRateLimitPersistent(`set_init_pw_user:${user.id}`, 10);
+    if (!userRl.allowed) {
+      res.setHeader('Retry-After', String(userRl.retryAfterSec));
+      res.status(429).json({
+        ok: false,
+        errorCode: 'RATE_LIMITED',
+        retryAfterSeconds: userRl.retryAfterSec,
+        error: 'Too many password setup attempts. Please wait before trying again.',
+      });
+      return;
+    }
+
+    const userEmail = (user.email || '').trim().toLowerCase();
+    const emailLocal = userEmail.split('@')[0] || '';
+    const COMMON_WEAK = new Set([
+      'password', 'password1', 'password123', '12345678', '123456789', '1234567890',
+      'azerty123', 'azertyui', 'qwerty123', 'qwertyui', 'admin123', 'welcome1',
+      'atrium123', 'staff123', '00000000', '11111111',
+    ]);
+
+    if (
+      !password ||
+      password.length < 8 ||
+      password.length > 128 ||
+      !/[A-Za-z]/.test(password) ||
+      !/\d/.test(password) ||
+      COMMON_WEAK.has(password.toLowerCase()) ||
+      (emailLocal.length >= 4 && password.toLowerCase().includes(emailLocal))
+    ) {
+      res.status(400).json({
+        ok: false,
+        errorCode: 'WEAK_PASSWORD',
+        error: 'Password must be 8–128 characters with letters and numbers, and avoid common patterns or your email.',
+      });
+      return;
+    }
+
+    if (confirmPassword !== undefined && password !== confirmPassword) {
+      res.status(400).json({
+        ok: false,
+        errorCode: 'PASSWORD_MISMATCH',
+        error: 'Passwords do not match.',
+      });
+      return;
+    }
+
+    // Authoritative check via get_my_auth_password_status() — never trust user_metadata
+    const statusRpc = await userClient.rpc('get_my_auth_password_status');
+    if (statusRpc.error) {
+      res.status(503).json({
+        ok: false,
+        errorCode: 'PASSWORD_STATUS_UNAVAILABLE',
+        error: 'Unable to verify current password status. Please ensure database migrations are applied.',
+      });
+      return;
+    }
+
+    const statusData = (statusRpc.data && typeof statusRpc.data === 'object'
+      ? statusRpc.data
+      : {}) as Record<string, unknown>;
+    if (statusData.has_password === true) {
+      res.status(409).json({
+        ok: false,
+        errorCode: 'PASSWORD_ALREADY_SET',
+        error: 'A password is already set for this account. Use Settings → Profile to change it.',
+      });
+      return;
+    }
+
+    if (serviceRoleKey) {
+      const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { error: updErr } = await adminClient.auth.admin.updateUserById(user.id, {
+        password,
+      });
+      if (updErr) {
+        res.status(500).json({
+          ok: false,
+          errorCode: 'PASSWORD_UPDATE_FAILED',
+          error: updErr.message || 'Failed to set password.',
+        });
+        return;
+      }
+
+      // Best-effort metadata timestamp + audit trail (non-fatal)
+      await adminClient
+        .from('accounts')
+        .update({ password_set_at: new Date().toISOString() })
+        .eq('id', user.id);
+
+      await adminClient
+        .from('account_audit_logs')
+        .insert({
+          account_id: user.id,
+          action: 'initial_password_set',
+          details: {
+            source: 'oauth_password_gate',
+            actor_user_id: user.id,
+          },
+        })
+        .then(() => {}, () => {});
+    } else {
+      const { error: updErr } = await userClient.auth.updateUser({ password });
+      if (updErr) {
+        res.status(500).json({
+          ok: false,
+          errorCode: 'PASSWORD_UPDATE_FAILED',
+          error: updErr.message || 'Failed to set password.',
+        });
+        return;
+      }
+    }
+
+    res.json({ ok: true, hasPassword: true });
   });
 
   app.post('/api/sites/:siteId/vouchers/sync', requireValidUserIfConfigured, async (req, res) => {

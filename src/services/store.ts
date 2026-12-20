@@ -1358,6 +1358,8 @@ export interface AppState {
     spaces: LoginSpaceOption[];
     source: 'cloud_oauth';
   } | null;
+  requiresPasswordSetup: boolean;
+  pendingPasswordSetupEmail: string | null;
   // Business Configuration & Formules Engine
   businessConfigs: Record<string, BusinessCategoryConfig>;
   categoryFormules: CategoryFormule[];
@@ -1772,6 +1774,8 @@ const DEFAULT_STATE: AppState = {
   tenantLifecycleModal: { isOpen: false, mode: 'create_business' },
   pendingFacilitySwitch: null,
   pendingLoginSpaceSelection: null,
+  requiresPasswordSetup: false,
+  pendingPasswordSetupEmail: null,
   businessConfigs: INITIAL_BUSINESS_CONFIGS,
   categoryFormules: INITIAL_CATEGORY_FORMULES,
   categoryPromotions: [],
@@ -2817,6 +2821,8 @@ const TRANSIENT_UI_KEYS = new Set<keyof AppState>([
   'tenantLifecycleModal',
   'pendingFacilitySwitch',
   'pendingLoginSpaceSelection',
+  'requiresPasswordSetup',
+  'pendingPasswordSetupEmail',
   'isTopBarCollapsed',
 ]);
 
@@ -2854,6 +2860,8 @@ function buildPersistableState(state: AppState): Partial<AppState> {
     tenantLifecycleModal: _tenantLifecycleModal,
     pendingFacilitySwitch: _pendingFacilitySwitch,
     pendingLoginSpaceSelection: _pendingLoginSpaceSelection,
+    requiresPasswordSetup: _requiresPasswordSetup,
+    pendingPasswordSetupEmail: _pendingPasswordSetupEmail,
     ...persistable
   } = state;
   return persistable;
@@ -5820,6 +5828,33 @@ export async function completeCloudSpaceLoginAction(params: {
     };
   }
 
+  // Defense-in-depth: block entering any space if account has no password set
+  let spaceHasPassword = authCtx.hasPassword;
+  if (typeof spaceHasPassword !== 'boolean') {
+    const pwStatus = await authService.getAuthPasswordStatus();
+    spaceHasPassword = pwStatus.hasPassword;
+  }
+  if (spaceHasPassword === false && (authCtx.state === 'owner' || authCtx.state === 'staff')) {
+    setPendingLoginTargetSpace(null);
+    liveLastActivityMs = Date.now();
+    globalState = {
+      ...globalState,
+      requiresPasswordSetup: true,
+      pendingPasswordSetupEmail: authCtx.invitedEmail || params.email || '',
+      pendingLoginSpaceSelection: null,
+      isAuthenticated: false,
+      sessionLockState: {
+        isLocked: false,
+        lastActivityAtMs: liveLastActivityMs,
+      },
+    };
+    notify();
+    return {
+      success: false,
+      error: 'Please create an Atrium password before accessing your workspace.',
+    };
+  }
+
   const targetBiz = (globalState.businesses || []).find((b) => b.id === params.businessId);
   const resolvedCategory = normalizeBusinessCategory(
     params.businessCategory || targetBiz?.category
@@ -5892,6 +5927,8 @@ export async function cancelPendingLoginSpaceSelectionAction(): Promise<void> {
   globalState = {
     ...globalState,
     pendingLoginSpaceSelection: null,
+    requiresPasswordSetup: false,
+    pendingPasswordSetupEmail: null,
     isAuthenticated: false,
     isFastSwitchOpen: false,
     actingStaffSession: null,
@@ -5904,6 +5941,120 @@ export async function cancelPendingLoginSpaceSelectionAction(): Promise<void> {
   if (pending?.source === 'cloud_oauth') {
     await authService.signOut().catch(() => {});
   }
+}
+
+export async function completeInitialPasswordSetupAction(): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseConfigured()) {
+    globalState = {
+      ...globalState,
+      requiresPasswordSetup: false,
+      pendingPasswordSetupEmail: null,
+    };
+    notify();
+    return { ok: true };
+  }
+
+  // Re-verify authoritatively from auth.users via RPC
+  const status = await authService.getAuthPasswordStatus();
+  if (!status.hasPassword) {
+    return {
+      ok: false,
+      error: 'Password could not be verified yet. Please try again.',
+    };
+  }
+
+  const session = await authService.getSession();
+  globalState = {
+    ...globalState,
+    requiresPasswordSetup: false,
+    pendingPasswordSetupEmail: null,
+  };
+  notify();
+
+  if (session?.user) {
+    // Re-resolve context & enter the app (or space selector if multi-branch)
+    const authCtx = await authService.resolveAuthContext(globalState.currentBranchId);
+    if (authCtx.state === 'owner' || authCtx.state === 'staff') {
+      const availableSpaces = authCtx.availableSpaces || [];
+      if (availableSpaces.length > 1) {
+        liveLastActivityMs = Date.now();
+        globalState = {
+          ...globalState,
+          account: {
+            ...globalState.account,
+            id: authCtx.accountId || session.user.id,
+          },
+          isAuthenticated: false,
+          pendingLoginSpaceSelection: {
+            email: authCtx.invitedEmail || session.user.email || '',
+            spaces: availableSpaces,
+            source: 'cloud_oauth',
+          },
+          sessionLockState: {
+            isLocked: false,
+            lastActivityAtMs: liveLastActivityMs,
+          },
+        };
+        notify();
+        return { ok: true };
+      }
+      const singleSpace = availableSpaces[0];
+      if (singleSpace) {
+        await completeCloudSpaceLoginAction({
+          businessId: singleSpace.businessId,
+          branchId: singleSpace.branchId,
+          staffId: singleSpace.staffId || authCtx.staffId,
+          role: singleSpace.role || authCtx.role,
+          roleKey: singleSpace.roleKey || authCtx.roleKey,
+          customJobTitle: singleSpace.customJobTitle || authCtx.customJobTitle,
+          accountId: authCtx.accountId || singleSpace.accountId,
+          fullName:
+            session.user.user_metadata?.full_name ||
+            session.user.user_metadata?.name ||
+            session.user.email?.split('@')[0],
+          email: authCtx.invitedEmail || session.user.email,
+          businessCategory: singleSpace.businessCategory,
+          businessName: singleSpace.businessName,
+          branchName: singleSpace.branchName,
+        });
+        return { ok: true };
+      }
+      liveLastActivityMs = Date.now();
+      globalState = {
+        ...globalState,
+        isAuthenticated: true,
+        requiresPasswordSetup: false,
+        pendingPasswordSetupEmail: null,
+        sessionLockState: {
+          isLocked: false,
+          lastActivityAtMs: liveLastActivityMs,
+        },
+      };
+      notify();
+      void syncWithSupabaseAction().catch(() => {});
+    }
+  }
+  return { ok: true };
+}
+
+export async function cancelPasswordSetupAndSignOutAction(): Promise<void> {
+  setPendingLoginTargetSpace(null);
+  liveLastActivityMs = Date.now();
+  globalState = {
+    ...globalState,
+    requiresPasswordSetup: false,
+    pendingPasswordSetupEmail: null,
+    pendingLoginSpaceSelection: null,
+    isAuthenticated: false,
+    isFastSwitchOpen: false,
+    actingStaffSession: null,
+    sessionLockState: {
+      isLocked: false,
+      lastActivityAtMs: liveLastActivityMs,
+    },
+  };
+  notify();
+  await authService.signOut().catch(() => {});
 }
 
 function applyVerifiedFacilityUserSwitch(params: {
@@ -11107,6 +11258,42 @@ export function useAtriumStoreLifecycle() {
 
         if (cameFromOnboardingOAuth && (authCtx.state === 'owner' || isStaffSession)) {
           clearOAuthOriginMarkers();
+        }
+
+        // Enforce password creation for BOTH owners and staff who signed in via Google
+        // (or any passwordless provider) without an Atrium password.
+        // Always verified authoritatively from auth.users.encrypted_password via RPC.
+        let hasPasswordFlag = authCtx.hasPassword;
+        if (typeof hasPasswordFlag !== 'boolean') {
+          const pwStatus = await authService.getAuthPasswordStatus();
+          hasPasswordFlag = pwStatus.hasPassword;
+        }
+        if (hasPasswordFlag === false && (authCtx.state === 'owner' || isStaffSession)) {
+          setPendingLoginTargetSpace(null);
+          liveLastActivityMs = Date.now();
+          globalState = {
+            ...globalState,
+            account: { ...globalState.account, id: resolvedAccountId },
+            requiresPasswordSetup: true,
+            pendingPasswordSetupEmail: authCtx.invitedEmail || session.user.email || '',
+            pendingLoginSpaceSelection: null,
+            isAuthenticated: false,
+            isFastSwitchOpen: false,
+            actingStaffSession: null,
+            sessionLockState: {
+              isLocked: false,
+              lastActivityAtMs: liveLastActivityMs,
+            },
+          };
+          notify();
+          return;
+        }
+        if (globalState.requiresPasswordSetup || globalState.pendingPasswordSetupEmail) {
+          globalState = {
+            ...globalState,
+            requiresPasswordSetup: false,
+            pendingPasswordSetupEmail: null,
+          };
         }
 
         // If user signed in freshly (e.g. Google OAuth or fallback signIn) and their email

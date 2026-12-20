@@ -1,5 +1,6 @@
 import { getSupabaseClient } from '../client';
 import type { User, Session } from '@supabase/supabase-js';
+import { validateStaffPassword } from '../../../utils/passwordSecurity';
 
 export interface LoginSpaceOption {
   accountId: string;
@@ -450,6 +451,7 @@ export const authService = {
     invitedEmail?: string | null;
     accountName?: string | null;
     reason?: string | null;
+    hasPassword?: boolean;
   }> {
     const client = getSupabaseClient();
     if (!client) {
@@ -554,6 +556,7 @@ export const authService = {
           ? String(pendingInvite.business_name)
           : null,
         reason: d.reason ? String(d.reason) : null,
+        hasPassword: typeof d.has_password === 'boolean' ? d.has_password : undefined,
       };
     } catch (err) {
       console.warn('[authService] resolveAuthContext error:', err);
@@ -1027,16 +1030,41 @@ export const authService = {
     hasPassword: boolean;
     hasGoogle: boolean;
     providers: string[];
+    authoritative?: boolean;
   }> {
     const client = getSupabaseClient();
     if (!client) {
-      return { hasPassword: false, hasGoogle: false, providers: [] };
+      return { hasPassword: false, hasGoogle: false, providers: [], authoritative: false };
     }
     try {
+      const rpcFn = client.rpc.bind(client) as unknown as (
+        fn: string,
+        args?: Record<string, unknown>
+      ) => Promise<{ data: unknown; error: { message: string } | null }>;
+
+      const rpcRes = await rpcFn('get_my_auth_password_status');
+      if (!rpcRes.error && rpcRes.data && typeof rpcRes.data === 'object') {
+        const d = rpcRes.data as Record<string, unknown>;
+        const rawProviders = Array.isArray(d.providers) ? d.providers : [];
+        const providerSet = new Set<string>();
+        for (const p of rawProviders) {
+          if (typeof p === 'string' && p.trim()) {
+            providerSet.add(p.trim().toLowerCase());
+          }
+        }
+        return {
+          hasPassword: d.has_password === true,
+          hasGoogle: providerSet.has('google'),
+          providers: Array.from(providerSet),
+          authoritative: true,
+        };
+      }
+
+      // Fallback when migration 202612220003 has not been applied yet
       const { data } = await client.auth.getUser();
       const user = data?.user;
       if (!user) {
-        return { hasPassword: false, hasGoogle: false, providers: [] };
+        return { hasPassword: false, hasGoogle: false, providers: [], authoritative: false };
       }
       const providerSet = new Set<string>();
       const appProviders = (user.app_metadata as Record<string, unknown> | undefined)?.providers;
@@ -1062,19 +1090,104 @@ export const authService = {
         hasPassword: providerSet.has('email'),
         hasGoogle: providerSet.has('google'),
         providers,
+        authoritative: false,
       };
     } catch {
-      return { hasPassword: false, hasGoogle: false, providers: [] };
+      return { hasPassword: false, hasGoogle: false, providers: [], authoritative: false };
     }
   },
 
-  async updatePassword(newPassword: string): Promise<{ error: Error | null }> {
+  async setInitialPassword(params: {
+    password: string;
+    confirmPassword?: string;
+    email?: string;
+    language?: 'en' | 'fr' | 'ar';
+  }): Promise<{ ok: boolean; error?: string; errorCode?: string; alreadySet?: boolean }> {
+    const validation = validateStaffPassword({
+      password: params.password,
+      confirmPassword: params.confirmPassword,
+      required: true,
+      email: params.email,
+      language: params.language,
+    });
+    if (!validation.ok) {
+      return {
+        ok: false,
+        errorCode: validation.confirmError ? 'PASSWORD_MISMATCH' : 'WEAK_PASSWORD',
+        error: validation.error || validation.confirmError || 'Invalid password.',
+      };
+    }
+
+    const client = getSupabaseClient();
+    if (!client) {
+      return { ok: false, errorCode: 'NOT_CONFIGURED', error: 'Supabase is not configured' };
+    }
+
+    const { data: sessionData } = await client.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
+    if (!accessToken) {
+      return { ok: false, errorCode: 'AUTH_REQUIRED', error: 'Your session expired. Please sign in again.' };
+    }
+
+    try {
+      const resp = await fetch('/api/auth/set-initial-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          password: params.password,
+          confirmPassword: params.confirmPassword,
+        }),
+      });
+      if (resp.status !== 404 && resp.status !== 405) {
+        const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+        if (!resp.ok || data.ok !== true) {
+          return {
+            ok: false,
+            errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
+            alreadySet: data.errorCode === 'PASSWORD_ALREADY_SET',
+            error: typeof data.error === 'string' ? data.error : 'Unable to set password.',
+          };
+        }
+        return { ok: true };
+      }
+    } catch {
+      // Fall through to direct Supabase update on static hosts without /api
+    }
+
+    try {
+      const { error } = await client.auth.updateUser({ password: params.password });
+      if (error) {
+        return { ok: false, errorCode: 'PASSWORD_UPDATE_FAILED', error: error.message };
+      }
+      return { ok: true };
+    } catch (err: any) {
+      return {
+        ok: false,
+        errorCode: 'PASSWORD_UPDATE_FAILED',
+        error: err?.message || 'Failed to set password.',
+      };
+    }
+  },
+
+  async updatePassword(
+    newPassword: string,
+    options?: { email?: string; language?: 'en' | 'fr' | 'ar' }
+  ): Promise<{ error: Error | null }> {
     const client = getSupabaseClient();
     if (!client) {
       return { error: new Error('Supabase is not configured') };
     }
-    if (!newPassword || newPassword.length < 8) {
-      return { error: new Error('Password must be at least 8 characters long') };
+    const check = validateStaffPassword({
+      password: newPassword,
+      required: true,
+      email: options?.email,
+      language: options?.language,
+    });
+    if (!check.ok) {
+      return { error: new Error(check.error || 'Password does not meet security requirements.') };
     }
     try {
       const { error } = await client.auth.updateUser({ password: newPassword });
