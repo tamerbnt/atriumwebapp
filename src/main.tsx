@@ -67,6 +67,13 @@ async function ensureUiFontsReady(): Promise<void> {
 }
 
 async function bootstrap() {
+  if (
+    typeof window !== 'undefined' &&
+    (window as unknown as { __ATRIUM_OAUTH_POPUP_CLOSING__?: boolean })
+      .__ATRIUM_OAUTH_POPUP_CLOSING__
+  ) {
+    return;
+  }
   await Promise.all([loadLocale(getResolvedInitialLanguage()), ensureUiFontsReady()]);
   const rootEl = document.getElementById('root');
   if (!rootEl) {

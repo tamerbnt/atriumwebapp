@@ -76,6 +76,53 @@
         }
       })();
     </script>
+    <script>
+      (function () {
+        try {
+          if (window.name !== 'atrium_oauth_popup') return;
+          var sp = new URLSearchParams(window.location.search || '');
+          var hashStr = window.location.hash ? window.location.hash.slice(1) : '';
+          var hp = new URLSearchParams(hashStr);
+          var code = sp.get('code') || hp.get('code') || '';
+          var error = sp.get('error') || hp.get('error') || '';
+          var errorDescription =
+            sp.get('error_description') || hp.get('error_description') || '';
+          var accessToken = hp.get('access_token') || '';
+          var refreshToken = hp.get('refresh_token') || '';
+          if (!code && !error && !accessToken) return;
+
+          window.__ATRIUM_OAUTH_POPUP_CLOSING__ = true;
+          var payload = {
+            type: 'atrium:oauth-popup-callback',
+            code: code || null,
+            error: error || null,
+            errorDescription: errorDescription || null,
+            accessToken: accessToken || null,
+            refreshToken: refreshToken || null,
+            ts: Date.now(),
+          };
+          try {
+            if (window.opener && !window.opener.closed) {
+              window.opener.postMessage(payload, window.location.origin);
+            }
+          } catch (_e) {
+            // Fall through to localStorage relay
+          }
+          try {
+            localStorage.setItem('atrium_oauth_popup_result', JSON.stringify(payload));
+          } catch (_e) {
+            // Ignore storage errors
+          }
+          try {
+            window.close();
+          } catch (_e) {
+            // Browser may block close if not script-opened
+          }
+        } catch (err) {
+          console.warn('[oauth-popup-callback]', err);
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

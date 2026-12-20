@@ -97,7 +97,10 @@ import { CATEGORY_SECTOR_CONTEXT } from '../screens/settings/moduleCatalogContex
 import { V7NativeEmblem } from '../../guide/emblems/V7NativeEmblem';
 import type { PaywallOnboardingLaunchPayload } from '../screens/PaywallScreen';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
-import { authService } from '../../lib/supabase/services/authService';
+import {
+  authService,
+  setOAuthPopupHandoffActive,
+} from '../../lib/supabase/services/authService';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
@@ -617,8 +620,20 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const [email, setEmail] = useState(initialDefaults.email);
   const [password, setPassword] = useState(initialDefaults.password);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [isGoogleConnected, setIsGoogleConnected] = useState(false);
+  const googleHandoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [authInfoNotice, setAuthInfoNotice] = useState<string | null>(null);
   const [step0Error, setStep0Error] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (googleHandoffTimerRef.current) {
+        clearTimeout(googleHandoffTimerRef.current);
+        googleHandoffTimerRef.current = null;
+      }
+      setOAuthPopupHandoffActive(false);
+    };
+  }, []);
 
   // Stage 09 State: Obligatory Business Profile (demo-gated defaults, zero TVA)
   const [workspaceName, setWorkspaceName] = useState(initialDefaults.workspaceName);
@@ -668,6 +683,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       const user = session?.user;
       if (!user) return false;
       applied = true;
+      let instantLang = false;
+      try {
+        instantLang = sessionStorage.getItem('atrium_oauth_instant_lang') === '1';
+        sessionStorage.removeItem('atrium_oauth_instant_lang');
+      } catch {
+        instantLang = false;
+      }
       clearOAuthOrigin();
       const metaName =
         (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()) ||
@@ -678,7 +700,20 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       if (userEmail) setEmail(userEmail);
       setAuthInfoNotice(null);
       setStep0Error(null);
-      setShowLanguageStep(true);
+      if (instantLang) {
+        setShowLanguageStep(true);
+      } else {
+        setIsGoogleConnected(true);
+        if (googleHandoffTimerRef.current) {
+          clearTimeout(googleHandoffTimerRef.current);
+        }
+        googleHandoffTimerRef.current = setTimeout(() => {
+          googleHandoffTimerRef.current = null;
+          if (!cancelled) {
+            scheduleAfterContinueSlingshot(() => setShowLanguageStep(true));
+          }
+        }, 1000);
+      }
       return true;
     };
 
@@ -715,6 +750,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   }, []);
 
   const handleGoogleLogin = async () => {
+    if (isGoogleLoading || isGoogleConnected) return;
     if (!isSupabaseConfigured()) {
       setAuthInfoNotice(null);
       notifyModalValidationError();
@@ -730,14 +766,23 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     setIsGoogleLoading(true);
     setAuthInfoNotice(null);
     setStep0Error(null);
-    try {
-      sessionStorage.setItem('atrium_oauth_origin', 'onboarding');
-    } catch {
-      // ignore storage errors
-    }
+    setOAuthPopupHandoffActive(true);
     try {
       const res = await authService.signInWithGoogle();
+      if (res?.mode === 'redirect') {
+        try {
+          sessionStorage.setItem('atrium_oauth_origin', 'onboarding');
+        } catch {
+          // ignore storage errors
+        }
+        return;
+      }
+      if (res?.cancelled) {
+        setOAuthPopupHandoffActive(false);
+        return;
+      }
       if (res?.error) {
+        setOAuthPopupHandoffActive(false);
         try {
           sessionStorage.removeItem('atrium_oauth_origin');
         } catch {
@@ -752,8 +797,36 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               ? 'Connexion Google indisponible. Utilisez votre e-mail et votre mot de passe.'
               : 'Google Sign-In failed. Sign in with your work email and password.')
         );
+        return;
       }
+      // Popup succeeded: keep user on Step 0 for 1s with a connected state,
+      // then play the Continue slingshot transition into the language step.
+      const user = res.session?.user;
+      if (user) {
+        const metaName =
+          (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()) ||
+          (typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim()) ||
+          '';
+        const userEmail = (user.email || '').trim();
+        if (metaName) setFullName(metaName);
+        if (userEmail) setEmail(userEmail);
+      }
+      setIsGoogleConnected(true);
+      if (googleHandoffTimerRef.current) {
+        clearTimeout(googleHandoffTimerRef.current);
+      }
+      googleHandoffTimerRef.current = setTimeout(() => {
+        googleHandoffTimerRef.current = null;
+        try {
+          sessionStorage.removeItem('atrium_oauth_origin');
+        } catch {
+          // ignore storage errors
+        }
+        setOAuthPopupHandoffActive(false);
+        scheduleAfterContinueSlingshot(() => setShowLanguageStep(true));
+      }, 1000);
     } catch (err: any) {
+      setOAuthPopupHandoffActive(false);
       try {
         sessionStorage.removeItem('atrium_oauth_origin');
       } catch {
@@ -2483,11 +2556,17 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       data-sq="ctl"
                       data-sq-border="none"
                       onClick={handleGoogleLogin}
-                      disabled={isGoogleLoading}
+                      disabled={isGoogleLoading || isGoogleConnected}
                       style={{ '--cascade-idx': 3, '--cascade-step': '46ms' } as React.CSSProperties}
-                      className="onb-cascade-item w-full h-[clamp(42px,5.4dvh,48px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white hover:bg-neutral-100 text-black t-btn font-semibold transition-[background-color,transform] duration-200 flex items-center justify-center gap-[var(--btn-icon-gap,8px)] cursor-pointer disabled:opacity-40 active:scale-[0.99]"
+                      className={`onb-cascade-item w-full h-[clamp(42px,5.4dvh,48px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] t-btn font-semibold transition-[background-color,color,transform] duration-300 flex items-center justify-center gap-[var(--btn-icon-gap,8px)] cursor-pointer active:scale-[0.99] ${
+                        isGoogleConnected
+                          ? 'bg-emerald-500 text-white'
+                          : 'bg-white hover:bg-neutral-100 text-black disabled:opacity-40'
+                      }`}
                     >
-                      {isGoogleLoading ? (
+                      {isGoogleConnected ? (
+                        <Check size={16} strokeWidth={2.6} className="shrink-0" aria-hidden="true" />
+                      ) : isGoogleLoading ? (
                         <div className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] border-2 border-neutral-700 border-t-transparent rounded-full animate-spin" />
                       ) : (
                         <svg className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] shrink-0" viewBox="0 0 24 24">
@@ -2510,7 +2589,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                         </svg>
                       )}
                       <span>
-                        {isGoogleLoading
+                        {isGoogleConnected
+                          ? isAr
+                            ? 'تم الاتصال'
+                            : isFr
+                            ? 'Connecté'
+                            : 'Connected'
+                          : isGoogleLoading
                           ? isAr
                             ? 'جارِ التحقق...'
                             : isFr

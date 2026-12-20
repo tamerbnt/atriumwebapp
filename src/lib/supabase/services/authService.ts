@@ -72,6 +72,47 @@ function normalizeAvailableSpaces(raw: unknown, fallbackAccountId: string | null
   return out;
 }
 
+const OAUTH_POPUP_NAME = 'atrium_oauth_popup';
+const OAUTH_POPUP_RESULT_KEY = 'atrium_oauth_popup_result';
+const OAUTH_POPUP_CALLBACK_TYPE = 'atrium:oauth-popup-callback';
+
+interface OAuthPopupCallbackPayload {
+  type?: string;
+  code?: string | null;
+  error?: string | null;
+  errorDescription?: string | null;
+  accessToken?: string | null;
+  refreshToken?: string | null;
+  ts?: number;
+}
+
+let oauthPopupHandoffActive = false;
+let oauthPopupNeedsOnboarding = false;
+
+export const isOAuthPopupHandoffActive = (): boolean => oauthPopupHandoffActive;
+export const setOAuthPopupHandoffActive = (active: boolean): void => {
+  oauthPopupHandoffActive = active;
+  if (!active) {
+    oauthPopupNeedsOnboarding = false;
+  }
+};
+export const markOAuthPopupNeedsOnboarding = (needed: boolean): void => {
+  oauthPopupNeedsOnboarding = needed;
+};
+export const consumeOAuthPopupNeedsOnboarding = (): boolean => {
+  const val = oauthPopupNeedsOnboarding;
+  oauthPopupNeedsOnboarding = false;
+  return val;
+};
+
+export interface GoogleSignInResult {
+  error: Error | null;
+  url?: string;
+  mode?: 'popup' | 'redirect';
+  cancelled?: boolean;
+  session?: Session | null;
+}
+
 export const authService = {
   async signIn(email: string, password: string): Promise<{ user: User | null; session: Session | null; error: Error | null }> {
     const client = getSupabaseClient();
@@ -89,10 +130,38 @@ export const authService = {
     };
   },
 
-  async signInWithGoogle(): Promise<{ error: Error | null; url?: string }> {
+  async signInWithGoogle(): Promise<GoogleSignInResult> {
     const client = getSupabaseClient();
     if (!client) {
       return { error: new Error('Supabase is not configured') };
+    }
+
+    const canUsePopup =
+      typeof window !== 'undefined' && typeof window.open === 'function';
+
+    let popup: Window | null = null;
+    if (canUsePopup) {
+      try {
+        localStorage.removeItem(OAUTH_POPUP_RESULT_KEY);
+      } catch {
+        // ignore storage errors
+      }
+      const width = 500;
+      const height = 640;
+      const left = Math.max(
+        0,
+        Math.round(window.screenX + (window.outerWidth - width) / 2)
+      );
+      const top = Math.max(
+        0,
+        Math.round(window.screenY + (window.outerHeight - height) / 2)
+      );
+      // Open synchronously inside the click gesture so browsers do not block it
+      popup = window.open(
+        'about:blank',
+        OAUTH_POPUP_NAME,
+        `popup=yes,width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`
+      );
     }
 
     try {
@@ -100,15 +169,165 @@ export const authService = {
         provider: 'google',
         options: {
           redirectTo: window.location.origin,
+          skipBrowserRedirect: Boolean(popup),
         },
       });
 
-      if (error) {
-        return { error: new Error(error.message) };
+      if (error || !data?.url) {
+        if (popup && !popup.closed) popup.close();
+        return { error: new Error(error?.message || 'Failed to initiate Google sign-in') };
       }
 
-      return { error: null, url: data?.url ?? undefined };
+      // If popup was blocked or unavailable, fall back cleanly to full-page redirect
+      if (!popup || popup.closed) {
+        window.location.assign(data.url);
+        return { error: null, url: data.url, mode: 'redirect' };
+      }
+
+      popup.location.href = data.url;
+      const startedAt = Date.now();
+      const targetOrigin = window.location.origin;
+
+      const callback = await new Promise<OAuthPopupCallbackPayload | { cancelled: true }>((resolve) => {
+        let settled = false;
+        let closeGraceTimer: ReturnType<typeof setTimeout> | null = null;
+        let pollTimer: ReturnType<typeof setInterval> | null = null;
+        let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
+
+        const cleanup = () => {
+          window.removeEventListener('message', onMessage);
+          window.removeEventListener('storage', onStorage);
+          if (pollTimer) clearInterval(pollTimer);
+          if (closeGraceTimer) clearTimeout(closeGraceTimer);
+          if (timeoutTimer) clearTimeout(timeoutTimer);
+        };
+
+        const finish = (value: OAuthPopupCallbackPayload | { cancelled: true }) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          try {
+            localStorage.removeItem(OAUTH_POPUP_RESULT_KEY);
+          } catch {
+            // ignore storage errors
+          }
+          try {
+            if (popup && !popup.closed) popup.close();
+          } catch {
+            // ignore cross-origin close errors
+          }
+          resolve(value);
+        };
+
+        const acceptPayload = (raw: unknown) => {
+          if (!raw || typeof raw !== 'object') return;
+          const payload = raw as OAuthPopupCallbackPayload;
+          if (payload.type !== OAUTH_POPUP_CALLBACK_TYPE) return;
+          if (typeof payload.ts === 'number' && payload.ts < startedAt - 2000) return;
+          if (payload.code || payload.error || payload.accessToken) {
+            finish(payload);
+          }
+        };
+
+        const onMessage = (event: MessageEvent) => {
+          if (event.origin !== targetOrigin) return;
+          acceptPayload(event.data);
+        };
+
+        const onStorage = (event: StorageEvent) => {
+          if (event.key !== OAUTH_POPUP_RESULT_KEY || !event.newValue) return;
+          try {
+            acceptPayload(JSON.parse(event.newValue));
+          } catch {
+            // ignore malformed JSON
+          }
+        };
+
+        window.addEventListener('message', onMessage);
+        window.addEventListener('storage', onStorage);
+
+        pollTimer = setInterval(() => {
+          if (settled) return;
+          try {
+            if (popup && popup.closed && !closeGraceTimer) {
+              // Give a short grace window for postMessage/storage to arrive
+              closeGraceTimer = setTimeout(() => {
+                finish({ cancelled: true });
+              }, 600);
+            }
+          } catch {
+            // ignore COOP probe errors
+          }
+        }, 250);
+
+        timeoutTimer = setTimeout(() => {
+          finish({ cancelled: true });
+        }, 5 * 60 * 1000);
+      });
+
+      if ('cancelled' in callback) {
+        return { error: null, url: data.url, mode: 'popup', cancelled: true };
+      }
+
+      if (callback.error) {
+        return {
+          error: new Error(callback.errorDescription || callback.error || 'Google sign-in failed'),
+          url: data.url,
+          mode: 'popup',
+        };
+      }
+
+      if (callback.code) {
+        const { data: exchangeData, error: exchangeErr } =
+          await client.auth.exchangeCodeForSession(callback.code);
+        if (exchangeErr) {
+          return {
+            error: new Error(exchangeErr.message || 'Failed to complete Google sign-in'),
+            url: data.url,
+            mode: 'popup',
+          };
+        }
+        return {
+          error: null,
+          url: data.url,
+          mode: 'popup',
+          session: exchangeData.session ?? null,
+        };
+      }
+
+      if (callback.accessToken && callback.refreshToken) {
+        const { data: setData, error: setErr } = await client.auth.setSession({
+          access_token: callback.accessToken,
+          refresh_token: callback.refreshToken,
+        });
+        if (setErr) {
+          return {
+            error: new Error(setErr.message || 'Failed to complete Google sign-in'),
+            url: data.url,
+            mode: 'popup',
+          };
+        }
+        return {
+          error: null,
+          url: data.url,
+          mode: 'popup',
+          session: setData.session ?? null,
+        };
+      }
+
+      return {
+        error: new Error('Google sign-in did not return an authorization code.'),
+        url: data.url,
+        mode: 'popup',
+      };
     } catch (err: any) {
+      if (popup && !popup.closed) {
+        try {
+          popup.close();
+        } catch {
+          // ignore
+        }
+      }
       return { error: new Error(err.message || 'Failed to initiate Google sign-in') };
     }
   },

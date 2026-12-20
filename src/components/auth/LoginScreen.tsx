@@ -21,6 +21,8 @@ import {
 } from '../../services/store';
 import {
   authService,
+  consumeOAuthPopupNeedsOnboarding,
+  setOAuthPopupHandoffActive,
   type LoginSpaceOption,
 } from '../../lib/supabase/services/authService';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
@@ -66,6 +68,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   };
   const [rememberDevice, setRememberDevice] = useState(true);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [isGoogleConnected, setIsGoogleConnected] = useState(false);
+  const googleHandoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pending2fa, setPending2fa] = useState<{
     identifier: string;
     password: string;
@@ -95,6 +99,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   useEffect(() => {
     return () => {
       pendingCloudTokensRef.current = null;
+      if (googleHandoffTimerRef.current) {
+        clearTimeout(googleHandoffTimerRef.current);
+        googleHandoffTimerRef.current = null;
+      }
+      setOAuthPopupHandoffActive(false);
     };
   }, []);
 
@@ -135,11 +144,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
   };
 
   const handleGoogleLogin = async () => {
+    if (isGoogleLoading || isGoogleConnected) return;
     setIsGoogleLoading(true);
     setError(null);
+    setOAuthPopupHandoffActive(true);
     try {
       const res = await authService.signInWithGoogle();
+      if (res?.mode === 'redirect') {
+        // Browser is navigating away for the redirect fallback
+        return;
+      }
+      if (res?.cancelled) {
+        setOAuthPopupHandoffActive(false);
+        return;
+      }
       if (res?.error) {
+        setOAuthPopupHandoffActive(false);
         setError(
           res.error.message ||
             (isAr
@@ -148,10 +168,29 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
               ? 'Connexion Google indisponible. Utilisez votre e-mail et votre mot de passe.'
               : 'Google Sign-In failed. Sign in with your work email and password.')
         );
+        return;
       }
-      // Do NOT call markOnboardedSession() here: the browser redirects to Google
-      // and store.ts will route the returning session to onboarding or the workspace.
+      // Popup succeeded: keep user on LoginScreen for 1s with a connected state
+      // before transitioning into onboarding so the animation is felt cleanly.
+      setIsGoogleConnected(true);
+      if (googleHandoffTimerRef.current) {
+        clearTimeout(googleHandoffTimerRef.current);
+      }
+      googleHandoffTimerRef.current = setTimeout(() => {
+        googleHandoffTimerRef.current = null;
+        const needsOnboarding = consumeOAuthPopupNeedsOnboarding();
+        setOAuthPopupHandoffActive(false);
+        if (needsOnboarding) {
+          try {
+            sessionStorage.setItem('atrium_oauth_instant_lang', '1');
+          } catch {
+            // ignore storage errors
+          }
+          onStartOnboarding();
+        }
+      }, 1000);
     } catch (err: any) {
+      setOAuthPopupHandoffActive(false);
       setError(err?.message || 'Google Sign-in encountered an issue.');
     } finally {
       setIsGoogleLoading(false);
@@ -741,9 +780,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                         data-sq="ctl"
                         data-sq-border="none"
                         onClick={handleGoogleLogin}
-                        disabled={isGoogleLoading}
-                        className="w-full h-[clamp(42px,5.2dvh,46px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-white hover:bg-neutral-100 text-black t-btn font-semibold transition-[background-color,transform] duration-200 flex items-center justify-center gap-[var(--btn-icon-gap,8px)] cursor-pointer disabled:opacity-40 active:scale-[0.99]"
+                        disabled={isGoogleLoading || isGoogleConnected}
+                        className={`w-full h-[clamp(42px,5.2dvh,46px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] t-btn font-semibold transition-[background-color,color,transform] duration-300 flex items-center justify-center gap-[var(--btn-icon-gap,8px)] cursor-pointer active:scale-[0.99] ${
+                          isGoogleConnected
+                            ? 'bg-emerald-500 text-white'
+                            : 'bg-white hover:bg-neutral-100 text-black disabled:opacity-40'
+                        }`}
                       >
+                        {isGoogleConnected ? (
+                          <Check size={16} strokeWidth={2.6} className="shrink-0" aria-hidden="true" />
+                        ) : isGoogleLoading ? (
+                          <div className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] border-2 border-neutral-700 border-t-transparent rounded-full animate-spin" />
+                        ) : (
                         <svg className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                           <path
                             fill="#4285F4"
@@ -762,7 +810,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                             d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                           />
                         </svg>
-                        <span>{isGoogleLoading ? '...' : t('login_with_google', language)}</span>
+                        )}
+                        <span>
+                          {isGoogleConnected
+                            ? isAr
+                              ? 'تم الاتصال'
+                              : isFr
+                              ? 'Connecté'
+                              : 'Connected'
+                            : isGoogleLoading
+                            ? isAr
+                              ? 'جارِ التحقق...'
+                              : isFr
+                              ? 'Connexion en cours...'
+                              : 'Connecting...'
+                            : t('login_with_google', language)}
+                        </span>
                       </button>
                     </div>
 

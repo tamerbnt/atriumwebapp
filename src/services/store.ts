@@ -594,7 +594,11 @@ import {
   syncGroupABranchSlicesToVault,
 } from '../lib/groupAContractBridge';
 
-import type { LoginSpaceOption } from '../lib/supabase/services/authService';
+import {
+  isOAuthPopupHandoffActive,
+  markOAuthPopupNeedsOnboarding,
+  type LoginSpaceOption,
+} from '../lib/supabase/services/authService';
 import {
   isSupabaseConfigured,
   getSupabaseClient,
@@ -11045,6 +11049,10 @@ export function useAtriumStoreLifecycle() {
             (typeof oauthMeta.name === 'string' && oauthMeta.name.trim()) ||
             session.user.email?.split('@')[0] ||
             globalState.currentUser.fullName;
+          const deferOnboardingOpen = isOAuthPopupHandoffActive();
+          if (deferOnboardingOpen) {
+            markOAuthPopupNeedsOnboarding(true);
+          }
           liveLastActivityMs = Date.now();
           globalState = {
             ...globalState,
@@ -11057,7 +11065,7 @@ export function useAtriumStoreLifecycle() {
             isAuthenticated: false,
             isFastSwitchOpen: false,
             actingStaffSession: null,
-            isOnboardingOpen: true,
+            isOnboardingOpen: deferOnboardingOpen ? globalState.isOnboardingOpen : true,
             sessionLockState: {
               isLocked: false,
               lastActivityAtMs: liveLastActivityMs,
