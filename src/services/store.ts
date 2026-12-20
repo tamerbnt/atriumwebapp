@@ -6337,6 +6337,7 @@ export function logoutAction() {
   }
   setPendingLoginTargetSpace(null);
   clearOAuthOriginMarkers();
+  syncCoordinator.clearCursors();
   liveLastActivityMs = Date.now();
   globalState = {
     ...globalState,
@@ -8911,12 +8912,13 @@ export function batchApprovePmPayrollBatchesAction(batchIds: string[]) {
 function mergeById<T extends { id: string }>(existing: T[] = [], incoming: T[] = []): T[] {
   if (incoming.length === 0) return existing;
   const map = new Map<string, T>();
-  for (const item of existing) map.set(item.id, item);
+  for (const item of existing) map.set(toValidUuid(item.id), item);
   for (const item of incoming) {
+    const key = toValidUuid(item.id);
     if ((item as any).deletedAt || (item as any).deleted_at) {
-      map.delete(item.id);
+      map.delete(key);
     } else {
-      map.set(item.id, item);
+      map.set(key, item);
     }
   }
   return Array.from(map.values());
@@ -9095,12 +9097,12 @@ function pruneDeletedRecords(
 
   const patch: Partial<AppState> = {};
   for (const [table, ids] of entries) {
+    const idSet = new Set(ids.map((id) => toValidUuid(id)));
     if (table === 'gym_plans') {
-      const idSet = new Set(ids);
       const nextByBranch: Record<string, MembershipPlan[]> = {};
       let changed = false;
       for (const [brId, plans] of Object.entries(state.plansByBranch || {})) {
-        const filtered = plans.filter((p) => !idSet.has(p.id));
+        const filtered = plans.filter((p) => !idSet.has(toValidUuid(p.id)));
         if (filtered.length !== plans.length) changed = true;
         nextByBranch[brId] = filtered;
       }
@@ -9111,8 +9113,9 @@ function pruneDeletedRecords(
     if (!key) continue;
     const currentList = state[key];
     if (!Array.isArray(currentList)) continue;
-    const idSet = new Set(ids);
-    const filtered = (currentList as Array<{ id: string }>).filter((item) => !idSet.has(item.id));
+    const filtered = (currentList as Array<{ id: string }>).filter(
+      (item) => !idSet.has(toValidUuid(item.id))
+    );
     if (filtered.length !== currentList.length) {
       (patch as any)[key] = filtered;
     }
@@ -9263,9 +9266,16 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
     const canClearEmptyOnFullSync =
       !updatedAfter && isEffectiveOnline() && globalState.networkMode !== 'offline';
 
-    const belongsToBranch = (row: { branchId?: string; facilityId?: string }) =>
-      Boolean(row.branchId || row.facilityId) &&
-      (row.branchId === branchId || row.facilityId === branchId);
+    const normalizedBranchId = toValidUuid(branchId);
+    const belongsToBranch = (row: { branchId?: string; facilityId?: string }) => {
+      if (!row.branchId && !row.facilityId) return false;
+      return Boolean(
+        (row.branchId &&
+          (row.branchId === branchId || toValidUuid(row.branchId) === normalizedBranchId)) ||
+          (row.facilityId &&
+            (row.facilityId === branchId || toValidUuid(row.facilityId) === normalizedBranchId))
+      );
+    };
 
     const mergeOrClearBranchScoped = <T extends { id: string }>(
       prev: T[] | undefined,
@@ -10001,23 +10011,23 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
                   );
                 }
               }
-              const existingById = new Map(globalState.members.map((m) => [m.id, m]));
+              const existingById = new Map(globalState.members.map((m) => [toValidUuid(m.id), m]));
               const hydratedMembers = members.map((m) => {
                 if (m.balance !== undefined) return m;
                 const fallbackDocBal = openDocsByMemberId.get(m.id);
-                const existingBal = existingById.get(m.id)?.balance;
+                const existingBal = existingById.get(toValidUuid(m.id))?.balance;
                 const resolvedBalance =
                   fallbackDocBal !== undefined ? fallbackDocBal : existingBal ?? 0;
                 return { ...m, balance: resolvedBalance };
               });
-              const otherMembers = globalState.members.filter((m) => m.facilityId !== branchId);
-              const currentBranchMembers = globalState.members.filter((m) => m.facilityId === branchId);
+              const otherMembers = globalState.members.filter((m) => !belongsToBranch(m));
+              const currentBranchMembers = globalState.members.filter((m) => belongsToBranch(m));
               updates.members = [
                 ...(updatedAfter ? mergeById(currentBranchMembers, hydratedMembers) : hydratedMembers),
                 ...otherMembers,
               ];
             } else if (canClearEmptyOnFullSync) {
-              updates.members = globalState.members.filter((m) => m.facilityId !== branchId);
+              updates.members = globalState.members.filter((m) => !belongsToBranch(m));
             }
           })
         );
