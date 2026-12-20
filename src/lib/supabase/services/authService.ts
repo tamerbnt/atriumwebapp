@@ -1023,6 +1023,67 @@ export const authService = {
     }
   },
 
+  async getAuthPasswordStatus(): Promise<{
+    hasPassword: boolean;
+    hasGoogle: boolean;
+    providers: string[];
+  }> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { hasPassword: false, hasGoogle: false, providers: [] };
+    }
+    try {
+      const { data } = await client.auth.getUser();
+      const user = data?.user;
+      if (!user) {
+        return { hasPassword: false, hasGoogle: false, providers: [] };
+      }
+      const providerSet = new Set<string>();
+      const appProviders = (user.app_metadata as Record<string, unknown> | undefined)?.providers;
+      if (Array.isArray(appProviders)) {
+        for (const p of appProviders) {
+          if (typeof p === 'string' && p.trim()) {
+            providerSet.add(p.trim().toLowerCase());
+          }
+        }
+      }
+      if (typeof user.app_metadata?.provider === 'string' && user.app_metadata.provider.trim()) {
+        providerSet.add(user.app_metadata.provider.trim().toLowerCase());
+      }
+      if (Array.isArray(user.identities)) {
+        for (const id of user.identities) {
+          if (typeof id?.provider === 'string' && id.provider.trim()) {
+            providerSet.add(id.provider.trim().toLowerCase());
+          }
+        }
+      }
+      const providers = Array.from(providerSet);
+      return {
+        hasPassword: providerSet.has('email'),
+        hasGoogle: providerSet.has('google'),
+        providers,
+      };
+    } catch {
+      return { hasPassword: false, hasGoogle: false, providers: [] };
+    }
+  },
+
+  async updatePassword(newPassword: string): Promise<{ error: Error | null }> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { error: new Error('Supabase is not configured') };
+    }
+    if (!newPassword || newPassword.length < 8) {
+      return { error: new Error('Password must be at least 8 characters long') };
+    }
+    try {
+      const { error } = await client.auth.updateUser({ password: newPassword });
+      return { error: error ? new Error(error.message) : null };
+    } catch (err: any) {
+      return { error: new Error(err?.message || 'Failed to update password') };
+    }
+  },
+
   async updateUserSoundPreference(
     pref: { muted: boolean; volume: number } | null,
     updatedAt = Date.now()

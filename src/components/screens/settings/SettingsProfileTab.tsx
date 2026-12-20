@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  KeyRound,
   Lock,
   Mail,
   RotateCcw,
@@ -24,6 +25,7 @@ import {
   isSupabaseConfigured as checkSupabaseConfigured,
 } from '../../../services/store';
 import { authService } from '../../../lib/supabase/services/authService';
+import { validateStaffPassword } from '../../../utils/passwordSecurity';
 import {
   getRoleDefinition,
   normalizeCategoryRoleKey,
@@ -311,6 +313,37 @@ export const SettingsProfileTab: React.FC<SettingsProfileTabProps> = ({
   const [emailChangeBusy, setEmailChangeBusy] = useState(false);
   const [emailChangeError, setEmailChangeError] = useState<string | null>(null);
 
+  // Optional Atrium password setup / update for owner accounts (especially Google OAuth users)
+  const [passwordStatus, setPasswordStatus] = useState<{
+    loaded: boolean;
+    hasPassword: boolean;
+    hasGoogle: boolean;
+  }>({ loaded: false, hasPassword: false, hasGoogle: false });
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || profile.targetKind !== 'owner_account') {
+      return;
+    }
+    let cancelled = false;
+    authService.getAuthPasswordStatus().then((status) => {
+      if (cancelled) return;
+      setPasswordStatus({
+        loaded: true,
+        hasPassword: status.hasPassword,
+        hasGoogle: status.hasGoogle,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isSupabaseConfigured, profile.targetKind]);
+
   useEffect(() => {
     setFullName(profile.fullName);
     setPhoneNumber(profile.phoneNumber);
@@ -434,6 +467,45 @@ export const SettingsProfileTab: React.FC<SettingsProfileTabProps> = ({
         `Check ${clean} to confirm your new login email.`,
         `Consultez ${clean} pour confirmer votre nouvel e-mail.`,
         `تحقق من ${clean} لتأكيد بريدك الإلكتروني الجديد.`
+      ),
+    });
+  };
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordError(null);
+    const check = validateStaffPassword({
+      password: newPassword,
+      confirmPassword: confirmNewPassword,
+      required: true,
+      language: langKey,
+      email: profile.email,
+    });
+    if (!check.ok) {
+      setPasswordError(check.error || check.confirmError || L('Invalid password.', 'Mot de passe invalide.', 'كلمة المرور غير صالحة.'));
+      return;
+    }
+    setPasswordBusy(true);
+    const { error } = await authService.updatePassword(newPassword);
+    setPasswordBusy(false);
+    if (error) {
+      setPasswordError(error.message);
+      return;
+    }
+    setPasswordStatus((prev) => ({ ...prev, loaded: true, hasPassword: true }));
+    setIsPasswordModalOpen(false);
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setShowNewPassword(false);
+    showToast({
+      type: 'success',
+      title: passwordStatus.hasPassword
+        ? L('Password updated', 'Mot de passe mis à jour', 'تم تحديث كلمة المرور')
+        : L('Atrium password set', 'Mot de passe Atrium créé', 'تم تعيين كلمة مرور Atrium'),
+      message: L(
+        'You can now sign in with your email and this password (or keep using Google).',
+        'Vous pouvez désormais vous connecter par e-mail et mot de passe (ou continuer avec Google).',
+        'يمكنك الآن تسجيل الدخول بالبريد الإلكتروني وكلمة المرور (أو الاستمرار باستخدام Google).'
       ),
     });
   };
@@ -644,6 +716,63 @@ export const SettingsProfileTab: React.FC<SettingsProfileTabProps> = ({
         {formError && (
           <div role="alert" className="t-small text-[var(--atr-danger)] font-medium">
             {formError}
+          </div>
+        )}
+
+        {isSupabaseConfigured && profile.targetKind === 'owner_account' && !isReadOnlyAuditor && (
+          <div
+            id="settings-profile-profile_password"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[var(--line)]"
+          >
+            <div className="flex items-start gap-2.5 min-w-0">
+              <KeyRound
+                size={16}
+                strokeWidth={1.9}
+                aria-hidden="true"
+                className="text-[var(--brand-text)] mt-0.5 shrink-0"
+              />
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="t-small font-semibold text-[var(--ink)]">
+                  {L('Sign-in Password', 'Mot de passe de connexion', 'كلمة مرور تسجيل الدخول')}
+                </span>
+                <span className="t-cap text-[var(--muted)]">
+                  {passwordStatus.loaded && !passwordStatus.hasPassword && passwordStatus.hasGoogle
+                    ? L(
+                        'Signed in with Google — no Atrium password set yet (optional).',
+                        'Connecté via Google — aucun mot de passe Atrium défini (optionnel).',
+                        'مسجل عبر Google — لم يتم تعيين كلمة مرور Atrium بعد (اختياري).'
+                      )
+                    : passwordStatus.loaded && passwordStatus.hasPassword
+                    ? L(
+                        'You can sign in with your email and Atrium password.',
+                        'Vous pouvez vous connecter avec votre e-mail et votre mot de passe Atrium.',
+                        'يمكنك تسجيل الدخول بالبريد الإلكتروني وكلمة مرور Atrium.'
+                      )
+                    : L(
+                        'Set or update an Atrium password for email sign-in and quick switch.',
+                        'Définir ou modifier un mot de passe Atrium pour la connexion par e-mail.',
+                        'عيّن أو حدّث كلمة مرور Atrium للدخول بالبريد الإلكتروني والتبديل السريع.'
+                      )}
+                </span>
+              </div>
+            </div>
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setNewPassword('');
+                setConfirmNewPassword('');
+                setShowNewPassword(false);
+                setPasswordError(null);
+                setIsPasswordModalOpen(true);
+              }}
+              className="shrink-0 whitespace-nowrap"
+            >
+              {passwordStatus.loaded && !passwordStatus.hasPassword
+                ? L('Set password', 'Créer un mot de passe', 'تعيين كلمة مرور')
+                : L('Change password', 'Modifier le mot de passe', 'تغيير كلمة المرور')}
+            </AtriumButton>
           </div>
         )}
       </form>
@@ -924,6 +1053,89 @@ export const SettingsProfileTab: React.FC<SettingsProfileTabProps> = ({
               {emailChangeBusy
                 ? L('Sending…', 'Envoi…', 'جارٍ الإرسال…')
                 : L('Send verification', 'Envoyer le lien', 'إرسال رابط التأكيد')}
+            </AtriumButton>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Owner Optional Set / Change Atrium Password Modal */}
+      <Modal
+        isOpen={isPasswordModalOpen}
+        onClose={() => setIsPasswordModalOpen(false)}
+        title={
+          passwordStatus.loaded && !passwordStatus.hasPassword
+            ? L('Set Atrium Password', 'Créer un mot de passe Atrium', 'تعيين كلمة مرور Atrium')
+            : L('Change Password', 'Modifier le mot de passe', 'تغيير كلمة المرور')
+        }
+        maxWidth="sm"
+      >
+        <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4">
+          <p className="t-small text-[var(--muted)]">
+            {passwordStatus.hasGoogle && !passwordStatus.hasPassword
+              ? L(
+                  'Choose a password specifically for Atrium — do not reuse your Google password. You can still sign in with Google anytime.',
+                  'Choisissez un mot de passe propre à Atrium — n’utilisez pas votre mot de passe Google. Vous pourrez toujours vous connecter via Google.',
+                  'اختر كلمة مرور خاصة بـ Atrium ولا تستخدم كلمة مرور Google. يمكنك دائماً الدخول عبر Google.'
+                )
+              : L(
+                  'Must be at least 8 characters and include letters and numbers.',
+                  'Doit contenir au moins 8 caractères avec des lettres et des chiffres.',
+                  'يجب أن تتكون من 8 أحرف على الأقل وتحتوي على حروف وأرقام.'
+                )}
+          </p>
+          <div className="relative">
+            <LabelInput
+              label={L('New password', 'Nouveau mot de passe', 'كلمة المرور الجديدة')}
+              type={showNewPassword ? 'text' : 'password'}
+              value={newPassword}
+              onChange={(val) => setNewPassword(val.slice(0, 128))}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowNewPassword((v) => !v)}
+              aria-label={
+                showNewPassword
+                  ? L('Hide password', 'Masquer le mot de passe', 'إخفاء كلمة المرور')
+                  : L('Show password', 'Afficher le mot de passe', 'إظهار كلمة المرور')
+              }
+              className="absolute end-3 top-9 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+          <LabelInput
+            label={L('Confirm password', 'Confirmer le mot de passe', 'تأكيد كلمة المرور')}
+            type={showNewPassword ? 'text' : 'password'}
+            value={confirmNewPassword}
+            onChange={(val) => setConfirmNewPassword(val.slice(0, 128))}
+            required
+          />
+          {passwordError && (
+            <div role="alert" className="t-small text-[var(--atr-danger)]">
+              {passwordError}
+            </div>
+          )}
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => setIsPasswordModalOpen(false)}
+            >
+              {L('Cancel', 'Annuler', 'إلغاء')}
+            </AtriumButton>
+            <AtriumButton
+              type="submit"
+              variant="primary"
+              size="md"
+              disabled={passwordBusy}
+            >
+              {passwordBusy
+                ? L('Saving…', 'Enregistrement…', 'جارٍ الحفظ…')
+                : passwordStatus.loaded && !passwordStatus.hasPassword
+                ? L('Set password', 'Enregistrer', 'حفظ كلمة المرور')
+                : L('Update password', 'Mettre à jour', 'تحديث كلمة المرور')}
             </AtriumButton>
           </div>
         </form>

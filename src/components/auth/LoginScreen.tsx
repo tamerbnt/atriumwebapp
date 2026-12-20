@@ -242,13 +242,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
           // open the space selector modal when multiple branches are available.
           const cloudRes = await authService.signIn(cleanEmail, password);
           if (cloudRes.error || !cloudRes.user) {
+            const rawMsg = cloudRes.error?.message || '';
+            const isInvalidCreds = /invalid login credentials|invalid email or password/i.test(rawMsg);
             setError(
-              cloudRes.error?.message ||
-                (isAr
-                  ? 'تعذر تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور.'
+              isInvalidCreds
+                ? isAr
+                  ? 'بيانات الدخول غير صحيحة. إذا أنشأت حسابك عبر Google، اضغط "المتابعة باستخدام Google" أو استخدم "نسيت كلمة المرور؟" لتعيين كلمة مرور خاصة بـ Atrium.'
                   : isFr
-                  ? 'Connexion impossible. Vérifiez votre e-mail et votre mot de passe.'
-                  : 'Sign-in failed. Please check your email and password.')
+                  ? 'Identifiants incorrects. Si vous vous êtes inscrit avec Google, cliquez sur « Continuer avec Google » ou utilisez « Mot de passe oublié ? » pour créer un mot de passe Atrium.'
+                  : 'Invalid email or password. If you signed up with Google, click "Continue with Google" or use "Forgot password?" to set an Atrium password.'
+                : rawMsg ||
+                  (isAr
+                    ? 'تعذر تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور.'
+                    : isFr
+                    ? 'Connexion impossible. Vérifiez votre e-mail et votre mot de passe.'
+                    : 'Sign-in failed. Please check your email and password.')
             );
             return;
           }
@@ -283,13 +291,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onStartOnboarding }) =
                   : 'Too many attempts. Please try again later.')
             );
           } else {
+            const rawMsg = resolveRes.error || '';
+            const isInvalidCreds =
+              resolveRes.errorCode === 'INVALID_CREDENTIALS' ||
+              /invalid login credentials|invalid email or password|incorrect/i.test(rawMsg);
             setError(
-              resolveRes.error ||
-                (isAr
-                  ? 'تعذر تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور.'
+              isInvalidCreds
+                ? isAr
+                  ? 'بيانات الدخول غير صحيحة. إذا أنشأت حسابك عبر Google، اضغط "المتابعة باستخدام Google" أو استخدم "نسيت كلمة المرور؟" لتعيين كلمة مرور خاصة بـ Atrium.'
                   : isFr
-                  ? 'Connexion impossible. Vérifiez votre e-mail et votre mot de passe.'
-                  : 'Sign-in failed. Please check your email and password.')
+                  ? 'Identifiants incorrects. Si vous vous êtes inscrit avec Google, cliquez sur « Continuer avec Google » ou utilisez « Mot de passe oublié ? » pour créer un mot de passe Atrium.'
+                  : 'Invalid email or password. If you signed up with Google, click "Continue with Google" or use "Forgot password?" to set an Atrium password.'
+                : rawMsg ||
+                  (isAr
+                    ? 'تعذر تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور.'
+                    : isFr
+                    ? 'Connexion impossible. Vérifiez votre e-mail et votre mot de passe.'
+                    : 'Sign-in failed. Please check your email and password.')
             );
           }
           return;
