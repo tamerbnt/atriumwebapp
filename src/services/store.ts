@@ -48852,6 +48852,9 @@ function createAtriumActions() {
     const biz =
       (globalState.businesses || []).find((b) => b.id === businessId) ||
       selectCurrentBusinessFromState(globalState);
+    if (!biz || !biz.category) {
+      return [];
+    }
     const cfg =
       globalState.businessConfigs?.[businessId] ||
       selectCurrentBusinessConfigFromState(globalState);
@@ -49285,6 +49288,9 @@ function createAtriumActions() {
     }
     const ctx = resolveUnifiedContext();
     const biz = selectCurrentBusinessFromState(globalState);
+    if (!biz || !biz.category) {
+      return { createdCount: 0, sentCount: 0, deferredCount: 0, blockedCount: 0, logs: [] };
+    }
     const cfg = selectCurrentBusinessConfigFromState(globalState);
     const caps = resolveCategoryCapabilities(biz.category, 'owner', cfg);
     if (!isRemindersEligibleCategory(biz.category, caps)) {
@@ -49644,6 +49650,9 @@ function createAtriumActions() {
       return { ran: false };
     }
     const biz = selectCurrentBusinessFromState(globalState);
+    if (!biz || !biz.id || !biz.category) {
+      return { ran: false };
+    }
     const cfg = selectCurrentBusinessConfigFromState(globalState);
     const caps = resolveCategoryCapabilities(biz.category, 'owner', cfg);
     if (!isRemindersEligibleCategory(biz.category, caps)) {

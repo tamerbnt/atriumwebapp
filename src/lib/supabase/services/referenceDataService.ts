@@ -324,6 +324,10 @@ export const referenceDataService = {
       return { rates: [getLocalCodeBaselineStatutoryRate()], source: 'local_fallback' };
     }
     try {
+      const { data: sessionData } = await client.auth.getSession();
+      if (!sessionData?.session) {
+        return { rates: [getLocalCodeBaselineStatutoryRate()], source: 'local_fallback' };
+      }
       const { data, error } = await (client as any)
         .from('statutory_rates')
         .select('*')
@@ -345,6 +349,10 @@ export const referenceDataService = {
     const client = getSupabaseClient();
     if (client && isSupabaseConfigured()) {
       try {
+        const { data: sessionData } = await client.auth.getSession();
+        if (!sessionData?.session) {
+          return getLocalCodeBaselineStatutoryRate();
+        }
         const { data, error } = await (client as any).rpc('get_effective_statutory_rates', {
           p_target_date: targetDay,
         });
