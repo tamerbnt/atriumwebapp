@@ -113,7 +113,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
           <div className="flex flex-col gap-[var(--s2)]">
             <LabelInput
               field="Voucher Code"
-              label={language === 'ar' ? 'أدخل رمز القسيمة (20 خانة)' : language === 'fr' ? 'Saisissez le code voucher à 20 chiffres' : 'Enter 20-digit Voucher Code'}
+              label={language === 'ar' ? 'أدخل مفتاح الترخيص (32 خانة)' : language === 'fr' ? 'Saisissez la clé de licence (32 caractères)' : 'Enter 32-character License Key'}
               value={code}
               onChange={(val) => setCode(val.toUpperCase())}
               width="100%"

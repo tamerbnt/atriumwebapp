@@ -535,4 +535,84 @@ describe('Dynamic Licensing, Period Math, Entitlements & Staff Auth Contracts', 
     assert.ok(freeTrialMigSql.includes('v.code_hash = v_code_hash'));
     assert.ok(freeTrialMigSql.includes('REVOKE EXECUTE ON FUNCTION public.verify_voucher_code(text) FROM PUBLIC, anon'));
   });
+
+  test('enforces license system security hardening migration, server rate limits, and client contracts', () => {
+    const hardeningMigPath = path.join(
+      process.cwd(),
+      'supabase',
+      'migrations',
+      '202612260001_license_system_security_hardening.sql'
+    );
+    const hardeningRollbackPath = path.join(
+      process.cwd(),
+      'supabase',
+      'rollbacks',
+      '202612260001_license_system_security_hardening.down.sql'
+    );
+    const migSql = fs.readFileSync(hardeningMigPath, 'utf-8');
+    const downSql = fs.readFileSync(hardeningRollbackPath, 'utf-8');
+
+    // Exact signature revokes & service_role-only grants
+    assert.ok(migSql.includes('REVOKE EXECUTE ON FUNCTION public.verify_voucher_code(text) FROM PUBLIC, anon, authenticated'));
+    assert.ok(migSql.includes('REVOKE EXECUTE ON FUNCTION public.verify_license_key(text, text, text) FROM PUBLIC, anon, authenticated'));
+    assert.ok(migSql.includes('REVOKE EXECUTE ON FUNCTION public.check_subscription_status(text) FROM PUBLIC, anon, authenticated'));
+    assert.ok(migSql.includes('REVOKE EXECUTE ON FUNCTION public.admin_activate_account(text, integer, text, text) FROM PUBLIC, anon, authenticated'));
+
+    // Per-account idempotency uniqueness + matching ON CONFLICT target
+    assert.ok(migSql.includes('uq_subscription_events_account_idem'));
+    assert.ok(migSql.includes('ON CONFLICT (account_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING'));
+    assert.ok(downSql.includes('DROP INDEX IF EXISTS public.uq_subscription_events_account_idem'));
+
+    // Hash-only lookup, plaintext cleanup, complete rejection logging, active plan & email checks
+    assert.ok(migSql.includes('WHERE v.code_hash = v_code_hash'));
+    assert.ok(migSql.includes('SET code = NULL'));
+    for (const reason of [
+      'MISCONFIGURED_VOUCHER',
+      'PLAN_MISSING',
+      'PLAN_INACTIVE',
+      'LIFETIME_NOT_ALLOWED',
+      'EMAIL_MISMATCH',
+      'DOWNGRADE_BLOCKED',
+      'LIFETIME_ACTIVE',
+    ]) {
+      assert.ok(migSql.includes(`'${reason}'`), `Missing failure reason logging for ${reason}`);
+    }
+
+    // Rate-limit check must precede idempotency replay inside redeem_license_voucher
+    const redeemIdx = migSql.indexOf('CREATE OR REPLACE FUNCTION public.redeem_license_voucher');
+    assert.ok(redeemIdx >= 0);
+    const redeemBody = migSql.slice(redeemIdx);
+    const rateLimitPos = redeemBody.indexOf('IF v_failures >= 10 THEN');
+    const replayPos = redeemBody.indexOf("'idempotent_replay', true");
+    assert.ok(rateLimitPos > 0 && replayPos > rateLimitPos, 'Rate-limit check must run before idempotency replay');
+
+    // Client licenseService uses valid subscription_events columns & hits /api/license/redeem
+    const licSvcSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'lib', 'supabase', 'services', 'licenseService.ts'),
+      'utf-8'
+    );
+    assert.ok(licSvcSrc.includes('/api/license/redeem'));
+    assert.ok(licSvcSrc.includes('actor_user_id'));
+    assert.ok(licSvcSrc.includes('from_status'));
+    assert.ok(licSvcSrc.includes('to_status'));
+    assert.ok(!licSvcSrc.includes('previous_status'));
+    assert.ok(!licSvcSrc.includes('next_status'));
+    assert.ok(licSvcSrc.includes('idempotent_replay'));
+    assert.ok(licSvcSrc.includes('already_active'));
+
+    // tenantService routes voucher onboarding through /api/license/onboard
+    const tenantSvcSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'lib', 'supabase', 'services', 'tenantService.ts'),
+      'utf-8'
+    );
+    assert.ok(tenantSvcSrc.includes('/api/license/onboard'));
+
+    // server.ts defines persistent rate-limited license endpoints
+    const serverSrc = fs.readFileSync(path.join(process.cwd(), 'server.ts'), 'utf-8');
+    assert.ok(serverSrc.includes("app.post('/api/license/redeem'"));
+    assert.ok(serverSrc.includes("app.post('/api/license/onboard'"));
+    assert.ok(serverSrc.includes('license:redeem:fail:ip:'));
+    assert.ok(serverSrc.includes('license:redeem:fail:user:'));
+    assert.ok(serverSrc.includes('license:redeem:fail:acct:'));
+  });
 });

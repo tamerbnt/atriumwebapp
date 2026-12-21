@@ -83,6 +83,9 @@ export const CategoryDetailsModal: React.FC<CategoryDetailsModalProps> = ({
         <div
           data-testid="category-details-modal"
           data-category={displayCategory}
+          data-pal="default"
+          data-theme="dark"
+          data-mode="dark"
           data-sq="panel"
           data-sq-border="solid"
           dir={isAr ? 'rtl' : 'ltr'}

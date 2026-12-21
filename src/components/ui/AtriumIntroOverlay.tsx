@@ -136,15 +136,6 @@ const LIGHT_BG_RAMP: ReadonlyArray<readonly [number, RGB]> = [
   [1.0, [12, 10, 9]], // #0C0A09 Onboarding & Curtain Obsidian
 ];
 
-const DARK_BG_RAMP: ReadonlyArray<readonly [number, RGB]> = [
-  [0.0, [18, 17, 16]], // #121110 Warm Dark
-  [0.24, [58, 28, 22]], // #3A1C16 Warm Dawn Sienna
-  [0.48, [78, 26, 66]], // #4E1A42 Velvet Orchid Plum
-  [0.72, [28, 24, 68]], // #1C1844 Midnight Sapphire
-  [0.88, [46, 13, 5]], // #2E0D05 Scorched Mahogany
-  [1.0, [12, 10, 9]], // #0C0A09 Onboarding & Curtain Obsidian
-];
-
 interface LiveColorOrb {
   baseX: number;
   baseY: number;
@@ -296,7 +287,6 @@ const LIVE_COLOR_ORBS: readonly LiveColorOrb[] = [
 ];
 
 const INK_RGB: RGB = [20, 20, 20]; // #141414
-const PAPER_RGB: RGB = [255, 255, 255]; // #FFFFFF
 const WARM_PAPER_RGB: RGB = [255, 245, 238]; // #FFF5EE (Onboarding heading/mark white)
 const ORANGE_RGB: RGB = [244, 81, 30]; // #F4511E
 const AMBER_RGB: RGB = [233, 162, 59]; // #E9A23B
@@ -333,15 +323,6 @@ const bellPulse = (t: number, center: number, width: number): number => {
   return Math.exp(-d * d);
 };
 
-function detectDarkSurface(): boolean {
-  if (typeof document === 'undefined') return false;
-  const root = document.documentElement;
-  const attr = root.getAttribute('data-atrium-theme') || root.getAttribute('data-theme');
-  if (attr === 'dark') return true;
-  if (attr === 'light') return false;
-  return root.classList.contains('dark');
-}
-
 export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
   onComplete,
   onStartTransition,
@@ -375,11 +356,6 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
   onStartTransitionRef.current = onStartTransition;
 
   const [isVisible, setIsVisible] = useState<boolean>(true);
-  const [isDark, setIsDark] = useState<boolean>(() => detectDarkSurface());
-
-  useEffect(() => {
-    setIsDark(detectDarkSurface());
-  }, []);
 
   useEffect(() => {
     if (!forcePlay) {
@@ -418,8 +394,6 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
       onCompleteRef.current?.();
       return;
     }
-
-    const initialDark = detectDarkSurface();
 
     // Size the live polychromatic aurora canvas (half-res bilinear upscaling eliminates banding at 120fps)
     const liveCanvas = liveCanvasRef.current;
@@ -513,9 +487,7 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
       // Rich Polychromatic Color Shift (0.18s -> 2.52s) converging on #0C0A09 + #2E0D05 onboarding world
       const shiftU = silkEase((t - 0.18) / 2.34);
       const settleObsidianU = silkEase((t - 2.02) / 0.52);
-      const bgColor = initialDark
-        ? sampleColorRamp(DARK_BG_RAMP, shiftU)
-        : sampleColorRamp(LIGHT_BG_RAMP, shiftU);
+      const bgColor = sampleColorRamp(LIGHT_BG_RAMP, shiftU);
 
       // Paint live polychromatic aurora fields onto the background canvas
       if (liveCtx && liveCanvas) {
@@ -529,7 +501,7 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
         liveCtx.fillRect(0, 0, cw, ch);
 
         // Soft glowing live chromatic blobs drifting and shifting hue in real time (consistent blend mode prevents mid-flight pops)
-        liveCtx.globalCompositeOperation = initialDark ? 'screen' : 'source-over';
+        liveCtx.globalCompositeOperation = 'source-over';
 
         for (let i = 0; i < LIVE_COLOR_ORBS.length; i++) {
           const orb = LIVE_COLOR_ORBS[i];
@@ -588,9 +560,7 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
 
       // Logo petals & wordmark cross-fade crisply into warm white (#FFF5EE) as rich colors deepen
       const fgSwitchU = silkEase((t - 0.88) / 0.24);
-      const fgColor = initialDark
-        ? mixRgb(PAPER_RGB, WARM_PAPER_RGB, fgSwitchU)
-        : mixRgb(INK_RGB, WARM_PAPER_RGB, fgSwitchU);
+      const fgColor = mixRgb(INK_RGB, WARM_PAPER_RGB, fgSwitchU);
 
       if (intro) {
         intro.style.backgroundColor = bgColor;
@@ -603,19 +573,17 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
         vignetteRef.current.style.opacity = clamp01(1 - shiftU * 0.55).toFixed(3);
       }
       if (grain) {
-        grain.style.opacity = lerp(initialDark ? 0.032 : 0.028, 0.024, shiftU).toFixed(3);
+        grain.style.opacity = lerp(0.028, 0.024, shiftU).toFixed(3);
       }
       if (snd) {
-        const ctlText = initialDark
-          ? '#F5EFEA'
-          : mixRgb(INK_RGB, [245, 239, 234], fgSwitchU);
+        const ctlText = mixRgb(INK_RGB, [245, 239, 234], fgSwitchU);
         const ctlAlpha = clamp01(1 - silkEase((t - 2.38) / 0.28));
         snd.style.color = ctlText;
         snd.style.opacity = ctlAlpha.toFixed(3);
         if (fgSwitchU > 0.45) {
           snd.style.background = 'rgba(28, 25, 23, 0.62)';
           snd.style.borderColor = 'rgba(255, 245, 238, 0.18)';
-        } else if (!initialDark) {
+        } else {
           snd.style.background = 'rgba(255, 255, 255, 0.62)';
           snd.style.borderColor = 'rgba(20, 20, 20, 0.16)';
         }
@@ -1035,11 +1003,11 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
     return null;
   }
 
-  const initialSurfaceBg = isDark ? '#121110' : '#FBF8F4';
-  const initialFgColor = isDark ? BRAND_COLORS.paper : BRAND_COLORS.ink;
-  const ctlColor = isDark ? '#F5EFEA' : BRAND_COLORS.ink;
-  const ctlBg = isDark ? 'rgba(28, 25, 23, 0.62)' : 'rgba(255, 255, 255, 0.62)';
-  const ctlBorder = isDark ? 'rgba(255, 245, 238, 0.16)' : 'rgba(20, 20, 20, 0.16)';
+  const initialSurfaceBg = '#FBF8F4';
+  const initialFgColor = BRAND_COLORS.ink;
+  const ctlColor = BRAND_COLORS.ink;
+  const ctlBg = 'rgba(255, 255, 255, 0.62)';
+  const ctlBorder = 'rgba(20, 20, 20, 0.16)';
 
   return (
     <>
@@ -1090,11 +1058,7 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
           width: 92vw;
           height: 145vh;
           pointer-events: none;
-          background: ${
-            isDark
-              ? 'radial-gradient(ellipse 52% 62% at 50% 34%, rgba(233, 162, 59, 0.12) 0%, rgba(207, 90, 46, 0.08) 38%, transparent 72%)'
-              : 'radial-gradient(ellipse 52% 62% at 50% 34%, rgba(255, 232, 200, 0.72) 0%, rgba(246, 212, 180, 0.28) 42%, transparent 74%)'
-          };
+          background: radial-gradient(ellipse 52% 62% at 50% 34%, rgba(255, 232, 200, 0.72) 0%, rgba(246, 212, 180, 0.28) 42%, transparent 74%);
           transform: rotate(-22deg);
           will-change: transform, opacity;
         }
@@ -1118,11 +1082,7 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
           position: absolute;
           inset: 0;
           pointer-events: none;
-          background: ${
-            isDark
-              ? 'radial-gradient(circle at 50% 48%, transparent 40%, rgba(8, 7, 6, 0.56) 100%)'
-              : 'radial-gradient(circle at 50% 48%, transparent 45%, rgba(223, 207, 191, 0.32) 100%)'
-          };
+          background: radial-gradient(circle at 50% 48%, transparent 45%, rgba(223, 207, 191, 0.32) 100%);
           will-change: opacity;
         }
         /* Fine mineral paper / stone grain */
@@ -1130,8 +1090,8 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
           position: absolute;
           inset: 0;
           pointer-events: none;
-          opacity: ${isDark ? '0.032' : '0.028'};
-          mix-blend-mode: ${isDark ? 'soft-light' : 'multiply'};
+          opacity: 0.028;
+          mix-blend-mode: multiply;
         }
         .atr-organic-aura {
           position: absolute;
@@ -1251,7 +1211,7 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
                 <stop offset="100%" stopColor="#CF5A2E" stopOpacity="0" />
               </radialGradient>
               <radialGradient id="atr-mote-cream" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor={isDark ? '#FFF2E2' : '#CF5A2E'} stopOpacity="0.58" />
+                <stop offset="0%" stopColor="#CF5A2E" stopOpacity="0.58" />
                 <stop offset="60%" stopColor="#E9A23B" stopOpacity="0.18" />
                 <stop offset="100%" stopColor="#E9A23B" stopOpacity="0" />
               </radialGradient>

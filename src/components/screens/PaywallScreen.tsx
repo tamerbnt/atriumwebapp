@@ -352,16 +352,22 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
     try {
       const res = await redeemVoucherVerified(raw);
       if (res.success) {
+        const isAlreadyActive = Boolean(res.alreadyActive || res.idempotentReplay);
         setVoucherStatusByTier((prev) => ({
           ...prev,
           [tierKey]: {
             success: true,
-            text:
-              language === 'ar'
-                ? `تم تفعيل باقة ${res.plan?.name || ''} بنجاح! يمكنك إغلاق هذه الشاشة والعودة للعمل.`
+            text: isAlreadyActive
+              ? language === 'ar'
+                ? 'مفتاح الترخيص هذا مفعّل بالفعل على حسابك.'
                 : language === 'fr'
-                ? `Licence ${res.plan?.name || ''} activée avec succès ! Vos nouveaux quotas sont actifs.`
-                : `${res.plan?.name || 'Plan'} license activated! Your expanded quotas are live.`,
+                ? 'Cette clé de licence est déjà active sur votre compte.'
+                : res.message || 'This license key is already active on your account.'
+              : language === 'ar'
+              ? `تم تفعيل باقة ${res.plan?.name || ''} بنجاح! يمكنك إغلاق هذه الشاشة والعودة للعمل.`
+              : language === 'fr'
+              ? `Licence ${res.plan?.name || ''} activée avec succès ! Vos nouveaux quotas sont actifs.`
+              : `${res.plan?.name || 'Plan'} license activated! Your expanded quotas are live.`,
           },
         }));
         setVoucherCodesByTier((prev) => ({ ...prev, [tierKey]: '' }));

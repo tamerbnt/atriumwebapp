@@ -6,7 +6,6 @@ import {
   ShieldCheck,
   ArrowRight,
   Sparkles,
-  Globe,
   Check,
   AlertCircle,
   CheckCircle2,
@@ -23,6 +22,7 @@ import {
 } from '../../services/store';
 import {
   authService,
+  consumeOAuthPopupNeedsOnboarding,
   setOAuthPopupHandoffActive,
   type LoginSpaceOption,
 } from '../../lib/supabase/services/authService';
@@ -46,17 +46,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   onStartOnboarding,
   onSignedInDirectly,
 }) => {
-  const { login, setLanguage, setSystemDefaultLanguage } = useAtriumActions();
+  const { login } = useAtriumActions();
   const {
     language,
-    isLanguageAuto,
     pendingLoginSpaceSelection,
     authTransitionError,
     pendingLoginEmail,
   } = useAtriumSelector(
     (s) => ({
       language: s.language,
-      isLanguageAuto: s.isLanguageAuto,
       pendingLoginSpaceSelection: s.pendingLoginSpaceSelection,
       authTransitionError: s.authTransitionError,
       pendingLoginEmail: s.pendingLoginEmail,
@@ -66,17 +64,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const isAr = language === 'ar';
   const isFr = language === 'fr';
 
-  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setRawError] = useState<string | null>(null);
   const [errorShakeKey, setErrorShakeKey] = useState(0);
   const [errorField, setErrorField] = useState<'email' | 'password' | 'both' | '2fa'>('both');
+  const [showResendConfirmation, setShowResendConfirmation] = useState(false);
+  const [isResendingConfirmation, setIsResendingConfirmation] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState<{ type: 'ok' | 'err'; message: string } | null>(null);
   const setError = (msg: string | null, targetField: 'email' | 'password' | 'both' | '2fa' = 'both') => {
     setRawError(msg);
     if (msg) {
       setErrorField(targetField);
       setErrorShakeKey((k) => k + 1);
+    } else {
+      setShowResendConfirmation(false);
+      setResendFeedback(null);
     }
   };
   const [rememberDevice, setRememberDevice] = useState(true);
@@ -131,6 +134,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     setEmail(pendingLoginEmail);
     setPassword('');
     setRawError(null);
+    setShowResendConfirmation(false);
+    setResendFeedback(null);
     consumePendingLoginEmailAction();
   }, [pendingLoginEmail]);
 
@@ -217,8 +222,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         );
         return;
       }
-      // Popup succeeded: let the store's onAuthStateChange deterministically route
-      // the user to Bon retour, space picker, invite screen, password setup, or onboarding.
+      // Popup succeeded: consume any deferred onboarding flag BEFORE clearing
+      // oauthPopupHandoffActive (clearing resets oauthPopupNeedsOnboarding to false).
+      const needsOnboarding = consumeOAuthPopupNeedsOnboarding();
       setIsGoogleConnected(true);
       setOAuthPopupHandoffActive(false);
       if (googleHandoffTimerRef.current) {
@@ -227,6 +233,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       }
       if (googleStuckWatchdogRef.current) {
         clearTimeout(googleStuckWatchdogRef.current);
+        googleStuckWatchdogRef.current = null;
+      }
+      if (needsOnboarding) {
+        googleHandoffTimerRef.current = setTimeout(() => {
+          googleHandoffTimerRef.current = null;
+          onStartOnboarding();
+        }, 250);
+        return;
       }
       // Safety net: never leave the Google button permanently disabled on "Connected"
       // if workspace verification stalls or does not transition away from LoginScreen.
@@ -279,28 +293,44 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
     if (cloudAuthConfigured) {
       const cleanEmail = email.trim();
+      const cleanPassword = password.trim();
       setIsGoogleLoading(true);
       setSpacePickError(null);
+      setShowResendConfirmation(false);
+      setResendFeedback(null);
       try {
         const resolveRes = await authService.resolveLoginWithPassword({
           email: cleanEmail,
-          password,
+          password: cleanPassword,
         });
 
         if (resolveRes.unreachable) {
           // Static-host fallback: sign in directly and let store onAuthStateChange
           // open the space selector modal when multiple branches are available.
-          const cloudRes = await authService.signIn(cleanEmail, password);
+          const cloudRes = await authService.signIn(cleanEmail, cleanPassword);
           if (cloudRes.error || !cloudRes.user) {
             const rawMsg = cloudRes.error?.message || '';
+            const isUnconfirmed = /email\s+not\s+confirmed|confirm\s+your\s+email/i.test(rawMsg);
             const isInvalidCreds = /invalid login credentials|invalid email or password/i.test(rawMsg);
+            if (isUnconfirmed) {
+              setShowResendConfirmation(true);
+              setError(
+                isAr
+                  ? 'لم يتم تأكيد بريدك الإلكتروني بعد. يرجى تأكيده أو إعادة إرسال رابط التأكيد.'
+                  : isFr
+                  ? 'Votre adresse e-mail n’est pas encore confirmée. Vérifiez votre boîte mail ou renvoyez le lien de confirmation.'
+                  : 'Your email address is not confirmed yet. Check your inbox or resend the confirmation email.',
+                'email'
+              );
+              return;
+            }
             setError(
               isInvalidCreds
                 ? isAr
-                  ? 'بيانات الدخول غير صحيحة. إذا أنشأت حسابك عبر Google، اضغط "المتابعة باستخدام Google" أو استخدم "نسيت كلمة المرور؟" لتعيين كلمة مرور خاصة بـ Atrium.'
+                  ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة. إذا سجّلت عبر Google، اضغط «المتابعة باستخدام Google».'
                   : isFr
-                  ? 'Identifiants incorrects. Si vous vous êtes inscrit avec Google, cliquez sur « Continuer avec Google » ou utilisez « Mot de passe oublié ? » pour créer un mot de passe Atrium.'
-                  : 'Invalid email or password. If you signed up with Google, click "Continue with Google" or use "Forgot password?" to set an Atrium password.'
+                  ? 'E-mail ou mot de passe incorrect. Si vous vous êtes inscrit avec Google, cliquez sur « Continuer avec Google ».'
+                  : 'Invalid email or password. If you signed up with Google, click "Continue with Google".'
                 : rawMsg ||
                   (isAr
                     ? 'تعذر تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور.'
@@ -315,7 +345,26 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         }
 
         if (!resolveRes.ok || !resolveRes.context || !resolveRes.sessionTokens) {
-          if (resolveRes.errorCode === 'EMAIL_LOGIN_DISABLED') {
+          if (resolveRes.errorCode === 'EMAIL_NOT_CONFIRMED') {
+            setShowResendConfirmation(true);
+            setError(
+              isAr
+                ? 'لم يتم تأكيد بريدك الإلكتروني بعد. يرجى تأكيده أو إعادة إرسال رابط التأكيد أدناه.'
+                : isFr
+                ? 'Votre adresse e-mail n’est pas encore confirmée. Vérifiez votre boîte mail ou renvoyez le lien de confirmation ci-dessous.'
+                : 'Your email address is not confirmed yet. Check your inbox or resend the confirmation email below.',
+              'email'
+            );
+          } else if (resolveRes.errorCode === 'OAUTH_NO_PASSWORD') {
+            setError(
+              isAr
+                ? 'تم إنشاء هذا الحساب باستخدام Google ولا يمتلك كلمة مرور Atrium بعد. اضغط «المتابعة باستخدام Google» أو استخدم «نسيت كلمة المرور؟» لإنشاء كلمة مرور.'
+                : isFr
+                ? 'Ce compte a été créé avec Google et ne possède pas encore de mot de passe Atrium. Cliquez sur « Continuer avec Google » ou utilisez « Mot de passe oublié ? » pour en créer un.'
+                : 'This account uses Google Sign-In and does not have an Atrium password yet. Click "Continue with Google" or use "Forgot password?" to create one.',
+              'password'
+            );
+          } else if (resolveRes.errorCode === 'EMAIL_LOGIN_DISABLED') {
             setError(
               isAr
                 ? 'تم تعطيل الدخول بالبريد الإلكتروني لهذا الحساب.'
@@ -331,33 +380,50 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 ? 'Ce compte est actuellement suspendu ou désactivé.'
                 : 'This account is currently suspended or disabled.'
             );
-          } else if (resolveRes.locked) {
+          } else if (
+            resolveRes.locked ||
+            resolveRes.errorCode === 'LOCKED_OUT' ||
+            resolveRes.errorCode === 'RATE_LIMITED'
+          ) {
+            const waitSec =
+              typeof resolveRes.retryAfterSeconds === 'number' && resolveRes.retryAfterSeconds > 0
+                ? Math.ceil(resolveRes.retryAfterSeconds)
+                : 0;
+            const waitMin = waitSec >= 60 ? Math.ceil(waitSec / 60) : 0;
             setError(
-              resolveRes.error ||
-                (isAr
-                  ? 'تم قفل المحاولات مؤقتاً. يرجى المحاولة لاحقاً.'
+              waitMin > 0
+                ? isAr
+                  ? `عدد كبير من المحاولات الفاشلة. يرجى الانتظار حوالي ${waitMin} دقيقة قبل المحاولة مجدداً.`
                   : isFr
-                  ? 'Trop de tentatives. Veuillez réessayer plus tard.'
-                  : 'Too many attempts. Please try again later.')
+                  ? `Trop de tentatives échouées. Veuillez patienter environ ${waitMin} minute(s) avant de réessayer.`
+                  : `Too many failed attempts. Please wait about ${waitMin} minute(s) before trying again.`
+                : waitSec > 0
+                ? isAr
+                  ? `عدد كبير من المحاولات الفاشلة. يرجى الانتظار ${waitSec} ثانية قبل المحاولة مجدداً.`
+                  : isFr
+                  ? `Trop de tentatives échouées. Veuillez patienter ${waitSec} seconde(s) avant de réessayer.`
+                  : `Too many failed attempts. Please wait ${waitSec} second(s) before trying again.`
+                : isAr
+                ? 'تم قفل المحاولات مؤقتاً. يرجى المحاولة لاحقاً.'
+                : isFr
+                ? 'Trop de tentatives. Veuillez réessayer plus tard.'
+                : 'Too many attempts. Please try again later.'
+            );
+          } else if (resolveRes.errorCode === 'INVALID_CREDENTIALS') {
+            setError(
+              isAr
+                ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة. يرجى التحقق والمحاولة مجدداً.'
+                : isFr
+                ? 'E-mail ou mot de passe incorrect. Veuillez vérifier vos identifiants et réessayer.'
+                : 'Invalid email or password. Please double-check your credentials and try again.'
             );
           } else {
-            const rawMsg = resolveRes.error || '';
-            const isInvalidCreds =
-              resolveRes.errorCode === 'INVALID_CREDENTIALS' ||
-              /invalid login credentials|invalid email or password|incorrect/i.test(rawMsg);
             setError(
-              isInvalidCreds
-                ? isAr
-                  ? 'بيانات الدخول غير صحيحة. إذا أنشأت حسابك عبر Google، اضغط "المتابعة باستخدام Google" أو استخدم "نسيت كلمة المرور؟" لتعيين كلمة مرور خاصة بـ Atrium.'
-                  : isFr
-                  ? 'Identifiants incorrects. Si vous vous êtes inscrit avec Google, cliquez sur « Continuer avec Google » ou utilisez « Mot de passe oublié ? » pour créer un mot de passe Atrium.'
-                  : 'Invalid email or password. If you signed up with Google, click "Continue with Google" or use "Forgot password?" to set an Atrium password.'
-                : rawMsg ||
-                  (isAr
-                    ? 'تعذر تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور.'
-                    : isFr
-                    ? 'Connexion impossible. Vérifiez votre e-mail et votre mot de passe.'
-                    : 'Sign-in failed. Please check your email and password.')
+              isAr
+                ? 'تعذر تسجيل الدخول. يرجى التحقق من البريد الإلكتروني وكلمة المرور.'
+                : isFr
+                ? 'Connexion impossible. Vérifiez votre e-mail et votre mot de passe.'
+                : 'Sign-in failed. Please check your email and password.'
             );
           }
           return;
@@ -716,109 +782,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
               {/* Right Column: Floating Login Form (matching Onboarding Step 0 layout) */}
               <div className="w-full max-w-[560px] lg:flex-1 lg:min-w-[420px] lg:max-w-[560px] mx-auto lg:mx-0 h-full min-h-0 flex flex-col justify-center gap-[clamp(22px,3.2dvh,32px)] py-[clamp(8px,1.5dvh,16px)] overflow-visible">
-                {/* Top Row: Brand Anchor + Compact Language Switcher */}
+                {/* Top Row: Brand Anchor */}
                 <div className="flex flex-col gap-[clamp(16px,2.4dvh,24px)] shrink-0">
                   <div className="flex items-center justify-between gap-3">
                     <AtriumLogo variant="horizontal" tone="on-black" height={isCompactHeight ? 32 : 40} />
-
-                    <div className="relative z-30">
-                      <button
-                        type="button"
-                        data-sq="ctl-sm"
-                        data-sq-border="solid"
-                        onClick={() => setLangMenuOpen((v) => !v)}
-                        className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/[0.06] hover:bg-white/[0.12] [--sq-stroke:rgba(255,255,255,0.14)] text-white t-small font-medium flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
-                      >
-                        <Globe size={15} strokeWidth={2} className="text-[var(--brand-on-dark)] shrink-0" aria-hidden="true" />
-                        <span>{language === 'ar' ? 'العربية' : language === 'fr' ? 'Français' : 'English'}</span>
-                        {isLanguageAuto && (
-                          <span
-                            className="w-[6px] h-[6px] rounded-full bg-emerald-400"
-                            title={t('topbar_auto_detected', language)}
-                          />
-                        )}
-                      </button>
-
-                      {langMenuOpen && (
-                        <div className="absolute top-full end-0 mt-[8px] w-48 sq-elev-pop z-40">
-                          <div
-                            data-sq="table"
-                            data-sq-border="solid"
-                            className="w-full rounded-[var(--r-table,20px)] bg-[#1A1614] [--sq-stroke:rgba(255,255,255,0.14)] p-[var(--s2,8px)] flex flex-col gap-[var(--s1,4px)] shadow-2xl"
-                          >
-                            <button
-                              type="button"
-                              data-sq="row"
-                              data-sq-border="none"
-                              onClick={() => {
-                                setSystemDefaultLanguage();
-                                setLangMenuOpen(false);
-                              }}
-                              className={`w-full px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] t-label flex items-center justify-between cursor-pointer transition-colors ${
-                                isLanguageAuto
-                                  ? 'bg-white/15 text-[var(--brand-on-dark)] font-semibold'
-                                  : 'text-white/85 hover:bg-white/10 hover:text-white'
-                              }`}
-                            >
-                              <span>{t('settings_system_default', language)}</span>
-                              {isLanguageAuto && <Check size={15} strokeWidth={2} aria-hidden="true" />}
-                            </button>
-                            <div className="h-px bg-white/[0.08]" />
-                            <button
-                              type="button"
-                              data-sq="row"
-                              data-sq-border="none"
-                              onClick={() => {
-                                setLanguage('en', false);
-                                setLangMenuOpen(false);
-                              }}
-                              className={`w-full px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] t-label flex items-center justify-between cursor-pointer transition-colors ${
-                                !isLanguageAuto && language === 'en'
-                                  ? 'bg-white/15 text-[var(--brand-on-dark)] font-semibold'
-                                  : 'text-white/85 hover:bg-white/10 hover:text-white'
-                              }`}
-                            >
-                              <span>English (US)</span>
-                              {!isLanguageAuto && language === 'en' && <Check size={15} strokeWidth={2} aria-hidden="true" />}
-                            </button>
-                            <button
-                              type="button"
-                              data-sq="row"
-                              data-sq-border="none"
-                              onClick={() => {
-                                setLanguage('fr', false);
-                                setLangMenuOpen(false);
-                              }}
-                              className={`w-full px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] t-label flex items-center justify-between cursor-pointer transition-colors ${
-                                !isLanguageAuto && language === 'fr'
-                                  ? 'bg-white/15 text-[var(--brand-on-dark)] font-semibold'
-                                  : 'text-white/85 hover:bg-white/10 hover:text-white'
-                              }`}
-                            >
-                              <span>Français</span>
-                              {!isLanguageAuto && language === 'fr' && <Check size={15} strokeWidth={2} aria-hidden="true" />}
-                            </button>
-                            <button
-                              type="button"
-                              data-sq="row"
-                              data-sq-border="none"
-                              onClick={() => {
-                                setLanguage('ar', false);
-                                setLangMenuOpen(false);
-                              }}
-                              className={`w-full px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] t-label flex items-center justify-between cursor-pointer transition-colors ${
-                                !isLanguageAuto && language === 'ar'
-                                  ? 'bg-white/15 text-[var(--brand-on-dark)] font-semibold'
-                                  : 'text-white/85 hover:bg-white/10 hover:text-white'
-                              }`}
-                            >
-                              <span>العربية (RTL)</span>
-                              {!isLanguageAuto && language === 'ar' && <Check size={15} strokeWidth={2} aria-hidden="true" />}
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
                   </div>
 
                   {/* Header matching Onboarding Step 0 editorial typography */}
@@ -927,10 +894,66 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                         role="alert"
                         data-sq="ctl"
                         data-sq-border="solid"
-                        className="px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-ctl,12px)] bg-[var(--danger-bg)] text-[var(--danger-fg)] [--sq-stroke:var(--danger-bdr)] t-small font-medium flex items-center gap-[var(--s2,8px)]"
+                        className="px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-ctl,12px)] bg-[var(--danger-bg)] text-[var(--danger-fg)] [--sq-stroke:var(--danger-bdr)] t-small font-medium flex flex-col gap-[var(--s2,8px)]"
                       >
-                        <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="shrink-0" />
-                        <span>{error}</span>
+                        <div className="flex items-start gap-[var(--s2,8px)]">
+                          <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-0.5" />
+                          <span>{error}</span>
+                        </div>
+                        {showResendConfirmation && email.trim() && (
+                          <div className="flex flex-wrap items-center gap-[var(--s2,8px)] ps-[24px]">
+                            <button
+                              type="button"
+                              disabled={isResendingConfirmation}
+                              onClick={async () => {
+                                const targetEmail = email.trim();
+                                if (!targetEmail || isResendingConfirmation) return;
+                                setIsResendingConfirmation(true);
+                                setResendFeedback(null);
+                                try {
+                                  const resendRes = await authService.resendVerificationEmail(targetEmail);
+                                  if (resendRes.error) {
+                                    setResendFeedback({
+                                      type: 'err',
+                                      message: isAr
+                                        ? 'تعذر إعادة إرسال رابط التأكيد حالياً. حاول بعد قليل.'
+                                        : isFr
+                                        ? 'Impossible de renvoyer le lien pour le moment. Réessayez dans un instant.'
+                                        : 'Unable to resend confirmation email right now. Please try again shortly.',
+                                    });
+                                  } else {
+                                    setResendFeedback({
+                                      type: 'ok',
+                                      message: isAr
+                                        ? `تم إرسال رابط التأكيد إلى ${targetEmail}.`
+                                        : isFr
+                                        ? `Lien de confirmation envoyé à ${targetEmail}.`
+                                        : `Confirmation link sent to ${targetEmail}.`,
+                                    });
+                                  }
+                                } finally {
+                                  setIsResendingConfirmation(false);
+                                }
+                              }}
+                              className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/80 hover:bg-white text-[var(--danger-fg)] t-small font-semibold cursor-pointer disabled:opacity-60"
+                            >
+                              {isResendingConfirmation
+                                ? isAr
+                                  ? 'جارٍ الإرسال…'
+                                  : isFr
+                                  ? 'Envoi…'
+                                  : 'Sending…'
+                                : isAr
+                                ? 'إعادة إرسال رابط التأكيد'
+                                : isFr
+                                ? 'Renvoyer l’e-mail de confirmation'
+                                : 'Resend confirmation email'}
+                            </button>
+                            {resendFeedback && (
+                              <span className="t-cap font-medium">{resendFeedback.message}</span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
 

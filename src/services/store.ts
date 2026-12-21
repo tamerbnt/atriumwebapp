@@ -599,6 +599,7 @@ import {
 } from '../lib/groupAContractBridge';
 
 import {
+  clearAuthContextCache,
   isOAuthPopupHandoffActive,
   markOAuthPopupNeedsOnboarding,
   type LoginSpaceOption,
@@ -2063,14 +2064,16 @@ let globalState: AppState = backfillTraceability((() => {
         const activeBusinessesList = getActiveBusinesses(businesses);
         const fallbackBiz = activeBusinessesList[0] || businesses[0];
         const hasValidBusiness = activeBusinessesList.some((b: any) => b.id === parsed.currentBusinessId);
-        const currentBusinessId = hasValidBusiness ? parsed.currentBusinessId : fallbackBiz.id;
+        const currentBusinessId = hasValidBusiness
+          ? parsed.currentBusinessId
+          : fallbackBiz?.id || '';
 
         const validBranchesForBiz = getActiveBranches(branches, currentBusinessId);
         const allActiveBranches = getActiveBranches(branches);
         const hasValidBranch = validBranchesForBiz.some((br: any) => br.id === parsed.currentBranchId);
         const currentBranchId = hasValidBranch
           ? parsed.currentBranchId
-          : validBranchesForBiz[0]?.id || allActiveBranches[0]?.id || branches[0].id;
+          : validBranchesForBiz[0]?.id || allActiveBranches[0]?.id || branches[0]?.id || '';
 
         const isVersion2 = parsed.storageVersion === ATRIUM_STORAGE_VERSION;
 
@@ -6546,6 +6549,7 @@ export function logoutAction(options?: { skipRemoteSignOut?: boolean }) {
   }
   setPendingLoginTargetSpace(null);
   clearOAuthOriginMarkers();
+  clearAuthContextCache();
   syncCoordinator.clearCursors();
   lastSyncedAuthUserId = null;
   resetGuideRemoteStateOnSignOut();
@@ -11683,6 +11687,15 @@ export function useAtriumStoreLifecycle() {
               };
             }
 
+            if (authCtx.state === 'unauthenticated') {
+              setPendingLoginTargetSpace(null);
+              clearAuthContextCache();
+              if (globalState.isAuthenticated) {
+                logoutAction({ skipRemoteSignOut: true });
+              }
+              return;
+            }
+
             if (authCtx.state === 'disabled') {
               setPendingLoginTargetSpace(null);
               await authService.signOut();
@@ -12096,6 +12109,7 @@ export function useAtriumStoreLifecycle() {
       } else if (event === 'SIGNED_OUT') {
         const hadCloudSession = Boolean(lastSyncedAuthUserId);
         lastSyncedAuthUserId = null;
+        clearAuthContextCache();
         resetGuideRemoteStateOnSignOut();
         if (hadCloudSession && globalState.isAuthenticated) {
           logoutAction({ skipRemoteSignOut: true });
@@ -28945,20 +28959,29 @@ function createAtriumActions() {
     });
   };
 
+  const maskVoucherReference = (rawCode: string): string => {
+    const clean = rawCode.trim().toUpperCase();
+    const last4 = clean.slice(-4);
+    return last4 ? `ATR-••••-${last4}` : 'LICENSE-ACTIVE';
+  };
+
   const applyActivatedVoucherSubscription = (
     code: string,
     matchingPlan: (typeof INITIAL_PLANS)[number],
     billingCycle: AccountSubscription['billingCycle'],
-    hydratedServerSub?: AccountSubscription | null
+    hydratedServerSub?: AccountSubscription | null,
+    options?: { idempotentReplay?: boolean; alreadyActive?: boolean; message?: string }
   ) => {
     const isLifetime = hydratedServerSub ? hydratedServerSub.isLifetime : billingCycle === 'lifetime';
     const resolvedCycle = hydratedServerSub?.billingCycle || billingCycle;
+    const isReplay = Boolean(options?.idempotentReplay || options?.alreadyActive);
 
     let updatedSubscription: AccountSubscription;
     if (hydratedServerSub) {
       updatedSubscription = {
         ...hydratedServerSub,
-        activatedByVoucher: code.toUpperCase().trim(),
+        // Never keep raw plaintext license keys in client state; prefer server voucher UUID or masked suffix
+        activatedByVoucher: hydratedServerSub.activatedByVoucher || maskVoucherReference(code),
       };
     } else {
       const now = new Date();
@@ -29002,7 +29025,7 @@ function createAtriumActions() {
         currentPeriodStart,
         currentPeriodEnd,
         periodAnchorDay: isLifetime ? undefined : periodAnchorDay,
-        activatedByVoucher: code.toUpperCase().trim(),
+        activatedByVoucher: maskVoucherReference(code),
         plan: matchingPlan,
       };
     }
@@ -29020,6 +29043,23 @@ function createAtriumActions() {
         ? 'Yearly'
         : 'Perpetual Lifetime';
 
+    if (isReplay) {
+      const replayMessage = options?.message || 'This license key is already active on your account.';
+      showToast({
+        type: 'info',
+        title: 'License Already Active',
+        message: replayMessage,
+      });
+      return {
+        success: true,
+        alreadyActive: true,
+        idempotentReplay: true,
+        message: replayMessage,
+        plan: updatedSubscription.plan,
+        billingCycle: resolvedCycle,
+      };
+    }
+
     showToast({
       type: 'success',
       title: `${cycleText} License Active`,
@@ -29035,6 +29075,8 @@ function createAtriumActions() {
 
     return {
       success: true,
+      alreadyActive: false,
+      idempotentReplay: false,
       message: `Activated Atrium ${updatedSubscription.plan.name} (${cycleText}) License.`,
       plan: updatedSubscription.plan,
       billingCycle: resolvedCycle,
@@ -29044,6 +29086,8 @@ function createAtriumActions() {
   const redeemVoucherVerified = async (code: string): Promise<{
     success: boolean;
     message: string;
+    alreadyActive?: boolean;
+    idempotentReplay?: boolean;
     plan?: (typeof INITIAL_PLANS)[number];
     billingCycle?: AccountSubscription['billingCycle'];
   }> => {
@@ -29117,7 +29161,11 @@ function createAtriumActions() {
         ? 'lifetime'
         : (rpcRes.plan?.billing_cycle as AccountSubscription['billingCycle']) ||
           (billingCycle === 'lifetime' ? 'yearly' : billingCycle);
-      return applyActivatedVoucherSubscription(code, verifiedPlan, verifiedCycle, hydratedSub);
+      return applyActivatedVoucherSubscription(code, verifiedPlan, verifiedCycle, hydratedSub, {
+        idempotentReplay: Boolean(rpcRes.idempotent_replay || rpcRes.idempotent),
+        alreadyActive: Boolean(rpcRes.already_active || rpcRes.idempotent_replay || rpcRes.idempotent),
+        message: rpcRes.message,
+      });
     } catch (err) {
       const message =
         err instanceof Error && err.message
@@ -29806,7 +29854,7 @@ function createAtriumActions() {
     let periodEnd: string | undefined = undefined;
     let periodAnchorDay: number | undefined = undefined;
 
-    if (params.voucherCode && !isSupabaseConfigured()) {
+    if (params.voucherCode && !isSupabaseConfigured() && !import.meta.env.PROD) {
       const vRes = validateVoucherCode(params.voucherCode);
       if (vRes.isValid && vRes.tierRank) {
         const matching = INITIAL_PLANS.find((p) => p.tierRank === vRes.tierRank);
@@ -29814,7 +29862,7 @@ function createAtriumActions() {
           chosenPlan = matching;
           billingCycle = vRes.billingCycle || 'lifetime';
           isLifetime = billingCycle === 'lifetime';
-          activatedVoucher = params.voucherCode.trim().toUpperCase();
+          activatedVoucher = maskVoucherReference(params.voucherCode);
           expiresAt = undefined;
           if (!isLifetime) {
             const now = new Date();

@@ -15,6 +15,14 @@ import {
   verifyActingStaffToken,
 } from './src/server/actingStaffAuth';
 import {
+  classifyPasswordLoginFailure,
+  deriveAuthHint,
+  isUnconfirmedEmailAuthError,
+  lookupAuthEmailStateWithFallback,
+  normalizeAuthLookupResult,
+  type AuthEmailLookupState,
+} from './src/server/authHelpers';
+import {
   beginOwner2faEnrollmentServer,
   checkStepUpRateLimit,
   checkStepUpRateLimitPersistent,
@@ -117,6 +125,12 @@ import {
   testAndConnectBrevo,
   updateOwnerEmailMode,
 } from './src/server/emailService';
+import {
+  checkPersistentRateLimit,
+  clearPersistentLock,
+  getPersistentLockStatus,
+  recordPersistentLockFailure,
+} from './src/server/rateLimitStore';
 import type { BusinessSiteRecord } from './src/types/index';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -3001,6 +3015,451 @@ async function createApp() {
     res.json({ ok: true, ...parsed });
   });
 
+  const LICENSE_FAIL_WINDOW_SEC = 15 * 60;
+  const LICENSE_USER_MAX_FAILS = 10;
+  const LICENSE_IP_MAX_FAILS = 15;
+  const LICENSE_IP_BURST_MAX = 30;
+
+  const logLicenseFailureOutsideTx = async (
+    admin: ReturnType<typeof getAdminSupabase>,
+    opts: {
+      userId: string | null;
+      accountId?: string | null;
+      voucherCode: string;
+      reason: string;
+    }
+  ) => {
+    if (!admin) return;
+    try {
+      const normalized = opts.voucherCode.trim().toUpperCase();
+      if (!normalized) return;
+      const hash = crypto.createHash('sha256').update(normalized, 'utf8').digest('hex');
+      const suffix = normalized.slice(-4);
+      await admin.from('voucher_redemption_attempts').insert({
+        account_id: opts.accountId && UUID_RE.test(opts.accountId) ? opts.accountId : null,
+        attempted_by_user_id: opts.userId && UUID_RE.test(opts.userId) ? opts.userId : null,
+        voucher_code_hash: hash,
+        voucher_suffix: suffix,
+        succeeded: false,
+        failure_reason: opts.reason.slice(0, 64),
+        attempted_at: new Date().toISOString(),
+      });
+    } catch {
+      // Non-fatal fallback if table schema lags in a dev environment
+    }
+  };
+
+  app.post('/api/license/redeem', requireValidUserIfConfigured, async (req, res) => {
+    const body = (req.body || {}) as {
+      accountId?: string;
+      voucherCode?: string;
+      idempotencyKey?: string;
+    };
+    const authUserId = (req as AuthedRequest).authUserId || '';
+    const rawAccountId = typeof body.accountId === 'string' ? body.accountId.trim() : '';
+    const accountId = rawAccountId && UUID_RE.test(rawAccountId) ? rawAccountId : authUserId;
+    const voucherCode = typeof body.voucherCode === 'string' ? body.voucherCode.trim().toUpperCase() : '';
+    const idempotencyKey =
+      typeof body.idempotencyKey === 'string' && body.idempotencyKey.trim()
+        ? body.idempotencyKey.trim().slice(0, 200)
+        : null;
+
+    if (!voucherCode || voucherCode.length > 128) {
+      res.status(400).json({
+        ok: false,
+        success: false,
+        code: 'EMPTY_CODE',
+        message: 'A valid license key is required.',
+      });
+      return;
+    }
+
+    const authHeader = req.headers.authorization || '';
+    const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+    if (!jwt || !supabaseUrl || !anonKey || !accountId || !UUID_RE.test(accountId)) {
+      res.status(401).json({
+        ok: false,
+        success: false,
+        code: 'UNAUTHORIZED',
+        message: 'Authenticated owner session required to redeem a license key.',
+      });
+      return;
+    }
+
+    const ip = getClientIp(req);
+    const ipBurstKey = `license:redeem:ip:${ip}`;
+    const ipFailKey = `license:redeem:fail:ip:${ip}`;
+    const userFailKey = `license:redeem:fail:user:${authUserId || accountId}`;
+    const acctFailKey = `license:redeem:fail:acct:${accountId}`;
+
+    const burst = await checkPersistentRateLimit(ipBurstKey, LICENSE_IP_BURST_MAX, LICENSE_FAIL_WINDOW_SEC * 1000);
+    if (!burst.allowed) {
+      res.setHeader('Retry-After', String(burst.retryAfterSec));
+      res.status(429).json({
+        ok: false,
+        success: false,
+        code: 'VOUCHER_RATE_LIMITED',
+        retryAfterSeconds: burst.retryAfterSec,
+        message: 'Too many license attempts from this network. Please wait before trying again.',
+      });
+      return;
+    }
+
+    const [ipLock, userLock, acctLock] = await Promise.all([
+      getPersistentLockStatus(ipFailKey, LICENSE_IP_MAX_FAILS),
+      getPersistentLockStatus(userFailKey, LICENSE_USER_MAX_FAILS),
+      getPersistentLockStatus(acctFailKey, LICENSE_USER_MAX_FAILS),
+    ]);
+    const activeLock = ipLock.locked ? ipLock : userLock.locked ? userLock : acctLock.locked ? acctLock : null;
+    if (activeLock) {
+      res.setHeader('Retry-After', String(activeLock.retryAfterSeconds));
+      res.status(429).json({
+        ok: false,
+        success: false,
+        code: 'VOUCHER_RATE_LIMITED',
+        retryAfterSeconds: activeLock.retryAfterSeconds,
+        message: 'Too many failed license attempts. Please wait 15 minutes before trying again.',
+      });
+      return;
+    }
+
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: `Bearer ${jwt}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data, error } = await userClient.rpc('redeem_license_voucher', {
+      p_account_id: accountId,
+      p_voucher_code: voucherCode,
+      p_idempotency_key: idempotencyKey,
+    });
+
+    if (error) {
+      const [nextIp, nextUser, nextAcct] = await Promise.all([
+        recordPersistentLockFailure(ipFailKey, LICENSE_IP_MAX_FAILS, LICENSE_FAIL_WINDOW_SEC),
+        recordPersistentLockFailure(userFailKey, LICENSE_USER_MAX_FAILS, LICENSE_FAIL_WINDOW_SEC),
+        recordPersistentLockFailure(acctFailKey, LICENSE_USER_MAX_FAILS, LICENSE_FAIL_WINDOW_SEC),
+      ]);
+      const lockedAfter = nextIp.locked ? nextIp : nextUser.locked ? nextUser : nextAcct.locked ? nextAcct : null;
+      if (lockedAfter) {
+        res.setHeader('Retry-After', String(lockedAfter.retryAfterSeconds));
+        res.status(429).json({
+          ok: false,
+          success: false,
+          code: 'VOUCHER_RATE_LIMITED',
+          retryAfterSeconds: lockedAfter.retryAfterSeconds,
+          message: 'Too many failed license attempts. Please wait 15 minutes before trying again.',
+        });
+        return;
+      }
+      res.status(400).json({
+        ok: false,
+        success: false,
+        code: 'REDEEM_FAILED',
+        message: error.message || 'Unable to verify license key.',
+      });
+      return;
+    }
+
+    const parsed = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+    if (parsed.success !== true) {
+      const code = String(parsed.code || 'INVALID_OR_REDEEMED');
+      if (code === 'VOUCHER_RATE_LIMITED') {
+        res.setHeader('Retry-After', String(LICENSE_FAIL_WINDOW_SEC));
+        res.status(429).json({
+          ok: false,
+          success: false,
+          code,
+          retryAfterSeconds: LICENSE_FAIL_WINDOW_SEC,
+          message: String(parsed.message || 'Too many failed attempts. Please wait 15 minutes.'),
+        });
+        return;
+      }
+      if (code === 'OWNER_REQUIRED') {
+        res.status(403).json({
+          ok: false,
+          success: false,
+          code,
+          message: String(parsed.message || 'Only the business owner can redeem license keys.'),
+        });
+        return;
+      }
+      if (code !== 'EMPTY_CODE') {
+        const [nextIp, nextUser, nextAcct] = await Promise.all([
+          recordPersistentLockFailure(ipFailKey, LICENSE_IP_MAX_FAILS, LICENSE_FAIL_WINDOW_SEC),
+          recordPersistentLockFailure(userFailKey, LICENSE_USER_MAX_FAILS, LICENSE_FAIL_WINDOW_SEC),
+          recordPersistentLockFailure(acctFailKey, LICENSE_USER_MAX_FAILS, LICENSE_FAIL_WINDOW_SEC),
+        ]);
+        const lockedAfter = nextIp.locked ? nextIp : nextUser.locked ? nextUser : nextAcct.locked ? nextAcct : null;
+        if (lockedAfter) {
+          res.setHeader('Retry-After', String(lockedAfter.retryAfterSeconds));
+          res.status(429).json({
+            ok: false,
+            success: false,
+            code: 'VOUCHER_RATE_LIMITED',
+            retryAfterSeconds: lockedAfter.retryAfterSeconds,
+            message: 'Too many failed license attempts. Please wait 15 minutes before trying again.',
+          });
+          return;
+        }
+        res.status(400).json({
+          ok: false,
+          success: false,
+          code,
+          message: String(parsed.message || 'Invalid, expired, revoked, or already redeemed license key.'),
+          remainingAttempts: Math.min(nextUser.remainingAttempts, nextAcct.remainingAttempts),
+        });
+        return;
+      }
+      res.status(400).json({
+        ok: false,
+        success: false,
+        code,
+        message: String(parsed.message || 'Voucher code is required.'),
+      });
+      return;
+    }
+
+    // Clear user/account failure locks only on a genuine new activation (never on idempotent replay)
+    if (!parsed.idempotent_replay && !parsed.idempotent) {
+      await Promise.all([
+        clearPersistentLock(userFailKey),
+        clearPersistentLock(acctFailKey),
+      ]);
+    }
+
+    res.json({ ok: true, ...parsed });
+  });
+
+  app.post('/api/license/onboard', requireValidUserIfConfigured, async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const authUserId = (req as AuthedRequest).authUserId || '';
+    const authHeader = req.headers.authorization || '';
+    const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+    if (!jwt || !supabaseUrl || !anonKey || !authUserId || !UUID_RE.test(authUserId)) {
+      res.status(401).json({
+        ok: false,
+        success: false,
+        error: 'UNAUTHENTICATED',
+        message: 'Authenticated user session required to complete onboarding.',
+      });
+      return;
+    }
+
+    const voucherCode = typeof body.p_voucher_code === 'string' ? body.p_voucher_code.trim().toUpperCase() : '';
+    const hasVoucher = Boolean(voucherCode);
+    if (hasVoucher && voucherCode.length > 128) {
+      res.status(400).json({
+        ok: false,
+        success: false,
+        error: 'INVALID_OR_REDEEMED',
+        message: 'Invalid license key format.',
+      });
+      return;
+    }
+
+    const ip = getClientIp(req);
+    const ipBurstKey = `license:redeem:ip:${ip}`;
+    const ipFailKey = `license:redeem:fail:ip:${ip}`;
+    const userFailKey = `license:redeem:fail:user:${authUserId}`;
+    const admin = getAdminSupabase();
+
+    if (hasVoucher) {
+      const burst = await checkPersistentRateLimit(ipBurstKey, LICENSE_IP_BURST_MAX, LICENSE_FAIL_WINDOW_SEC * 1000);
+      if (!burst.allowed) {
+        res.setHeader('Retry-After', String(burst.retryAfterSec));
+        res.status(429).json({
+          ok: false,
+          success: false,
+          error: 'VOUCHER_RATE_LIMITED',
+          code: 'VOUCHER_RATE_LIMITED',
+          retryAfterSeconds: burst.retryAfterSec,
+          message: 'Too many license attempts from this network. Please wait before trying again.',
+        });
+        return;
+      }
+
+      const [ipLock, userLock] = await Promise.all([
+        getPersistentLockStatus(ipFailKey, LICENSE_IP_MAX_FAILS),
+        getPersistentLockStatus(userFailKey, LICENSE_USER_MAX_FAILS),
+      ]);
+      const activeLock = ipLock.locked ? ipLock : userLock.locked ? userLock : null;
+      if (activeLock) {
+        res.setHeader('Retry-After', String(activeLock.retryAfterSeconds));
+        res.status(429).json({
+          ok: false,
+          success: false,
+          error: 'VOUCHER_RATE_LIMITED',
+          code: 'VOUCHER_RATE_LIMITED',
+          retryAfterSeconds: activeLock.retryAfterSeconds,
+          message: 'Too many failed license attempts. Please wait 15 minutes before trying again.',
+        });
+        return;
+      }
+
+      // Pre-verify voucher with service_role so invalid attempts are logged and rate-limited
+      // even when no account exists yet (preventing rolled-back Postgres exceptions from erasing attempts).
+      if (admin) {
+        const { data: verifyData, error: verifyErr } = await admin.rpc('verify_voucher_code', {
+          p_voucher_code: voucherCode,
+        });
+        const verifyObj = (verifyData && typeof verifyData === 'object' ? verifyData : null) as Record<string, unknown> | null;
+        if (verifyErr || !verifyObj || verifyObj.success !== true || verifyObj.is_valid !== true) {
+          const reason = verifyObj?.is_redeemed === true
+            ? 'ALREADY_REDEEMED'
+            : String(verifyObj?.status || '') === 'revoked'
+            ? 'REVOKED'
+            : verifyObj?.error === 'INVALID_VOUCHER_CODE'
+            ? 'NOT_FOUND'
+            : 'INVALID_VOUCHER';
+          await logLicenseFailureOutsideTx(admin, {
+            userId: authUserId,
+            voucherCode,
+            reason,
+          });
+          const [nextIp, nextUser] = await Promise.all([
+            recordPersistentLockFailure(ipFailKey, LICENSE_IP_MAX_FAILS, LICENSE_FAIL_WINDOW_SEC),
+            recordPersistentLockFailure(userFailKey, LICENSE_USER_MAX_FAILS, LICENSE_FAIL_WINDOW_SEC),
+          ]);
+          const lockedAfter = nextIp.locked ? nextIp : nextUser.locked ? nextUser : null;
+          if (lockedAfter) {
+            res.setHeader('Retry-After', String(lockedAfter.retryAfterSeconds));
+            res.status(429).json({
+              ok: false,
+              success: false,
+              error: 'VOUCHER_RATE_LIMITED',
+              code: 'VOUCHER_RATE_LIMITED',
+              retryAfterSeconds: lockedAfter.retryAfterSeconds,
+              message: 'Too many failed license attempts. Please wait 15 minutes before trying again.',
+            });
+            return;
+          }
+          res.status(400).json({
+            ok: false,
+            success: false,
+            error: 'INVALID_OR_REDEEMED',
+            code: 'INVALID_OR_REDEEMED',
+            message: 'Invalid, expired, revoked, or already redeemed license key.',
+            remainingAttempts: nextUser.remainingAttempts,
+          });
+          return;
+        }
+      }
+    }
+
+    const baseArgs: Record<string, unknown> = {
+      p_owner_id: authUserId,
+      p_full_name: typeof body.p_full_name === 'string' ? body.p_full_name : '',
+      p_email: typeof body.p_email === 'string' ? body.p_email : '',
+      p_business_name: typeof body.p_business_name === 'string' ? body.p_business_name : '',
+      p_branch_name: typeof body.p_branch_name === 'string' ? body.p_branch_name : '',
+      p_category: typeof body.p_category === 'string' ? body.p_category : 'membership_session',
+      p_device_label: typeof body.p_device_label === 'string' ? body.p_device_label : 'Web App',
+      p_voucher_code: hasVoucher ? voucherCode : null,
+      p_modules: Array.isArray(body.p_modules) ? body.p_modules : null,
+      p_plan_code: hasVoucher ? (typeof body.p_plan_code === 'string' ? body.p_plan_code : null) : 'free_web',
+      p_billing_cycle: hasVoucher ? (typeof body.p_billing_cycle === 'string' ? body.p_billing_cycle : null) : 'trial',
+    };
+
+    const extendedArgs: Record<string, unknown> = {
+      ...baseArgs,
+      p_phone: typeof body.p_phone === 'string' ? body.p_phone : null,
+      p_address: typeof body.p_address === 'string' ? body.p_address : null,
+      p_wilaya_code: typeof body.p_wilaya_code === 'string' ? body.p_wilaya_code : null,
+      p_onboarding_context:
+        body.p_onboarding_context && typeof body.p_onboarding_context === 'object'
+          ? body.p_onboarding_context
+          : {},
+      p_preferences:
+        body.p_preferences && typeof body.p_preferences === 'object'
+          ? body.p_preferences
+          : {},
+    };
+
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: `Bearer ${jwt}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    let { data, error } = await userClient.rpc('onboard_owner_account', extendedArgs);
+    if (error && /could not find the function|does not exist|schema cache/i.test(error.message)) {
+      const retry = await userClient.rpc('onboard_owner_account', baseArgs);
+      data = retry.data;
+      error = retry.error;
+    }
+
+    if (error) {
+      const msg = error.message || 'Onboarding failed.';
+      const isVoucherErr = /ONBOARD_VOUCHER_INVALID|VOUCHER_RATE_LIMITED|INVALID_OR_REDEEMED|LICENSE_KEY_REQUIRED/i.test(msg);
+      if (hasVoucher && isVoucherErr) {
+        await logLicenseFailureOutsideTx(admin, {
+          userId: authUserId,
+          voucherCode,
+          reason: 'ONBOARD_VOUCHER_INVALID',
+        });
+        const [nextIp, nextUser] = await Promise.all([
+          recordPersistentLockFailure(ipFailKey, LICENSE_IP_MAX_FAILS, LICENSE_FAIL_WINDOW_SEC),
+          recordPersistentLockFailure(userFailKey, LICENSE_USER_MAX_FAILS, LICENSE_FAIL_WINDOW_SEC),
+        ]);
+        const lockedAfter = nextIp.locked ? nextIp : nextUser.locked ? nextUser : null;
+        if (lockedAfter) {
+          res.setHeader('Retry-After', String(lockedAfter.retryAfterSeconds));
+          res.status(429).json({
+            ok: false,
+            success: false,
+            error: 'VOUCHER_RATE_LIMITED',
+            code: 'VOUCHER_RATE_LIMITED',
+            retryAfterSeconds: lockedAfter.retryAfterSeconds,
+            message: 'Too many failed license attempts. Please wait 15 minutes before trying again.',
+          });
+          return;
+        }
+      }
+      res.status(400).json({ ok: false, success: false, error: msg, message: msg });
+      return;
+    }
+
+    const parsed = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+    if (parsed.success !== true) {
+      const errCode = String(parsed.code || parsed.error || 'ONBOARD_FAILED');
+      if (errCode === 'VOUCHER_RATE_LIMITED') {
+        res.setHeader('Retry-After', String(LICENSE_FAIL_WINDOW_SEC));
+        res.status(429).json({ ok: false, ...parsed });
+        return;
+      }
+      if (hasVoucher) {
+        const [nextIp, nextUser] = await Promise.all([
+          recordPersistentLockFailure(ipFailKey, LICENSE_IP_MAX_FAILS, LICENSE_FAIL_WINDOW_SEC),
+          recordPersistentLockFailure(userFailKey, LICENSE_USER_MAX_FAILS, LICENSE_FAIL_WINDOW_SEC),
+        ]);
+        const lockedAfter = nextIp.locked ? nextIp : nextUser.locked ? nextUser : null;
+        if (lockedAfter) {
+          res.setHeader('Retry-After', String(lockedAfter.retryAfterSeconds));
+          res.status(429).json({
+            ok: false,
+            success: false,
+            error: 'VOUCHER_RATE_LIMITED',
+            code: 'VOUCHER_RATE_LIMITED',
+            retryAfterSeconds: lockedAfter.retryAfterSeconds,
+            message: 'Too many failed license attempts. Please wait 15 minutes before trying again.',
+          });
+          return;
+        }
+      }
+      res.status(400).json({ ok: false, ...parsed });
+      return;
+    }
+
+    if (hasVoucher) {
+      await clearPersistentLock(userFailKey);
+    }
+    res.json({ ok: true, ...parsed });
+  });
+
   app.post('/api/auth/verify-facility-switch', async (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -3747,7 +4206,7 @@ async function createApp() {
     }
 
     try {
-      const [acctRes, staffRes, inviteRes] = await Promise.all([
+      const [acctRes, staffRes, inviteRes, rpcRes] = await Promise.all([
         admin
           .from('accounts')
           .select('id')
@@ -3768,42 +4227,58 @@ async function createApp() {
           .is('revoked_at', null)
           .gt('expires_at', new Date().toISOString())
           .limit(1),
+        admin.rpc('admin_lookup_auth_email_state', { p_email: rawEmail }),
       ]);
 
+      const rpcState = !rpcRes.error ? normalizeAuthLookupResult(rpcRes.data) : null;
+      const rpcHint = deriveAuthHint(rpcState);
       const hasAccount = Boolean(acctRes.data && acctRes.data.length > 0);
       const hasStaff = Boolean(staffRes.data && staffRes.data.length > 0);
       const hasInvite = Boolean(inviteRes.data && inviteRes.data.length > 0);
 
       if (hasAccount || hasStaff) {
-        res.json({ ok: true, exists: true, status: 'exists' });
+        res.json({
+          ok: true,
+          exists: true,
+          status: 'exists',
+          ...(rpcHint ? { authHint: rpcHint } : {}),
+        });
         return;
       }
       if (hasInvite) {
-        res.json({ ok: true, exists: true, status: 'invite_pending' });
+        res.json({
+          ok: true,
+          exists: true,
+          status: 'invite_pending',
+          ...(rpcHint ? { authHint: rpcHint } : {}),
+        });
         return;
       }
 
-      // Check auth.users for accounts created via OAuth/signup that haven't finished onboarding yet
-      let authExists = false;
-      let page = 1;
-      while (!authExists && page <= 10) {
-        const { data: listData, error: listErr } = await admin.auth.admin.listUsers({
-          page,
-          perPage: 200,
+      if (rpcState) {
+        res.json({
+          ok: true,
+          exists: rpcState.exists,
+          status: rpcState.exists ? 'exists' : 'available',
+          ...(rpcHint ? { authHint: rpcHint } : {}),
         });
-        if (listErr || !listData?.users?.length) break;
-        if (listData.users.some((u) => (u.email || '').trim().toLowerCase() === rawEmail)) {
-          authExists = true;
-          break;
-        }
-        if (listData.users.length < 200) break;
-        page += 1;
+        return;
       }
+
+      // Fallback when migration 202612250001 is not yet deployed: check auth.users page-by-page
+      const fallback = await lookupAuthEmailStateWithFallback(rawEmail, {
+        callLookupRpc: async () => rpcRes,
+        listUsersPage: async (page, perPage) =>
+          admin.auth.admin.listUsers({ page, perPage }),
+      });
+      const fallbackHint = deriveAuthHint(fallback.state);
+      const authExists = Boolean(fallback.state?.exists);
 
       res.json({
         ok: true,
         exists: authExists,
         status: authExists ? 'exists' : 'available',
+        ...(fallbackHint ? { authHint: fallbackHint } : {}),
       });
     } catch {
       res.status(503).json({
@@ -3817,7 +4292,7 @@ async function createApp() {
   app.post('/api/auth/login-resolve', async (req, res) => {
     const body = (req.body || {}) as Record<string, unknown>;
     const rawEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-    const password = typeof body.password === 'string' ? body.password : '';
+    const password = typeof body.password === 'string' ? body.password.trim() : '';
     // Enforce authoritative server-side lockout policy; never trust client-supplied thresholds.
     const maxAttempts = 6;
     const lockoutSeconds = 10 * 60;
@@ -3879,15 +4354,55 @@ async function createApp() {
     });
 
     if (authErr || !authData?.session?.access_token || !authData?.user) {
+      let lookupState: AuthEmailLookupState | null = null;
+      const errStatus = typeof (authErr as { status?: number } | null)?.status === 'number'
+        ? (authErr as { status?: number }).status
+        : 0;
+      const errMsg = String(authErr?.message || '').toLowerCase();
+      const errCode = String((authErr as { code?: string } | null)?.code || '').toLowerCase();
+      const needsLookup =
+        !isUnconfirmedEmailAuthError(authErr) &&
+        errStatus !== 429 &&
+        errCode !== 'over_request_rate_limit' &&
+        errCode !== 'user_banned' &&
+        !/rate\s*limit|too\s+many\s+requests|banned|disabled|suspended/.test(errMsg);
+
+      if (needsLookup) {
+        const admin = getAdminSupabase();
+        if (admin) {
+          try {
+            const rpcLookup = await admin.rpc('admin_lookup_auth_email_state', {
+              p_email: rawEmail,
+            });
+            if (!rpcLookup.error) {
+              lookupState = normalizeAuthLookupResult(rpcLookup.data);
+            }
+          } catch {
+            // Gracefully stay on generic INVALID_CREDENTIALS when RPC isn't yet deployed.
+          }
+        }
+      }
+
+      const classified = classifyPasswordLoginFailure(authErr, lookupState);
+      if (!classified.incrementLockout) {
+        res.status(classified.status).json({
+          ok: false,
+          locked: false,
+          errorCode: classified.errorCode,
+          error: classified.error,
+        });
+        return;
+      }
+
       const nextLock = await recordFailedPinAttemptPersistent('global', lockId, Date.now(), maxAttempts, lockoutSeconds);
-      res.status(nextLock.locked ? 429 : 401).json({
+      res.status(nextLock.locked ? 429 : classified.status).json({
         ok: false,
         locked: nextLock.locked,
         retryAfterSeconds: nextLock.retryAfterSeconds,
-        errorCode: 'INVALID_CREDENTIALS',
+        errorCode: nextLock.locked ? 'LOCKED_OUT' : classified.errorCode,
         error: nextLock.locked
           ? 'Too many failed sign-in attempts. Please wait before trying again.'
-          : authErr?.message || 'Invalid email or password.',
+          : classified.error,
       });
       return;
     }
@@ -4173,9 +4688,9 @@ async function createApp() {
     const authHeader = req.headers.authorization || '';
     const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
     const body = (req.body || {}) as Record<string, unknown>;
-    const password = typeof body.password === 'string' ? body.password : '';
+    const password = typeof body.password === 'string' ? body.password.trim() : '';
     const confirmPassword =
-      typeof body.confirmPassword === 'string' ? body.confirmPassword : undefined;
+      typeof body.confirmPassword === 'string' ? body.confirmPassword.trim() : undefined;
 
     if (!accessToken) {
       res.status(401).json({ ok: false, errorCode: 'AUTH_REQUIRED', error: 'Authentication required.' });

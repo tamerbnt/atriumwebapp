@@ -246,10 +246,14 @@ export const securityService = {
     lockout?: { locked: boolean; failedAttempts: number; remainingAttempts: number; retryAfterSeconds: number };
   }> {
     try {
+      const headers = await getAuthHeaders();
+      if (getSupabaseClient() && !headers.Authorization) {
+        return { ok: false };
+      }
       const qs = new URLSearchParams({ businessId });
       if (terminalId) qs.set('terminalId', terminalId);
       const res = await authenticatedFetch(`/api/security/policy?${qs.toString()}`, {
-        headers: await getAuthHeaders(),
+        headers,
       });
       if (!res.ok) return { ok: false };
       return (await parseJsonSafe<{ ok: boolean; policy?: SecurityWorkspacePolicy; lockout?: { locked: boolean; failedAttempts: number; remainingAttempts: number; retryAfterSeconds: number } }>(res)).data || { ok: false };

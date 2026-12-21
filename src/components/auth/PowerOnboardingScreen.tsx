@@ -99,6 +99,7 @@ import type { PaywallOnboardingLaunchPayload } from '../screens/PaywallScreen';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
 import {
   authService,
+  isOAuthPopupHandoffActive,
   setOAuthPopupHandoffActive,
 } from '../../lib/supabase/services/authService';
 import { tenantService } from '../../lib/supabase/services/tenantService';
@@ -646,6 +647,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const [authInfoNotice, setAuthInfoNotice] = useState<string | null>(null);
   const [step0Error, setStep0Error] = useState<string | null>(null);
   const [step0EmailConflict, setStep0EmailConflict] = useState<'exists' | 'invite_pending' | null>(null);
+  const [step0EmailAuthHint, setStep0EmailAuthHint] = useState<'oauth_only' | 'unconfirmed' | null>(null);
+  const [isResendingStep0Confirmation, setIsResendingStep0Confirmation] = useState(false);
+  const [step0ResendFeedback, setStep0ResendFeedback] = useState<string | null>(null);
   const [isCheckingStep0Email, setIsCheckingStep0Email] = useState(false);
   const [flowStepDuplicateEmail, setFlowStepDuplicateEmail] = useState(false);
 
@@ -668,13 +672,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (authLandingMode === 'returning_play' || !isSupabaseConfigured()) return;
     let cameFromOnboardingOAuth = false;
     try {
       cameFromOnboardingOAuth = sessionStorage.getItem('atrium_oauth_origin') === 'onboarding';
     } catch {
       cameFromOnboardingOAuth = false;
     }
-    if (!cameFromOnboardingOAuth) return;
 
     let cancelled = false;
     let applied = false;
@@ -720,32 +724,29 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         (typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim()) ||
         '';
       const userEmail = (user.email || '').trim();
-      if (metaName) setFullName(metaName);
-      if (userEmail) setEmail(userEmail);
-      setAuthInfoNotice(null);
-      setStep0Error(null);
-      setStep0EmailConflict(null);
       void authService.resolveAuthContext(null).then((ctx) => {
         if (cancelled) return;
-        if (
-          ctx.state === 'owner' ||
-          ctx.state === 'staff' ||
-          ctx.state === 'invite_pending' ||
-          ctx.state === 'disabled'
-        ) {
-          setOAuthPopupHandoffActive(false);
-          setIsGoogleConnected(false);
+        if (ctx.state !== 'onboarding_required') {
+          if (cameFromOnboardingOAuth) {
+            setOAuthPopupHandoffActive(false);
+            setIsGoogleConnected(false);
+          }
           return;
         }
+        if (metaName) setFullName(metaName);
+        if (userEmail) setEmail(userEmail);
+        setAuthInfoNotice(null);
+        setStep0Error(null);
+        setStep0EmailConflict(null);
+        setIsGoogleConnected(true);
         void authService.getAuthPasswordStatus().then((pwStatus) => {
           if (!cancelled) {
             setOauthNeedsPasswordSetup(!pwStatus.hasPassword);
           }
         });
-        if (instantLang) {
+        if (instantLang || !cameFromOnboardingOAuth) {
           setShowLanguageStep(true);
         } else {
-          setIsGoogleConnected(true);
           if (googleHandoffTimerRef.current) {
             clearTimeout(googleHandoffTimerRef.current);
           }
@@ -763,6 +764,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     const unsubscribe = authService.onAuthStateChange((session, event) => {
       if (cancelled || applied) return;
       if (session?.user) {
+        // When PowerOnboardingScreen initiated its own Google popup, handleGoogleLogin
+        // owns the transition timer so we do not double-advance to the language step.
+        if (isOAuthPopupHandoffActive() && !cameFromOnboardingOAuth) return;
         applySessionUser(session);
       } else if (event === 'SIGNED_OUT') {
         clearOAuthOrigin();
@@ -790,7 +794,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       cancelled = true;
       unsubscribe();
     };
-  }, []);
+  }, [authLandingMode]);
 
   const handleGoogleLogin = async () => {
     if (isGoogleLoading || isGoogleConnected) return;
@@ -1976,6 +1980,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             const cleanEmail = email.trim();
             setIsCheckingStep0Email(true);
             setStep0EmailConflict(null);
+            setStep0EmailAuthHint(null);
+            setStep0ResendFeedback(null);
             return authService
               .checkEmailAvailability(cleanEmail)
               .then((res) => {
@@ -1983,6 +1989,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   notifyModalValidationError();
                   setStep0EmailConflict(
                     res.status === 'invite_pending' ? 'invite_pending' : 'exists'
+                  );
+                  setStep0EmailAuthHint(
+                    res.authHint === 'oauth_only' || res.authHint === 'unconfirmed'
+                      ? res.authHint
+                      : null
                   );
                   return false;
                 }
@@ -2858,6 +2869,18 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                                   : isFr
                                   ? `L’adresse ${email.trim()} a déjà une invitation d’équipe en attente. Connectez-vous pour l’accepter ou utilisez un autre e-mail.`
                                   : `${email.trim()} already has a pending team invitation. Sign in to accept it or use a different email.`
+                                : step0EmailAuthHint === 'oauth_only'
+                                ? isAr
+                                  ? `البريد ${email.trim()} مرتبط بحساب Google دون كلمة مرور بعد. اضغط «المتابعة باستخدام Google» لتسجيل الدخول (أو استخدم بريداً آخر).`
+                                  : isFr
+                                  ? `L’adresse ${email.trim()} est liée à un compte Google sans mot de passe Atrium. Cliquez sur « Continuer avec Google » pour vous connecter ou utilisez un autre e-mail.`
+                                  : `${email.trim()} was created with Google and does not have an Atrium password yet. Click "Continue with Google" to sign in or use a different email.`
+                                : step0EmailAuthHint === 'unconfirmed'
+                                ? isAr
+                                  ? `البريد ${email.trim()} مسجّل بالفعل وينتظر التأكيد. تحقق من بريدك أو أعد إرسال رابط التأكيد.`
+                                  : isFr
+                                  ? `L’adresse ${email.trim()} est déjà inscrite et attend confirmation. Vérifiez votre boîte mail ou renvoyez le lien de confirmation.`
+                                  : `${email.trim()} is already registered and awaiting email confirmation. Check your inbox or resend the confirmation email.`
                                 : isAr
                                 ? `البريد ${email.trim()} مسجل بالفعل في أتريوم. هل تريد تسجيل الدخول بهذا البريد أم استخدام بريد آخر؟`
                                 : isFr
@@ -2866,10 +2889,55 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                             </span>
                           </div>
                           <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
-                            {onSwitchToLogin && (
+                            {step0EmailAuthHint === 'unconfirmed' && (
                               <AtriumButton
                                 type="button"
                                 variant="primary"
+                                size="sm"
+                                className="whitespace-nowrap shrink-0"
+                                disabled={isResendingStep0Confirmation}
+                                onClick={async () => {
+                                  const targetEmail = email.trim();
+                                  if (!targetEmail || isResendingStep0Confirmation) return;
+                                  setIsResendingStep0Confirmation(true);
+                                  setStep0ResendFeedback(null);
+                                  try {
+                                    const resendRes = await authService.resendVerificationEmail(targetEmail);
+                                    setStep0ResendFeedback(
+                                      resendRes.error
+                                        ? isAr
+                                          ? 'تعذر إعادة الإرسال حالياً. حاول بعد قليل.'
+                                          : isFr
+                                          ? 'Impossible de renvoyer le lien pour le moment.'
+                                          : 'Unable to resend confirmation email right now.'
+                                        : isAr
+                                        ? `تم إرسال رابط التأكيد إلى ${targetEmail}.`
+                                        : isFr
+                                        ? `Lien de confirmation envoyé à ${targetEmail}.`
+                                        : `Confirmation link sent to ${targetEmail}.`
+                                    );
+                                  } finally {
+                                    setIsResendingStep0Confirmation(false);
+                                  }
+                                }}
+                              >
+                                {isResendingStep0Confirmation
+                                  ? isAr
+                                    ? 'جارٍ الإرسال…'
+                                    : isFr
+                                    ? 'Envoi…'
+                                    : 'Sending…'
+                                  : isAr
+                                  ? 'إعادة إرسال رابط التأكيد'
+                                  : isFr
+                                  ? 'Renvoyer la confirmation'
+                                  : 'Resend confirmation'}
+                              </AtriumButton>
+                            )}
+                            {onSwitchToLogin && (
+                              <AtriumButton
+                                type="button"
+                                variant={step0EmailAuthHint === 'unconfirmed' ? 'secondary' : 'primary'}
                                 size="sm"
                                 className="whitespace-nowrap shrink-0"
                                 onClick={() => onSwitchToLogin(email.trim())}
@@ -2885,6 +2953,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                               type="button"
                               onClick={() => {
                                 setStep0EmailConflict(null);
+                                setStep0EmailAuthHint(null);
+                                setStep0ResendFeedback(null);
                                 setStep0Error(null);
                                 setEmail('');
                               }}
@@ -2897,6 +2967,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                                 : 'Use a different email'}
                             </button>
                           </div>
+                          {step0ResendFeedback && (
+                            <p className="t-cap text-[#FFF5EE]/90">{step0ResendFeedback}</p>
+                          )}
                         </div>
                       )}
 
@@ -2944,6 +3017,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                             setEmail(String(val));
                             if (step0Error) setStep0Error(null);
                             if (step0EmailConflict) setStep0EmailConflict(null);
+                            if (step0EmailAuthHint) setStep0EmailAuthHint(null);
+                            if (step0ResendFeedback) setStep0ResendFeedback(null);
                           }}
                           invalid={Boolean(step0EmailConflict)}
                           prefix={<span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]"><Mail size={20} strokeWidth={1.8} aria-hidden="true" /></span>}

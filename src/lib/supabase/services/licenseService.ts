@@ -176,6 +176,9 @@ export interface RedeemVoucherResponse {
   message?: string;
   idempotent?: boolean;
   idempotent_replay?: boolean;
+  already_active?: boolean;
+  retryAfterSeconds?: number;
+  remainingAttempts?: number;
   plan?: {
     id?: string;
     code?: string;
@@ -183,6 +186,8 @@ export interface RedeemVoucherResponse {
     tier_rank?: number;
     is_lifetime?: boolean;
     billing_cycle?: string;
+    current_period_start?: string | null;
+    current_period_end?: string | null;
   } | null;
   effective_subscription?: EffectiveSubscriptionPayload | null;
 }
@@ -750,6 +755,70 @@ export const licenseService = {
       throw new Error('Supabase is not configured');
     }
 
+    const normalizedCode = voucherCode.trim().toUpperCase();
+    const { data: sessionData } = await client.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
+
+    // Prefer the rate-limited server endpoint so IP + user/account lockouts apply.
+    // Only fall back to direct RPC if the API route is missing (404) or unreachable.
+    if (accessToken && typeof fetch === 'function') {
+      let shouldFallbackToRpc = false;
+      try {
+        const res = await fetch('/api/license/redeem', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            accountId,
+            voucherCode: normalizedCode,
+            idempotencyKey: idempotencyKey || undefined,
+          }),
+        });
+
+        if (res.status === 404) {
+          shouldFallbackToRpc = true;
+        } else {
+          const payload = (await res.json().catch(() => null)) as RedeemVoucherResponse | null;
+          if (!res.ok || !payload || payload.success !== true) {
+            return {
+              success: false,
+              code: payload?.code || (res.status === 429 ? 'VOUCHER_RATE_LIMITED' : undefined),
+              message:
+                payload?.message ||
+                (res.status === 429
+                  ? 'Too many failed license attempts. Please wait 15 minutes before trying again.'
+                  : 'Invalid or already redeemed voucher code.'),
+              retryAfterSeconds: payload?.retryAfterSeconds,
+              remainingAttempts: payload?.remainingAttempts,
+              plan: payload?.plan ?? null,
+              effective_subscription: payload?.effective_subscription ?? null,
+            };
+          }
+          return {
+            success: true,
+            code: payload.code,
+            message: payload.message,
+            idempotent: Boolean(payload.idempotent || payload.idempotent_replay),
+            idempotent_replay: Boolean(payload.idempotent_replay),
+            already_active: Boolean(payload.already_active || payload.idempotent_replay || payload.idempotent),
+            plan: payload.plan ?? null,
+            effective_subscription: payload.effective_subscription ?? null,
+          };
+        }
+      } catch {
+        shouldFallbackToRpc = true;
+      }
+
+      if (!shouldFallbackToRpc) {
+        return {
+          success: false,
+          message: 'Unable to verify voucher with licensing server.',
+        };
+      }
+    }
+
     const rpcFn = client.rpc.bind(client) as unknown as (
       fn: string,
       args: Record<string, unknown>
@@ -757,7 +826,7 @@ export const licenseService = {
 
     const { data, error } = await rpcFn('redeem_license_voucher', {
       p_account_id: accountId,
-      p_voucher_code: voucherCode.trim().toUpperCase(),
+      p_voucher_code: normalizedCode,
       p_idempotency_key: idempotencyKey || null,
     });
 
@@ -780,7 +849,9 @@ export const licenseService = {
       success: true,
       code: parsed.code,
       message: parsed.message,
-      idempotent: parsed.idempotent,
+      idempotent: Boolean(parsed.idempotent || parsed.idempotent_replay),
+      idempotent_replay: Boolean(parsed.idempotent_replay),
+      already_active: Boolean(parsed.already_active || parsed.idempotent_replay || parsed.idempotent),
       plan: parsed.plan ?? null,
       effective_subscription: parsed.effective_subscription ?? null,
     };
@@ -837,7 +908,7 @@ export const licenseService = {
 
     const { data, error } = await client
       .from('subscription_events')
-      .select('id, event_type, actor_role, previous_status, next_status, metadata, created_at')
+      .select('id, source, event_type, actor_user_id, from_status, to_status, from_plan_id, to_plan_id, billing_cycle, voucher_id, period_start, period_end, metadata, created_at')
       .eq('account_id', accountId)
       .order('created_at', { ascending: false })
       .limit(limit);

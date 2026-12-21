@@ -16,6 +16,16 @@ const UUID_RE_AUTH = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 const inFlightAuthContextPromises = new Map<string, Promise<any>>();
 const authContextResultCache = new Map<string, { value: any; expiresAt: number }>();
 
+export function buildAuthContextCacheKey(
+  userId: string | null | undefined,
+  targetBranchId?: string | null
+): string {
+  const userPart = (userId || '').trim() || '__anon__';
+  const branchPart =
+    targetBranchId && UUID_RE_AUTH.test(targetBranchId) ? targetBranchId : '__default__';
+  return `${userPart}::${branchPart}`;
+}
+
 export function clearAuthContextCache(): void {
   inFlightAuthContextPromises.clear();
   authContextResultCache.clear();
@@ -140,9 +150,12 @@ export const authService = {
       return { user: null, session: null, error: new Error('Supabase is not configured') };
     }
     const { data, error } = await client.auth.signInWithPassword({
-      email,
-      password,
+      email: email.trim(),
+      password: password.trim(),
     });
+    if (!error && data.session) {
+      clearAuthContextCache();
+    }
     return {
       user: data.user,
       session: data.session,
@@ -307,6 +320,7 @@ export const authService = {
             mode: 'popup',
           };
         }
+        clearAuthContextCache();
         return {
           error: null,
           url: data.url,
@@ -327,6 +341,7 @@ export const authService = {
             mode: 'popup',
           };
         }
+        clearAuthContextCache();
         return {
           error: null,
           url: data.url,
@@ -380,6 +395,7 @@ export const authService = {
   },
 
   async signOut(): Promise<{ error: Error | null }> {
+    clearAuthContextCache();
     const client = getSupabaseClient();
     if (!client) return { error: null };
     const { error } = await client.auth.signOut();
@@ -480,15 +496,21 @@ export const authService = {
     }
 
     const cleanTarget = targetBranchId && UUID_RE_AUTH.test(targetBranchId) ? targetBranchId : null;
-    const cacheKey = cleanTarget || '__default__';
+    const sessionUserId = await client.auth
+      .getSession()
+      .then((res) => res.data?.session?.user?.id || null)
+      .catch(() => null);
+    const cacheKey = buildAuthContextCacheKey(sessionUserId, cleanTarget);
 
     // Short TTL cache for successful auth context resolutions to absorb boot / rapid onAuthStateChange bursts
-    const cached = authContextResultCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
-      return cached.value;
+    if (sessionUserId) {
+      const cached = authContextResultCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        return cached.value;
+      }
     }
 
-    // Deduplicate concurrent in-flight calls for the same targetBranchId
+    // Deduplicate concurrent in-flight calls for the same user + targetBranchId
     const existingInFlight = inFlightAuthContextPromises.get(cacheKey);
     if (existingInFlight) {
       return existingInFlight;
@@ -690,10 +712,12 @@ export const authService = {
           hasPassword: typeof d.has_password === 'boolean' ? d.has_password : undefined,
           mustChangePassword: Boolean(d.must_change_password),
         };
-        authContextResultCache.set(cacheKey, {
-          value: resolved,
-          expiresAt: Date.now() + AUTH_CONTEXT_CACHE_TTL_MS,
-        });
+        if (sessionUserId) {
+          authContextResultCache.set(cacheKey, {
+            value: resolved,
+            expiresAt: Date.now() + AUTH_CONTEXT_CACHE_TTL_MS,
+          });
+        }
         return resolved;
       } catch (err) {
         console.warn('[authService] resolveAuthContext error:', err);
@@ -760,7 +784,10 @@ export const authService = {
       const resp = await fetch('/api/auth/login-resolve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(params),
+        body: JSON.stringify({
+          email: params.email.trim(),
+          password: params.password.trim(),
+        }),
       });
       if (resp.status === 404 || resp.status === 405) {
         return { ok: false, unreachable: true };
@@ -1260,9 +1287,12 @@ export const authService = {
     email?: string;
     language?: 'en' | 'fr' | 'ar';
   }): Promise<{ ok: boolean; error?: string; errorCode?: string; alreadySet?: boolean }> {
+    const trimmedPassword = params.password.trim();
+    const trimmedConfirmPassword =
+      params.confirmPassword !== undefined ? params.confirmPassword.trim() : undefined;
     const validation = validateStaffPassword({
-      password: params.password,
-      confirmPassword: params.confirmPassword,
+      password: trimmedPassword,
+      confirmPassword: trimmedConfirmPassword,
       required: true,
       email: params.email,
       language: params.language,
@@ -1294,44 +1324,35 @@ export const authService = {
           Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
-          password: params.password,
-          confirmPassword: params.confirmPassword,
+          password: trimmedPassword,
+          confirmPassword: trimmedConfirmPassword,
         }),
       });
-      if (resp.status === 404 || resp.status === 405) {
-        return {
-          ok: false,
-          errorCode: 'PASSWORD_SETUP_UNAVAILABLE',
-          error:
-            params.language === 'ar'
-              ? 'خدمة تعيين كلمة المرور غير متاحة مؤقتاً. يرجى المحاولة لاحقاً.'
-              : params.language === 'en'
-              ? 'Password setup service is temporarily unavailable. Please try again shortly.'
-              : 'Le service de création de mot de passe est temporairement indisponible. Veuillez réessayer.',
-        };
+      if (resp.status !== 404 && resp.status !== 405) {
+        const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
+        if (!resp.ok || data.ok !== true) {
+          return {
+            ok: false,
+            errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
+            alreadySet: data.errorCode === 'PASSWORD_ALREADY_SET',
+            error: typeof data.error === 'string' ? data.error : 'Unable to set password.',
+          };
+        }
+        return { ok: true };
       }
-      const data = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
-      if (!resp.ok || data.ok !== true) {
-        return {
-          ok: false,
-          errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
-          alreadySet: data.errorCode === 'PASSWORD_ALREADY_SET',
-          error: typeof data.error === 'string' ? data.error : 'Unable to set password.',
-        };
-      }
-      return { ok: true };
     } catch {
       return {
         ok: false,
-        errorCode: 'NETWORK_ERROR',
-        error:
-          params.language === 'ar'
-            ? 'تعذر الاتصال بالخادم لتعيين كلمة المرور. يرجى التحقق من الاتصال والمحاولة مجدداً.'
-            : params.language === 'en'
-            ? 'Could not reach the server to save your password. Please check your connection and try again.'
-            : 'Impossible de joindre le serveur pour enregistrer votre mot de passe. Vérifiez votre connexion et réessayez.',
+        errorCode: 'PASSWORD_SERVICE_UNAVAILABLE',
+        error: 'Unable to reach the authentication server. Please try again in a moment.',
       };
     }
+
+    return {
+      ok: false,
+      errorCode: 'PASSWORD_SERVICE_UNAVAILABLE',
+      error: 'Password setup service is unavailable. Please ensure the server is running.',
+    };
   },
 
   async updatePassword(
@@ -1410,6 +1431,7 @@ export const authService = {
     ok: boolean;
     exists: boolean;
     status: 'available' | 'exists' | 'invite_pending';
+    authHint?: 'oauth_only' | 'unconfirmed' | null;
     unavailable?: boolean;
     error?: string;
   }> {
@@ -1438,10 +1460,15 @@ export const authService = {
         data.status === 'exists' || data.status === 'invite_pending'
           ? data.status
           : 'available';
+      const authHint =
+        data.authHint === 'oauth_only' || data.authHint === 'unconfirmed'
+          ? data.authHint
+          : null;
       return {
         ok: true,
         exists: Boolean(data.exists),
         status,
+        ...(authHint ? { authHint } : {}),
         unavailable: Boolean(data.unavailable),
       };
     } catch {

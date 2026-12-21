@@ -1396,11 +1396,17 @@ export default function App() {
   }, [isAuthenticated, isRouteAllowed, activeScreen, canonicalCategory, permissionState]);
 
   useEffect(() => {
-    if (!isPhase2_5Enabled() || !isAuthenticated || sessionLockState?.isLocked || !currentBusinessId) {
+    if (
+      !isPhase2_5Enabled() ||
+      !isAuthenticated ||
+      sessionLockState?.isLocked ||
+      !currentBusinessId ||
+      !currentBusiness?.id
+    ) {
       return;
     }
     atriumActions.runSessionStartReminderScanIfNeeded();
-  }, [isAuthenticated, sessionLockState?.isLocked, currentBusinessId]);
+  }, [isAuthenticated, sessionLockState?.isLocked, currentBusinessId, currentBusiness?.id]);
 
   // Sync authoritative server security policy (owner 2FA status & idle lock defaults) on sign-in / workspace switch
   useEffect(() => {

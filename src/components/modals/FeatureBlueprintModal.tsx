@@ -712,6 +712,9 @@ export const FeatureBlueprintModal: React.FC<FeatureBlueprintModalProps> = ({
     >
       {data && (
         <div
+          data-pal="default"
+          data-theme="dark"
+          data-mode="dark"
           data-sq="panel"
           dir={isAr ? 'rtl' : 'ltr'}
           style={{ '--sq-stroke': 'var(--hero-line)' } as React.CSSProperties}

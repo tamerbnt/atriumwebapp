@@ -102,6 +102,45 @@ export const tenantService = {
       p_preferences: params.preferences || {},
     };
 
+    if (hasVoucher && typeof fetch === 'function') {
+      const { data: sessionData } = await client.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (accessToken) {
+        let shouldFallback = false;
+        try {
+          const res = await fetch('/api/license/onboard', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${accessToken}`,
+            },
+            body: JSON.stringify(extendedArgs),
+          });
+          if (res.status === 404) {
+            shouldFallback = true;
+          } else {
+            const payload = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+            if (!res.ok || !payload || payload.success !== true) {
+              const errMsg =
+                (typeof payload?.message === 'string' && payload.message) ||
+                (typeof payload?.error === 'string' && payload.error) ||
+                (res.status === 429
+                  ? 'Too many failed license attempts. Please wait 15 minutes before trying again.'
+                  : 'Invalid or already redeemed license key.');
+              throw new Error(errMsg);
+            }
+            return payload;
+          }
+        } catch (err) {
+          if (err instanceof TypeError) {
+            shouldFallback = true;
+          } else if (!shouldFallback) {
+            throw err;
+          }
+        }
+      }
+    }
+
     let { data, error } = await rpcCaller('onboard_owner_account', extendedArgs);
 
     // Graceful fallback if the target Supabase project has not yet applied migration 202612180003

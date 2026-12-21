@@ -62,6 +62,9 @@ export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
   return (
     <div
       className={`onboarding-backdrop onboarding-backdrop--${variant} ${className}`}
+      data-pal="default"
+      data-theme="dark"
+      data-mode="dark"
       data-stage={stageMode}
       data-launching={isLaunching ? 'true' : undefined}
       style={styleOverrides}
