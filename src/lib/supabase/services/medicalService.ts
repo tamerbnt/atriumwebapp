@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, normalizeUuidOrNull, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, normalizeUuidOrNull, syncCoordinator, reportFetchFailure } from '../syncCoordinator';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import type { NgapActDefinition } from '../../../utils/medicalDepth';
 import type {
@@ -126,7 +126,8 @@ export const medicalService = {
           version: row.version != null ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_staff', err);
       return [];
     }
   },
@@ -195,7 +196,8 @@ export const medicalService = {
         }
       });
       return configs;
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_departments', err);
       return {};
     }
   },
@@ -274,7 +276,7 @@ export const medicalService = {
           nationalId: row.national_id || meta.nationalId || undefined,
           phone: row.phone || '',
           gender: (row.gender === 'Male' ? 'Male' : 'Female'),
-          dateOfBirth: row.birth_date || '1990-01-01',
+          dateOfBirth: row.birth_date || undefined,
           bloodGroup: row.blood_group || undefined,
           allergies,
           chronicConditions,
@@ -290,7 +292,8 @@ export const medicalService = {
           createdAt: row.created_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_patients', err);
       return [];
     }
   },
@@ -388,7 +391,8 @@ export const medicalService = {
           version: row.version != null ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_appointments', err);
       return [];
     }
   },
@@ -517,7 +521,8 @@ export const medicalService = {
             createdAt: row.created_at,
           };
         });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_consultations', err);
       return [];
     }
   },
@@ -636,7 +641,8 @@ export const medicalService = {
           createdAt: row.created_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_consultations', err);
       return [];
     }
   },
@@ -739,7 +745,8 @@ export const medicalService = {
           version: row.version != null ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_consultations', err);
       return [];
     }
   },
@@ -816,7 +823,8 @@ export const medicalService = {
           };
         })
         .filter((c: MedicalCertificateRecord | null): c is MedicalCertificateRecord => Boolean(c));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_consultations', err);
       return [];
     }
   },
@@ -896,7 +904,8 @@ export const medicalService = {
           version: row.version != null ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_consumables', err);
       return [];
     }
   },
@@ -991,7 +1000,8 @@ export const medicalService = {
         ticketModerateurDzd: centimesToDzd(Number(row.ticket_moderateur_centimes || 0)),
         linkedConsumables: Array.isArray(row.linked_consumables) ? row.linked_consumables : [],
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_ngap_acts', err);
       return [];
     }
   },
@@ -1053,7 +1063,8 @@ export const medicalService = {
           };
         })
         .filter((c: ChifaClaimRecord | null): c is ChifaClaimRecord => Boolean(c));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_invoices', err);
       return [];
     }
   },
@@ -1138,7 +1149,8 @@ export const medicalService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_chifa_bordereaux', err);
       return [];
     }
   },
@@ -1272,7 +1284,8 @@ export const medicalService = {
         notes: row.notes || undefined,
         version: row.version != null ? Number(row.version) : undefined,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_doctor_payouts', err);
       return [];
     }
   },
@@ -1397,7 +1410,8 @@ export const medicalService = {
       legacyList.forEach((c) => merged.set(c.id, c));
       normalizedList.forEach((c) => merged.set(c.id, c));
       return Array.from(merged.values());
-    } catch {
+    } catch (err) {
+      reportFetchFailure('medicalService', 'medical_cash_closures', err);
       return [];
     }
   },

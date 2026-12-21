@@ -168,6 +168,21 @@ export function recordSyncOutcome(
   }
 }
 
+const PERMANENT_FETCH_ERROR_CODES = new Set(['42P01', 'PGRST205', '42501', '42703', 'PGRST204']);
+
+export function reportFetchFailure(service: string, table: string, err: unknown): void {
+  const errObj = err as { code?: unknown; message?: unknown } | null | undefined;
+  const code = String(errObj?.code || '');
+  const msg = String(errObj?.message || err || 'Fetch error');
+  console.warn(`[${service}] ${table} fetch failed:`, msg);
+  recordSyncOutcome(table, undefined, {
+    success: false,
+    queued: false,
+    permanentError: PERMANENT_FETCH_ERROR_CODES.has(code),
+    error: msg,
+  });
+}
+
 export function consumeLastSyncOutcome(
   table: string,
   recordId?: string,

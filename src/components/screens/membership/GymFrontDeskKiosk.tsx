@@ -26,6 +26,7 @@ import {
   useAtriumActions,
   shallowEqualObjects,
   selectCurrentMembersFromState,
+  selectCurrentPlansFromState,
   selectCurrentMemberCheckInsFromState,
   selectCurrentWalkInTicketsFromState,
   selectCurrentCrmCredentialsFromState,
@@ -80,6 +81,7 @@ import {
 export const GymFrontDeskKiosk: React.FC = React.memo(() => {
   const {
     members,
+    plans,
     branches,
     currentBranch,
     currentBranchId,
@@ -100,6 +102,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
   } = useAtriumSelector(
     (s) => ({
       members: selectCurrentMembersFromState(s),
+      plans: selectCurrentPlansFromState(s),
       branches: s.branches,
       currentBranch: selectCurrentBranchFromState(s),
       currentBranchId: s.currentBranchId,
@@ -1287,26 +1290,39 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
         onSelectItem={(l) => setInspectedLogId(l.id)}
         renderBody={(log, activeTab) => {
           const memberLogs = visibleLogs.filter((v) => v.memberId === log.memberId);
-          const remaining = inspectedMember?.remainingSessions ?? log.remainingSessionsAfter ?? 12;
-          const pct = Math.min(100, Math.round((remaining / 30) * 100));
+          const resolvedPlanName = inspectedMember?.membershipPlanName || log.planName || '—';
+          const remaining = inspectedMember?.remainingSessions ?? log.remainingSessionsAfter ?? null;
+          const matchedPlan = inspectedMember?.membershipPlanId
+            ? (plans || []).find((p) => p.id === inspectedMember.membershipPlanId)
+            : undefined;
+          const totalSessions =
+            matchedPlan && typeof matchedPlan.totalSessions === 'number' && matchedPlan.totalSessions > 0
+              ? matchedPlan.totalSessions
+              : null;
+          const pct =
+            remaining != null && totalSessions != null
+              ? Math.max(0, Math.min(100, Math.round((remaining / totalSessions) * 100)))
+              : null;
 
           if (activeTab === 'plan') {
             return (
               <InspectorSection index={0} title={isRtl ? 'تفاصيل الاشتراك' : 'Détails du forfait'}>
                 <InspectorCard>
-                  <InspectorKeyValue label={isRtl ? 'الباقة' : 'Formule'} value={log.planName} tone="accent" mono={false} />
+                  <InspectorKeyValue label={isRtl ? 'الباقة' : 'Formule'} value={resolvedPlanName} tone="accent" mono={false} />
                   <InspectorKeyValue
                     label={isRtl ? 'الحصص المتبقية' : 'Séances restantes'}
-                    value={`${remaining}`}
-                    tone={remaining <= 3 ? 'danger' : 'ok'}
+                    value={remaining != null ? `${remaining}` : '—'}
+                    tone={remaining != null && remaining <= 3 ? 'danger' : remaining != null ? 'ok' : 'default'}
                   />
                   <InspectorKeyValue
                     label={isRtl ? 'الهاتف' : 'Téléphone'}
                     value={inspectedMember?.phoneNumber || '—'}
                     copyText={inspectedMember?.phoneNumber}
-                    isLast
+                    isLast={pct == null}
                   />
-                  <InspectorProgressBar percent={pct} tone={remaining <= 3 ? 'danger' : 'ok'} />
+                  {pct != null && (
+                    <InspectorProgressBar percent={pct} tone={remaining != null && remaining <= 3 ? 'danger' : 'ok'} />
+                  )}
                 </InspectorCard>
               </InspectorSection>
             );

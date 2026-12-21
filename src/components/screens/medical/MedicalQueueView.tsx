@@ -111,6 +111,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
     patients,
     practitioners,
     updateConsultationStatus,
+    updateConsultationNotes,
     markConsultationPaid,
     addConsultation,
     deleteConsultation,
@@ -154,7 +155,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
   const [sortBy, setSortBy] = useState<string>('consultationDate');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set<string>());
-  const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>(['cons_01']));
+  const [pinnedIds, setPinnedIds] = useState<Set<string>>(() => new Set<string>());
 
   const [inspectedConsultation, setInspectedConsultation] = useLiveEntityState<MedicalConsultation>(consultations);
   const [ticketConsultToPrint, setTicketConsultToPrint] = useLiveEntityState<MedicalConsultation>(consultations);
@@ -169,6 +170,10 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
     if (!inspectedConsultation) return null;
     return consultations.find((c) => c.id === inspectedConsultation.id) || null;
   }, [inspectedConsultation, consultations]);
+
+  useEffect(() => {
+    setQuickNote(activeConsultation?.notes || '');
+  }, [activeConsultation?.id, activeConsultation?.notes]);
 
   const branchCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -524,10 +529,10 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
         renderCell: (c) => (
           <div className="flex items-center gap-2">
             <span className="px-2 py-1 rounded-full bg-[var(--chip)] text-[var(--ink)] tabular-nums t-small font-semibold">
-              {c.vitals?.bloodPressure || '120/80'}
+              {c.vitals?.bloodPressure || '—'}
             </span>
             <span className="px-2 py-1 rounded-full bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 tabular-nums t-cap">
-              {c.vitals?.temperatureCelsius ? `${c.vitals.temperatureCelsius}°C` : '37°C'}
+              {c.vitals?.temperatureCelsius != null ? `${c.vitals.temperatureCelsius}°C` : '—'}
             </span>
             {c.vitals?.weightKg && (
               <span className="t-cap text-[var(--muted)] tabular-nums">
@@ -834,7 +839,9 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                 onViewDetails={handleSelectConsultation}
                 getRowMeta={(c): KineticRowMeta => ({
                   title: c.patientName,
-                  subline: `${c.chiefComplaint} · ${c.vitals?.bloodPressure || '120/80'}`,
+                  subline: c.vitals?.bloodPressure
+                    ? `${c.chiefComplaint} · ${c.vitals.bloodPressure}`
+                    : c.chiefComplaint,
                   avatarText: getInitials2(c.patientName),
                   categoryLabel: c.ticketNumber || c.ngapCode || 'C',
                   statusLabel:
@@ -859,7 +866,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                   metricSecondary: `${c.ticketNumber || c.id} · ${c.consultationDate.split('T')[0]}`,
                   isPinned: pinnedIds.has(c.id),
                   detailCol1: { heading: isAr ? 'السبب' : 'Motif', primaryText: c.chiefComplaint },
-                  detailCol2: { heading: isAr ? 'الضغط' : 'TA', primaryText: c.vitals?.bloodPressure || '120/80' },
+                  detailCol2: { heading: isAr ? 'الضغط' : 'TA', primaryText: c.vitals?.bloodPressure || '—' },
                   detailCol3: { heading: isAr ? 'التاريخ' : 'Date', primaryText: c.consultationDate.split('T')[0] },
                 })}
                 getFanActions={(c): KineticRowFanAction<MedicalConsultation>[] => [
@@ -1182,11 +1189,25 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                         value={quickNote}
                         onSave={(next) => {
                           if (isReadOnlyAuditor) return;
+                          const prev = quickNote;
                           setQuickNote(next);
-                          showToast({
-                            type: 'success',
-                            title: isAr ? 'تم الحفظ' : 'Observation enregistrée',
-                            message: isAr ? 'تم حفظ الملاحظة السريرية' : 'Observation clinique enregistrée',
+                          void updateConsultationNotes(cons.id, next).then((ok) => {
+                            if (ok) {
+                              showToast({
+                                type: 'success',
+                                title: isAr ? 'تم الحفظ' : 'Observation enregistrée',
+                                message: isAr ? 'تم حفظ الملاحظة السريرية' : 'Observation clinique enregistrée',
+                              });
+                            } else {
+                              setQuickNote(prev);
+                              showToast({
+                                type: 'error',
+                                title: isAr ? 'فشل الحفظ' : 'Échec de sauvegarde',
+                                message: isAr
+                                  ? 'تعذر حفظ الملاحظة السريرية. حاول مرة أخرى.'
+                                  : "Impossible d'enregistrer l'observation clinique.",
+                              });
+                            }
                           });
                         }}
                         placeholder="Ajouter une consigne ou observation..."
@@ -1204,30 +1225,36 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                     <InspectorCard>
                       <InspectorKeyValue
                         label="Tension artérielle"
-                        value={`${cons.vitals?.bloodPressure || '120/80'} mmHg`}
+                        value={cons.vitals?.bloodPressure ? `${cons.vitals.bloodPressure} mmHg` : '—'}
                         mono
                       />
                       <InspectorKeyValue
                         label="Température"
                         value={
-                          cons.vitals?.temperatureCelsius
+                          cons.vitals?.temperatureCelsius != null
                             ? `${cons.vitals.temperatureCelsius}°C`
-                            : '37.0°C'
+                            : '—'
                         }
                         mono
                       />
                       <InspectorKeyValue
                         label="Poids / IMC"
-                        value={`${cons.vitals?.weightKg ? `${cons.vitals.weightKg} kg` : '72 kg'} (IMC ${
-                          cons.vitals?.bmi || '23.5'
-                        })`}
+                        value={
+                          cons.vitals?.weightKg != null || cons.vitals?.bmi != null
+                            ? `${cons.vitals?.weightKg != null ? `${cons.vitals.weightKg} kg` : '—'}${
+                                cons.vitals?.bmi != null ? ` (IMC ${cons.vitals.bmi})` : ''
+                              }`
+                            : '—'
+                        }
                         mono
                       />
                       <InspectorKeyValue
                         label="Fréquence cardiaque"
-                        value={`${
-                          cons.vitals?.heartRateBpm ? `${cons.vitals.heartRateBpm} bpm` : '74 bpm'
-                        }`}
+                        value={
+                          cons.vitals?.heartRateBpm != null
+                            ? `${cons.vitals.heartRateBpm} bpm`
+                            : '—'
+                        }
                         mono
                         isLast
                       />

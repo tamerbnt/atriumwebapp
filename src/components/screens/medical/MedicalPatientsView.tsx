@@ -1296,65 +1296,69 @@ export const MedicalPatientsView: React.FC<any> = () => {
                               stroke="rgba(0,0,0,0.06)"
                               strokeDasharray="3 3"
                             />
-                            {history.length > 1 ? (
-                              <>
-                                <polyline
-                                  fill="none"
-                                  stroke="#ef4444"
-                                  strokeWidth="2.5"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  points={history
-                                    .map((pt, idx) => {
-                                      const x = (idx / (history.length - 1)) * 300 + 10;
-                                      const y = 90 - (((pt.systolicBp ?? pt.systolic ?? 120) - 90) / 80) * 70;
-                                      return `${x},${Math.max(10, Math.min(90, y))}`;
-                                    })
-                                    .join(' ')}
-                                />
-                                <polyline
-                                  fill="none"
-                                  stroke="#f59e0b"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  points={history
-                                    .map((pt, idx) => {
-                                      const x = (idx / (history.length - 1)) * 300 + 10;
-                                      const y = 90 - (((pt.diastolicBp ?? pt.diastolic ?? 80) - 50) / 60) * 60;
-                                      return `${x},${Math.max(20, Math.min(90, y))}`;
-                                    })
-                                    .join(' ')}
-                                />
-                                {history.map((pt, idx) => {
-                                  const x = (idx / (history.length - 1)) * 300 + 10;
-                                  const sys = pt.systolicBp ?? pt.systolic ?? 120;
-                                  const dia = pt.diastolicBp ?? pt.diastolic ?? 80;
-                                  const ySys = 90 - ((sys - 90) / 80) * 70;
-                                  const yDia = 90 - ((dia - 50) / 60) * 60;
-                                  return (
-                                    <g key={idx}>
-                                      <circle
-                                        cx={x}
-                                        cy={Math.max(10, Math.min(90, ySys))}
-                                        r="3.5"
-                                        fill="#ef4444"
-                                      />
-                                      <circle
-                                        cx={x}
-                                        cy={Math.max(20, Math.min(90, yDia))}
-                                        r="3"
-                                        fill="#f59e0b"
-                                      />
-                                    </g>
-                                  );
-                                })}
-                              </>
-                            ) : (
-                              <text x="160" y="55" textAnchor="middle" fill="#9ca3af" fontSize="12">
-                                Historique insuffisant pour tracer la courbe
-                              </text>
-                            )}
+                            {(() => {
+                              const sysPoints = history
+                                .map((pt, idx) => ({ idx, val: pt.systolicBp ?? pt.systolic }))
+                                .filter((p): p is { idx: number; val: number } => typeof p.val === 'number' && Number.isFinite(p.val));
+                              const diaPoints = history
+                                .map((pt, idx) => ({ idx, val: pt.diastolicBp ?? pt.diastolic }))
+                                .filter((p): p is { idx: number; val: number } => typeof p.val === 'number' && Number.isFinite(p.val));
+                              if (sysPoints.length < 2 && diaPoints.length < 2) {
+                                return (
+                                  <text x="160" y="55" textAnchor="middle" fill="#9ca3af" fontSize="12">
+                                    Historique insuffisant pour tracer la courbe
+                                  </text>
+                                );
+                              }
+                              const xFor = (idx: number) =>
+                                history.length > 1 ? (idx / (history.length - 1)) * 300 + 10 : 160;
+                              const ySysFor = (val: number) =>
+                                Math.max(10, Math.min(90, 90 - ((val - 90) / 80) * 70));
+                              const yDiaFor = (val: number) =>
+                                Math.max(20, Math.min(90, 90 - ((val - 50) / 60) * 60));
+                              return (
+                                <>
+                                  {sysPoints.length > 1 && (
+                                    <polyline
+                                      fill="none"
+                                      stroke="#ef4444"
+                                      strokeWidth="2.5"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      points={sysPoints.map((p) => `${xFor(p.idx)},${ySysFor(p.val)}`).join(' ')}
+                                    />
+                                  )}
+                                  {diaPoints.length > 1 && (
+                                    <polyline
+                                      fill="none"
+                                      stroke="#f59e0b"
+                                      strokeWidth="2"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      points={diaPoints.map((p) => `${xFor(p.idx)},${yDiaFor(p.val)}`).join(' ')}
+                                    />
+                                  )}
+                                  {sysPoints.map((p) => (
+                                    <circle
+                                      key={`sys-${p.idx}`}
+                                      cx={xFor(p.idx)}
+                                      cy={ySysFor(p.val)}
+                                      r="3.5"
+                                      fill="#ef4444"
+                                    />
+                                  ))}
+                                  {diaPoints.map((p) => (
+                                    <circle
+                                      key={`dia-${p.idx}`}
+                                      cx={xFor(p.idx)}
+                                      cy={yDiaFor(p.val)}
+                                      r="3"
+                                      fill="#f59e0b"
+                                    />
+                                  ))}
+                                </>
+                              );
+                            })()}
                           </svg>
                         </div>
 
@@ -1624,11 +1628,12 @@ export const MedicalPatientsView: React.FC<any> = () => {
                           <InspectorListItem
                             key={c.id}
                             title={c.diagnosis || c.chiefComplaint}
-                            subtitle={
-                              c.vitals
-                                ? `${c.chiefComplaint} · TA ${c.vitals.bloodPressure || '120/80'} · ${c.vitals.temperatureCelsius ?? 37}°C`
-                                : c.chiefComplaint
-                            }
+                            subtitle={(() => {
+                              const parts = [c.chiefComplaint];
+                              if (c.vitals?.bloodPressure) parts.push(`TA ${c.vitals.bloodPressure}`);
+                              if (c.vitals?.temperatureCelsius != null) parts.push(`${c.vitals.temperatureCelsius}°C`);
+                              return parts.join(' · ');
+                            })()}
                             metaRight={c.consultationDate?.split('T')[0]}
                             badge={{
                               label: c.status === 'Completed' ? (isAr ? 'مكتمل' : 'Clôturé') : c.status,

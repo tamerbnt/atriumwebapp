@@ -54,6 +54,7 @@ import { isTasksModuleEnabled } from '../../config/featureFlags';
 import { useTranslation } from '../../utils/useTranslation';
 import { NotificationDropdown } from './NotificationDropdown';
 import { TaskDropdown, resolveUserCurrentTasks } from './TaskDropdown';
+import { tasksService } from '../../lib/supabase/services/tasksService';
 import { Menu, MenuTriggerProps } from '@/atrium/core';
 import { LiveButton, LiveIconButton } from '../ui/live';
 import { canAccessRoute } from '../../utils/routePermissions';
@@ -333,13 +334,20 @@ const TopBarInner: React.FC<TopBarProps> = ({
     window.addEventListener('atrium-task-created', bumpTasks);
     window.addEventListener('atrium-task-updated', bumpTasks);
     window.addEventListener('storage', onStorage);
+    if (currentBusinessId) {
+      void tasksService.hydrateWorkspaceFromSupabase({
+        accountId: currentBusiness?.accountId || accountId || '',
+        businessId: currentBusinessId,
+        branchId: currentBranchId,
+      });
+    }
     return () => {
       window.removeEventListener('atrium:tasks-updated', bumpTasks);
       window.removeEventListener('atrium-task-created', bumpTasks);
       window.removeEventListener('atrium-task-updated', bumpTasks);
       window.removeEventListener('storage', onStorage);
     };
-  }, []);
+  }, [currentBusinessId, currentBranchId, currentBusiness?.accountId, accountId]);
 
   const openUserTasksCount = useMemo(() => {
     void tasksTick;
@@ -355,7 +363,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       currentUserEmail: currentUser?.email,
       actingStaffId: actingStaffSession?.staffId,
       actingStaffName: actingStaffSession?.staffName,
-      seedIfMissing: typeof window !== 'undefined',
+      seedIfMissing: false,
     }).openCount;
   }, [
     tasksTick,

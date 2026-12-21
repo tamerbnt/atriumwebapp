@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, syncCoordinator, reportFetchFailure } from '../syncCoordinator';
 import { centimesToDzd, dzdToCentimes } from '../../../utils/money';
 import type { GarageTechCommission } from '../../../types';
 import type {
@@ -142,7 +142,8 @@ export const garageService = {
           version: typeof row.version === 'number' ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_bays', err);
       return [];
     }
   },
@@ -258,7 +259,8 @@ export const garageService = {
           version: typeof row.version === 'number' ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_vehicles', err);
       return [];
     }
   },
@@ -376,7 +378,7 @@ export const garageService = {
           technicianName: row.mechanic_name || '',
           assignedBayId: row.bay_id || meta.assignedBayId || undefined,
           bayName: meta.bayName,
-          fuelLevel: meta.fuelLevel || '50',
+          fuelLevel: meta.fuelLevel || undefined,
           inOdometerKm: Number(row.intake_mileage_km || 0),
           mileageOverrideReason: row.mileage_override_reason || meta.mileageOverrideReason || undefined,
           isVehicleDirty: meta.isVehicleDirty,
@@ -408,7 +410,8 @@ export const garageService = {
           version: typeof row.version === 'number' ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_work_orders', err);
       return [];
     }
   },
@@ -557,7 +560,8 @@ export const garageService = {
           version: typeof row.version === 'number' ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_parts', err);
       return [];
     }
   },
@@ -646,7 +650,8 @@ export const garageService = {
         crmPartyId: row.crm_party_id || undefined,
         version: typeof row.version === 'number' ? Number(row.version) : undefined,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_suppliers', err);
       return [];
     }
   },
@@ -719,7 +724,8 @@ export const garageService = {
         journalEntryId: row.journal_entry_id || undefined,
         version: typeof row.version === 'number' ? Number(row.version) : undefined,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_purchase_orders', err);
       return [];
     }
   },
@@ -801,7 +807,8 @@ export const garageService = {
         isActive: Boolean(row.is_active ?? true),
         version: typeof row.version === 'number' ? Number(row.version) : undefined,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_flat_rate_labor', err);
       return [];
     }
   },
@@ -866,7 +873,8 @@ export const garageService = {
         notes: row.notes || undefined,
         version: typeof row.version === 'number' ? Number(row.version) : undefined,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_technician_time_logs', err);
       return [];
     }
   },
@@ -939,7 +947,8 @@ export const garageService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_tech_commissions', err);
       return [];
     }
   },
@@ -1016,7 +1025,8 @@ export const garageService = {
           version: typeof row.version === 'number' ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_insurance_claims', err);
       return [];
     }
   },
@@ -1086,7 +1096,8 @@ export const garageService = {
         notes: row.notes || undefined,
         version: typeof row.version === 'number' ? Number(row.version) : undefined,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_inspection_pvs', err);
       return [];
     }
   },
@@ -1151,7 +1162,8 @@ export const garageService = {
         isActive: Boolean(row.is_active ?? true),
         version: typeof row.version === 'number' ? Number(row.version) : undefined,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_detailing_packages', err);
       return [];
     }
   },
@@ -1217,7 +1229,8 @@ export const garageService = {
         notes: row.notes || undefined,
         version: typeof row.version === 'number' ? Number(row.version) : undefined,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_tire_storage', err);
       return [];
     }
   },
@@ -1307,7 +1320,8 @@ export const garageService = {
           version: typeof row.version === 'number' ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_fleet_contracts', err);
       return [];
     }
   },
@@ -1411,7 +1425,8 @@ export const garageService = {
           version: typeof row.version === 'number' ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_invoices', err);
       return [];
     }
   },
@@ -1511,7 +1526,8 @@ export const garageService = {
         invoiceCount: Number(row.invoice_count || 0),
         version: row.version != null ? Number(row.version) : undefined,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('garageService', 'garage_cash_closures', err);
       return [];
     }
   },

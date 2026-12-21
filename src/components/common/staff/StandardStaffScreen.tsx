@@ -37,6 +37,7 @@ import {
 } from '../../../services/store';
 import { resolveCategoryCapabilities } from '../../../utils/categoryCapabilities';
 import { getRoleDefinition } from '../../../utils/roleCatalog';
+import { computeStaffAttendanceScore } from '../../../utils/staffRules';
 
 export interface StandardStaffScreenProps {
   foundation: ReturnType<typeof useStaffFoundation>;
@@ -60,6 +61,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
   const { isAr, isEn, language } = foundation;
   const crmCredentials = useAtriumSelector(selectCurrentCrmCredentialsFromState);
   const currentBusinessConfig = useAtriumSelector(selectCurrentBusinessConfigFromState);
+  const staffAttendanceLogs = useAtriumSelector((s) => s.staffAttendanceLogs || []);
   const capabilities = React.useMemo(
     () => resolveCategoryCapabilities(category, foundation.effectiveRole, currentBusinessConfig),
     [category, foundation.effectiveRole, currentBusinessConfig]
@@ -125,8 +127,17 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
     (s: StaffMember): Partial<KineticRowData> => {
       const branch = resolveRecordBranch(s, foundation.branchesById, foundation.currentBranch, language);
       const st = getStaffStatusMeta(s.status);
-      const contractType = (s.contractType || s.recruitmentType || 'CDI').toUpperCase();
-      const score = s.performance?.kpiValue || `${s.performance?.scorePercentage ?? 90}%`;
+      const contractType = (s.contractType || s.recruitmentType || '').toUpperCase() || '—';
+      const computedScore = computeStaffAttendanceScore(
+        s.id,
+        staffAttendanceLogs,
+        s.attendanceLogs || []
+      );
+      const effectiveScore =
+        typeof s.performance?.scorePercentage === 'number'
+          ? s.performance.scorePercentage
+          : computedScore;
+      const score = s.performance?.kpiValue || (effectiveScore != null ? `${effectiveScore}%` : '—');
       const salaryDisplay = foundation.isOwnerViewer
         ? `${formatMoney(s.salary || 0)} DZD`
         : s.badgeToken || s.cardId || contractType;
@@ -148,11 +159,17 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
         statusVariant: st.variant,
         metricPrimary: foundation.isOwnerViewer ? `${formatMoney(s.salary || 0)} DZD` : String(score),
         metricSecondary: s.isClockedInToday
-          ? isAr
-            ? `حاضر · ${s.lastClockInTime || '08:00'}`
+          ? s.lastClockInTime
+            ? isAr
+              ? `حاضر · ${s.lastClockInTime}`
+              : isEn
+              ? `In · ${s.lastClockInTime}`
+              : `Pointé · ${s.lastClockInTime}`
+            : isAr
+            ? 'حاضر'
             : isEn
-            ? `In · ${s.lastClockInTime || '08:00'}`
-            : `Pointé · ${s.lastClockInTime || '08:00'}`
+            ? 'In'
+            : 'Pointé'
           : contractType,
         branchName: branch.name,
         branchCode: branch.code,
@@ -170,11 +187,17 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
             ? `${isAr ? 'الموقع:' : isEn ? 'Station:' : 'Poste :'} ${s.chairOrStudio}`
             : undefined,
           tertiaryText: s.isClockedInToday
-            ? isAr
-              ? `حاضر (${s.lastClockInTime || '08:00'})`
+            ? s.lastClockInTime
+              ? isAr
+                ? `حاضر (${s.lastClockInTime})`
+                : isEn
+                ? `Present (${s.lastClockInTime})`
+                : `Présent (${s.lastClockInTime})`
+              : isAr
+              ? 'حاضر'
               : isEn
-              ? `Present (${s.lastClockInTime || '08:00'})`
-              : `Présent (${s.lastClockInTime || '08:00'})`
+              ? 'Present'
+              : 'Présent'
             : isAr
             ? 'غير مسجل اليوم'
             : isEn
@@ -196,7 +219,7 @@ export const StandardStaffScreen: React.FC<StandardStaffScreenProps> = React.mem
         },
       };
     },
-    [foundation.branchesById, foundation.currentBranch, foundation.isOwnerViewer, language, getStaffStatusMeta, isAr, isEn]
+    [foundation.branchesById, foundation.currentBranch, foundation.isOwnerViewer, staffAttendanceLogs, language, getStaffStatusMeta, isAr, isEn]
   );
 
   const getFanActions = useCallback(

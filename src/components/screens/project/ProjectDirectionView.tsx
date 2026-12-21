@@ -29,7 +29,11 @@ import {
   setActivePmSubScreenAction as setActivePmSubScreen,
   setScreenAction as setScreen,
   showToast,
+  atriumActions,
 } from '../../../services/store';
+import { projectMilestoneService } from '../../../lib/supabase/services/projectMilestoneService';
+import { isSupabaseConfigured } from '../../../lib/supabase/client';
+import { consumeLastSyncOutcome } from '../../../lib/supabase/syncCoordinator';
 import {
   computeAvailableAuditYears,
   computeDirectionFinancialAudit,
@@ -2926,13 +2930,58 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                       </p>
                     </InspectorCard>
                     <InspectorNotesField
-                      value={projectNotesMap[proj.id] || ''}
+                      value={projectNotesMap[proj.id] ?? proj.notes ?? ''}
                       onSave={
                         isReadOnlyAuditor
                           ? undefined
                           : (next) => {
-                              const prevNote = projectNotesMap[proj.id] || '';
-                              setProjectNotesMap((prev) => ({ ...prev, [proj.id]: next }));
+                              const prevNote = projectNotesMap[proj.id] ?? proj.notes ?? '';
+                              const cleaned = next.trim();
+                              const nextVal = cleaned.length > 0 ? cleaned : undefined;
+                              const prevVal = prevNote.trim().length > 0 ? prevNote.trim() : undefined;
+                              if (nextVal === prevVal) return;
+                              setProjectNotesMap((prev) => ({ ...prev, [proj.id]: nextVal ?? '' }));
+                              const nextProj: PMProject = {
+                                ...proj,
+                                notes: nextVal,
+                                updatedAt: new Date().toISOString(),
+                              };
+                              const startedAt = Date.now();
+                              const persistNote = async (target: PMProject, rollbackValue: string) => {
+                                atriumActions.updatePmProjectConfig(
+                                  target.id,
+                                  { notes: target.notes },
+                                  { skipRemote: true, skipUndo: true }
+                                );
+                                if (!isSupabaseConfigured()) return;
+                                const ok = await projectMilestoneService.upsertProject(target);
+                                const outcome = consumeLastSyncOutcome('pm_projects', target.id, startedAt);
+                                if (!ok && outcome && !outcome.queued) {
+                                  setProjectNotesMap((prev) => ({ ...prev, [target.id]: rollbackValue }));
+                                  atriumActions.updatePmProjectConfig(
+                                    target.id,
+                                    { notes: rollbackValue.trim() ? rollbackValue.trim() : undefined },
+                                    { skipRemote: true, skipUndo: true }
+                                  );
+                                  showToast(
+                                    localizeText(
+                                      language,
+                                      'Échec de sauvegarde de la directive.',
+                                      'Failed to save executive directive.',
+                                      'فشل حفظ التوجيه التنفيذي.'
+                                    ),
+                                    'error'
+                                  );
+                                } else {
+                                  setProjectNotesMap((prev) => {
+                                    if (!(target.id in prev)) return prev;
+                                    const nextMap = { ...prev };
+                                    delete nextMap[target.id];
+                                    return nextMap;
+                                  });
+                                }
+                              };
+                              void persistNote(nextProj, prevNote);
                               registerUndoEntry({
                                 vertical: 'project_milestone',
                                 operationType: 'edit',
@@ -2946,9 +2995,19 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
                                 branchId: proj.facilityId || currentBranch?.id,
                                 undo: () => {
                                   setProjectNotesMap((prev) => ({ ...prev, [proj.id]: prevNote }));
+                                  atriumActions.updatePmProjectConfig(
+                                    proj.id,
+                                    { notes: prevVal },
+                                    { skipUndo: true }
+                                  );
                                 },
                                 redo: () => {
-                                  setProjectNotesMap((prev) => ({ ...prev, [proj.id]: next }));
+                                  setProjectNotesMap((prev) => ({ ...prev, [proj.id]: nextVal ?? '' }));
+                                  atriumActions.updatePmProjectConfig(
+                                    proj.id,
+                                    { notes: nextVal },
+                                    { skipUndo: true }
+                                  );
                                 },
                               });
                             }

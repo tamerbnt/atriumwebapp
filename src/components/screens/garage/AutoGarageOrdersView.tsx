@@ -1465,44 +1465,46 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
           }
 
           if (tab === 'diag') {
-            const checklist =
-              order.technicianChecklist || [
-                { id: '1', label: 'Vérification serrage au couple des roues', done: true },
-                { id: '2', label: 'Contrôle niveau huile & liquide de refroidissement', done: true },
-                { id: '3', label: 'Test effacement défauts valise OBD-II', done: false },
-                { id: '4', label: 'Essai dynamique sur route & freinage', done: false },
-              ];
+            const checklist = Array.isArray(order.technicianChecklist) ? order.technicianChecklist : [];
             return (
               <>
                 <InspectorSection index={0} title={isAr ? 'التشخيص الأولي' : 'Diagnostic Initial & Plaintes'}>
                   <InspectorCard>
-                    <InspectorKeyValue label="Constats" value={order.diagnosticNotes} mono={false} isLast />
+                    <InspectorKeyValue label="Constats" value={order.diagnosticNotes || '—'} mono={false} isLast />
                   </InspectorCard>
                 </InspectorSection>
                 <InspectorSection index={1} title={isAr ? 'مراقبة الجودة' : 'Contrôle Qualité & Clôture'}>
-                  <div className="space-y-2">
-                    {checklist.map((item) => (
-                      <div
-                        key={item.id}
-                        data-sq="ctl"
-                        data-sq-border="none"
-                        className="flex items-center justify-between gap-3 p-3 bg-[var(--pod)] t-cap"
-                      >
-                        <span className={item.done ? 'line-through text-[var(--muted)]' : 'text-[var(--ink)]'}>
-                          {item.label}
-                        </span>
-                        <LiveSwitch
-                          checked={item.done}
-                          disabled={isReadOnlyAuditor}
-                          onCheckedChange={(checked) => {
-                            if (isReadOnlyAuditor) return;
-                            const updated = checklist.map((c) => (c.id === item.id ? { ...c, done: checked } : c));
-                            updateOrder({ ...order, technicianChecklist: updated });
-                          }}
-                        />
+                  {checklist.length > 0 ? (
+                    <div className="space-y-2">
+                      {checklist.map((item) => (
+                        <div
+                          key={item.id}
+                          data-sq="ctl"
+                          data-sq-border="none"
+                          className="flex items-center justify-between gap-3 p-3 bg-[var(--pod)] t-cap"
+                        >
+                          <span className={item.done ? 'line-through text-[var(--muted)]' : 'text-[var(--ink)]'}>
+                            {item.label}
+                          </span>
+                          <LiveSwitch
+                            checked={item.done}
+                            disabled={isReadOnlyAuditor}
+                            onCheckedChange={(checked) => {
+                              if (isReadOnlyAuditor) return;
+                              const updated = checklist.map((c) => (c.id === item.id ? { ...c, done: checked } : c));
+                              updateOrder({ ...order, technicianChecklist: updated });
+                            }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <InspectorCard>
+                      <div className="px-4 py-5 text-center t-small text-[var(--muted)]">
+                        {isAr ? 'لا توجد نقاط فحص مسجلة لهذا الأمر بعد.' : 'Aucun point de contrôle enregistré pour cet OR.'}
                       </div>
-                    ))}
-                  </div>
+                    </InspectorCard>
+                  )}
                 </InspectorSection>
               </>
             );

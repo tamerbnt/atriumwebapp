@@ -325,7 +325,23 @@ export const TasksWorkspace: React.FC = () => {
 
   useEffect(() => {
     reloadWorkspace();
-  }, [reloadWorkspace]);
+    if (!currentBusiness?.id) return;
+    let cancelled = false;
+    void tasksService
+      .hydrateWorkspaceFromSupabase({
+        accountId: currentBusiness.accountId,
+        businessId: currentBusiness.id,
+        branchId: currentBranchId,
+      })
+      .then((res) => {
+        if (!cancelled && res.ok && res.fetchedCount > 0) {
+          reloadWorkspace();
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadWorkspace, currentBusiness.accountId, currentBusiness.id, currentBranchId]);
 
   useEffect(() => {
     if (!currentBusiness?.id) return;

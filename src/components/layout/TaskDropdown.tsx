@@ -310,7 +310,7 @@ const TaskDropdownBody: React.FC<TaskDropdownBodyProps> = ({
       actingStaffId: actingStaffSession?.staffId,
       actingStaffName: actingStaffSession?.staffName,
       sessionTouchedIds,
-      seedIfMissing: true,
+      seedIfMissing: false,
     });
   }, [
     tasksRevision,

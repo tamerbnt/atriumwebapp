@@ -1,6 +1,14 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator, reportFetchFailure } from '../syncCoordinator';
+import {
+  executeWithColumnFallback,
+  extractMissingColumnName,
+  filterSelectColumns,
+  isMissingColumnSchemaError,
+} from '../columnFallback';
+
+const reInspectionKnownMissingColumns = new Set<string>();
 import type {
   RealEstateProperty,
   RealEstateMandate,
@@ -147,7 +155,8 @@ export const realEstateService = {
           createdAt: row.created_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_properties', err);
       return [];
     }
   },
@@ -286,7 +295,8 @@ export const realEstateService = {
           updatedAt: row.updated_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_mandates', err);
       return [];
     }
   },
@@ -418,7 +428,8 @@ export const realEstateService = {
           createdAt: row.created_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_leases', err);
       return [];
     }
   },
@@ -520,7 +531,8 @@ export const realEstateService = {
           };
         })
         .filter((q: RentalQuittanceRecord | null): q is RentalQuittanceRecord => Boolean(q));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_rent_schedules', err);
       return [];
     }
   },
@@ -616,7 +628,8 @@ export const realEstateService = {
           createdAt: row.created_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_visits', err);
       return [];
     }
   },
@@ -672,22 +685,40 @@ export const realEstateService = {
     const client = getSupabaseClient();
     if (!client) return [];
 
-    try {
-      const data = await fetchAllPages<any>((from, to) => {
-        let query = (client as any)
-          .from('re_inspections')
-          .select(
-            'id, account_id, business_id, branch_id, staff_id, lease_id, property_title, inspection_type, inspection_date, inspector_name, overall_condition, notes, validated_by, validated_at, is_locked, version, created_at'
-          )
-          .eq('branch_id', toValidUuid(branchId))
-          .is('deleted_at', null)
-          .order('created_at', { ascending: false })
-          .order('id', { ascending: false })
-          .range(from, to);
+    const BASE_SELECT =
+      'id, account_id, business_id, branch_id, staff_id, lease_id, property_title, inspection_type, inspection_date, inspector_name, checklist, overall_condition, notes, validated_by, validated_at, is_locked, version, created_at';
 
-        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-        return query;
-      });
+    try {
+      const runFetch = async () =>
+        fetchAllPages<any>(
+          (from, to) => {
+            let query = (client as any)
+              .from('re_inspections')
+              .select(filterSelectColumns(BASE_SELECT, reInspectionKnownMissingColumns))
+              .eq('branch_id', toValidUuid(branchId))
+              .is('deleted_at', null)
+              .order('created_at', { ascending: false })
+              .order('id', { ascending: false })
+              .range(from, to);
+
+            if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+            return query;
+          },
+          { throwOnError: true }
+        );
+
+      let data: any[];
+      try {
+        data = await runFetch();
+      } catch (err) {
+        const missingCol = extractMissingColumnName(err);
+        if (isMissingColumnSchemaError(err) && missingCol === 'checklist' && !reInspectionKnownMissingColumns.has('checklist')) {
+          reInspectionKnownMissingColumns.add('checklist');
+          data = await runFetch();
+        } else {
+          throw err;
+        }
+      }
 
       return data.map((row: any): RealEstateInspection => {
         const { plain, meta } = unpackMeta(row.notes);
@@ -722,9 +753,10 @@ export const realEstateService = {
           meterWaterM3: meta.meterWaterM3,
           keysCount: meta.keysCount,
           keysDeliveredCount: meta.keysDeliveredCount,
-          generalCondition: (row.overall_condition || 'Good') as RealEstateInspection['generalCondition'],
+          generalCondition: (row.overall_condition || undefined) as RealEstateInspection['generalCondition'],
           observations: plain || undefined,
           notes: plain || undefined,
+          checklist: Array.isArray(row.checklist) ? row.checklist : Array.isArray(meta.checklist) ? meta.checklist : undefined,
           isSigned: meta.isSigned,
           signatureSvgData: meta.signatureSvgData,
           validatedBy: row.validated_by || meta.validatedBy || undefined,
@@ -734,7 +766,15 @@ export const realEstateService = {
           createdAt: row.created_at,
         };
       });
-    } catch {
+    } catch (err: any) {
+      const msg = err?.message || String(err);
+      console.warn('[realEstateService] fetchInspections failed:', msg);
+      recordSyncOutcome('re_inspections', undefined, {
+        success: false,
+        queued: false,
+        permanentError: ['42P01', 'PGRST205', '42501', '42703'].includes(String(err?.code || '')),
+        error: msg,
+      });
       return [];
     }
   },
@@ -754,8 +794,12 @@ export const realEstateService = {
       inspection_type: toDbInspectionType(insp.inspectionType || insp.type),
       inspection_date: insp.inspectionDate || new Date().toISOString().split('T')[0],
       inspector_name: insp.inspectorName || null,
-      checklist: insp.meterReadings ? [insp.meterReadings] : [],
-      overall_condition: insp.generalCondition || 'Good',
+      checklist: Array.isArray(insp.checklist) && insp.checklist.length > 0
+        ? insp.checklist
+        : insp.meterReadings
+        ? [insp.meterReadings]
+        : [],
+      overall_condition: insp.generalCondition || null,
       validated_by: insp.validatedBy ? toValidUuid(insp.validatedBy) : null,
       validated_at: insp.validatedAt || null,
       is_locked: Boolean(insp.isLocked),
@@ -770,6 +814,7 @@ export const realEstateService = {
         meterWaterM3: insp.meterWaterM3,
         keysCount: insp.keysCount,
         keysDeliveredCount: insp.keysDeliveredCount,
+        checklist: insp.checklist,
         isSigned: insp.isSigned,
         signatureSvgData: insp.signatureSvgData,
         validatedBy: insp.validatedBy,
@@ -777,12 +822,22 @@ export const realEstateService = {
         isLocked: Boolean(insp.isLocked),
       }),
     };
-    const res = await syncCoordinator.mutateOrQueueUpsert('re_inspections', payload, {
-      expectedVersion: insp.version,
-      entityType: 'RealEstateInspection',
-      entityLabel: insp.propertyTitle,
-      localData: payload,
-    });
+    const { result: res } = await executeWithColumnFallback(
+      payload,
+      (safePayload) =>
+        syncCoordinator.mutateOrQueueUpsert('re_inspections', safePayload, {
+          expectedVersion: insp.version,
+          entityType: 'RealEstateInspection',
+          entityLabel: insp.propertyTitle,
+          localData: safePayload,
+        }),
+      {
+        optionalColumns: ['checklist'],
+        knownMissing: reInspectionKnownMissingColumns,
+        getError: (r) => r.error,
+        shouldRetry: (r) => !r.success && !r.queued,
+      }
+    );
     return res.success;
   },
 
@@ -832,7 +887,8 @@ export const realEstateService = {
           createdAt: row.created_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_leads', err);
       return [];
     }
   },
@@ -963,7 +1019,8 @@ export const realEstateService = {
           updatedAt: row.updated_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_sales', err);
       return [];
     }
   },
@@ -1049,7 +1106,8 @@ export const realEstateService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_owner_ledger', err);
       return [];
     }
   },
@@ -1131,7 +1189,8 @@ export const realEstateService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_maintenance_tickets', err);
       return [];
     }
   },
@@ -1214,7 +1273,8 @@ export const realEstateService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_agent_commissions', err);
       return [];
     }
   },
@@ -1283,7 +1343,8 @@ export const realEstateService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at || row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_syndic_buildings', err);
       return [];
     }
   },
@@ -1350,7 +1411,8 @@ export const realEstateService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at || row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_syndic_fund_calls', err);
       return [];
     }
   },
@@ -1420,7 +1482,8 @@ export const realEstateService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at || row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_syndic_assemblies', err);
       return [];
     }
   },
@@ -1489,7 +1552,8 @@ export const realEstateService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at || row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_dev_programs', err);
       return [];
     }
   },
@@ -1558,7 +1622,8 @@ export const realEstateService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at || row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_dev_lots', err);
       return [];
     }
   },
@@ -1631,7 +1696,8 @@ export const realEstateService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at || row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_student_beds', err);
       return [];
     }
   },
@@ -1707,7 +1773,8 @@ export const realEstateService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at || row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('realEstateService', 're_vacation_stays', err);
       return [];
     }
   },

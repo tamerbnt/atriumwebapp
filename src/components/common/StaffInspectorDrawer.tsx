@@ -23,6 +23,7 @@ import {
 } from '../../services/store';
 import {
   canViewSensitivePayroll,
+  computeStaffAttendanceScore,
   getCategoryPerformanceMetricLabel,
   getEffectiveUserRole,
 } from '../../utils/staffRules';
@@ -74,6 +75,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
       currentBusinessId: s.currentBusinessId,
       currentBranchId: s.currentBranchId,
       currentUser: s.currentUser,
+      staffAttendanceLogs: s.staffAttendanceLogs || [],
       language: s.language,
       activePmRole: s.activePmRole,
       activeGarageRole: s.activeGarageRole,
@@ -254,7 +256,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
         openerElement={openerElement}
         language={storeSlice.language}
         title={staff?.fullName || (isAr ? 'عضو الفريق' : isEn ? 'Staff Member' : 'Collaborateur')}
-        subtitle={`ID: NFC-${(staff?.id || '00000000').slice(0, 8).toUpperCase()}`}
+        subtitle={staff?.id ? `ID: ${staff.id.slice(0, 8).toUpperCase()}` : 'ID: —'}
         avatarText={staff ? extractInitials(staff.fullName) : 'ST'}
         avatarColor={staff ? computeInitialsColor(staff.fullName) : 'var(--pri)'}
         branchName={staffBranch?.name}
@@ -293,12 +295,21 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
         }
         holdToDelete={canEdit}
         renderBody={(activeStaff, activeTab, entranceEpoch) => {
-          const perfScore = activeStaff.performance?.scorePercentage ?? 88;
+          const computedAttendanceScore = computeStaffAttendanceScore(
+            activeStaff.id,
+            storeSlice.staffAttendanceLogs,
+            activeStaff.attendanceLogs || []
+          );
+          const perfScore =
+            typeof activeStaff.performance?.scorePercentage === 'number'
+              ? activeStaff.performance.scorePercentage
+              : computedAttendanceScore;
           const perfLabel = isAr ? metricLabel.labelAr : isEn ? metricLabel.labelEn : metricLabel.labelFr;
-          const contractLabel = (activeStaff.contractType || activeStaff.recruitmentType || 'CDI').toUpperCase();
+          const contractLabel = (activeStaff.contractType || activeStaff.recruitmentType || '').toUpperCase() || '—';
 
           if (activeTab === 'access') {
-            const recentLogs = (activeStaff.attendanceLogs || []).slice(0, 4);
+            const liveStaffLogs = storeSlice.staffAttendanceLogs.filter((l) => l.staffId === activeStaff.id);
+            const recentLogs = (liveStaffLogs.length > 0 ? liveStaffLogs : activeStaff.attendanceLogs || []).slice(0, 4);
             return (
               <>
                 <InspectorSection
@@ -309,7 +320,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                     <InspectorCard>
                       <InspectorKeyValue
                         label={isAr ? 'رقم البادج' : isEn ? 'NFC Badge' : 'Badge'}
-                        value={activeStaff.badgeToken || activeStaff.cardId || `NFC-${activeStaff.id.slice(0, 8).toUpperCase()}`}
+                        value={activeStaff.badgeToken || activeStaff.cardId || '—'}
                         copyText={activeStaff.badgeToken || activeStaff.cardId}
                         onCopied={handleCopyToast}
                       />
@@ -317,7 +328,13 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                         label={isAr ? 'حالة الحضور' : isEn ? 'Attendance Today' : 'Statut du jour'}
                         value={
                           activeStaff.isClockedInToday
-                            ? `${isAr ? 'حاضر' : isEn ? 'Clocked In' : 'Présent'} · ${activeStaff.lastClockInTime || '08:00'}`
+                            ? activeStaff.lastClockInTime
+                              ? `${isAr ? 'حاضر' : isEn ? 'Clocked In' : 'Présent'} · ${activeStaff.lastClockInTime}`
+                              : isAr
+                              ? 'حاضر'
+                              : isEn
+                              ? 'Clocked In'
+                              : 'Présent'
                             : isAr
                             ? 'غير مسجل'
                             : isEn
@@ -328,15 +345,17 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                       />
                       <InspectorKeyValue
                         label={perfLabel}
-                        value={`${activeStaff.performance?.kpiValue ?? `${perfScore}%`}`}
-                        tone="ok"
+                        value={activeStaff.performance?.kpiValue ?? (perfScore != null ? `${perfScore}%` : '—')}
+                        tone={perfScore != null ? 'ok' : 'default'}
                         isLast
                       />
-                      <InspectorProgressBar
-                        percent={perfScore}
-                        tone="ok"
-                        animateKey={`${activeStaff.id}-${entranceEpoch}`}
-                      />
+                      {perfScore != null && (
+                        <InspectorProgressBar
+                          percent={perfScore}
+                          tone="ok"
+                          animateKey={`${activeStaff.id}-${entranceEpoch}`}
+                        />
+                      )}
                     </InspectorCard>
                     {canEdit && (
                       <InspectorWideButton
@@ -587,7 +606,7 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                     label={isAr ? 'حضور اليوم' : isEn ? 'Today' : 'Présence du jour'}
                     value={
                       activeStaff.isClockedInToday
-                        ? `${isAr ? 'حاضر' : isEn ? 'Clocked In' : 'Présent'} · ${activeStaff.lastClockInTime || '08:00'}`
+                        ? `${isAr ? 'حاضر' : isEn ? 'Clocked In' : 'Présent'}${activeStaff.lastClockInTime ? ` · ${activeStaff.lastClockInTime}` : ''}`
                         : isAr
                         ? 'غير مسجل'
                         : isEn
@@ -598,15 +617,17 @@ export const StaffInspectorDrawer: React.FC<StaffInspectorDrawerProps> = React.m
                   />
                   <InspectorKeyValue
                     label={perfLabel}
-                    value={`${activeStaff.performance?.kpiValue ?? `${perfScore}%`}`}
-                    tone="ok"
+                    value={activeStaff.performance?.kpiValue ?? (perfScore != null ? `${perfScore}%` : '—')}
+                    tone={perfScore != null ? 'ok' : 'default'}
                     isLast
                   />
-                  <InspectorProgressBar
-                    percent={perfScore}
-                    tone="ok"
-                    animateKey={`${activeStaff.id}-${entranceEpoch}`}
-                  />
+                  {perfScore != null && (
+                    <InspectorProgressBar
+                      percent={perfScore}
+                      tone="ok"
+                      animateKey={`${activeStaff.id}-${entranceEpoch}`}
+                    />
+                  )}
                 </InspectorCard>
               </InspectorSection>
 

@@ -52,9 +52,9 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
   const [socialSecurityNumber, setSocialSecurityNumber] = useState(patientToEdit?.socialSecurityNumber || '');
   const [hasChifa100PercentAld, setHasChifa100PercentAld] = useState(Boolean(patientToEdit?.hasChifa100PercentAld));
   const [phone, setPhone] = useState(patientToEdit?.phone || '');
-  const [dob, setDob] = useState(patientToEdit?.dateOfBirth || '1990-01-01');
+  const [dob, setDob] = useState(patientToEdit?.dateOfBirth || '');
   const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>(patientToEdit?.gender || 'Male');
-  const [bloodGroup, setBloodGroup] = useState<'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-'>(patientToEdit?.bloodGroup || 'O+');
+  const [bloodGroup, setBloodGroup] = useState<'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-' | ''>(patientToEdit?.bloodGroup || '');
   const [allergies, setAllergies] = useState(patientToEdit?.allergies?.join(', ') || '');
   const [chronicConditions, setChronicConditions] = useState(patientToEdit?.chronicConditions?.join(', ') || '');
   const [emergencyContact, setEmergencyContact] = useState(patientToEdit?.emergencyContact || '');
@@ -80,9 +80,9 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
     setSocialSecurityNumber(patientToEdit?.socialSecurityNumber || '');
     setHasChifa100PercentAld(Boolean(patientToEdit?.hasChifa100PercentAld));
     setPhone(patientToEdit?.phone || '');
-    setDob(patientToEdit?.dateOfBirth || '1990-01-01');
+    setDob(patientToEdit?.dateOfBirth || '');
     setGender(patientToEdit?.gender || 'Male');
-    setBloodGroup(patientToEdit?.bloodGroup || 'O+');
+    setBloodGroup(patientToEdit?.bloodGroup || '');
     setAllergies(patientToEdit?.allergies?.join(', ') || '');
     setChronicConditions(patientToEdit?.chronicConditions?.join(', ') || '');
     setEmergencyContact(patientToEdit?.emergencyContact || '');
@@ -136,8 +136,8 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
       hasChifa100PercentAld,
       phone: phone.trim(),
       gender,
-      dateOfBirth: dob,
-      bloodGroup,
+      dateOfBirth: dob.trim() || undefined,
+      bloodGroup: bloodGroup || undefined,
       allergies: allergies.split(',').map((s) => s.trim()).filter(Boolean),
       chronicConditions: chronicConditions.split(',').map((s) => s.trim()).filter(Boolean),
       emergencyContact: emergencyContact.trim() || undefined,
@@ -157,6 +157,7 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
   ];
 
   const bloodOptions = [
+    { value: '', label: language === 'ar' ? 'غير محدد' : 'Non renseigné' },
     { value: 'A+', label: 'A+' },
     { value: 'A-', label: 'A-' },
     { value: 'B+', label: 'B+' },
@@ -276,7 +277,7 @@ export const MedicalPatientModal: React.FC<MedicalPatientModalProps> = ({
                 label={language === 'ar' ? 'فصيلة الدم' : 'Groupe Sanguin'}
                 value={bloodGroup}
                 onChange={(val) =>
-                  setBloodGroup(val as 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-')
+                  setBloodGroup(val as 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-' | '')
                 }
                 options={bloodOptions}
               />

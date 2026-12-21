@@ -2414,6 +2414,7 @@ export interface PMProject {
   budgetAlertThresholdPct?: number;
   isNonPrintPreset?: boolean;
   maxRevisionLoops?: number;
+  notes?: string;
   version?: number;
   createdAt: string;
   updatedAt: string;
@@ -3205,7 +3206,7 @@ export interface MedicalPatient {
   nationalId?: string;
   phone: string;
   gender: Gender;
-  dateOfBirth: string;
+  dateOfBirth?: string;
   bloodGroup?: 'A+' | 'A-' | 'B+' | 'B-' | 'AB+' | 'AB-' | 'O+' | 'O-';
   allergies?: string[];
   chronicConditions?: string[];
@@ -3860,6 +3861,7 @@ export interface RealEstateInspection {
   validatedBy?: string;
   validatedAt?: string;
   isLocked?: boolean;
+  checklist?: unknown[];
   version?: number;
   createdAt?: string;
 }
@@ -5154,6 +5156,7 @@ export interface LogisticsShipment {
   isFragile?: boolean;
   isSettled?: boolean;
   settledAt?: string;
+  notes?: string;
   version?: number;
   createdAt: string;
 }

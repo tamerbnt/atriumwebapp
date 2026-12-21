@@ -77,7 +77,7 @@ function buildStaffUpsertPayload(staff: StaffMember): Record<string, any> {
       ? { must_change_password: Boolean(staff.mustChangePassword) }
       : {}),
     salary: staff.salary || 0,
-    payment_day: staff.paymentDay || 1,
+    payment_day: staff.paymentDay || 28,
     ccp_number: staff.ccpNumber || null,
     ccp_key: staff.ccpKey || null,
     bank_rib: staff.bankRib || null,

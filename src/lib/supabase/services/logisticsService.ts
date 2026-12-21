@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, syncCoordinator, reportFetchFailure } from '../syncCoordinator';
 import type {
   LogisticsShipment,
   TransportBag,
@@ -153,11 +153,13 @@ export const logisticsService = {
           publicShareCode: row.public_share_code || undefined,
           isSettled: Boolean(row.settled_at || meta.isSettled),
           settledAt: row.settled_at || undefined,
+          notes: typeof meta.notes === 'string' ? meta.notes : undefined,
           version: row.version != null ? Number(row.version) : undefined,
           createdAt: row.created_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('logisticsService', 'logistics_parcels', err);
       return [];
     }
   },
@@ -196,6 +198,7 @@ export const logisticsService = {
         podSignatureUrl: ship.podSignatureUrl,
         volumetricWeightKg: ship.volumetricWeightKg,
         isSettled: ship.isSettled,
+        notes: ship.notes,
       }),
       delivery_mode: ship.deliveryMode === 'StopDesk' ? 'StopDesk' : 'Domicile',
       weight_kg: Number(ship.weightKg || 1),
@@ -271,7 +274,8 @@ export const logisticsService = {
           version: row.version != null ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('logisticsService', 'logistics_courier_bags', err);
       return [];
     }
   },
@@ -349,7 +353,8 @@ export const logisticsService = {
           };
         })
         .filter((m: LogisticsManifest | null): m is LogisticsManifest => Boolean(m));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('logisticsService', 'logistics_fleet', err);
       return [];
     }
   },
@@ -408,7 +413,8 @@ export const logisticsService = {
           };
         })
         .filter((d: CourierCashDischarge | null): d is CourierCashDischarge => Boolean(d));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('logisticsService', 'logistics_discharges', err);
       return [];
     }
   },
@@ -503,7 +509,8 @@ export const logisticsService = {
           version: row.version != null ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('logisticsService', 'logistics_remittances', err);
       return [];
     }
   },
@@ -581,7 +588,8 @@ export const logisticsService = {
         };
       });
       return map;
-    } catch {
+    } catch (err) {
+      reportFetchFailure('logisticsService', 'logistics_wilaya_tariffs', err);
       return {};
     }
   },

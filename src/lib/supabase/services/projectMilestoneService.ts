@@ -1,6 +1,14 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, normalizeUuidOrNull, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, normalizeUuidOrNull, recordSyncOutcome, syncCoordinator, reportFetchFailure } from '../syncCoordinator';
+import {
+  executeWithColumnFallback,
+  extractMissingColumnName,
+  filterSelectColumns,
+  isMissingColumnSchemaError,
+} from '../columnFallback';
+
+const pmProjectKnownMissingColumns = new Set<string>();
 import type {
   PMClient,
   PMProject,
@@ -87,6 +95,7 @@ export const mapPmProjectFromDb = (row: any): PMProject => ({
   budgetAlertThresholdPct: row.budget_alert_threshold_pct != null ? Number(row.budget_alert_threshold_pct) : 85,
   isNonPrintPreset: row.is_non_print_preset != null ? Boolean(row.is_non_print_preset) : false,
   maxRevisionLoops: row.max_revision_loops != null ? Number(row.max_revision_loops) : 3,
+  notes: typeof row.notes === 'string' ? row.notes : undefined,
   version: row.version != null ? Number(row.version) : undefined,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
@@ -449,7 +458,8 @@ export const projectMilestoneService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_staff', err);
       return [];
     }
   },
@@ -509,7 +519,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmClientFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_clients', err);
       return [];
     }
   },
@@ -555,25 +566,51 @@ export const projectMilestoneService = {
     const client = getSupabaseClient();
     if (!client) return [];
 
-    try {
-      const rows = await fetchAllPages<any>((from, to) => {
-        let query = (client as any)
-          .from('pm_projects')
-          .select(
-            'id, account_id, business_id, branch_id, staff_id, client_id, client_name, title, scope_of_work, budget_cap_dzd, max_field_expenses_dzd, target_gross_margin_percent, start_date, end_date, kv_deadline, print_deadline, execution_start_date, project_manager_id, project_manager_name, lead_creative_id, lead_creative_name, status, currency, fx_rate_to_dzd, budget_alert_threshold_pct, is_non_print_preset, max_revision_loops, version, created_at, updated_at'
-          )
-          .eq('branch_id', toValidUuid(branchId))
-          .is('deleted_at', null)
-          .order('created_at', { ascending: false })
-          .order('id', { ascending: false })
-          .range(from, to);
+    const BASE_SELECT =
+      'id, account_id, business_id, branch_id, staff_id, client_id, client_name, title, scope_of_work, notes, budget_cap_dzd, max_field_expenses_dzd, target_gross_margin_percent, start_date, end_date, kv_deadline, print_deadline, execution_start_date, project_manager_id, project_manager_name, lead_creative_id, lead_creative_name, status, currency, fx_rate_to_dzd, budget_alert_threshold_pct, is_non_print_preset, max_revision_loops, version, created_at, updated_at';
 
-        if (updatedAfter) query = query.gt('updated_at', updatedAfter);
-        return query;
-      });
+    try {
+      const runFetch = () =>
+        fetchAllPages<any>(
+          (from, to) => {
+            let query = (client as any)
+              .from('pm_projects')
+              .select(filterSelectColumns(BASE_SELECT, pmProjectKnownMissingColumns))
+              .eq('branch_id', toValidUuid(branchId))
+              .is('deleted_at', null)
+              .order('created_at', { ascending: false })
+              .order('id', { ascending: false })
+              .range(from, to);
+
+            if (updatedAfter) query = query.gt('updated_at', updatedAfter);
+            return query;
+          },
+          { throwOnError: true }
+        );
+
+      let rows: any[];
+      try {
+        rows = await runFetch();
+      } catch (err) {
+        const missingCol = extractMissingColumnName(err);
+        if (isMissingColumnSchemaError(err) && missingCol === 'notes' && !pmProjectKnownMissingColumns.has('notes')) {
+          pmProjectKnownMissingColumns.add('notes');
+          rows = await runFetch();
+        } else {
+          throw err;
+        }
+      }
 
       return rows.map(mapPmProjectFromDb);
-    } catch {
+    } catch (err: any) {
+      const msg = err?.message || String(err);
+      console.warn('[projectMilestoneService] fetchProjects failed:', msg);
+      recordSyncOutcome('pm_projects', undefined, {
+        success: false,
+        queued: false,
+        permanentError: ['42P01', 'PGRST205', '42501', '42703'].includes(String(err?.code || '')),
+        error: msg,
+      });
       return [];
     }
   },
@@ -592,6 +629,7 @@ export const projectMilestoneService = {
       client_name: project.clientName,
       title: project.title,
       scope_of_work: project.scopeOfWork,
+      notes: project.notes ?? null,
       budget_cap_dzd: project.budgetCapDzd,
       max_field_expenses_dzd: project.maxFieldExpensesDzd,
       target_gross_margin_percent: project.targetGrossMarginPercent,
@@ -612,12 +650,22 @@ export const projectMilestoneService = {
       max_revision_loops: project.maxRevisionLoops ?? 3,
       created_at: project.createdAt,
     };
-    const res = await syncCoordinator.mutateOrQueueUpsert('pm_projects', payload, {
-      expectedVersion: project.version,
-      entityType: 'PMProject',
-      entityLabel: project.title,
-      localData: payload,
-    });
+    const { result: res } = await executeWithColumnFallback(
+      payload,
+      (safePayload) =>
+        syncCoordinator.mutateOrQueueUpsert('pm_projects', safePayload, {
+          expectedVersion: project.version,
+          entityType: 'PMProject',
+          entityLabel: project.title,
+          localData: safePayload,
+        }),
+      {
+        optionalColumns: ['notes'],
+        knownMissing: pmProjectKnownMissingColumns,
+        getError: (r) => r.error,
+        shouldRetry: (r) => !r.success && !r.queued,
+      }
+    );
     return res.success;
   },
 
@@ -648,7 +696,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmMilestoneFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_milestones', err);
       return [];
     }
   },
@@ -750,7 +799,8 @@ export const projectMilestoneService = {
         imageUrl: row.image_url || undefined,
         isCustomizable: Boolean(row.is_customizable),
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_collateral_catalog', err);
       return [];
     }
   },
@@ -777,7 +827,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmPrintOrderFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_print_orders', err);
       return [];
     }
   },
@@ -839,7 +890,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmBatDeliverableFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_bat_deliverables', err);
       return [];
     }
   },
@@ -920,7 +972,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmTalentFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_talents', err);
       return [];
     }
   },
@@ -1003,7 +1056,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmMissionFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_missions', err);
       return [];
     }
   },
@@ -1085,7 +1139,8 @@ export const projectMilestoneService = {
         invitationStatus: row.invitation_status || 'confirmed',
         version: row.version != null ? Number(row.version) : undefined,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_mission_staff', err);
       return [];
     }
   },
@@ -1156,7 +1211,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmAttendanceFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_attendances', err);
       return [];
     }
   },
@@ -1205,7 +1261,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmExpenseFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_expenses', err);
       return [];
     }
   },
@@ -1295,7 +1352,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmPayrollBatchFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_payroll_batches', err);
       return [];
     }
   },
@@ -1322,7 +1380,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmCcpSlipFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_ccp_slips', err);
       return [];
     }
   },
@@ -1349,7 +1408,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmCcpSlipFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_ccp_slips', err);
       return [];
     }
   },
@@ -1457,7 +1517,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmEquipmentStockFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_equipment_stock', err);
       return [];
     }
   },
@@ -1523,7 +1584,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmTimesheetFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_timesheets', err);
       return [];
     }
   },
@@ -1592,7 +1654,8 @@ export const projectMilestoneService = {
       });
 
       return rows.map(mapPmClientPortalReviewFromDb);
-    } catch {
+    } catch (err) {
+      reportFetchFailure('projectMilestoneService', 'pm_client_portal_reviews', err);
       return [];
     }
   },

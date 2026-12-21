@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, syncCoordinator, reportFetchFailure } from '../syncCoordinator';
 import { requireActorStaffId } from '../tenantContext';
 import type {
   ManufacturingBom,
@@ -115,7 +115,7 @@ export const manufacturingService = {
           currentStock,
           allocatedStock,
           availableStock: Math.max(0, currentStock - allocatedStock),
-          reorderThreshold: Number(row.min_stock_alert || 20),
+          reorderThreshold: Number(row.min_stock_alert ?? 0),
           unit: row.unit || 'kg',
           unitCostPmpDzd,
           totalValuationDzd: Number(meta.totalValuationDzd ?? currentStock * unitCostPmpDzd),
@@ -126,7 +126,8 @@ export const manufacturingService = {
           createdAt: row.created_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('manufacturingService', 'mfg_raw_materials', err);
       return [];
     }
   },
@@ -145,7 +146,7 @@ export const manufacturingService = {
       name: item.name,
       unit: item.unit || 'kg',
       stock_quantity: Number(item.currentStock || 0),
-      min_stock_alert: Number(item.reorderThreshold || 20),
+      min_stock_alert: Number(item.reorderThreshold ?? 0),
       unit_cost_dzd: Number(item.unitCostPmpDzd || 0),
       supplier_name: packMeta(item.supplierLotNumber, {
         category: item.category,
@@ -232,7 +233,7 @@ export const manufacturingService = {
           archetype: meta.archetype || 'Discrete',
           batchYield: Number(row.batch_size || 1),
           unit: row.output_unit || 'U',
-          standardLaborHours: Number(row.standard_cycle_minutes || 60) / 60,
+          standardLaborHours: row.standard_cycle_minutes != null ? Number(row.standard_cycle_minutes) / 60 : 0,
           components: Array.isArray(meta.components) && meta.components.length > 0
             ? meta.components
             : byBom.get(row.id) || [],
@@ -250,7 +251,8 @@ export const manufacturingService = {
           updatedAt: row.updated_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('manufacturingService', 'mfg_bom_recipes', err);
       return [];
     }
   },
@@ -465,7 +467,8 @@ export const manufacturingService = {
           updatedAt: row.updated_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('manufacturingService', 'mfg_orders', err);
       return [];
     }
   },
@@ -575,7 +578,8 @@ export const manufacturingService = {
           return null;
         })
         .filter((l: WorkstationSessionLog | null): l is WorkstationSessionLog => Boolean(l));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('manufacturingService', 'mfg_workstation_logs', err);
       return [];
     }
   },
@@ -652,10 +656,10 @@ export const manufacturingService = {
           orderNumber: row.of_number,
           batchLotNumber: meta.batchLotNumber || '',
           productName: meta.productName || '',
-          sampleSize: Number(row.sample_size || 10),
-          inspectedQuantity: Number(meta.inspectedQuantity ?? row.sample_size ?? 10),
-          acceptedQuantity: Number(meta.acceptedQuantity ?? Math.max(0, Number(row.sample_size || 10) - Number(row.defects_found || 0))),
-          rejectedQuantity: Number(row.defects_found || 0),
+          sampleSize: Number(row.sample_size ?? 0),
+          inspectedQuantity: Number(meta.inspectedQuantity ?? row.sample_size ?? 0),
+          acceptedQuantity: Number(meta.acceptedQuantity ?? Math.max(0, Number(row.sample_size ?? 0) - Number(row.defects_found ?? 0))),
+          rejectedQuantity: Number(row.defects_found ?? 0),
           verdict: meta.verdict || (row.result === 'Pass' ? 'Accepted' : row.result === 'Conditional' ? 'AcceptedWithDerogation' : 'Quarantined'),
           checkpoints: Array.isArray(row.checklist) ? row.checklist : [],
           inspectorName: row.inspector_name,
@@ -665,7 +669,8 @@ export const manufacturingService = {
           version: row.version != null ? Number(row.version) : undefined,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('manufacturingService', 'mfg_qc_inspections', err);
       return [];
     }
   },
@@ -683,8 +688,8 @@ export const manufacturingService = {
       order_id: qc.orderId ? toValidUuid(qc.orderId) : null,
       of_number: qc.orderNumber,
       inspector_name: qc.inspectorName,
-      sample_size: Number(qc.sampleSize || 10),
-      defects_found: Number(qc.rejectedQuantity || 0),
+      sample_size: Number(qc.sampleSize ?? 0),
+      defects_found: Number(qc.rejectedQuantity ?? 0),
       result: toDbQcVerdict(qc.verdict),
       checklist: qc.checkpoints || [],
       notes: packMeta(qc.notes, {
@@ -763,7 +768,8 @@ export const manufacturingService = {
             version: row.version != null ? Number(row.version) : undefined,
           };
         });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('manufacturingService', 'mfg_material_vouchers', err);
       return [];
     }
   },
@@ -861,7 +867,8 @@ export const manufacturingService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('manufacturingService', 'mfg_ncr_records', err);
       return [];
     }
   },
@@ -938,7 +945,8 @@ export const manufacturingService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('manufacturingService', 'mfg_alerts', err);
       return [];
     }
   },
@@ -1043,7 +1051,8 @@ export const manufacturingService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('manufacturingService', 'mfg_finished_goods', err);
       return [];
     }
   },
@@ -1138,7 +1147,8 @@ export const manufacturingService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('manufacturingService', 'mfg_workstations', err);
       return [];
     }
   },
@@ -1215,7 +1225,8 @@ export const manufacturingService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('manufacturingService', 'mfg_machine_maintenance', err);
       return [];
     }
   },
@@ -1307,7 +1318,8 @@ export const manufacturingService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('manufacturingService', 'mfg_piece_rate_entries', err);
       return [];
     }
   },
@@ -1403,7 +1415,8 @@ export const manufacturingService = {
         createdAt: row.created_at,
         updatedAt: row.updated_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('manufacturingService', 'mfg_cutting_plans', err);
       return [];
     }
   },

@@ -463,3 +463,64 @@ export function getCategoryPerformanceMetricLabel(category: BusinessCategory | s
       return { labelFr: 'Séances', labelEn: 'Sessions', labelAr: 'الحصص', unit: 'sessions' };
   }
 }
+
+export interface StaffAttendanceScoreInput {
+  staffId?: string;
+  date?: string;
+  timestamp?: string;
+  type?: 'in' | 'out';
+  dayStatus?:
+    | 'present'
+    | 'late'
+    | 'half_day'
+    | 'absent_justified'
+    | 'absent_unjustified'
+    | 'vacation'
+    | 'rest';
+  lateMinutes?: number;
+}
+
+/**
+ * Computes a transparent attendance/punctuality percentage (0-100) from real recorded logs.
+ * Returns null when no qualifying attendance records exist — never returns a fabricated default.
+ */
+export function computeStaffAttendanceScore(
+  staffId: string,
+  globalLogs: StaffAttendanceScoreInput[] = [],
+  nestedLogs: StaffAttendanceScoreInput[] = []
+): number | null {
+  const fromGlobal = globalLogs.filter((l) => l.staffId === staffId);
+  const source = fromGlobal.length > 0 ? fromGlobal : nestedLogs;
+  if (source.length === 0) return null;
+
+  const byDay = new Map<string, number>();
+  for (const log of source) {
+    const dayKey = (log.date || (log.timestamp ? log.timestamp.slice(0, 10) : '')).trim();
+    if (!dayKey) continue;
+
+    if (log.dayStatus === 'vacation' || log.dayStatus === 'rest') {
+      continue;
+    }
+
+    let weight = 1;
+    if (log.dayStatus === 'absent_unjustified') weight = 0;
+    else if (log.dayStatus === 'absent_justified') weight = 0.5;
+    else if (log.dayStatus === 'half_day') weight = 0.5;
+    else if (log.dayStatus === 'late' || (log.lateMinutes != null && log.lateMinutes > 0)) weight = 0.75;
+    else if (log.dayStatus === 'present' || log.type === 'in' || log.type === 'out') weight = 1;
+    else continue;
+
+    const existing = byDay.get(dayKey);
+    if (existing === undefined || weight < existing) {
+      byDay.set(dayKey, weight);
+    }
+  }
+
+  if (byDay.size === 0) return null;
+  let sum = 0;
+  byDay.forEach((v) => {
+    sum += v;
+  });
+  return Math.round((sum / byDay.size) * 100);
+}
+

@@ -18,6 +18,7 @@ import {
   SitePlanningTask,
   SafetyIncidentRecord,
   CacobatphDossierRecord,
+  CaisseExpenseRecord,
   ContractorQuickQuote,
 } from '../../../types/index';
 import { atriumActions, getGlobalState, selectCurrentBusinessConfigFromState, useAtriumSelector } from '../../../services/store';
@@ -187,6 +188,10 @@ registerUnifiedCategoryHydrator('construction_contractor', ({ branchId, updatedA
         hydrateUnifiedSliceFromRemote(branchId, 'btp_materials', rows as SiteMaterialStockRecord[], {
           legacyLocalStorageKey: 'atrium_contractor_materials_v2',
         });
+      }
+      const caisseRows = await contractorService.fetchCaisseExpenses(branchId, updatedAfter);
+      if (Array.isArray(caisseRows) && caisseRows.length > 0) {
+        hydrateUnifiedSliceFromRemote(branchId, 'btp_caisse_expenses', caisseRows as CaisseExpenseRecord[]);
       }
     });
   }
@@ -361,6 +366,11 @@ export const useContractorData = () => {
     () => (isDemoModeEnabled() ? INITIAL_SITE_MATERIALS : []),
     'atrium_contractor_materials_v2'
   );
+  const [caisseExpenses] = useUnifiedBranchSlice<CaisseExpenseRecord[]>(
+    'btp_caisse_expenses',
+    activeBranchId,
+    () => []
+  );
   const [materialRequisitions, setMaterialRequisitions] = useUnifiedBranchSlice<MaterialRequisitionRecord[]>(
     'btp_material_requisitions',
     activeBranchId,
@@ -522,6 +532,7 @@ export const useContractorData = () => {
       queueRefresh('btp_tenders', 'btp_tenders', contractorService.fetchTenders);
       queueRefresh('btp_bank_guarantees', 'btp_bank_guarantees', contractorService.fetchBankGuarantees);
       queueRefresh('btp_materials', 'btp_materials', contractorService.fetchSiteMaterials);
+      queueRefresh('btp_materials', 'btp_caisse_expenses', contractorService.fetchCaisseExpenses);
       queueRefresh('btp_material_requisitions', 'btp_material_requisitions', contractorService.fetchMaterialRequisitions);
       queueRefresh('btp_subcontract_claims', 'btp_subcontract_claims', contractorService.fetchSubcontractorStatements);
       queueRefresh('btp_daily_worker_payrolls', 'btp_daily_worker_payrolls', contractorService.fetchDailyWorkerPayrolls);
@@ -3398,6 +3409,7 @@ export const useContractorData = () => {
   const scopedTenders = useMemo(() => tenders.filter(belongsToActiveBranch), [tenders, belongsToActiveBranch]);
   const scopedBankGuarantees = useMemo(() => bankGuarantees.filter(belongsToActiveBranch), [bankGuarantees, belongsToActiveBranch]);
   const scopedSiteMaterials = useMemo(() => siteMaterials.filter(belongsToActiveBranch), [siteMaterials, belongsToActiveBranch]);
+  const scopedCaisseExpenses = useMemo(() => caisseExpenses.filter(belongsToActiveBranch), [caisseExpenses, belongsToActiveBranch]);
   const scopedMaterialRequisitions = useMemo(() => materialRequisitions.filter(belongsToActiveBranch), [materialRequisitions, belongsToActiveBranch]);
   const scopedSubStatements = useMemo(() => subStatements.filter(belongsToActiveBranch), [subStatements, belongsToActiveBranch]);
   const scopedDailyWorkerPayrolls = useMemo(() => dailyWorkerPayrolls.filter(belongsToActiveBranch), [dailyWorkerPayrolls, belongsToActiveBranch]);
@@ -3428,6 +3440,7 @@ export const useContractorData = () => {
       tenders: scopedTenders,
       bankGuarantees: scopedBankGuarantees,
       siteMaterials: scopedSiteMaterials,
+      caisseExpenses: scopedCaisseExpenses,
       materialRequisitions: scopedMaterialRequisitions,
       subStatements: scopedSubStatements,
       dailyWorkerPayrolls: scopedDailyWorkerPayrolls,

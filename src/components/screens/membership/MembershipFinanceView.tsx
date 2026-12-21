@@ -1715,7 +1715,11 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
                             tooltip: !isPhase2_5Enabled() ? t('feature_not_available_phase2', language) : undefined,
                             onClick: () => {
                               if (!isPhase2_5Enabled()) return;
-                              runReminderEngineScan({ showSummaryToast: true });
+                              runReminderEngineScan({
+                                targetEntityId: tx.paymentId || tx.id,
+                                targetPartyLookupId: tx.memberId || undefined,
+                                showSummaryToast: true,
+                              });
                             },
                           },
                         ]

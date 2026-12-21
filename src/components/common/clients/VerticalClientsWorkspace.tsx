@@ -633,36 +633,82 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
     registerScanLookupEntries(entries);
   }, [clients, sourceVertical, tableName, buildExtraScanEntries]);
 
-  // Compute live RFM enrichment per client
+  // Compute live RFM enrichment per client using O(n + m) pre-indexed maps and real transactions only
   const rfmByClientId = useMemo(() => {
     const map = new Map<string, ReturnType<typeof computePartyRfmScore>>();
     const byPartyId = new Map<string, typeof crmParties[number]>();
     crmParties.forEach((p) => byPartyId.set(p.id, p));
 
+    const paymentsByParty = new Map<string, typeof unifiedPayments>();
+    for (const p of unifiedPayments) {
+      if (!p.partyId) continue;
+      const list = paymentsByParty.get(p.partyId);
+      if (list) list.push(p);
+      else paymentsByParty.set(p.partyId, [p]);
+    }
+
+    const docsByParty = new Map<string, typeof unifiedDocuments>();
+    for (const d of unifiedDocuments) {
+      if (!d.partyId) continue;
+      const list = docsByParty.get(d.partyId);
+      if (list) list.push(d);
+      else docsByParty.set(d.partyId, [d]);
+    }
+
+    const salesByMember = new Map<string, typeof sales>();
+    for (const s of sales) {
+      if (!s.memberId) continue;
+      const list = salesByMember.get(s.memberId);
+      if (list) list.push(s);
+      else salesByMember.set(s.memberId, [s]);
+    }
+
     for (const client of clients) {
       const party = client.crmPartyId ? byPartyId.get(client.crmPartyId) : undefined;
-      const clientPayments = unifiedPayments.filter((p) => p.partyId === client.id);
-      const clientDocs = unifiedDocuments.filter((d) => d.partyId === client.id);
-      const clientSales = sales.filter((s) => s.memberId === client.id);
+      const clientPayments = paymentsByParty.get(client.id) || [];
+      const clientDocs = docsByParty.get(client.id) || [];
+      const clientSales = salesByMember.get(client.id) || [];
+
       const totalSpendDzd =
         clientPayments.reduce((sum, p) => sum + Number(p.amountCentimes || 0) / 100, 0) +
         clientSales.reduce((sum, s) => sum + Number(s.totalAmount || 0), 0) +
         Number(client.meta?.total_spent || 0);
-      const txCount = clientPayments.length + clientDocs.length + clientSales.length + Number(client.meta?.total_visits || 0);
-      const lastDate = party?.updatedAt || client.updatedAt;
-      const syntheticCount = Math.max(txCount, client.lifecycleStage === 'vip' ? 6 : 1);
-      const syntheticTimeline: Party360TimelineItem[] = Array.from(
-        { length: syntheticCount },
-        (_, idx) => ({
-          id: `${client.id}_rfm_${idx}`,
-          kind: 'document',
-          date: lastDate,
-          title: client.fullName,
-        })
-      );
+
+      const timeline: Party360TimelineItem[] = [];
+      for (const p of clientPayments) {
+        const dt = p.paymentDate || p.createdAt;
+        if (!dt) continue;
+        timeline.push({ id: `pay_${p.id}`, kind: 'payment', date: dt, title: p.partyName || client.fullName });
+      }
+      for (const d of clientDocs) {
+        const dt = d.issuedAt || d.createdAt;
+        if (!dt) continue;
+        timeline.push({ id: `doc_${d.id}`, kind: 'document', date: dt, title: d.docNumber || client.fullName });
+      }
+      for (const s of clientSales) {
+        const dt = s.createdAt;
+        if (!dt) continue;
+        timeline.push({ id: `sale_${s.id}`, kind: 'document', date: dt, title: client.fullName });
+      }
+
+      if (timeline.length === 0 && Number(client.meta?.total_visits || 0) > 0) {
+        const fallbackDate = party?.updatedAt || client.updatedAt;
+        const visitCount = Math.max(0, Math.floor(Number(client.meta?.total_visits || 0)));
+        if (fallbackDate && visitCount > 0) {
+          for (let i = 0; i < visitCount; i++) {
+            timeline.push({
+              id: `${client.id}_visit_${i}`,
+              kind: 'document',
+              date: fallbackDate,
+              title: client.fullName,
+            });
+          }
+        }
+      }
+
       const rfm = computePartyRfmScore({
-        timeline: syntheticTimeline,
-        totalBilledDzd: Math.max(totalSpendDzd, centimesToDzd(client.balanceCentimes || 0)),
+        timeline,
+        totalBilledDzd: Math.max(0, totalSpendDzd),
       });
       map.set(client.id, rfm);
     }

@@ -1221,6 +1221,64 @@ export const useMedicalData = () => {
     );
   };
 
+  const updateConsultationNotes = (id: string, nextNotes: string): Promise<boolean> => {
+    const existing = latestRef.current.consultations.find((c) => c.id === id);
+    if (!existing) return Promise.resolve(false);
+    const prevSnap = cloneSnapshot(existing);
+    const cleaned = nextNotes.trim() || undefined;
+    const next = withBranch({ ...existing, notes: cleaned });
+    const nextSnap = cloneSnapshot(next);
+    setConsultations((prev) => prev.map((c) => (c.id === id ? next : c)));
+
+    const opId = generateIdempotencyKey('med');
+    const undoEntry = registerUndoEntry({
+      opId,
+      syncStatus: 'saving',
+      vertical: 'medical_clinic',
+      operationType: 'edit',
+      businessId: medCtx.businessId,
+      branchId: activeBranchId,
+      entityLabel: existing.patientName,
+      summary: pickLocalizedText(language, {
+        fr: `Note clinique mise à jour — ${existing.patientName}`,
+        en: `Clinical note updated — ${existing.patientName}`,
+        ar: `تحديث الملاحظة السريرية — ${existing.patientName}`,
+      }),
+      undo: () => {
+        const prevCopy = cloneSnapshot(prevSnap);
+        setConsultations((prev) => prev.map((c) => (c.id === prevCopy.id ? prevCopy : c)));
+        trackMedWrite('medical_consultations', prevCopy.id, prevCopy.patientName, () =>
+          medicalService.upsertConsultation(withBranch(prevCopy)),
+          { emitPillToast: true }
+        );
+      },
+      redo: () => {
+        const nextCopy = cloneSnapshot(nextSnap);
+        setConsultations((prev) => prev.map((c) => (c.id === nextCopy.id ? nextCopy : c)));
+        trackMedWrite('medical_consultations', nextCopy.id, nextCopy.patientName, () =>
+          medicalService.upsertConsultation(nextCopy),
+          { emitPillToast: true }
+        );
+      },
+    });
+    return medicalService
+      .upsertConsultation(next)
+      .then((ok) => {
+        if (!ok) {
+          setConsultations((prev) => prev.map((c) => (c.id === prevSnap.id ? prevSnap : c)));
+        }
+        return ok;
+      })
+      .catch(() => {
+        setConsultations((prev) => prev.map((c) => (c.id === prevSnap.id ? prevSnap : c)));
+        return false;
+      })
+      .finally(() => {
+        void undoEntry;
+        void opId;
+      });
+  };
+
   const markConsultationPaid = (id: string, method: 'Cash' | 'BaridiMob' | 'Card' | 'ChifaDirect' = 'Cash') => {
     const existing = latestRef.current.consultations.find((c) => c.id === id);
     if (!existing) return;
@@ -3161,6 +3219,7 @@ export const useMedicalData = () => {
       consultations: scopedConsultations,
       addConsultation,
       updateConsultationStatus,
+      updateConsultationNotes,
       markConsultationPaid,
       deleteConsultation,
       appointments: scopedAppointments,

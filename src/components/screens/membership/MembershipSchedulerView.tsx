@@ -1154,7 +1154,11 @@ export const MembershipSchedulerView: React.FC = React.memo(() => {
                     <InspectorListItem
                       title={ev.trainerOrStaff}
                       subtitle={isAr ? 'المدرب المشرف' : isEn ? 'Lead Instructor' : 'Coach référent'}
-                      badge={{ label: isAr ? 'مؤكد' : 'Confirmé', tone: 'ok' }}
+                      badge={
+                        ev.coachConfirmed
+                          ? { label: isAr ? 'مؤكد' : isEn ? 'Confirmed' : 'Confirmé', tone: 'ok' }
+                          : { label: isAr ? 'في الانتظار' : isEn ? 'Pending' : 'En attente', tone: 'neutral' }
+                      }
                     />
                     {classEnrollments
                       .filter((ce) => ce.eventId === ev.id && ce.status !== 'cancelled')

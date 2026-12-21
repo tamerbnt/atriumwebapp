@@ -142,6 +142,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
     tenders,
     bankGuarantees,
     materialRequisitions,
+    caisseExpenses,
     subStatements,
     dailyWorkerPayrolls,
     planningTasks,
@@ -1740,7 +1741,9 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
             contractAmountDzd: p.contractAmountDzd,
             approvedAvenantsDzd: p.approvedAvenantsDzd || 0,
             boqExecutedDzd: currentBoqItems.reduce((acc, b) => acc + (b.totalExecutedDzd || 0), 0),
-            caisseSpentDzd: 0,
+            caisseSpentDzd: (caisseExpenses || [])
+              .filter((ex) => ex.projectId === p.id)
+              .reduce((acc, ex) => acc + Number(ex.netCashDisbursedDzd || ex.amountDzd || 0), 0),
             materialRequisitionsDeliveredDzd: materialRequisitions
               .filter((r) => r.projectId === p.id && r.status === 'Delivered')
               .reduce((acc, r) => acc + r.qtyDelivered * r.unitCostDzd, 0),
@@ -1749,7 +1752,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
               .reduce((acc, s) => acc + (s.periodGrossDzd || 0), 0),
             equipmentHoursCostDzd: equipmentLogs
               .filter((e) => e.projectId === p.id)
-              .reduce((acc, e) => acc + (e.operatingHours || 0) * (e.hourlyRateDzd || 4500), 0),
+              .reduce((acc, e) => acc + (e.operatingHours || 0) * (e.hourlyRateDzd || 0), 0),
             dailyWorkerPayrollDzd: dailyWorkerPayrolls
               .filter((w) => w.projectId === p.id)
               .reduce((acc, w) => acc + (w.totalGrossDzd || 0), 0),
@@ -1768,7 +1771,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
                 <InspectorSection index={1} title={isAr ? 'تحليل التكاليف' : 'Analytique Coûts Chantier'}>
                   <InspectorCard>
                     <InspectorKeyValue label="Travaux exécutés BOQ" value={formatMoney(costing.boqExecutedDzd, businessCurrency)} />
-                    <InspectorKeyValue label="Matériaux & Réquisitions" value={formatMoney(costing.materialsAndCaisseCostDzd, businessCurrency)} />
+                    <InspectorKeyValue label="Matériaux, Réquisitions & Caisse" value={formatMoney(costing.materialsAndCaisseCostDzd, businessCurrency)} />
                     <InspectorKeyValue label="Sous-traitance" value={formatMoney(costing.subcontractorCostDzd, businessCurrency)} />
                     <InspectorKeyValue label="Parc engins & Main d’œuvre" value={formatMoney(costing.equipmentCostDzd + costing.laborPayrollCostDzd, businessCurrency)} />
                     <InspectorKeyValue label="Coût total engagé" value={formatMoney(costing.totalActualCostDzd, businessCurrency)} tone={costing.isOverBudget ? 'danger' : 'accent'} isLast />

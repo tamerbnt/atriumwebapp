@@ -39244,8 +39244,10 @@ function createAtriumActions() {
         | 'maxFieldExpensesDzd'
         | 'startDate'
         | 'endDate'
+        | 'notes'
       >
-    >
+    >,
+    opts?: { skipRemote?: boolean; skipUndo?: boolean }
   ) => {
     const prev = (globalState.pmProjects || []).find((p) => p.id === projectId);
     if (!prev) return null;
@@ -39269,31 +39271,37 @@ function createAtriumActions() {
       ),
     };
     notify();
-    projectMilestoneService.upsertProject(updatedProj).catch(() => {});
-    const after = captureStoreSlices(['pmProjects']);
-    registerUndoEntry({
-      vertical: 'project_milestone',
-      operationType: 'edit',
-      summary: ul(
-        `Updated project settings: ${prev.title}`,
-        `Configuration projet mise à jour : ${prev.title}`,
-        `تحديث إعدادات المشروع: ${prev.title}`
-      ),
-      entityLabel: prev.title,
-      toastType: 'info',
-      undo: () => {
-        restoreStoreSlices(before);
-        if (isSupabaseConfigured()) {
-          projectMilestoneService.upsertProject(prev).catch(() => {});
-        }
-      },
-      redo: () => {
-        restoreStoreSlices(after);
-        if (isSupabaseConfigured()) {
-          projectMilestoneService.upsertProject(updatedProj).catch(() => {});
-        }
-      },
-    });
+    if (!opts?.skipRemote) {
+      projectMilestoneService.upsertProject(updatedProj).catch((err) => {
+        console.warn('[store] Failed to sync PM project config:', err);
+      });
+    }
+    if (!opts?.skipUndo) {
+      const after = captureStoreSlices(['pmProjects']);
+      registerUndoEntry({
+        vertical: 'project_milestone',
+        operationType: 'edit',
+        summary: ul(
+          `Updated project settings: ${prev.title}`,
+          `Configuration projet mise à jour : ${prev.title}`,
+          `تحديث إعدادات المشروع: ${prev.title}`
+        ),
+        entityLabel: prev.title,
+        toastType: 'info',
+        undo: () => {
+          restoreStoreSlices(before);
+          if (isSupabaseConfigured()) {
+            projectMilestoneService.upsertProject(prev).catch(() => {});
+          }
+        },
+        redo: () => {
+          restoreStoreSlices(after);
+          if (isSupabaseConfigured()) {
+            projectMilestoneService.upsertProject(updatedProj).catch(() => {});
+          }
+        },
+      });
+    }
     return updatedProj;
   };
 
@@ -49324,6 +49332,8 @@ function createAtriumActions() {
     nowIso?: string;
     externalSources?: Partial<ReminderScanInput>;
     showSummaryToast?: boolean;
+    targetEntityId?: string;
+    targetPartyLookupId?: string;
   }): {
     createdCount: number;
     sentCount: number;
@@ -49466,7 +49476,15 @@ function createAtriumActions() {
       ...(options?.externalSources || {}),
     };
 
-    const candidates = scanStateForReminderCandidates(scanInput, rules, nowIso);
+    const rawCandidates = scanStateForReminderCandidates(scanInput, rules, nowIso);
+    const hasTargetFilter = Boolean(options?.targetEntityId || options?.targetPartyLookupId);
+    const candidates = hasTargetFilter
+      ? rawCandidates.filter(
+          (c) =>
+            (options?.targetEntityId && c.entityId === options.targetEntityId) ||
+            (options?.targetPartyLookupId && c.partyLookupId === options.targetPartyLookupId)
+        )
+      : rawCandidates;
     const planned = planReminderDispatches({
       candidates,
       rules,

@@ -1,6 +1,6 @@
 import { getSupabaseClient, toValidUuid } from '../client';
 import { fetchAllPages } from '../pagination';
-import { buildTraceEnvelope, syncCoordinator } from '../syncCoordinator';
+import { buildTraceEnvelope, syncCoordinator, reportFetchFailure } from '../syncCoordinator';
 import { isPhase2_5RpcQuarantined } from '../../../config/featureFlags';
 import type {
   ContractorProject,
@@ -129,7 +129,8 @@ export const contractorService = {
           createdAt: row.created_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_projects', err);
       return [];
     }
   },
@@ -232,7 +233,8 @@ export const contractorService = {
           createdAt: row.created_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_boq_items', err);
       return [];
     }
   },
@@ -324,7 +326,8 @@ export const contractorService = {
             createdAt: row.created_at,
           };
         });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_daily_logs', err);
       return [];
     }
   },
@@ -426,7 +429,8 @@ export const contractorService = {
           createdAt: row.created_at,
         };
       });
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_decomptes', err);
       return [];
     }
   },
@@ -578,7 +582,8 @@ export const contractorService = {
           };
         })
         .filter((o: ContractorServiceOrder | null): o is ContractorServiceOrder => Boolean(o));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_daily_logs', err);
       return [];
     }
   },
@@ -750,7 +755,8 @@ export const contractorService = {
           };
         })
         .filter((s: SubcontractorAgreement | null): s is SubcontractorAgreement => Boolean(s));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_subcontractors', err);
       return [];
     }
   },
@@ -809,7 +815,8 @@ export const contractorService = {
           };
         })
         .filter((e: EquipmentLogRecord | null): e is EquipmentLogRecord => Boolean(e));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_equipment', err);
       return [];
     }
   },
@@ -829,7 +836,7 @@ export const contractorService = {
       category: log.equipmentCategory,
       assigned_project_id: log.projectId ? toValidUuid(log.projectId) : null,
       status: 'OnSite',
-      hourly_rate_dzd: Number(log.hourlyRateDzd || 3500),
+      hourly_rate_dzd: Number(log.hourlyRateDzd || 0),
     };
     const res = await syncCoordinator.mutateOrQueueUpsert('btp_equipment', payload, {
       expectedVersion: log.version,
@@ -870,7 +877,8 @@ export const contractorService = {
           };
         })
         .filter((e: CaisseExpenseRecord | null): e is CaisseExpenseRecord => Boolean(e));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_materials', err);
       return [];
     }
   },
@@ -933,7 +941,8 @@ export const contractorService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_avenants', err);
       return [];
     }
   },
@@ -1003,7 +1012,8 @@ export const contractorService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_tenders', err);
       return [];
     }
   },
@@ -1073,7 +1083,8 @@ export const contractorService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_bank_guarantees', err);
       return [];
     }
   },
@@ -1137,7 +1148,8 @@ export const contractorService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_materials', err);
       return [];
     }
   },
@@ -1203,7 +1215,8 @@ export const contractorService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_material_requisitions', err);
       return [];
     }
   },
@@ -1275,7 +1288,8 @@ export const contractorService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_subcontract_claims', err);
       return [];
     }
   },
@@ -1346,7 +1360,8 @@ export const contractorService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_daily_worker_payrolls', err);
       return [];
     }
   },
@@ -1414,7 +1429,8 @@ export const contractorService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_planning_tasks', err);
       return [];
     }
   },
@@ -1482,7 +1498,8 @@ export const contractorService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_safety_incidents', err);
       return [];
     }
   },
@@ -1554,7 +1571,8 @@ export const contractorService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_cacobatph_dossiers', err);
       return [];
     }
   },
@@ -1632,7 +1650,8 @@ export const contractorService = {
         version: row.version != null ? Number(row.version) : undefined,
         createdAt: row.created_at,
       }));
-    } catch {
+    } catch (err) {
+      reportFetchFailure('contractorService', 'btp_quick_quotes', err);
       return [];
     }
   },

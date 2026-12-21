@@ -137,6 +137,10 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
   const [bulkStatusTarget, setBulkStatusTarget] = useState<LogisticsShipment['status']>('OutForDelivery');
 
   useEffect(() => {
+    setInspectorNotes(selectedShipment?.notes || '');
+  }, [selectedShipment?.id, selectedShipment?.notes]);
+
+  useEffect(() => {
     const onFocusEntity = (ev: Event) => {
       const detail = (ev as CustomEvent<{ entityType?: string; id?: string; trackingCode?: string }>).detail;
       if (detail?.entityType !== 'parcel') return;
@@ -1211,7 +1215,11 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
                 <InspectorNotesField
                   value={inspectorNotes}
                   onSave={(next) => {
+                    const cleaned = next.trim() || undefined;
                     setInspectorNotes(next);
+                    const updated: LogisticsShipment = { ...s, notes: cleaned };
+                    updateShipment(updated);
+                    setSelectedShipment(updated);
                     showToast(isAr ? 'تم حفظ تعليمات التسليم' : 'Consignes de livraison enregistrées', 'success');
                   }}
                   placeholder={isAr ? 'أدخل تعليمات التوصيل...' : "Précisions d'accès, créneau de livraison..."}

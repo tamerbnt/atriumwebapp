@@ -1,4 +1,5 @@
 import { getSupabaseClient, isSupabaseConfigured, toValidUuid } from '../client';
+import { fetchAllPages } from '../pagination';
 import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import { getLocalStorageItem, setLocalStorageItem } from '../../../config/localStorageRegistry';
 import { isTasksModuleEnabled } from '../../../config/featureFlags';
@@ -54,12 +55,63 @@ interface StoredTasksState {
 
 const ARCHIVE_DAYS_THRESHOLD = 90;
 
+let cachedTasksState: StoredTasksState | null = null;
+let cachedTasksRaw: string | null = null;
+let storageListenerAttached = false;
+
+function parseBoolText(value: unknown, fallback = false): boolean {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return value !== 0;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true' || normalized === 't' || normalized === '1' || normalized === 'yes') return true;
+    if (normalized === 'false' || normalized === 'f' || normalized === '0' || normalized === 'no' || normalized === '') return false;
+  }
+  return fallback;
+}
+
+function parseJsonArrayText<T = unknown>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed = JSON.parse(trimmed);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function invalidateTasksMemoryCache(): void {
+  cachedTasksState = null;
+  cachedTasksRaw = null;
+}
+
+function ensureTasksCacheInvalidationListener(): void {
+  if (storageListenerAttached || typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+    return;
+  }
+  storageListenerAttached = true;
+  window.addEventListener('storage', (ev) => {
+    if (!ev.key || ev.key === 'atrium_tasks_cache_v1') {
+      invalidateTasksMemoryCache();
+    }
+  });
+}
+
 function readAllStored(): StoredTasksState {
+  ensureTasksCacheInvalidationListener();
   const raw = getLocalStorageItem('atrium_tasks_cache_v1');
+  if (cachedTasksState && raw === cachedTasksRaw) {
+    return cachedTasksState;
+  }
   if (raw) {
     try {
       const parsed = JSON.parse(raw) as Partial<StoredTasksState>;
-      return {
+      const next: StoredTasksState = {
         tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
         teams: Array.isArray(parsed.teams) ? parsed.teams : [],
         automationRules: Array.isArray(parsed.automationRules) ? parsed.automationRules : [],
@@ -67,11 +119,14 @@ function readAllStored(): StoredTasksState {
         savedFilters: Array.isArray(parsed.savedFilters) ? parsed.savedFilters : [],
         routineTemplates: Array.isArray(parsed.routineTemplates) ? parsed.routineTemplates : [],
       };
+      cachedTasksRaw = raw;
+      cachedTasksState = next;
+      return next;
     } catch {
       // ignore corrupted cache and reset safely
     }
   }
-  return {
+  const empty: StoredTasksState = {
     tasks: [],
     teams: [],
     automationRules: [],
@@ -79,15 +134,22 @@ function readAllStored(): StoredTasksState {
     savedFilters: [],
     routineTemplates: [],
   };
+  cachedTasksRaw = raw;
+  cachedTasksState = empty;
+  return empty;
 }
 
 function writeAllStored(state: StoredTasksState): void {
   try {
-    setLocalStorageItem('atrium_tasks_cache_v1', JSON.stringify(state));
+    const serialized = JSON.stringify(state);
+    setLocalStorageItem('atrium_tasks_cache_v1', serialized);
+    cachedTasksRaw = serialized;
+    cachedTasksState = state;
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
       window.dispatchEvent(new CustomEvent('atrium:tasks-updated'));
     }
   } catch {
+    invalidateTasksMemoryCache();
     // ignore storage quota errors gracefully
   }
 }
@@ -1860,18 +1922,287 @@ export const tasksService = {
     const bizTasks = stored.tasks.filter(
       (t) => t.businessId === params.businessId && !t.deletedAt
     );
-    const hasRules = stored.automationRules.some(
-      (r) => r.businessId === params.businessId
-    );
-    if (bizTasks.length === 0 && !hasRules) {
-      return getTaskPresetsForCategory(normalizeBusinessCategory(params.category)).length;
+    if (bizTasks.length === 0) {
+      return 0;
     }
     return bizTasks.filter(
       (t) =>
         !t.archivedAt &&
         t.status !== 'done' &&
+        t.status !== 'cancelled' &&
         (!params.branchId || !t.branchId || t.branchId === params.branchId)
     ).length;
+  },
+
+  async hydrateWorkspaceFromSupabase(params: {
+    accountId: string;
+    businessId: string;
+    branchId?: string | null;
+  }): Promise<{ ok: boolean; fetchedCount: number; error?: string }> {
+    const client = getSupabaseClient();
+    if (!client || !isSupabaseConfigured() || !isTasksModuleEnabled(params.accountId) || !params.businessId) {
+      return { ok: true, fetchedCount: 0 };
+    }
+    const flightKey = `tasks:hydrate:${params.businessId}:${params.branchId || 'all'}`;
+    return syncCoordinator.runSingleFlight(flightKey, async () => {
+      try {
+        const bizUuid = toValidUuid(params.businessId);
+        const taskRows = await fetchAllPages<any>(
+          (from, to) => {
+            let query = (client as any)
+              .from('tasks')
+              .select(
+                'id, account_id, business_id, branch_id, context, task_type_key, title, description, kind, status, blocked_reason, priority, due_at, remind_at, completed_at, archived_at, link_type, link_id, link_label, dedupe_key, resolution_source, shift_assignment_mode, assigned_team_id, recurrence_id, reassignment_required, reassignment_reason, created_by_staff_id, acting_staff_id, completed_by_staff_id, version, created_at, updated_at, deleted_at'
+              )
+              .eq('business_id', bizUuid)
+              .is('deleted_at', null)
+              .order('updated_at', { ascending: false })
+              .order('id', { ascending: false })
+              .range(from, to);
+            if (params.branchId) {
+              query = query.eq('branch_id', toValidUuid(params.branchId));
+            }
+            return query;
+          },
+          { throwOnError: true }
+        );
+
+        const taskIds = taskRows.map((r: any) => r.id).filter(Boolean);
+        const [assigneeRows, checklistRows, commentRows, activityRows, recurrenceRows, ruleRows] =
+          await Promise.all([
+            taskIds.length > 0
+              ? (client as any)
+                  .from('task_assignees')
+                  .select('id, task_id, staff_id, role, accepted_at, deleted_at')
+                  .in('task_id', taskIds)
+                  .is('deleted_at', null)
+                  .then((r: any) => (r.error ? [] : r.data || []))
+              : Promise.resolve([]),
+            taskIds.length > 0
+              ? (client as any)
+                  .from('task_checklist_items')
+                  .select('id, task_id, label, done, done_at, done_by, sort_order, deleted_at')
+                  .in('task_id', taskIds)
+                  .is('deleted_at', null)
+                  .then((r: any) => (r.error ? [] : r.data || []))
+              : Promise.resolve([]),
+            taskIds.length > 0
+              ? (client as any)
+                  .from('task_comments')
+                  .select('id, task_id, staff_id, body, mentions, created_at, deleted_at')
+                  .in('task_id', taskIds)
+                  .is('deleted_at', null)
+                  .then((r: any) => (r.error ? [] : r.data || []))
+              : Promise.resolve([]),
+            taskIds.length > 0
+              ? (client as any)
+                  .from('task_activity')
+                  .select('id, task_id, actor_staff_id, event_type, payload, created_at')
+                  .in('task_id', taskIds)
+                  .then((r: any) => (r.error ? [] : r.data || []))
+              : Promise.resolve([]),
+            (client as any)
+              .from('task_recurrences')
+              .select(
+                'id, account_id, business_id, branch_id, context, title, description, priority, frequency, time_of_day, workweek_mode, skip_weekends, skip_holidays, steps, assigned_staff_ids, shift_assignment_mode, is_active, created_at, updated_at, deleted_at'
+              )
+              .eq('business_id', bizUuid)
+              .is('deleted_at', null)
+              .then((r: any) => (r.error ? [] : r.data || [])),
+            (client as any)
+              .from('automation_rules')
+              .select(
+                'id, account_id, business_id, branch_id, context, trigger_event, name, is_enabled, dry_run, daily_cap, runs_today, last_reset_date, kill_switched, rule_config, updated_at'
+              )
+              .eq('business_id', bizUuid)
+              .then((r: any) => (r.error ? [] : r.data || [])),
+          ]);
+
+        const assigneesByTask = new Map<string, AtriumTask['assignees']>();
+        for (const a of assigneeRows) {
+          const list = assigneesByTask.get(a.task_id) || [];
+          list.push({
+            id: a.id,
+            taskId: a.task_id,
+            staffId: a.staff_id,
+            role: a.role,
+            acceptedAt: a.accepted_at || undefined,
+          });
+          assigneesByTask.set(a.task_id, list);
+        }
+
+        const checklistByTask = new Map<string, TaskChecklistItem[]>();
+        for (const c of checklistRows) {
+          const list = checklistByTask.get(c.task_id) || [];
+          list.push({
+            id: c.id,
+            taskId: c.task_id,
+            label: c.label,
+            done: parseBoolText(c.done, false),
+            doneAt: c.done_at || null,
+            doneBy: c.done_by || null,
+            sortOrder: Number(c.sort_order ?? list.length),
+          });
+          checklistByTask.set(c.task_id, list);
+        }
+        checklistByTask.forEach((items) => items.sort((a, b) => a.sortOrder - b.sortOrder));
+
+        const commentsByTask = new Map<string, TaskComment[]>();
+        for (const cm of commentRows) {
+          const list = commentsByTask.get(cm.task_id) || [];
+          list.push({
+            id: cm.id,
+            taskId: cm.task_id,
+            staffId: cm.staff_id || '',
+            body: cm.body,
+            mentions: parseJsonArrayText<string>(cm.mentions),
+            attachments: [],
+            createdAt: cm.created_at,
+          });
+          commentsByTask.set(cm.task_id, list);
+        }
+
+        const activityByTask = new Map<string, TaskActivityEntry[]>();
+        for (const ac of activityRows) {
+          const list = activityByTask.get(ac.task_id) || [];
+          list.push({
+            id: ac.id,
+            taskId: ac.task_id,
+            actorStaffId: ac.actor_staff_id || null,
+            eventType: ac.event_type,
+            payload: ac.payload || {},
+            createdAt: ac.created_at,
+          });
+          activityByTask.set(ac.task_id, list);
+        }
+
+        const remoteTasks: AtriumTask[] = taskRows.map((row: any): AtriumTask => ({
+          id: row.id,
+          accountId: row.account_id || params.accountId,
+          businessId: row.business_id || params.businessId,
+          branchId: row.branch_id || null,
+          context: normalizeBusinessCategory(row.context) as BusinessCategory,
+          taskTypeKey: row.task_type_key || undefined,
+          recurrenceId: row.recurrence_id || null,
+          title: row.title,
+          description: row.description || undefined,
+          kind: row.kind as TaskKind,
+          status: row.status as TaskStatus,
+          blockedReason: row.blocked_reason || undefined,
+          priority: row.priority as TaskPriority,
+          dueAt: row.due_at || null,
+          remindAt: row.remind_at || null,
+          completedAt: row.completed_at || null,
+          archivedAt: row.archived_at || null,
+          linkType: (row.link_type || undefined) as TaskLinkType | undefined,
+          linkId: row.link_id || undefined,
+          linkLabel: row.link_label || undefined,
+          dedupeKey: row.dedupe_key || undefined,
+          resolutionSource: row.resolution_source || undefined,
+          assignedTeamId: row.assigned_team_id || null,
+          shiftAssignmentMode: (row.shift_assignment_mode || 'direct') as ShiftAssignmentMode,
+          requiresApproval: false,
+          reassignmentRequired: Boolean(row.reassignment_required),
+          reassignmentReason: row.reassignment_reason || undefined,
+          evidenceUrls: [],
+          createdByStaffId: row.created_by_staff_id || null,
+          actingStaffId: row.acting_staff_id || null,
+          completedByStaffId: row.completed_by_staff_id || null,
+          assignees: assigneesByTask.get(row.id) || [],
+          checklist: checklistByTask.get(row.id) || [],
+          comments: commentsByTask.get(row.id) || [],
+          activity: activityByTask.get(row.id) || [],
+          version: Number(row.version ?? 1),
+          createdAt: row.created_at || row.updated_at || new Date().toISOString(),
+          updatedAt: row.updated_at || new Date().toISOString(),
+          deletedAt: row.deleted_at || null,
+        }));
+
+        const stored = readAllStored();
+        const taskMap = new Map<string, AtriumTask>();
+        for (const t of stored.tasks) taskMap.set(t.id, t);
+        for (const rt of remoteTasks) {
+          const existing = taskMap.get(rt.id);
+          if (!existing) {
+            taskMap.set(rt.id, rt);
+          } else {
+            const localMs = Date.parse(existing.updatedAt || '') || 0;
+            const remoteMs = Date.parse(rt.updatedAt || '') || 0;
+            if (remoteMs > localMs || (remoteMs === localMs && rt.version >= existing.version)) {
+              taskMap.set(rt.id, rt);
+            }
+          }
+        }
+
+        const ruleMap = new Map<string, AutomationRule>();
+        for (const r of stored.automationRules) ruleMap.set(r.id, r);
+        for (const rr of ruleRows) {
+          ruleMap.set(rr.id, {
+            id: rr.id,
+            accountId: rr.account_id || params.accountId,
+            businessId: rr.business_id || params.businessId,
+            branchId: rr.branch_id || null,
+            context: normalizeBusinessCategory(rr.context) as BusinessCategory,
+            triggerEvent: rr.trigger_event,
+            name: rr.name,
+            isEnabled: parseBoolText(rr.is_enabled, false),
+            dryRun: parseBoolText(rr.dry_run, false),
+            dailyCap: Number.isFinite(Number(rr.daily_cap)) && rr.daily_cap !== '' && rr.daily_cap != null ? Number(rr.daily_cap) : 20,
+            runsToday: Number.isFinite(Number(rr.runs_today)) && rr.runs_today !== '' && rr.runs_today != null ? Number(rr.runs_today) : 0,
+            lastResetDate: rr.last_reset_date || toAlgiersDateString(new Date()),
+            killSwitched: parseBoolText(rr.kill_switched, false),
+            ruleConfig: rr.rule_config || {},
+            updatedAt: rr.updated_at || new Date().toISOString(),
+          });
+        }
+
+        const templateMap = new Map<string, TaskRoutineTemplate>();
+        for (const tpl of stored.routineTemplates) templateMap.set(tpl.id, tpl);
+        for (const rt of recurrenceRows) {
+          templateMap.set(rt.id, {
+            id: rt.id,
+            accountId: rt.account_id || params.accountId,
+            businessId: rt.business_id || params.businessId,
+            branchId: rt.branch_id || null,
+            context: normalizeBusinessCategory(rt.context) as BusinessCategory,
+            title: rt.title,
+            description: rt.description || undefined,
+            priority: rt.priority as TaskPriority,
+            frequency: rt.frequency,
+            timeOfDay: rt.time_of_day || '09:00',
+            workweekMode: (rt.workweek_mode || getDefaultWorkweekMode(rt.context)) as WorkweekMode,
+            skipWeekends: parseBoolText(rt.skip_weekends, false),
+            skipHolidays: parseBoolText(rt.skip_holidays, false),
+            steps: parseJsonArrayText<string>(rt.steps),
+            assignedStaffIds: parseJsonArrayText<string>(rt.assigned_staff_ids),
+            shiftAssignmentMode: (rt.shift_assignment_mode || 'direct') as ShiftAssignmentMode,
+            isActive: parseBoolText(rt.is_active, false),
+            createdAt: rt.created_at || rt.updated_at || new Date().toISOString(),
+            updatedAt: rt.updated_at || new Date().toISOString(),
+          });
+        }
+
+        writeAllStored({
+          ...stored,
+          tasks: Array.from(taskMap.values()),
+          automationRules: Array.from(ruleMap.values()),
+          routineTemplates: Array.from(templateMap.values()),
+        });
+
+        recordSyncOutcome('tasks', undefined, { success: true, queued: false });
+        return { ok: true, fetchedCount: remoteTasks.length };
+      } catch (err: any) {
+        const msg = err?.message || String(err);
+        console.warn('[tasksService] hydrateWorkspaceFromSupabase failed:', msg);
+        recordSyncOutcome('tasks', undefined, {
+          success: false,
+          queued: false,
+          permanentError: ['42P01', 'PGRST205', '42501', '42703'].includes(String(err?.code || '')),
+          error: msg,
+        });
+        return { ok: false, fetchedCount: 0, error: msg };
+      }
+    });
   },
 
   computeSummaryMetrics(tasks: AtriumTask[]) {
