@@ -40,14 +40,16 @@ import {
   verifyStepUpToken,
 } from './src/server/mfaService';
 import {
+  applyLiveCatalogDeltaAsync,
   checkCgnatRateLimitPersistent,
   createPublicSiteSubmissionAsync,
   getPublicSiteById,
+  getPublicSiteForBusinessAsync,
   getPublicSiteOwnerBusinessIdFromSupabase,
   hydratePublicSitesFromSupabase,
   listAllPublicSites,
-  listSubmissionsForSite,
-  lookupCustomerTrackingStatus,
+  listSubmissionsForSiteAsync,
+  lookupCustomerTrackingStatusAsync,
   recordSiteBeaconEvent,
   registerCustomDomainHost,
   renderDisabledOrSuspendedSiteHtml,
@@ -55,6 +57,8 @@ import {
   renderPublicLegalPageHtml,
   renderPublicTrackPageHtml,
   resolveSiteBySlugOrHost,
+  resolveSiteBySlugOrHostAsync,
+  setParcelTrackingProjection,
   syncPublicSiteSnapshotToServerAsync,
   syncPublicVouchersForBusiness,
   updateSiteSubmissionStatusAsync,
@@ -2236,6 +2240,21 @@ async function createApp() {
   // =========================================================================
   // PUBLIC BUSINESS WEBSITES — ORIGIN-ISOLATED SSR + CATALOG/SUBMIT/TRACK APIS
   // =========================================================================
+  app.get('/api/sites/by-business/:businessId', requireValidUserIfConfigured, async (req, res) => {
+    const businessId = String(req.params.businessId || '').trim();
+    if (!businessId) {
+      res.status(400).json({ ok: false, error: 'Missing businessId' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    const site = await getPublicSiteForBusinessAsync(businessId);
+    res.json({ ok: true, site: site || null });
+  });
+
   app.post('/api/sites/sync-public', requireValidUserIfConfigured, async (req, res) => {
     const site = (req.body || {}) as { site?: BusinessSiteRecord; customDomain?: string };
     const businessId = typeof site?.site?.businessId === 'string' ? site.site.businessId.trim() : '';
@@ -2328,7 +2347,8 @@ async function createApp() {
     const safeSiteRecord = sanitizeSiteSnapshotFields(
       site.site as unknown as Record<string, any>,
       existing as unknown as Record<string, any> | null,
-      businessId
+      businessId,
+      authz.ownerUserId || existing?.accountId || null
     ) as unknown as BusinessSiteRecord;
     const syncRes = await syncPublicSiteSnapshotToServerAsync(safeSiteRecord);
     if (!syncRes.persisted || !syncRes.site) {
@@ -2340,6 +2360,89 @@ async function createApp() {
       registerCustomDomainHost(site.customDomain, saved.id);
     }
     res.json({ ok: true, siteId: saved.id, slug: saved.slug, status: saved.status });
+  });
+
+  app.post('/api/sites/:siteId/catalog-delta', requireValidUserIfConfigured, async (req, res) => {
+    const siteId = String(req.params.siteId || '').trim();
+    const body = (req.body || {}) as {
+      businessId?: string;
+      updates?: Array<{
+        sourceTable?: string;
+        sourceId?: string;
+        priceCentimes?: number;
+        stockQty?: number | null;
+        available?: boolean;
+        titleFr?: string;
+        titleAr?: string;
+        deleted?: boolean;
+      }>;
+    };
+    const businessId = await resolveSiteBusinessId(siteId, body.businessId);
+    if (!businessId) {
+      res.status(404).json({ ok: false, error: 'Site not found or missing business context' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    const updates = Array.isArray(body.updates)
+      ? body.updates
+          .filter((u): u is NonNullable<typeof u> => Boolean(u && typeof u.sourceTable === 'string' && typeof u.sourceId === 'string'))
+          .slice(0, 200)
+          .map((u) => ({
+            sourceTable: String(u.sourceTable).trim(),
+            sourceId: String(u.sourceId).trim(),
+            priceCentimes: typeof u.priceCentimes === 'number' && Number.isFinite(u.priceCentimes) ? u.priceCentimes : undefined,
+            stockQty: u.stockQty === null || (typeof u.stockQty === 'number' && Number.isFinite(u.stockQty)) ? u.stockQty : undefined,
+            available: typeof u.available === 'boolean' ? u.available : undefined,
+            titleFr: typeof u.titleFr === 'string' ? u.titleFr : undefined,
+            titleAr: typeof u.titleAr === 'string' ? u.titleAr : undefined,
+            deleted: u.deleted === true,
+          }))
+      : [];
+    const deltaRes = await applyLiveCatalogDeltaAsync({ siteId, businessId, updates });
+    if (!deltaRes.ok) {
+      res.status(deltaRes.error === 'SITE_NOT_FOUND' ? 404 : 500).json({ ok: false, error: deltaRes.error });
+      return;
+    }
+    res.json({ ok: true, updatedCount: deltaRes.updatedCount });
+  });
+
+  app.post('/api/sites/:siteId/parcel-tracking', requireValidUserIfConfigured, async (req, res) => {
+    const siteId = String(req.params.siteId || '').trim();
+    const body = (req.body || {}) as {
+      businessId?: string;
+      trackingNumber?: string;
+      status?: string;
+      wilayaName?: string;
+      phoneLast4?: string;
+    };
+    const businessId = await resolveSiteBusinessId(siteId, body.businessId);
+    if (!businessId) {
+      res.status(404).json({ ok: false, error: 'Site not found or missing business context' });
+      return;
+    }
+    const authz = await resolveBusinessAuthorization({ req, businessId });
+    if (!authz.allowed) {
+      res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
+      return;
+    }
+    const trackingNumber = String(body.trackingNumber || '').trim().slice(0, 64);
+    const phoneLast4 = String(body.phoneLast4 || '').replace(/\D/g, '').slice(-4);
+    if (!trackingNumber || phoneLast4.length !== 4) {
+      res.status(400).json({ ok: false, error: 'Valid trackingNumber and 4-digit phoneLast4 required' });
+      return;
+    }
+    setParcelTrackingProjection(trackingNumber, {
+      businessId,
+      status: String(body.status || 'created').trim().slice(0, 48),
+      updatedAt: new Date().toISOString(),
+      wilayaName: String(body.wilayaName || '').trim().slice(0, 80),
+      phoneLast4,
+    });
+    res.json({ ok: true });
   });
 
   // =========================================================================
@@ -4920,7 +5023,8 @@ async function createApp() {
       res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
       return;
     }
-    res.json({ ok: true, submissions: listSubmissionsForSite(siteId) });
+    const submissions = await listSubmissionsForSiteAsync(siteId);
+    res.json({ ok: true, submissions });
   });
 
   app.patch('/api/sites/:siteId/submissions/:submissionId', requireValidUserIfConfigured, async (req, res) => {
@@ -4941,17 +5045,21 @@ async function createApp() {
       res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied' });
       return;
     }
+    // Never forward client-supplied stockDeductedAt — server owns that timestamp strictly
     const updateRes = await updateSiteSubmissionStatusAsync(
       siteId,
       String(req.params.submissionId || ''),
       body.status as any,
       {
-        stockDeductedAt: body.stockDeductedAt,
         convertedLinkType: body.convertedLinkType as any,
         convertedLinkId: body.convertedLinkId ?? undefined,
       }
     );
     if (!updateRes.submission) {
+      if (updateRes.conflict) {
+        res.status(409).json({ ok: false, error: updateRes.error || 'Invalid status transition' });
+        return;
+      }
       if (updateRes.error) {
         res.status(500).json({ ok: false, error: updateRes.error });
         return;
@@ -5106,7 +5214,7 @@ async function createApp() {
     const ref = typeof req.query.ref === 'string' ? req.query.ref : '';
     const phone4 = typeof req.query.phone4 === 'string' ? req.query.phone4 : '';
     res.setHeader('Cache-Control', 'private, no-store');
-    res.json({ ok: true, ...lookupCustomerTrackingStatus(slug, ref, phone4) });
+    res.json({ ok: true, ...(await lookupCustomerTrackingStatusAsync(slug, ref, phone4)) });
   });
 
   app.get('/s/robots.txt', (_req, res) => {
@@ -5133,9 +5241,9 @@ async function createApp() {
     res.send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
   });
 
-  app.get('/s/:slug/track', (req, res) => {
+  app.get('/s/:slug/track', async (req, res) => {
     const slug = String(req.params.slug || '');
-    const site = resolveSiteBySlugOrHost(slug, req.get('host'));
+    const site = (await resolveSiteBySlugOrHostAsync(slug, req.get('host'))) || resolveSiteBySlugOrHost(slug, req.get('host'));
     const qLang = req.query.lang;
     const lang: 'fr' | 'ar' | 'en' =
       qLang === 'ar'
@@ -5168,9 +5276,9 @@ async function createApp() {
   });
 
   (['privacy', 'terms'] as const).forEach((doc) => {
-    app.get(`/s/:slug/${doc}`, (req, res) => {
+    app.get(`/s/:slug/${doc}`, async (req, res) => {
       const slug = String(req.params.slug || '');
-      const site = resolveSiteBySlugOrHost(slug, req.get('host'));
+      const site = (await resolveSiteBySlugOrHostAsync(slug, req.get('host'))) || resolveSiteBySlugOrHost(slug, req.get('host'));
       const qLang = req.query.lang;
       const lang: 'fr' | 'ar' | 'en' =
         qLang === 'ar'
@@ -5202,9 +5310,9 @@ async function createApp() {
     });
   });
 
-  app.get('/s/:slug', (req, res) => {
+  app.get('/s/:slug', async (req, res) => {
     const slug = String(req.params.slug || '');
-    const site = resolveSiteBySlugOrHost(slug, req.get('host'));
+    const site = (await resolveSiteBySlugOrHostAsync(slug, req.get('host'))) || resolveSiteBySlugOrHost(slug, req.get('host'));
     const qLang = req.query.lang;
     const lang: 'fr' | 'ar' | 'en' =
       qLang === 'ar'

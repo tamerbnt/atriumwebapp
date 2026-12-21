@@ -27,6 +27,7 @@ import {
 import { useCanAccessScreen } from '../../hooks/useIsReadOnlyAuditor';
 import { resolveCategoryCapabilities } from '../../utils/categoryCapabilities';
 import { isRemindersEligibleCategory } from '../../utils/settingsPolicyResolver';
+import { notificationsService } from '../../lib/supabase/services/notificationsService';
 import { AppNotification, SupportedLanguage } from '../../types/index';
 
 interface NotificationDropdownProps {
@@ -235,7 +236,10 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
                   data-sq="card"
                   data-sq-border="solid"
                   onClick={() => {
-                    if (isUnread) markNotificationAsRead(notif.id);
+                    if (isUnread) {
+                      markNotificationAsRead(notif.id);
+                      void notificationsService.markNotificationReadOnServer(notif.id);
+                    }
                   }}
                 >
                   {/* Status Icon */}
@@ -270,6 +274,7 @@ const NotificationDropdownBody: React.FC<NotificationDropdownProps> = ({
                       onClick={(e) => {
                         e.stopPropagation();
                         markNotificationAsRead(notif.id);
+                        void notificationsService.markNotificationReadOnServer(notif.id);
                         if (notif.action?.onClick) {
                           notif.action.onClick();
                         } else {

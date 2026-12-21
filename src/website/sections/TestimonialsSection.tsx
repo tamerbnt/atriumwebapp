@@ -5,7 +5,7 @@ import { getWebsiteStrings } from '../resources/i18n';
 import { renderEmptyNotice, SectionShell } from './SectionShell';
 import type { SiteRenderContext } from './types';
 
-interface TestimonialItem {
+interface TestimonialEntry {
   quote: string;
   author: string;
 }
@@ -20,11 +20,12 @@ export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({
   module,
 }) => {
   const s = getWebsiteStrings(ctx.lang);
-  const raw = Array.isArray(ctx.customSections.testimonials)
-    ? (ctx.customSections.testimonials as TestimonialItem[])
+  const raw = ctx.customSections.testimonials;
+  const items: TestimonialEntry[] = Array.isArray(raw)
+    ? (raw as TestimonialEntry[]).filter((t) => t && t.quote)
     : [];
 
-  if (raw.length === 0) {
+  if (items.length === 0) {
     return (
       <SectionShell ctx={ctx} module={module}>
         {renderEmptyNotice(
@@ -47,15 +48,13 @@ export const TestimonialsSection: React.FC<TestimonialsSectionProps> = ({
 
   return (
     <SectionShell ctx={ctx} module={module}>
-      <div className="atr-cq-g3" style={{ gap: '28px' }}>
-        {raw.slice(0, 6).map((item, idx) => (
+      <div className="atr-g3" style={{ gap: '28px' }}>
+        {items.slice(0, 6).map((item, idx) => (
           <RevealItem key={`${item.author}-${idx}`} staggerIndex={idx}>
-            <blockquote className="h-full flex flex-col justify-between gap-4 text-start">
-              <p className="text-[15.5px] leading-relaxed font-normal">
-                “{item.quote}”
-              </p>
+            <blockquote className="m-0 flex h-full flex-col justify-between gap-4 text-start">
+              <p className="text-[15.5px] leading-relaxed">“{item.quote}”</p>
               <footer
-                className="text-xs font-bold uppercase tracking-wider"
+                className="text-xs font-bold uppercase tracking-[0.08em]"
                 style={{ color: 'var(--a)' }}
               >
                 — {item.author}

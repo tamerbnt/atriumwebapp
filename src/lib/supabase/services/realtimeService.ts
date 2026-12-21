@@ -31,6 +31,8 @@ interface TableListenerRegistration {
 const CORE_REALTIME_BRANCH_TABLES = [
   'staff',
   'devices',
+  'site_submissions',
+  'notifications',
 ] as const;
 
 const CORE_REALTIME_ACCOUNT_TABLES = [

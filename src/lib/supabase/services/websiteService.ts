@@ -31,6 +31,7 @@ import type {
   SiteSettingsRecord,
   SiteShowcaseItem,
   SiteSubmissionRecord,
+  SiteSyncConfig,
   SiteTeamMemberRecord,
   SiteVersionSnapshot,
   StaffMember,
@@ -271,15 +272,32 @@ export function buildCatalogFromErp(params: {
         sourceTable: 'products',
         sourceId: p.id,
         itemKind: 'product',
-        titleFr: p.name,
-        titleAr: p.name,
+        titleFr: prev?.customTitleFr || p.name,
+        titleAr: prev?.customTitleAr || p.name,
+        customTitleFr: prev?.customTitleFr,
+        customTitleAr: prev?.customTitleAr,
         descFr: descText || fallbackDescFr || undefined,
         descAr: descText || fallbackDescAr || undefined,
-        priceCentimes,
-        priceOnRequest: Boolean(params.priceOnRequestAll),
+        priceCentimes: prev?.syncEnabled === false ? prev.priceCentimes : priceCentimes,
+        priceOnRequest:
+          typeof prev?.priceOnRequestManual === 'boolean'
+            ? prev.priceOnRequestManual
+            : prev?.syncEnabled === false
+              ? prev.priceOnRequest
+              : Boolean(params.priceOnRequestAll),
+        priceOnRequestManual: prev?.priceOnRequestManual,
         currency: p.price?.currency || 'DZD',
-        stockQty: qty,
-        available: qty > 0 && p.isActive !== false,
+        stockQty: prev?.syncEnabled === false ? prev.stockQty : qty,
+        available: prev?.syncEnabled === false ? prev.available : qty > 0 && p.isActive !== false,
+        syncEnabled: prev?.syncEnabled ?? true,
+        ...(prev?.syncEnabled === false
+          ? {
+              frozenPriceCentimes: prev.frozenPriceCentimes,
+              frozenStockQty: prev.frozenStockQty,
+              frozenAvailable: prev.frozenAvailable,
+              frozenPriceOnRequest: prev.frozenPriceOnRequest,
+            }
+          : {}),
         isVisible: prev?.isVisible ?? true,
         photoUrl: prev?.photoUrl || p.imageUrl || undefined,
         badgeFr: prev?.badgeFr || badge.fr,
@@ -322,15 +340,32 @@ export function buildCatalogFromErp(params: {
         sourceTable: 'services',
         sourceId: sv.id,
         itemKind,
-        titleFr: sv.name,
-        titleAr: sv.name,
+        titleFr: prev?.customTitleFr || sv.name,
+        titleAr: prev?.customTitleAr || sv.name,
+        customTitleFr: prev?.customTitleFr,
+        customTitleAr: prev?.customTitleAr,
         descFr,
         descAr,
-        priceCentimes: dzdToCentimes(Number(sv.price || 0)),
-        priceOnRequest: forcePriceOnRequest || Boolean(params.priceOnRequestAll),
+        priceCentimes: prev?.syncEnabled === false ? prev.priceCentimes : dzdToCentimes(Number(sv.price || 0)),
+        priceOnRequest:
+          typeof prev?.priceOnRequestManual === 'boolean'
+            ? prev.priceOnRequestManual
+            : prev?.syncEnabled === false
+              ? prev.priceOnRequest
+              : forcePriceOnRequest || Boolean(params.priceOnRequestAll),
+        priceOnRequestManual: prev?.priceOnRequestManual,
         currency: 'DZD',
         stockQty: null,
-        available: sv.isActive !== false,
+        available: prev?.syncEnabled === false ? prev.available : sv.isActive !== false,
+        syncEnabled: prev?.syncEnabled ?? true,
+        ...(prev?.syncEnabled === false
+          ? {
+              frozenPriceCentimes: prev.frozenPriceCentimes,
+              frozenStockQty: prev.frozenStockQty,
+              frozenAvailable: prev.frozenAvailable,
+              frozenPriceOnRequest: prev.frozenPriceOnRequest,
+            }
+          : {}),
         isVisible: prev?.isVisible ?? true,
         photoUrl: prev?.photoUrl,
         badgeFr: prev?.badgeFr || badge.fr,
@@ -362,15 +397,32 @@ export function buildCatalogFromErp(params: {
         sourceTable: 'gym_plans',
         sourceId: plan.id,
         itemKind: 'plan',
-        titleFr: plan.name,
-        titleAr: plan.name,
+        titleFr: prev?.customTitleFr || plan.name,
+        titleAr: prev?.customTitleAr || plan.name,
+        customTitleFr: prev?.customTitleFr,
+        customTitleAr: prev?.customTitleAr,
         descFr: frParts.join(' · ') || 'Abonnement · 30 jours',
         descAr: arParts.join(' · ') || 'اشتراك · 30 يوم',
-        priceCentimes: dzdToCentimes(Number(plan.price?.amount || 0)),
-        priceOnRequest: false,
+        priceCentimes: prev?.syncEnabled === false ? prev.priceCentimes : dzdToCentimes(Number(plan.price?.amount || 0)),
+        priceOnRequest:
+          typeof prev?.priceOnRequestManual === 'boolean'
+            ? prev.priceOnRequestManual
+            : prev?.syncEnabled === false
+              ? prev.priceOnRequest
+              : false,
+        priceOnRequestManual: prev?.priceOnRequestManual,
         currency: plan.price?.currency || 'DZD',
         stockQty: null,
-        available: plan.isActive !== false,
+        available: prev?.syncEnabled === false ? prev.available : plan.isActive !== false,
+        syncEnabled: prev?.syncEnabled ?? true,
+        ...(prev?.syncEnabled === false
+          ? {
+              frozenPriceCentimes: prev.frozenPriceCentimes,
+              frozenStockQty: prev.frozenStockQty,
+              frozenAvailable: prev.frozenAvailable,
+              frozenPriceOnRequest: prev.frozenPriceOnRequest,
+            }
+          : {}),
         isVisible: prev?.isVisible ?? true,
         photoUrl: prev?.photoUrl,
         badgeFr: prev?.badgeFr || 'Formule',
@@ -396,13 +448,30 @@ export function buildCatalogFromErp(params: {
         sourceTable: 'rentable_units',
         sourceId: unit.id,
         itemKind,
-        titleFr: unit.name,
-        titleAr: unit.name,
-        priceCentimes: dzdToCentimes(Number(unit.dailyRateDzd || 0)),
-        priceOnRequest: false,
+        titleFr: prev?.customTitleFr || unit.name,
+        titleAr: prev?.customTitleAr || unit.name,
+        customTitleFr: prev?.customTitleFr,
+        customTitleAr: prev?.customTitleAr,
+        priceCentimes: prev?.syncEnabled === false ? prev.priceCentimes : dzdToCentimes(Number(unit.dailyRateDzd || 0)),
+        priceOnRequest:
+          typeof prev?.priceOnRequestManual === 'boolean'
+            ? prev.priceOnRequestManual
+            : prev?.syncEnabled === false
+              ? prev.priceOnRequest
+              : false,
+        priceOnRequestManual: prev?.priceOnRequestManual,
         currency: 'DZD',
         stockQty: null,
-        available: unit.isActive !== false,
+        available: prev?.syncEnabled === false ? prev.available : unit.isActive !== false,
+        syncEnabled: prev?.syncEnabled ?? true,
+        ...(prev?.syncEnabled === false
+          ? {
+              frozenPriceCentimes: prev.frozenPriceCentimes,
+              frozenStockQty: prev.frozenStockQty,
+              frozenAvailable: prev.frozenAvailable,
+              frozenPriceOnRequest: prev.frozenPriceOnRequest,
+            }
+          : {}),
         isVisible: prev?.isVisible ?? true,
         photoUrl: prev?.photoUrl,
         badgeFr: prev?.badgeFr || (itemKind === 'property' ? 'Biens' : 'Hébergement'),
@@ -426,15 +495,32 @@ export function buildCatalogFromErp(params: {
         sourceTable: 'edu_courses',
         sourceId: c.id,
         itemKind: 'course',
-        titleFr: c.title,
-        titleAr: c.title,
+        titleFr: prev?.customTitleFr || c.title,
+        titleAr: prev?.customTitleAr || c.title,
+        customTitleFr: prev?.customTitleFr,
+        customTitleAr: prev?.customTitleAr,
         descFr: 'Formation & Cohorte',
         descAr: 'تكوين وفوج دراسي',
-        priceCentimes: dzdToCentimes(Number(c.feeDzd || c.tuitionDzd || 0)),
-        priceOnRequest: false,
+        priceCentimes: prev?.syncEnabled === false ? prev.priceCentimes : dzdToCentimes(Number(c.feeDzd || c.tuitionDzd || 0)),
+        priceOnRequest:
+          typeof prev?.priceOnRequestManual === 'boolean'
+            ? prev.priceOnRequestManual
+            : prev?.syncEnabled === false
+              ? prev.priceOnRequest
+              : false,
+        priceOnRequestManual: prev?.priceOnRequestManual,
         currency: 'DZD',
         stockQty: null,
-        available: c.isActive !== false,
+        available: prev?.syncEnabled === false ? prev.available : c.isActive !== false,
+        syncEnabled: prev?.syncEnabled ?? true,
+        ...(prev?.syncEnabled === false
+          ? {
+              frozenPriceCentimes: prev.frozenPriceCentimes,
+              frozenStockQty: prev.frozenStockQty,
+              frozenAvailable: prev.frozenAvailable,
+              frozenPriceOnRequest: prev.frozenPriceOnRequest,
+            }
+          : {}),
         isVisible: prev?.isVisible ?? true,
         photoUrl: prev?.photoUrl,
         badgeFr: prev?.badgeFr || 'Formation',
@@ -519,18 +605,35 @@ export function buildCatalogFromErp(params: {
           id: `cat_${params.businessId}_${c.id}`,
           siteId: params.siteId,
           businessId: params.businessId,
-          sourceTable: 'products',
+          sourceTable: 'pm_collateral',
           sourceId: c.id,
           itemKind: 'product',
-          titleFr: c.title,
-          titleAr: c.title,
+          titleFr: prev?.customTitleFr || c.title,
+          titleAr: prev?.customTitleAr || c.title,
+          customTitleFr: prev?.customTitleFr,
+          customTitleAr: prev?.customTitleAr,
           descFr: descParts || 'Matériel & Support PLV',
           descAr: descParts || 'عتاد وتجهيزات دعائية',
-          priceCentimes: dzdToCentimes(Number(c.unitCostDzd || 0)),
-          priceOnRequest: Boolean(params.priceOnRequestAll),
+          priceCentimes: prev?.syncEnabled === false ? prev.priceCentimes : dzdToCentimes(Number(c.unitCostDzd || 0)),
+          priceOnRequest:
+            typeof prev?.priceOnRequestManual === 'boolean'
+              ? prev.priceOnRequestManual
+              : prev?.syncEnabled === false
+                ? prev.priceOnRequest
+                : Boolean(params.priceOnRequestAll),
+          priceOnRequestManual: prev?.priceOnRequestManual,
           currency: 'DZD',
           stockQty: null,
-          available: true,
+          available: prev?.syncEnabled === false ? prev.available : true,
+          syncEnabled: prev?.syncEnabled ?? true,
+        ...(prev?.syncEnabled === false
+          ? {
+              frozenPriceCentimes: prev.frozenPriceCentimes,
+              frozenStockQty: prev.frozenStockQty,
+              frozenAvailable: prev.frozenAvailable,
+              frozenPriceOnRequest: prev.frozenPriceOnRequest,
+            }
+          : {}),
           isVisible: prev?.isVisible ?? true,
           photoUrl: prev?.photoUrl,
           badgeFr: prev?.badgeFr || 'Matériel & PLV',
@@ -541,6 +644,18 @@ export function buildCatalogFromErp(params: {
       }
     }
     pushPlans();
+  }
+
+  // Preserve items whose sync is paused (frozen) even if deleted from ERP source tables
+  for (const prev of params.existingCatalog) {
+    if (prev.syncEnabled === false && !items.some((it) => it.sourceId === prev.sourceId && it.sourceTable === prev.sourceTable)) {
+      sortOrder += 1;
+      pushUniqueItem({
+        ...prev,
+        sortOrder,
+        updatedAt: nowIso,
+      });
+    }
   }
 
   return items;
@@ -555,18 +670,41 @@ export interface SiteServerSyncResult {
 type SyncErrorListener = (result: SiteServerSyncResult) => void;
 const syncErrorListeners = new Set<SyncErrorListener>();
 
-async function syncSiteSnapshotToServer(site: BusinessSiteRecord): Promise<SiteServerSyncResult> {
+const pendingSyncSites = new Map<string, BusinessSiteRecord>();
+let syncFlushListenersBound = false;
+
+function ensureSyncFlushListeners(): void {
+  if (syncFlushListenersBound || typeof window === 'undefined') return;
+  syncFlushListenersBound = true;
+  const flushAll = () => {
+    for (const [siteId, site] of Array.from(pendingSyncSites.entries())) {
+      void syncSiteSnapshotToServer(site, true).then((res) => {
+        if (res.ok) pendingSyncSites.delete(siteId);
+      });
+    }
+  };
+  window.addEventListener('pagehide', flushAll);
+  window.addEventListener('online', flushAll);
+}
+
+async function syncSiteSnapshotToServer(
+  site: BusinessSiteRecord,
+  keepalive = false
+): Promise<SiteServerSyncResult> {
   if (typeof window === 'undefined' || typeof fetch === 'undefined') {
     return { ok: true };
   }
+  ensureSyncFlushListeners();
   try {
     const headers = await getAuthHeaders();
     const resp = await authenticatedFetch('/api/sites/sync-public', {
       method: 'POST',
       headers,
       body: JSON.stringify({ site }),
+      keepalive: keepalive || undefined,
     });
     if (!resp.ok) {
+      pendingSyncSites.set(site.id, site);
       const result: SiteServerSyncResult = {
         ok: false,
         status: resp.status,
@@ -576,8 +714,10 @@ async function syncSiteSnapshotToServer(site: BusinessSiteRecord): Promise<SiteS
       syncErrorListeners.forEach((fn) => fn(result));
       return result;
     }
+    pendingSyncSites.delete(site.id);
     return { ok: true, status: resp.status };
   } catch (err) {
+    pendingSyncSites.set(site.id, site);
     const result: SiteServerSyncResult = {
       ok: false,
       error: err instanceof Error ? err.message : 'Network error',
@@ -588,6 +728,34 @@ async function syncSiteSnapshotToServer(site: BusinessSiteRecord): Promise<SiteS
   }
 }
 
+export interface CatalogDeltaUpdate {
+  sourceTable: SiteCatalogItem['sourceTable'];
+  sourceId: string;
+  priceCentimes?: number;
+  stockQty?: number | null;
+  available?: boolean;
+  titleFr?: string;
+  titleAr?: string;
+  deleted?: boolean;
+}
+
+const catalogDeltaTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const pendingCatalogDeltas = new Map<string, Map<string, CatalogDeltaUpdate>>();
+
+type SubmissionsChangeListener = () => void;
+const submissionsChangeListeners = new Set<SubmissionsChangeListener>();
+function emitSubmissionsChanged(): void {
+  submissionsChangeListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch {
+      // ignore listener errors
+    }
+  });
+}
+
+let pendingSubmissionDeepLinkId: string | null = null;
+
 export const websiteService = {
   onSyncError(listener: SyncErrorListener): () => void {
     syncErrorListeners.add(listener);
@@ -595,11 +763,66 @@ export const websiteService = {
       syncErrorListeners.delete(listener);
     };
   },
+  onSubmissionsChange(listener: SubmissionsChangeListener): () => void {
+    submissionsChangeListeners.add(listener);
+    return () => {
+      submissionsChangeListeners.delete(listener);
+    };
+  },
+  setPendingSubmissionDeepLink(submissionId: string): void {
+    pendingSubmissionDeepLinkId = submissionId || null;
+  },
+  consumePendingSubmissionDeepLink(): string | null {
+    const id = pendingSubmissionDeepLinkId;
+    pendingSubmissionDeepLinkId = null;
+    return id;
+  },
+  getPendingSubmissionCount(businessId: string): number {
+    const site = readSites().find((s) => s.businessId === businessId);
+    if (!site) return 0;
+    return readSubmissions().filter((s) => s.siteId === site.id && s.status === 'new').length;
+  },
   syncSiteToServerNow(site: BusinessSiteRecord): Promise<SiteServerSyncResult> {
     return syncSiteSnapshotToServer(site);
   },
+  getPendingSyncCount(): number {
+    return pendingSyncSites.size;
+  },
   getSiteForBusiness(businessId: string): BusinessSiteRecord | null {
     return readSites().find((s) => s.businessId === businessId) || null;
+  },
+  hasSiteForBusiness(businessId: string): boolean {
+    return readSites().some((s) => s.businessId === businessId);
+  },
+  async fetchSiteFromServerForBusiness(businessId: string): Promise<BusinessSiteRecord | null> {
+    const local = readSites().find((s) => s.businessId === businessId) || null;
+    if (typeof window === 'undefined' || typeof fetch === 'undefined') return local;
+    try {
+      const headers = await getAuthHeaders();
+      const resp = await authenticatedFetch(
+        `/api/sites/by-business/${encodeURIComponent(businessId)}`,
+        { headers }
+      );
+      if (!resp.ok) return local;
+      const parsed = (
+        await parseJsonSafe<{ ok?: boolean; site?: BusinessSiteRecord | null }>(resp)
+      ).data;
+      const remote = parsed?.site || null;
+      if (!remote) return local;
+      // Preserve local snapshot if it has unsynced edits that are strictly newer
+      if (local && pendingSyncSites.has(local.id)) {
+        const localTs = new Date(local.draftUpdatedAt || local.updatedAt || 0).getTime();
+        const remoteTs = new Date(remote.draftUpdatedAt || remote.updatedAt || 0).getTime();
+        if (localTs >= remoteTs) {
+          return local;
+        }
+      }
+      const others = readSites().filter((s) => s.businessId !== businessId && s.id !== remote.id);
+      writeSites([...others, remote]);
+      return remote;
+    } catch {
+      return local;
+    }
   },
 
   initializeOrLoadSiteFromBusiness(params: {
@@ -662,7 +885,8 @@ export const websiteService = {
     const siteId = makeUuid();
     const slug = slugifyBusinessName(resolvedBizName);
     const nowIso = new Date().toISOString();
-    const wilayaCode = Number(params.config?.fiscalProfile?.wilayaCode || 16);
+    const rawWilaya = Number(params.config?.fiscalProfile?.wilayaCode || 0);
+    const validWilayaCode = Number.isFinite(rawWilaya) && rawWilaya >= 1 && rawWilaya <= 58 ? Math.round(rawWilaya) : undefined;
     const baseDraft = buildDefaultDraftContent({
       businessName: params.business.displayName || params.business.name,
       category: cat,
@@ -698,7 +922,8 @@ export const websiteService = {
         email: params.config?.fiscalProfile?.email || '',
         addressFr: params.business.address || params.branch?.address || '',
         addressAr: params.business.address || params.branch?.address || '',
-        wilayaCode: Number.isFinite(wilayaCode) ? wilayaCode : 16,
+        wilayaCode: validWilayaCode,
+        syncConfig: { autoSyncCatalog: true, syncLiveStock: true },
         paymentOptions: {
           cod: template.supportsDirectOrder,
           pickupCash: true,
@@ -709,9 +934,7 @@ export const websiteService = {
           localDelivery: template.supportsDirectOrder,
           wilayaCourier: template.supportsDirectOrder,
         },
-        wilayaDeliveryFees: getDefaultWilayaDeliveryFeesCentimes(
-          Number.isFinite(wilayaCode) ? wilayaCode : 16
-        ),
+        wilayaDeliveryFees: validWilayaCode ? getDefaultWilayaDeliveryFeesCentimes(validWilayaCode) : {},
         hours: defaultHours(),
         afterSubmitMessageFr:
           'Votre demande a bien été enregistrée. Notre équipe vous contactera rapidement.',
@@ -957,6 +1180,227 @@ export const websiteService = {
     return updated;
   },
 
+  updateSyncConfig(siteId: string, patch: Partial<SiteSyncConfig>): BusinessSiteRecord | null {
+    const sites = readSites();
+    const idx = sites.findIndex((s) => s.id === siteId);
+    if (idx < 0) return null;
+    const current = sites[idx];
+    const prevCfg: SiteSyncConfig = current.settings.syncConfig || {
+      autoSyncCatalog: true,
+      syncLiveStock: true,
+    };
+    const nextCfg: SiteSyncConfig = {
+      autoSyncCatalog: patch.autoSyncCatalog ?? prevCfg.autoSyncCatalog,
+      syncLiveStock: patch.syncLiveStock ?? prevCfg.syncLiveStock,
+    };
+    const updated: BusinessSiteRecord = {
+      ...current,
+      settings: {
+        ...current.settings,
+        syncConfig: nextCfg,
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    sites[idx] = updated;
+    writeSites(sites);
+    void syncSiteSnapshotToServer(updated);
+    return updated;
+  },
+
+  toggleCatalogItemSync(siteId: string, catalogItemId: string): BusinessSiteRecord | null {
+    const sites = readSites();
+    const idx = sites.findIndex((s) => s.id === siteId);
+    if (idx < 0) return null;
+    const current = sites[idx];
+    const nowIso = new Date().toISOString();
+    const updated: BusinessSiteRecord = {
+      ...current,
+      catalogItems: current.catalogItems.map((c) => {
+        if (c.id !== catalogItemId) return c;
+        const nextEnabled = c.syncEnabled === false ? true : false;
+        if (!nextEnabled) {
+          // Pausing sync: capture an immutable snapshot of last synced price/stock/availability
+          return {
+            ...c,
+            syncEnabled: false,
+            frozenPriceCentimes: c.priceCentimes,
+            frozenStockQty: c.stockQty,
+            frozenAvailable: c.available,
+            frozenPriceOnRequest: c.priceOnRequest,
+            updatedAt: nowIso,
+          };
+        }
+        // Resuming sync: clear frozen snapshot so live ERP values resume
+        return {
+          ...c,
+          syncEnabled: true,
+          frozenPriceCentimes: undefined,
+          frozenStockQty: undefined,
+          frozenAvailable: undefined,
+          frozenPriceOnRequest: undefined,
+          updatedAt: nowIso,
+        };
+      }),
+      updatedAt: nowIso,
+    };
+    sites[idx] = updated;
+    writeSites(sites);
+    void syncSiteSnapshotToServer(updated);
+    return updated;
+  },
+
+  updateCatalogItemOverrides(
+    siteId: string,
+    catalogItemId: string,
+    patch: {
+      priceOnRequestManual?: boolean;
+      customTitleFr?: string;
+      customTitleAr?: string;
+    }
+  ): BusinessSiteRecord | null {
+    const sites = readSites();
+    const idx = sites.findIndex((s) => s.id === siteId);
+    if (idx < 0) return null;
+    const current = sites[idx];
+    const updated: BusinessSiteRecord = {
+      ...current,
+      catalogItems: current.catalogItems.map((c) => {
+        if (c.id !== catalogItemId) return c;
+        const nextTitleFr = patch.customTitleFr !== undefined ? patch.customTitleFr.trim() : c.customTitleFr;
+        const nextTitleAr = patch.customTitleAr !== undefined ? patch.customTitleAr.trim() : c.customTitleAr;
+        return {
+          ...c,
+          ...(patch.priceOnRequestManual !== undefined
+            ? { priceOnRequestManual: patch.priceOnRequestManual, priceOnRequest: patch.priceOnRequestManual }
+            : {}),
+          ...(patch.customTitleFr !== undefined ? { customTitleFr: nextTitleFr || undefined, titleFr: nextTitleFr || c.titleFr } : {}),
+          ...(patch.customTitleAr !== undefined ? { customTitleAr: nextTitleAr || undefined, titleAr: nextTitleAr || c.titleAr } : {}),
+          updatedAt: new Date().toISOString(),
+        };
+      }),
+      updatedAt: new Date().toISOString(),
+    };
+    sites[idx] = updated;
+    writeSites(sites);
+    void syncSiteSnapshotToServer(updated);
+    return updated;
+  },
+
+  /**
+   * Queues a targeted live catalog delta (price/stock/title/delete) for a business.
+   * Zero-overhead no-op when the business has no website or global auto-sync is OFF.
+   */
+  queueCatalogDelta(businessId: string, update: CatalogDeltaUpdate): void {
+    const site = readSites().find((s) => s.businessId === businessId);
+    if (!site) return; // Zero overhead for businesses without a website
+    const autoSync = site.settings.syncConfig?.autoSyncCatalog ?? true;
+    if (!autoSync) return;
+
+    const key = `${update.sourceTable}::${update.sourceId}`;
+    const existingItem = site.catalogItems.find(
+      (c) => `${c.sourceTable}::${c.sourceId}` === key
+    );
+    if (existingItem && existingItem.syncEnabled === false) return; // Item sync is paused
+
+    const syncLiveStock = site.settings.syncConfig?.syncLiveStock ?? true;
+    // Apply immediately to local cache so Studio Preview stays live
+    if (existingItem && !update.deleted) {
+      const sites = readSites();
+      const sIdx = sites.findIndex((s) => s.id === site.id);
+      if (sIdx >= 0) {
+        sites[sIdx] = {
+          ...sites[sIdx],
+          catalogItems: sites[sIdx].catalogItems.map((c) =>
+            `${c.sourceTable}::${c.sourceId}` !== key
+              ? c
+              : {
+                  ...c,
+                  ...(typeof update.priceCentimes === 'number' ? { priceCentimes: update.priceCentimes } : {}),
+                  ...(syncLiveStock && update.stockQty !== undefined ? { stockQty: update.stockQty } : {}),
+                  ...(syncLiveStock && typeof update.available === 'boolean' ? { available: update.available } : {}),
+                  ...(!c.customTitleFr && update.titleFr ? { titleFr: update.titleFr } : {}),
+                  ...(!c.customTitleAr && update.titleAr ? { titleAr: update.titleAr } : {}),
+                  updatedAt: new Date().toISOString(),
+                }
+          ),
+        };
+        writeSites(sites);
+      }
+    }
+
+    let bucket = pendingCatalogDeltas.get(site.id);
+    if (!bucket) {
+      bucket = new Map();
+      pendingCatalogDeltas.set(site.id, bucket);
+    }
+    bucket.set(key, { ...(bucket.get(key) || {}), ...update });
+
+    const prevTimer = catalogDeltaTimers.get(site.id);
+    if (prevTimer) clearTimeout(prevTimer);
+    catalogDeltaTimers.set(
+      site.id,
+      setTimeout(() => {
+        catalogDeltaTimers.delete(site.id);
+        const batchMap = pendingCatalogDeltas.get(site.id);
+        if (!batchMap || batchMap.size === 0) return;
+        const updates = Array.from(batchMap.values());
+        pendingCatalogDeltas.delete(site.id);
+        void websiteService.pushCatalogDeltaNow(site.id, businessId, updates);
+      }, 450)
+    );
+  },
+
+  async pushCatalogDeltaNow(
+    siteId: string,
+    businessId: string,
+    updates: CatalogDeltaUpdate[]
+  ): Promise<boolean> {
+    if (typeof window === 'undefined' || typeof fetch === 'undefined' || updates.length === 0) {
+      return false;
+    }
+    try {
+      const headers = await getAuthHeaders();
+      const resp = await authenticatedFetch(`/api/sites/${encodeURIComponent(siteId)}/catalog-delta`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ businessId, updates }),
+      });
+      return resp.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  async pushParcelTrackingNow(params: {
+    businessId: string;
+    trackingNumber: string;
+    status: string;
+    wilayaName?: string;
+    customerPhone: string;
+  }): Promise<boolean> {
+    const site = readSites().find((s) => s.businessId === params.businessId);
+    if (!site || typeof window === 'undefined' || typeof fetch === 'undefined') return false;
+    const phoneLast4 = String(params.customerPhone || '').replace(/\D/g, '').slice(-4);
+    if (!params.trackingNumber || phoneLast4.length !== 4) return false;
+    try {
+      const headers = await getAuthHeaders();
+      const resp = await authenticatedFetch(`/api/sites/${encodeURIComponent(site.id)}/parcel-tracking`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          businessId: params.businessId,
+          trackingNumber: params.trackingNumber,
+          status: params.status,
+          wilayaName: params.wilayaName || '',
+          phoneLast4,
+        }),
+      });
+      return resp.ok;
+    } catch {
+      return false;
+    }
+  },
+
   addShowcaseItem(
     siteId: string,
     input: Omit<SiteShowcaseItem, 'id' | 'siteId' | 'sortOrder' | 'createdAt'>
@@ -1048,6 +1492,7 @@ export const websiteService = {
         );
         const others = readSubmissions().filter((s) => s.siteId !== siteId);
         writeSubmissions([...others, ...merged]);
+        emitSubmissionsChanged();
         return merged;
       }
     } catch {
@@ -1061,6 +1506,7 @@ export const websiteService = {
     submissionId: string;
     nextStatus: WebsiteSubmissionStatus;
     deductStockCallback?: (items: Array<{ productId: string; quantity: number }>) => void;
+    skipStockDeduct?: boolean;
     convertedLinkType?: TaskLinkType;
     convertedLinkId?: string;
   }): Promise<SiteSubmissionRecord | null> {
@@ -1070,17 +1516,18 @@ export const websiteService = {
     const current = all[idx];
     const nowIso = new Date().toISOString();
 
-    const shouldDeduct =
-      !current.stockDeductedAt &&
+    const wasAlreadyDeducted = Boolean(current.stockDeductedAt);
+    const shouldDeductLocal =
+      !params.skipStockDeduct &&
+      !wasAlreadyDeducted &&
       (params.nextStatus === 'confirmed' ||
         params.nextStatus === 'preparing' ||
         params.nextStatus === 'converted') &&
-      current.items.length > 0;
+      current.items.some((it) => it.sourceTable === 'products' && Boolean(it.sourceId));
 
-    const updated: SiteSubmissionRecord = {
+    let updated: SiteSubmissionRecord = {
       ...current,
       status: params.nextStatus,
-      stockDeductedAt: shouldDeduct ? nowIso : current.stockDeductedAt,
       convertedLinkType: params.convertedLinkType ?? current.convertedLinkType,
       convertedLinkId: params.convertedLinkId ?? current.convertedLinkId,
       updatedAt: nowIso,
@@ -1089,7 +1536,8 @@ export const websiteService = {
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
       try {
         const headers = await getAuthHeaders();
-        const resp = await fetch(
+        // Never send stockDeductedAt from client — server owns & returns it authoritatively
+        const resp = await authenticatedFetch(
           `/api/sites/${encodeURIComponent(params.siteId)}/submissions/${encodeURIComponent(
             params.submissionId
           )}`,
@@ -1097,8 +1545,8 @@ export const websiteService = {
             method: 'PATCH',
             headers,
             body: JSON.stringify({
+              businessId: current.businessId,
               status: updated.status,
-              stockDeductedAt: updated.stockDeductedAt,
               convertedLinkType: updated.convertedLinkType,
               convertedLinkId: updated.convertedLinkId,
             }),
@@ -1108,13 +1556,20 @@ export const websiteService = {
           console.warn('[websiteService] submission status patch returned', resp.status);
           return null;
         }
+        const parsed = (
+          await parseJsonSafe<{ ok?: boolean; submission?: SiteSubmissionRecord }>(resp)
+        ).data;
+        if (parsed?.submission) {
+          updated = { ...updated, ...parsed.submission };
+        }
       } catch (err) {
         console.warn('[websiteService] submission status patch failed:', err);
         return null;
       }
     }
 
-    if (shouldDeduct && params.deductStockCallback) {
+    // Deduct stock ONLY once (skip if already deducted server-side before this transition, or if caller ran processSale)
+    if (shouldDeductLocal && params.deductStockCallback) {
       const stockLines = current.items
         .filter((it) => it.sourceTable === 'products' && Boolean(it.sourceId))
         .map((it) => ({
@@ -1128,6 +1583,7 @@ export const websiteService = {
 
     all[idx] = updated;
     writeSubmissions(all);
+    emitSubmissionsChanged();
     return updated;
   },
 

@@ -280,10 +280,13 @@ export const WebsitePreviewStudio: React.FC<WebsitePreviewStudioProps> = React.m
                       return { valid: false };
                     }
                   }}
-                  onTrackParcel={async (trackingCode) => {
+                  onTrackParcel={async (trackingCode, phoneLast4) => {
                     try {
+                      const cleanPhone4 = String(phoneLast4 || '').replace(/\D/g, '').slice(-4);
+                      const qs = new URLSearchParams({ ref: trackingCode });
+                      if (cleanPhone4.length === 4) qs.set('phone4', cleanPhone4);
                       const res = await fetch(
-                        `/api/public/sites/${encodeURIComponent(site.slug)}/track?ref=${encodeURIComponent(trackingCode)}`
+                        `/api/public/sites/${encodeURIComponent(site.slug)}/track?${qs.toString()}`
                       );
                       const data = (await res.json()) as {
                         found?: boolean;

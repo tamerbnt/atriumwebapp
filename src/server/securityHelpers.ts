@@ -711,10 +711,49 @@ export function sanitizeFunnelMetadata(raw: unknown): Record<string, unknown> {
   return out;
 }
 
+const VALID_BUSINESS_CATEGORIES = new Set([
+  'membership_session',
+  'appointment_service',
+  'pos_inventory',
+  'project_milestone',
+  'rental_booking',
+  'education_cohort',
+  'freelance_solo',
+  'trading_commercial',
+  'medical_clinic',
+  'auto_garage',
+  'real_estate',
+  'manufacturing_production',
+  'legal_accounting',
+  'logistics_delivery',
+  'construction_contractor',
+  'agriculture_farming',
+]);
+
+const VALID_SITE_LANGS = new Set(['fr', 'ar', 'en']);
+
+export const ALLOWED_SUBMISSION_TRANSITIONS: Record<string, ReadonlySet<string>> = {
+  new: new Set(['new', 'confirmed', 'preparing', 'ready', 'converted', 'rejected', 'cancelled']),
+  confirmed: new Set(['confirmed', 'preparing', 'ready', 'delivered', 'converted', 'cancelled', 'rejected']),
+  preparing: new Set(['preparing', 'ready', 'delivered', 'converted', 'cancelled']),
+  ready: new Set(['ready', 'delivered', 'converted', 'cancelled']),
+  delivered: new Set(['delivered', 'converted']),
+  converted: new Set(['converted']),
+  rejected: new Set(['rejected']),
+  cancelled: new Set(['cancelled']),
+};
+
+export function isAllowedSubmissionStatusTransition(currentStatus: string, nextStatus: string): boolean {
+  const allowed = ALLOWED_SUBMISSION_TRANSITIONS[currentStatus];
+  if (!allowed) return true;
+  return allowed.has(nextStatus);
+}
+
 export function sanitizeSiteSnapshotFields(
   incoming: Record<string, any>,
   existing: Record<string, any> | null,
-  authoritativeBusinessId: string
+  authoritativeBusinessId: string,
+  authoritativeAccountId?: string | null
 ): Record<string, any> {
   const safeSlug = String(incoming.slug || '')
     .trim()
@@ -730,23 +769,95 @@ export function sanitizeSiteSnapshotFields(
   if (existingStatus === 'suspended') {
     safeStatus = 'suspended';
   }
+
+  const incomingContext = typeof incoming.context === 'string' ? incoming.context.trim() : '';
+  const safeContext = VALID_BUSINESS_CATEGORIES.has(incomingContext)
+    ? incomingContext
+    : typeof existing?.context === 'string' && VALID_BUSINESS_CATEGORIES.has(existing.context)
+      ? existing.context
+      : undefined;
+
+  const incomingLang = typeof incoming.defaultLang === 'string' ? incoming.defaultLang.trim().toLowerCase() : '';
+  const safeLang = VALID_SITE_LANGS.has(incomingLang)
+    ? incomingLang
+    : typeof existing?.defaultLang === 'string' && VALID_SITE_LANGS.has(existing.defaultLang)
+      ? existing.defaultLang
+      : 'fr';
+
+  const resolvedAccountId =
+    (typeof authoritativeAccountId === 'string' && authoritativeAccountId.trim()) ||
+    (typeof existing?.accountId === 'string' && existing.accountId.trim()) ||
+    (typeof incoming.accountId === 'string' && incoming.accountId.trim().slice(0, 128)) ||
+    undefined;
+
+  const nextSlug = safeSlug || existing?.slug || 'site';
+  const existingHistory = Array.isArray(existing?.slugHistory)
+    ? existing.slugHistory.filter((s: unknown): s is string => typeof s === 'string' && Boolean(s.trim()))
+    : [];
+  const mergedHistory = [...existingHistory];
+  if (existing?.slug && typeof existing.slug === 'string' && existing.slug !== nextSlug) {
+    if (!mergedHistory.includes(existing.slug)) {
+      mergedHistory.push(existing.slug);
+    }
+  }
+
+  const safeCatalog = Array.isArray(incoming.catalogItems)
+    ? incoming.catalogItems.slice(0, 1000)
+    : Array.isArray(existing?.catalogItems)
+      ? existing.catalogItems
+      : [];
+
+  // Only replace showcaseItems when explicitly supplied as an array so partial syncs never wipe rows
+  const hasExplicitShowcase = Array.isArray(incoming.showcaseItems);
+  const safeShowcase = hasExplicitShowcase
+    ? incoming.showcaseItems.slice(0, 200)
+    : Array.isArray(existing?.showcaseItems)
+      ? existing.showcaseItems
+      : undefined;
+
   return {
     id: String(incoming.id).trim().slice(0, 128),
+    ...(resolvedAccountId ? { accountId: resolvedAccountId } : {}),
     businessId: authoritativeBusinessId,
+    businessName:
+      typeof incoming.businessName === 'string' && incoming.businessName.trim()
+        ? incoming.businessName.trim().slice(0, 160)
+        : existing?.businessName,
     branchId: typeof incoming.branchId === 'string' ? incoming.branchId.trim().slice(0, 128) : existing?.branchId,
-    slug: safeSlug || existing?.slug || 'site',
-    slugHistory: Array.isArray(existing?.slugHistory) ? existing.slugHistory : [],
+    ...(safeContext ? { context: safeContext } : {}),
+    slug: nextSlug,
+    slugHistory: mergedHistory.slice(-20),
     status: safeStatus,
     suspensionReason: existing?.suspensionReason ?? null,
     suspendedAt: existing?.suspendedAt ?? null,
+    templateKey:
+      typeof incoming.templateKey === 'string' && incoming.templateKey.trim()
+        ? incoming.templateKey.trim().slice(0, 64)
+        : existing?.templateKey || 'modern',
+    tradeVariant:
+      typeof incoming.tradeVariant === 'string'
+        ? incoming.tradeVariant.trim().slice(0, 64) || undefined
+        : incoming.tradeVariant === null
+          ? undefined
+          : existing?.tradeVariant,
+    defaultLang: safeLang,
     planFlags: existing?.planFlags, // Server-owned; never accept client override
     customDomain: existing?.customDomain,
     customDomainStatus: existing?.customDomainStatus,
     publishedVersionId: typeof incoming.publishedVersionId === 'string' ? incoming.publishedVersionId.slice(0, 128) : existing?.publishedVersionId,
+    publishedVersionNumber:
+      typeof incoming.publishedVersionNumber === 'number' && Number.isFinite(incoming.publishedVersionNumber)
+        ? Math.max(0, Math.round(incoming.publishedVersionNumber))
+        : existing?.publishedVersionNumber,
     publishedAt: existing?.publishedAt ?? (safeStatus === 'published' ? nowIso : undefined),
     draftContent: incoming.draftContent && typeof incoming.draftContent === 'object' ? incoming.draftContent : existing?.draftContent || {},
+    draftUpdatedAt:
+      typeof incoming.draftUpdatedAt === 'string' && incoming.draftUpdatedAt.trim()
+        ? incoming.draftUpdatedAt.trim().slice(0, 40)
+        : existing?.draftUpdatedAt || nowIso,
     settings: incoming.settings && typeof incoming.settings === 'object' ? incoming.settings : existing?.settings || {},
-    catalogItems: Array.isArray(incoming.catalogItems) ? incoming.catalogItems.slice(0, 200) : existing?.catalogItems || [],
+    catalogItems: safeCatalog,
+    ...(safeShowcase !== undefined ? { showcaseItems: safeShowcase } : {}),
     versions: Array.isArray(incoming.versions) ? incoming.versions.slice(0, 25) : existing?.versions || [],
     analytics: existing?.analytics || { views: 0, shares: 0, whatsappClicks: 0, callClicks: 0, submissions: 0, utmSources: {} },
     createdAt: existing?.createdAt || nowIso,

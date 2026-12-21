@@ -261,8 +261,8 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
 
   const [newPinLabel, setNewPinLabel] = useState('');
   const [newPinAddr, setNewPinAddr] = useState('');
-  const [newPinLat, setNewPinLat] = useState('36.7538');
-  const [newPinLng, setNewPinLng] = useState('3.0588');
+  const [newPinLat, setNewPinLat] = useState('');
+  const [newPinLng, setNewPinLng] = useState('');
   const [newPinKind, setNewPinKind] = useState<MapPinEntry['pinKind']>(
     category === 'real_estate'
       ? 'property'
@@ -529,7 +529,7 @@ export const CustomSectionsCrudPanel: React.FC<CustomSectionsCrudPanelProps> = (
                         title: newPlanTitle.trim(),
                         price: priceNum,
                         yearlyPrice: yearlyNum,
-                        currency: 'DZD',
+                        currency: undefined,
                         perks: newPlanPerks
                           .split(',')
                           .map((x) => x.trim())

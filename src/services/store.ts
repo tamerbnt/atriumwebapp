@@ -1059,6 +1059,7 @@ import {
   normalizeSalonUnifiedPaymentMethod,
 } from '../utils/appointmentSettlement';
 import { cardService } from '../lib/supabase/services/cardService';
+import { websiteService } from '../lib/supabase/services/websiteService';
 import {
   buildCardShortUrl,
   DEFAULT_ATRIUM_BRAND_HEX,
@@ -13152,8 +13153,16 @@ export function addNotification(
     createdAt?: number;
   }
 ) {
+  const resolvedId =
+    notification.id || `notif-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+  const existing = (globalState.notifications || []).find((n) => n.id === resolvedId);
+  if (existing) {
+    // Deterministic dedup: avoid duplicate bells/chimes on Realtime reconnects or multi-tab fanout
+    return existing;
+  }
+
   const newNotif: AppNotification = {
-    id: notification.id || `notif-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+    id: resolvedId,
     title: notification.title,
     message: notification.message,
     type: notification.type || 'info',
@@ -17693,6 +17702,7 @@ function createAtriumActions() {
       stylistId?: string;
       stylistName?: string;
       source?: string;
+      skipStockDecrement?: boolean;
     }
   ) => {
     const before = captureStoreSlices(['products', 'sales', 'stockMovements', 'posCustomerCreditEntries', 'members', 'stylistPayouts']);
@@ -17840,8 +17850,11 @@ function createAtriumActions() {
     const bomById = new Map(recipeIngredientDeltas.map((d) => [d.ingredientProductId, d.deltaQuantity]));
 
     // Decrement product, variant, and recipe BOM quantities and record movements
+    // Skip when stock was already deducted earlier (e.g., accepted website order converted to POS sale)
     const newMovements: StockMovement[] = [];
-    const updatedProducts = globalState.products.map((p) => {
+    const updatedProducts = extra?.skipStockDecrement
+      ? globalState.products
+      : globalState.products.map((p) => {
       const matchingItems = items.filter((item) => item.product.id === p.id);
       const bomTake = bomById.get(p.id) || 0;
       const directTake = matchingItems.reduce((s, it) => s + it.quantity, 0);
@@ -18050,6 +18063,17 @@ function createAtriumActions() {
     }
 
     const touchedIds = new Set(items.map((i) => i.product.id));
+    if (!extra?.skipStockDecrement && globalState.currentBusinessId) {
+      for (const p of updatedProducts) {
+        if (!touchedIds.has(p.id) && !bomById.has(p.id)) continue;
+        websiteService.queueCatalogDelta(globalState.currentBusinessId, {
+          sourceTable: 'products',
+          sourceId: p.id,
+          stockQty: typeof p.stockQuantity === 'number' ? p.stockQuantity : 0,
+          available: (typeof p.stockQuantity === 'number' ? p.stockQuantity : 0) > 0 && p.isActive !== false,
+        });
+      }
+    }
     if (isSupabaseConfigured()) {
       if (isSalonRetailSale) {
         appointmentService
@@ -18646,6 +18670,18 @@ function createAtriumActions() {
     };
     notify();
 
+    if (globalState.currentBusinessId) {
+      const targetProd = updatedProducts.find((p) => p.id === productId);
+      if (targetProd) {
+        websiteService.queueCatalogDelta(globalState.currentBusinessId, {
+          sourceTable: 'products',
+          sourceId: targetProd.id,
+          stockQty: targetProd.stockQuantity,
+          available: targetProd.stockQuantity > 0 && targetProd.isActive !== false,
+        });
+      }
+    }
+
     if (isSupabaseConfigured()) {
       const targetProd = updatedProducts.find((p) => p.id === productId);
       if (targetProd) {
@@ -18740,6 +18776,17 @@ function createAtriumActions() {
 
     const target = updatedProducts.find((p) => p.id === productId);
     const tradingMode = isTradingCategory();
+    if (target && globalState.currentBusinessId) {
+      websiteService.queueCatalogDelta(globalState.currentBusinessId, {
+        sourceTable: 'products',
+        sourceId: target.id,
+        priceCentimes: dzdToCentimes(Number(target.price?.amount || 0)),
+        stockQty: target.stockQuantity,
+        available: target.stockQuantity > 0 && target.isActive !== false,
+        titleFr: target.name,
+        titleAr: target.name,
+      });
+    }
     if (target && isSupabaseConfigured()) {
       (tradingMode
         ? tradingService.upsertProduct(target)
@@ -18782,6 +18829,14 @@ function createAtriumActions() {
       products: globalState.products.filter((p) => p.id !== productId),
     };
     notify();
+
+    if (globalState.currentBusinessId) {
+      websiteService.queueCatalogDelta(globalState.currentBusinessId, {
+        sourceTable: 'products',
+        sourceId: target.id,
+        deleted: true,
+      });
+    }
 
     const tradingMode = isTradingCategory();
     const productTable = tradingMode ? 'trading_products' : 'pos_products';

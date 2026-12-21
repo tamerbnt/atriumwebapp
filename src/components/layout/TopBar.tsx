@@ -26,6 +26,7 @@ import { formatComboLabel, isMacPlatform } from '../../utils/shortcuts';
 import { ActionTooltip } from '../ui/shortcuts';
 import { Avatar } from '../ui/Avatar';
 import { UniversalCameraScannerModal } from '../common/autoid/UniversalCameraScannerModal';
+import { LogoutConfirmModal } from '../modals/LogoutConfirmModal';
 import { PWAInstallButton } from '../common/PWAControls';
 import {
   useAtriumSelector,
@@ -312,6 +313,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
   const [searchOpen, setSearchOpen] = useState(false);
   const [topBarSearch, setTopBarSearch] = useState('');
   const [isUniversalScannerOpen, setIsUniversalScannerOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -937,11 +939,11 @@ const TopBarInner: React.FC<TopBarProps> = ({
               { type: 'separator' },
               {
                 id: 'logout',
-                label: language === 'ar' ? 'خروج' : language === 'fr' ? 'Déconnexion' : 'Sign Out',
+                label: t('topbar_logout', language),
                 description: currentUser.email,
                 icon: <LogOut size={16} strokeWidth={2} aria-hidden="true" />,
                 danger: true,
-                onSelect: () => logout(),
+                onSelect: () => setLogoutConfirmOpen(true),
               },
             ]}
             trigger={(props: MenuTriggerProps, { open }: { open: boolean }) => (
@@ -1009,6 +1011,29 @@ const TopBarInner: React.FC<TopBarProps> = ({
         onClose={() => setIsUniversalScannerOpen(false)}
       />
     )}
+    {(() => {
+      const displayName = actingStaffSession?.staffName || currentUser.fullName;
+      const activeStaffObj = staffList.find(
+        (st) => st.id === (actingStaffSession?.staffId || currentUser.id)
+      );
+      const resolvedAvatarId =
+        activeStaffObj?.avatarId ||
+        currentUser.avatarId ||
+        (!actingStaffSession ? accountAvatarId : undefined);
+      const resolvedImageUrl = activeStaffObj?.avatarUrl || currentUser.avatar;
+      return (
+        <LogoutConfirmModal
+          isOpen={logoutConfirmOpen}
+          onClose={() => setLogoutConfirmOpen(false)}
+          onConfirm={() => logout()}
+          language={language}
+          currentUser={currentUser}
+          displayName={displayName}
+          avatarId={resolvedAvatarId}
+          avatarUrl={resolvedImageUrl}
+        />
+      );
+    })()}
     </>
   );
 };

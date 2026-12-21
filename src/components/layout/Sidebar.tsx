@@ -58,6 +58,7 @@ import { SidebarMembershipCard } from './SidebarMembershipCard';
 import { LivePopoverPanel, popoverClasses } from '../ui/live/LivePopoverPanel';
 import { DEFAULT_ATRIUM_BRAND_HEX } from '../../lib/cards';
 import { tasksService } from '../../lib/supabase/services/tasksService';
+import { websiteService } from '../../lib/supabase/services/websiteService';
 import { useTranslation } from '../../utils/useTranslation';
 import { normalizeBusinessCategory } from '../../utils/staffRules';
 import {
@@ -202,6 +203,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
   const [clientMenuOpen, setClientMenuOpen] = useState(false);
   const clientSwitcherRef = useRef<HTMLButtonElement>(null);
   const [tasksTick, setTasksTick] = useState(0);
+  const [websiteTick, setWebsiteTick] = useState(0);
 
   const category = normalizeBusinessCategory(currentBusiness?.category);
   const isNonPrintProjectTrade = isNonPrintProjectPreset(
@@ -246,15 +248,22 @@ const SidebarInner: React.FC<SidebarProps> = ({
         });
       }
     }
+    const unsubWeb = websiteService.onSubmissionsChange(() => {
+      setWebsiteTick((n) => n + 1);
+    });
     const onTasksUpdated = () => setTasksTick((n) => n + 1);
     const onStorage = (e: StorageEvent) => {
       if (!e.key || e.key === 'atrium_tasks_cache_v1') {
         setTasksTick((n) => n + 1);
       }
+      if (!e.key || e.key === 'atrium_site_submissions_cache_v1' || e.key === 'atrium_websites_cache_v1') {
+        setWebsiteTick((n) => n + 1);
+      }
     };
     window.addEventListener('atrium:tasks-updated', onTasksUpdated);
     window.addEventListener('storage', onStorage);
     return () => {
+      unsubWeb();
       window.removeEventListener('atrium:tasks-updated', onTasksUpdated);
       window.removeEventListener('storage', onStorage);
     };
@@ -620,11 +629,17 @@ const SidebarInner: React.FC<SidebarProps> = ({
         ? pendingAppointmentsCount
         : 0;
 
+    const pendingWebsiteCount =
+      currentBusinessId && isWebsitesModuleEnabled(accountId)
+        ? websiteService.getPendingSubmissionCount(currentBusinessId)
+        : 0;
+
     return {
       tasks: openTasksCount,
       members: membersPending,
       registrations: registrationsPending,
       scheduler: schedulerPending,
+      website: pendingWebsiteCount,
     };
   }, [
     accountId,
@@ -637,6 +652,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
     parkedOrders,
     dockNavItems,
     tasksTick,
+    websiteTick,
   ]);
 
   const pendingNavIds = useMemo(() => {
@@ -665,6 +681,8 @@ const SidebarInner: React.FC<SidebarProps> = ({
             ? badgeCounts.registrations
             : item.id === 'scheduler'
             ? badgeCounts.scheduler
+            : item.id === 'website'
+            ? badgeCounts.website
             : 0;
         return {
           id: item.id,

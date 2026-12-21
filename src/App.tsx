@@ -31,8 +31,12 @@ import {
   setAtriumPersistDeferred,
   setToastPresentationSuppressed,
   isMeshThemePalette,
+  addNotification,
 } from './services/store';
 import { securityService } from './lib/supabase/services/securityService';
+import { websiteService } from './lib/supabase/services/websiteService';
+import { realtimeService } from './lib/supabase/services/realtimeService';
+import { notificationsService } from './lib/supabase/services/notificationsService';
 import { isSupabaseConfigured } from './lib/supabase/client';
 import { authenticatedFetch, parseJsonSafe } from './lib/supabase/authenticatedFetch';
 import { attachGlobalHidScanner, emitScanEvent, subscribeScanBus } from './services/scanBus';
@@ -1425,6 +1429,129 @@ export default function App() {
       cancelled = true;
     };
   }, [isAuthenticated, currentBusinessId]);
+
+  // Global lightweight website submission alerts (reuses the single leader-elected Realtime channel;
+  // zero overhead for businesses without a website).
+  useEffect(() => {
+    if (
+      !isAuthenticated ||
+      sessionLockState?.isLocked ||
+      !currentBusinessId ||
+      !currentBusiness?.id ||
+      !isWebsitesModuleEnabled(accountId)
+    ) {
+      return;
+    }
+    let cancelled = false;
+    let activeSiteId: string | null = websiteService.getSiteForBusiness(currentBusinessId)?.id || null;
+    const seenIds = new Set<string>();
+    let primed = false;
+
+    const refresh = async () => {
+      if (cancelled || !activeSiteId) return;
+      const latest = await websiteService.fetchSubmissions(activeSiteId);
+      if (cancelled) return;
+      if (!primed) {
+        for (const s of latest) seenIds.add(s.id);
+        primed = true;
+        return;
+      }
+      const newlyArrived = latest.filter((s) => !seenIds.has(s.id));
+      for (const s of latest) seenIds.add(s.id);
+      for (const sub of newlyArrived) {
+        const kind = sub.kind === 'order' ? 'site_new_order' : 'site_new_submission';
+        const title =
+          sub.kind === 'order'
+            ? language === 'ar'
+              ? 'طلب جديد من الموقع'
+              : language === 'fr'
+                ? 'Nouvelle commande web'
+                : 'New Website Order'
+            : language === 'ar'
+              ? 'طلب تواصل عبر الموقع'
+              : language === 'fr'
+                ? 'Nouvelle demande web'
+                : 'New Website Request';
+        const body = `${sub.referenceCode} · ${sub.customerName}`;
+        const notifId = `notif_site_sub_${sub.id}`;
+        const openLabel = language === 'ar' ? 'عرض' : language === 'fr' ? 'Ouvrir' : 'Open Inbox';
+        void notificationsService.dispatchUnifiedNotification({
+          notificationId: notifId,
+          accountId: currentBusiness.accountId || accountId || '',
+          businessId: currentBusiness.id,
+          branchId: currentBranchId || currentBusiness.id,
+          category: canonicalCategory,
+          staffId: currentUser?.id || '',
+          kind,
+          title,
+          body,
+          language,
+          linkUrl: `/website?submission=${encodeURIComponent(sub.id)}`,
+          emitInApp: ({ title: inAppTitle, body: inAppBody }) => {
+            addNotification({
+              id: notifId,
+              title: inAppTitle,
+              message: inAppBody,
+              type: 'info',
+              category: 'activity',
+              targetScreen: 'website',
+              action: {
+                label: openLabel,
+                targetScreen: 'website',
+                onClick: () => {
+                  websiteService.setPendingSubmissionDeepLink(sub.id);
+                  setScreenAction('website');
+                },
+              },
+            });
+          },
+        });
+      }
+    };
+
+    void (async () => {
+      const resolved = await websiteService.fetchSiteFromServerForBusiness(currentBusinessId);
+      if (cancelled) return;
+      activeSiteId = resolved?.id || activeSiteId;
+      if (activeSiteId) {
+        await refresh();
+      }
+    })();
+
+    const unsubRt = realtimeService.subscribeTableChanges(
+      ['site_submissions', 'notifications'],
+      () => {
+        if (activeSiteId) void refresh();
+      }
+    );
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && activeSiteId) {
+        void refresh();
+      }
+    };
+    const onOnline = () => {
+      if (activeSiteId) void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
+    return () => {
+      cancelled = true;
+      unsubRt();
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [
+    isAuthenticated,
+    sessionLockState?.isLocked,
+    currentBusinessId,
+    currentBusiness?.id,
+    currentBusiness?.accountId,
+    currentBranchId,
+    accountId,
+    canonicalCategory,
+    currentUser?.id,
+    language,
+  ]);
 
   // Idle session timeout auto-lock (opt-in via Settings -> Security, live activity ref)
   useEffect(() => {

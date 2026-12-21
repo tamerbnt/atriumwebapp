@@ -1,6 +1,9 @@
 import { isTasksModuleEnabled } from '../../../config/featureFlags';
 import { getLocalStorageItem, setLocalStorageItem } from '../../../config/localStorageRegistry';
-import { buildNotificationDefaultsForPreset } from '../../../utils/categoryContextRegistry';
+import {
+  buildNotificationDefaultsForPreset,
+  formatNotificationForExternalChannel,
+} from '../../../utils/categoryContextRegistry';
 import { getSupabaseClient, isSupabaseConfigured, toValidUuid } from '../client';
 import { buildTraceEnvelope, recordSyncOutcome, syncCoordinator } from '../syncCoordinator';
 import type {
@@ -226,6 +229,7 @@ export const notificationsService = {
     notificationId: string;
     accountId: string;
     businessId: string;
+    branchId?: string;
     category: BusinessCategory | string;
     staffId: string;
     kind: NotificationKind;
@@ -254,6 +258,18 @@ export const notificationsService = {
     const channels: NotificationChannel[] = [];
     if (allowInApp) channels.push('in_app');
     if (allowEmail) channels.push('email');
+
+    const safeExternal = formatNotificationForExternalChannel({
+      category: params.category as BusinessCategory,
+      kind: params.kind,
+      title: params.title,
+      body: params.body,
+      lang: params.language,
+      channel: 'email',
+    });
+
+    // Authorized in-app staff see the real order reference & customer summary;
+    // external email/push channels always receive the redacted safeExternal copy.
     if (allowInApp && params.emitInApp) {
       params.emitInApp({ title: params.title, body: params.body });
     }
@@ -262,9 +278,11 @@ export const notificationsService = {
       const trace = buildTraceEnvelope({
         accountId: params.accountId,
         businessId: params.businessId,
-        branchId: params.businessId,
+        branchId: params.branchId || params.businessId,
         staffId: params.staffId,
       });
+      const dbTitle = allowEmail ? safeExternal.title : params.title;
+      const dbBody = allowEmail ? safeExternal.body : params.body;
       const notifPayload = {
         id: toValidUuid(params.notificationId),
         account_id: trace.account_id,
@@ -273,8 +291,8 @@ export const notificationsService = {
         staff_id: toValidUuid(params.staffId),
         kind: params.kind,
         category: String(params.category),
-        title: params.title,
-        body: params.body,
+        title: dbTitle,
+        body: dbBody,
         link_url: params.linkUrl || null,
         channels,
         language: params.language,
@@ -284,11 +302,30 @@ export const notificationsService = {
       void syncCoordinator.mutateOrQueueUpsert('notifications', notifPayload, {
         onConflict: 'id',
         entityType: 'Notification',
-        entityLabel: params.title,
+        entityLabel: dbTitle,
         localData: notifPayload,
       });
     }
 
     return { ok: true, channelsEnqueued: channels };
+  },
+
+  async markNotificationReadOnServer(notificationId: string): Promise<void> {
+    const client = getSupabaseClient();
+    if (!client || !isSupabaseConfigured() || !notificationId) return;
+    try {
+      const { error } = await (client as any)
+        .from('notifications')
+        .update({ is_read: true, updated_at: new Date().toISOString() })
+        .eq('id', toValidUuid(notificationId));
+      if (error) {
+        const code = String(error?.code || '');
+        if (!['42P01', 'PGRST205', '42703', '42501'].includes(code)) {
+          console.warn('[notificationsService] markNotificationReadOnServer failed:', error.message);
+        }
+      }
+    } catch {
+      // non-fatal best-effort sync
+    }
   },
 };

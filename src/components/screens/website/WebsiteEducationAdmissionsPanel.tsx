@@ -91,7 +91,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
   );
   const registrationFeeDzd = Math.max(
     0,
-    Number(currentBusinessConfig?.categorySettings?.registrationFeeDzd ?? 2500)
+    Number(currentBusinessConfig?.categorySettings?.registrationFeeDzd ?? 0)
   );
   const {
     addEduAdmissionLead,
@@ -143,7 +143,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
     studentName: '',
     phone: '',
     email: '',
-    desiredCourseId: eduCourses[0]?.id || '',
+    desiredCourseId: '',
     guardianName: '',
     placementScore: '',
     source: 'Social Media',
@@ -227,7 +227,7 @@ export const WebsiteEducationAdmissionsPanel: React.FC = () => {
 
   const handleCreateLead = (e: React.FormEvent) => {
     e.preventDefault();
-    const course = eduCourses.find((c) => c.id === formData.desiredCourseId) || eduCourses[0];
+    const course = eduCourses.find((c) => c.id === formData.desiredCourseId);
     if (!course) return;
     addEduAdmissionLead({
       studentName: formData.studentName,

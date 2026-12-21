@@ -80,7 +80,7 @@ export interface ModularDesignControlsProps {
     settings?: Partial<BusinessSiteRecord['settings']>;
   }) => void;
   onNotifyToast: (opts: {
-    type: 'success' | 'error';
+    type: 'success' | 'error' | 'warning';
     title: string;
     message?: string;
   }) => void;
@@ -304,7 +304,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
       maxWidth: 1920,
       maxHeight: 1600,
     });
-    if (!processed.ok) {
+    if (processed.ok === false) {
       onNotifyToast({
         type: 'error',
         title: s.studioHeroUploadPhoto,
@@ -334,6 +334,13 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
 
     const finalUrl =
       uploaded.publicUrl || uploaded.localPreviewUrl || processed.result.dataUrl;
+    if (!uploaded.publicUrl && !uploaded.localPreviewUrl && processed.result.dataUrl.length > 3 * 1024 * 1024) {
+      onNotifyToast({
+        type: 'warning',
+        title: s.studioHeroUploadPhoto,
+        message: 'Image stored inline (>3 MB). Consider uploading a smaller image for faster sync.',
+      });
+    }
     onPatchDraft({
       draftContent: {
         heroVisualMode: 'custom_photo',
@@ -362,8 +369,8 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
         id: 'primary-location',
         labelFr: businessName,
         addressFr: site.settings.addressFr || '',
-        lat: 36.7538,
-        lng: 3.0588,
+        lat: Number.NaN,
+        lng: Number.NaN,
         isPrimary: true,
       },
     ];
@@ -435,7 +442,7 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
       maxWidth: 640,
       maxHeight: 640,
     });
-    if (!processed.ok) {
+    if (processed.ok === false) {
       onNotifyToast({
         type: 'error',
         title: s.studioUploadAvatar,
@@ -463,6 +470,13 @@ export const ModularDesignControls: React.FC<ModularDesignControlsProps> = ({
     }
     const avatarUrl =
       uploaded.publicUrl || uploaded.localPreviewUrl || processed.result.dataUrl;
+    if (!uploaded.publicUrl && !uploaded.localPreviewUrl && processed.result.dataUrl.length > 3 * 1024 * 1024) {
+      onNotifyToast({
+        type: 'warning',
+        title: s.studioUploadAvatar,
+        message: 'Avatar stored inline (>3 MB). Consider using a smaller image.',
+      });
+    }
     updateTeamMembers(
       mergedTeamMembers.map((m) =>
         m.id === memberId

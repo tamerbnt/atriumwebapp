@@ -9497,6 +9497,19 @@ export interface SiteCatalogItem {
   badgeAr?: string;
   sortOrder: number;
   updatedAt: string;
+  /** When false, last synced price & stock stay frozen while remaining visible and orderable. */
+  syncEnabled?: boolean;
+  /** Preserves user-chosen price-on-request override across ERP resyncs. */
+  priceOnRequestManual?: boolean;
+  /** Preserves custom Arabic title across ERP resyncs. */
+  customTitleAr?: string;
+  /** Preserves custom French title across ERP resyncs. */
+  customTitleFr?: string;
+  /** Snapshot captured at pause time so post-publish edits freeze accurately without reverting. */
+  frozenPriceCentimes?: number;
+  frozenStockQty?: number | null;
+  frozenAvailable?: boolean;
+  frozenPriceOnRequest?: boolean;
 }
 
 export interface SiteShowcaseItem {
@@ -9525,6 +9538,13 @@ export interface SiteSocialLinks {
   website?: string;
 }
 
+export interface SiteSyncConfig {
+  /** Global toggle: push ERP price & catalog updates live to storefront and checkout. */
+  autoSyncCatalog: boolean;
+  /** Global toggle: push & display live stock quantities / out-of-stock status. */
+  syncLiveStock: boolean;
+}
+
 export interface SiteSettingsRecord {
   siteId: string;
   businessId: string;
@@ -9536,6 +9556,7 @@ export interface SiteSettingsRecord {
   addressAr?: string;
   wilayaCode?: number;
   socialLinks?: SiteSocialLinks;
+  syncConfig?: SiteSyncConfig;
   paymentOptions: {
     cod: boolean;
     pickupCash: boolean;
@@ -9582,6 +9603,7 @@ export interface BusinessSiteRecord {
   context: BusinessCategory;
   slug: string;
   slugHistory: string[];
+  customDomain?: string | null;
   status: SiteLifecycleStatus;
   suspensionReason?: string | null;
   suspendedAt?: string | null;

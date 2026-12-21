@@ -229,13 +229,13 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
   const handleStartConversion = useCallback((lead: RegistrationLead) => {
     if (isReadOnlyAuditor) return;
     setConversionLead(lead);
-    setSelectedPlanId(lead.preferredPlanId || plans[0]?.id || 'plan_a1');
+    setSelectedPlanId(lead.preferredPlanId || '');
     setConvBillingMode('paid');
     setConvPaymentMethod('cash');
-  }, [plans, isReadOnlyAuditor]);
+  }, [isReadOnlyAuditor]);
 
   const selectedConversionPlan = useMemo(
-    () => plans.find((p) => p.id === selectedPlanId) || plans[0],
+    () => (selectedPlanId ? plans.find((p) => p.id === selectedPlanId) : undefined),
     [plans, selectedPlanId]
   );
   const selectedConversionPriceDzd = useMemo(() => {
@@ -247,11 +247,12 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
   const handleConfirmConversion = useCallback(() => {
     if (!conversionLead || isReadOnlyAuditor) return;
     const plan = selectedConversionPlan;
+    if (!plan) return;
     convertLeadToMember(
       conversionLead.id,
-      plan ? plan.id : 'standard_pkg',
-      plan ? plan.name : 'Standard Package',
-      plan?.durationDays ?? 30,
+      plan.id,
+      plan.name,
+      plan.durationDays ?? 30,
       {
         billingMode: convBillingMode,
         paymentMethod: convPaymentMethod,
@@ -273,31 +274,36 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
 
   const handleBatchApprove = useCallback(() => {
     const targetIds = Array.from(selectedLeadIds);
-    const plan = plans[0];
     if (targetIds.length === 0) return;
+    const convertible = targetIds
+      .map((id) => leads.find((l) => l.id === id))
+      .filter((lead): lead is RegistrationLead => {
+        if (!lead || lead.status !== 'Pending') return false;
+        return Boolean(lead.preferredPlanId && plans.some((p) => p.id === lead.preferredPlanId));
+      });
+    if (convertible.length === 0) return;
     runUndoBatch(
       {
         vertical: 'membership_session',
         operationType: 'bulk',
-        affectedCount: targetIds.length,
+        affectedCount: convertible.length,
         toastType: 'success',
         summary: pickLocalizedText(language, {
-          en: `Converted ${targetIds.length} registration(s)`,
-          fr: `${targetIds.length} demande(s) convertie(s)`,
-          ar: `تم اعتماد ${targetIds.length} طلبات تسجيل`,
+          en: `Converted ${convertible.length} registration(s)`,
+          fr: `${convertible.length} demande(s) convertie(s)`,
+          ar: `تم اعتماد ${convertible.length} طلبات تسجيل`,
         }),
       },
       () => {
-        targetIds.forEach((id) => {
-          const lead = leads.find((l) => l.id === id);
-          if (lead && lead.status === 'Pending') {
-            convertLeadToMember(
-              lead.id,
-              lead.preferredPlanId || (plan ? plan.id : 'standard_pkg'),
-              lead.preferredPlanName || (plan ? plan.name : 'Standard Package'),
-              plan?.durationDays ?? 0
-            );
-          }
+        convertible.forEach((lead) => {
+          const matchedPlan = plans.find((p) => p.id === lead.preferredPlanId);
+          if (!matchedPlan) return;
+          convertLeadToMember(
+            lead.id,
+            matchedPlan.id,
+            lead.preferredPlanName || matchedPlan.name,
+            matchedPlan.durationDays ?? 0
+          );
         });
       }
     );
@@ -341,7 +347,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
       l.fullName,
       l.phoneNumber,
       l.email,
-      l.preferredPlanName || plans[0]?.name || 'Standard Package',
+      l.preferredPlanName || '—',
       l.source,
       localizeStatus(l.status, language),
       resolveRecordBranch(l, branchesById, currentBranch, language).name,
@@ -393,7 +399,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
       sortable: true,
       renderCell: (lead) => (
         <span className="inline-block px-2 py-1 rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] t-small font-semibold truncate max-w-full">
-          {lead.preferredPlanName || plans[0]?.name || 'Standard Package'}
+          {lead.preferredPlanName || '—'}
         </span>
       ),
     },
@@ -549,7 +555,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
 
   const getRowMeta = useCallback(
     (lead: RegistrationLead): Partial<KineticRowData> => {
-      const planLabel = lead.preferredPlanName || plans[0]?.name || 'Standard Package';
+      const planLabel = lead.preferredPlanName || '—';
       const branch = resolveRecordBranch(lead, branchesById, currentBranch, language);
       const statusVariant: KineticRowData['statusVariant'] =
         lead.status === 'Approved' ? 'active' : lead.status === 'Declined' ? 'blocked' : 'warning';
@@ -912,7 +918,7 @@ export const WebsiteMembershipInscriptionsPanel: React.FC<WebsiteMembershipInscr
             : undefined
         }
         renderBody={(lead, activeTab) => {
-          const planLabel = lead.preferredPlanName || plans[0]?.name || 'Standard Package';
+          const planLabel = lead.preferredPlanName || '—';
           if (activeTab === 'plan') {
             return (
               <>

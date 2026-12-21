@@ -21,6 +21,7 @@ import {
   History,
   Image as ImageIcon,
   Layers,
+  Lock,
   MousePointerClick,
   Package,
   Palette,
@@ -35,6 +36,7 @@ import {
   ShoppingBag,
   Sparkles,
   Trash2,
+  Unlock,
   Upload,
   XCircle,
 } from 'lucide-react';
@@ -118,9 +120,11 @@ import {
   useAtriumSelector,
 } from '../../../services/store';
 import { websiteService } from '../../../lib/supabase/services/websiteService';
+import { getSiteSyncConfig } from '../../../website/resources/catalogResolver';
 import { evaluateDynamicTenantEntitlement } from '../../../utils/workspaceEngine';
 import { medicalService } from '../../../lib/supabase/services/medicalService';
 import { tasksService } from '../../../lib/supabase/services/tasksService';
+import { convertSubmissionToVerticalErpRecord } from './websiteErpConversions';
 import {
   getUnifiedSliceSnapshot,
   setUnifiedSliceValue,
@@ -298,6 +302,10 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     createRentalBooking,
     addEduAdmissionLead,
     addPmTalent,
+    addPmProject,
+    createCommercialDoc,
+    addFreelanceClient,
+    createFreelanceProposal,
     updateBusinessIdentity,
     ensurePartyForEntity,
     reserveRewardRedemption,
@@ -501,9 +509,12 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     [products, plans, services, staffList, pmCollateralCatalog, rentableUnits, eduCourses, currentBusiness.id]
   );
 
+  const seenSubmissionIdsRef = useRef<Set<string>>(new Set());
   const loadWorkspace = useCallback(async () => {
     setIsInitialLoading(true);
     try {
+      // Server-first hydration so returning on a fresh device or cleared browser loads the existing site
+      await websiteService.fetchSiteFromServerForBusiness(currentBusiness.id);
       const loaded = websiteService.initializeOrLoadSiteFromBusiness({
         business: currentBusiness,
         branch: mainBranch,
@@ -512,7 +523,19 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       });
       setSite(loaded);
       const subs = await websiteService.fetchSubmissions(loaded.id);
+      seenSubmissionIdsRef.current = new Set(subs.map((x) => x.id));
       setSubmissions(subs);
+      // Support deep-link opening of a specific submission from NotificationDropdown (any screen)
+      const pendingDeepSubId = websiteService.consumePendingSubmissionDeepLink();
+      const urlDeepSubId =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('submission')
+          : null;
+      const deepSubId = pendingDeepSubId || urlDeepSubId;
+      if (deepSubId && subs.some((x) => x.id === deepSubId)) {
+        setActiveTab('inbox');
+        setInspectedSubmissionId(deepSubId);
+      }
     } finally {
       setIsInitialLoading(false);
     }
@@ -521,6 +544,29 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   useEffect(() => {
     void loadWorkspace();
   }, [loadWorkspace]);
+
+  // Keep Inbox synchronized with the global Realtime submission listener mounted in App.tsx
+  // (no duplicate WebSocket listener or double notifications).
+  useEffect(() => {
+    if (!site) return;
+    return websiteService.onSubmissionsChange(() => {
+      const latest = websiteService.getSiteForBusiness(currentBusiness.id);
+      if (!latest) return;
+      void websiteService.fetchSubmissions(latest.id).then((subs) => {
+        seenSubmissionIdsRef.current = new Set(subs.map((x) => x.id));
+        setSubmissions(subs);
+      });
+    });
+  }, [site?.id, currentBusiness.id]);
+
+  // Also consume deep-link hint if the user is already on the Website screen and clicks a notification
+  useEffect(() => {
+    const pendingId = websiteService.consumePendingSubmissionDeepLink();
+    if (pendingId && submissions.some((x) => x.id === pendingId)) {
+      setActiveTab('inbox');
+      setInspectedSubmissionId(pendingId);
+    }
+  }, [submissions]);
 
   // Surface background server sync failures instead of silently swallowing them.
   const lastSyncWarnAtRef = useRef<number>(0);
@@ -835,7 +881,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   const handleLogoUpload = async (file: File) => {
     if (!site) return;
     const processed = await processImageForSiteUpload(file, { maxWidth: 640, maxHeight: 640 });
-    if (!processed.ok) {
+    if (processed.ok === false) {
       showToast({
         type: 'error',
         title: L('Upload Error', 'Erreur image', 'خطأ في الصورة'),
@@ -863,6 +909,17 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       return;
     }
     const finalUrl = uploaded.publicUrl || uploaded.localPreviewUrl || processed.result.dataUrl;
+    if (!uploaded.publicUrl && !uploaded.localPreviewUrl && processed.result.dataUrl.length > 3 * 1024 * 1024) {
+      showToast({
+        type: 'warning',
+        title: L('Large Inline Image', 'Image intégrée volumineuse', 'صورة مدمجة كبيرة'),
+        message: L(
+          'Logo stored inline (>3 MB). Consider uploading a smaller image for faster sync.',
+          'Logo intégré (>3 Mo). Utilisez une image plus légère pour une synchro plus rapide.',
+          'الشعار مدمج بحجم كبير (>3 ميغابايت). يُفضل استخدام صورة أصغر لمزامنة أسرع.'
+        ),
+      });
+    }
     handleDraftPatch({
       draftContent: {
         logoUrl: finalUrl,
@@ -883,7 +940,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   const handleShowcaseUpload = async (file: File) => {
     if (!site) return;
     const processed = await processImageForSiteUpload(file, { maxWidth: 1400, maxHeight: 1400 });
-    if (!processed.ok) {
+    if (processed.ok === false) {
       showToast({
         type: 'error',
         title: L('Image Error', 'Erreur image', 'خطأ في الصورة'),
@@ -910,6 +967,17 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       return;
     }
     const photoUrl = uploaded.publicUrl || uploaded.localPreviewUrl || processed.result.dataUrl;
+    if (!uploaded.publicUrl && !uploaded.localPreviewUrl && processed.result.dataUrl.length > 3 * 1024 * 1024) {
+      showToast({
+        type: 'warning',
+        title: L('Large Inline Image', 'Image intégrée volumineuse', 'صورة مدمجة كبيرة'),
+        message: L(
+          'Photo stored inline (>3 MB). Consider uploading a smaller image for faster sync.',
+          'Photo intégrée (>3 Mo). Utilisez une image plus légère pour une synchro plus rapide.',
+          'الصورة مدمجة بحجم كبير (>3 ميغابايت). يُفضل استخدام صورة أصغر لمزامنة أسرع.'
+        ),
+      });
+    }
     const label = newShowcaseTitle.trim() || file.name.replace(/\.[^.]+$/, '');
     const priceCentimes = newShowcasePriceDzd.trim()
       ? Math.round(Number(newShowcasePriceDzd) * 100)
@@ -1006,6 +1074,14 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   const handleConvertSubmissionToErp = useCallback(
     async (sub: SiteSubmissionRecord) => {
       if (!site) return;
+      if (sub.status === 'converted' || sub.status === 'rejected' || sub.status === 'cancelled') {
+        showToast({
+          type: 'info',
+          title: L('Already Processed', 'Déjà traité', 'تمت المعالجة مسبقاً'),
+          message: sub.referenceCode,
+        });
+        return;
+      }
       const conv = websiteService.buildErpConversionTarget({ category, submission: sub });
       let createdRef = conv.erpRecordId;
       const subPayload = (sub.payload || {}) as Record<string, unknown>;
@@ -1052,25 +1128,75 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         }
       }
 
-      if (category === 'pos_inventory' && sub.kind === 'order' && sub.items.length > 0) {
+      let saleDeductedStockHere = false;
+      const hasRetailProductLines = sub.items.some(
+        (it) => it.sourceTable === 'products' && Boolean(it.sourceId)
+      );
+      const hasPlanLines = sub.items.some((it) => it.sourceTable === 'gym_plans');
+      const hasCourseLines = sub.items.some((it) => it.sourceTable === 'edu_courses');
+      const supportsRetailSale =
+        category === 'pos_inventory' ||
+        category === 'membership_session' ||
+        category === 'education_cohort';
+
+      if (supportsRetailSale && hasRetailProductLines) {
         const saleItems = sub.items
+          .filter((it) => it.sourceTable === 'products')
           .map((it) => {
             const prod = products.find((p) => p.id === it.sourceId);
             return prod ? { product: prod, quantity: Math.max(1, it.quantity) } : null;
           })
           .filter((x): x is { product: (typeof products)[number]; quantity: number } => Boolean(x));
-        if (saleItems.length > 0) {
-          const sale = processSale(saleItems, 'Cash', undefined, `source=website · ${sub.referenceCode}`, {
-            orderChannel: 'delivery',
-            deliveryFee: centimesToDzd(sub.deliveryFeeCentimes),
-            discountAmount: centimesToDzd(voucherDiscountCentimes),
-            customerName: sub.customerName,
-            customerPhone: sub.customerPhone,
-            partyId: partyIdForOrder,
-            rewardRedemptionId: reservedRedemptionId,
+        if (saleItems.length === 0) {
+          showToast({
+            type: 'warning',
+            title: L('Product Not Found', 'Produit introuvable', 'المنتج غير موجود'),
+            message: L('Link or restore the product in Inventory before converting.', 'Vérifiez le produit dans le stock avant conversion.', 'يرجى التحقق من المنتج في المخزون قبل التحويل.'),
           });
-          createdRef = sale.id;
-          reservedRedemptionId = undefined; // committed inside processSale
+          return;
+        }
+        // Prevent double stock deduction in BOTH orders:
+        // If Accept already deducted stock (`stockDeductedAt`), pass skipStockDecrement: true.
+        const sale = processSale(saleItems, 'Cash', undefined, `source=website · ${sub.referenceCode}`, {
+          orderChannel: 'delivery',
+          deliveryFee: centimesToDzd(sub.deliveryFeeCentimes),
+          discountAmount: centimesToDzd(voucherDiscountCentimes),
+          customerName: sub.customerName,
+          customerPhone: sub.customerPhone,
+          partyId: partyIdForOrder,
+          rewardRedemptionId: reservedRedemptionId,
+          skipStockDecrement: Boolean(sub.stockDeductedAt),
+        });
+        createdRef = sale.id;
+        saleDeductedStockHere = true;
+        reservedRedemptionId = undefined; // committed inside processSale
+
+        // Mixed cart support: also create membership lead / education admission when cart combines retail + plan/course
+        if (category === 'membership_session' && hasPlanLines) {
+          const matchedPlan = plans.find((p) => sub.items.some((it) => it.sourceId === p.id));
+          addLead({
+            fullName: sub.customerName,
+            email: sub.customerEmail || '',
+            phoneNumber: sub.customerPhone,
+            source: 'website',
+            siteSubmissionId: sub.id,
+            status: 'Pending',
+            preferredPlanId: matchedPlan?.id,
+            preferredPlanName: matchedPlan?.name || undefined,
+            notes: subNotes || `Mixed cart · Ref ${sub.referenceCode}`,
+          });
+        } else if (category === 'education_cohort' && hasCourseLines) {
+          const matchedCourse = eduCourses.find((c) => sub.items.some((it) => it.sourceId === c.id));
+          addEduAdmissionLead({
+            studentName: sub.customerName,
+            phone: sub.customerPhone,
+            email: sub.customerEmail || undefined,
+            desiredCourseId: matchedCourse?.id || 'general',
+            desiredCourseTitle: matchedCourse?.title || L('Training Program', 'Formation', 'تكوين'),
+            stage: 'Inquiry',
+            source: 'website',
+            notes: subNotes || `Mixed cart · Ref ${sub.referenceCode}`,
+          });
         }
       } else if (category === 'medical_clinic') {
         const targetBranchId = mainBranch?.id || currentBusiness.id;
@@ -1126,11 +1252,9 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             staffId: currentUser.id,
             fullName: sub.customerName.trim() || L('Website Patient', 'Patient Site Web', 'مريض الموقع'),
             phone: sub.customerPhone || '',
-            gender: 'Female',
-            dateOfBirth: '1990-01-01',
             notes: `source=website · ${sub.referenceCode}${subNotes ? ` — ${subNotes}` : ''}`,
             createdAt: new Date().toISOString(),
-          };
+          } as MedicalPatient;
           const createdPat = resolvedPatient;
           setUnifiedSliceValue<MedicalPatient[]>(
             targetBranchId,
@@ -1220,8 +1344,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
               ) ||
               (selectedCatalogTitle &&
                 s.name.trim().toLowerCase() === selectedCatalogTitle.toLowerCase())
-          ) ||
-          services[0];
+          );
 
         const durationMinutes = Math.max(5, Number(matchedService?.durationMinutes || 45));
         const servicePrice =
@@ -1264,20 +1387,16 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           existingClient ||
           addMember({
             fullName: sub.customerName.trim() || L('Website Client', 'Client Site Web', 'عميل الموقع'),
-            email:
-              sub.customerEmail ||
-              `${(sub.customerName || 'client').toLowerCase().replace(/[^a-z0-9]+/g, '.') || 'client'}@web.dz`,
+            email: sub.customerEmail || '',
             phoneNumber: sub.customerPhone || '',
             status: 'Active',
             startDate: rawPrefDate,
             expirationDate: new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10),
-            remainingSessions: 99,
-            gender: 'Female',
+            remainingSessions: 0,
             source: 'Website',
-            membershipPlanName: 'Online Booking',
             clientType: 'regular',
             notes: `source=website · ${sub.referenceCode}${subNotes ? ` — ${subNotes}` : ''}`,
-          });
+          } as Parameters<typeof addMember>[0]);
 
         // 2. Pick a real active stylist & conflict-free slot respecting stylistSchedules + existing appointments
         const preferredStaffId =
@@ -1401,8 +1520,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             ? eduCourses.find(
                 (c) => c.title.trim().toLowerCase() === selectedCatalogTitle.toLowerCase()
               )
-            : undefined) ||
-          eduCourses[0];
+            : undefined);
         const eduLead = addEduAdmissionLead({
           studentName: sub.customerName,
           phone: sub.customerPhone,
@@ -1422,14 +1540,11 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         category === 'project_milestone' &&
         (subPayload.signupType === 'talent' || sub.kind === 'callback')
       ) {
-        const wilayaCodeVal = String(sub.wilayaCode ?? 16).padStart(2, '0');
+        const wilayaCodeVal = sub.wilayaCode ? String(sub.wilayaCode).padStart(2, '0') : '';
         const newTalent = addPmTalent({
           tenantId: currentBusiness.accountId || account?.id || '',
           facilityId: mainBranch?.id || currentBusiness.id,
           fullName: sub.customerName,
-          gender: 'Female',
-          birthDate: '2000-01-01',
-          age: 24,
           phone: sub.customerPhone,
           email: sub.customerEmail || undefined,
           wilayaCode: wilayaCodeVal,
@@ -1437,18 +1552,18 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           commune: sub.commune || '',
           hasDriverLicense: false,
           isVehicleOwner: false,
-          desiredRoles: ['Animator'],
-          languages: ['Arabic', 'French'],
-          ccpNumber: '0000000000',
-          ccpKey: '00',
-          initialHrScore: 4.5,
-          averageMissionRating: 4.8,
+          desiredRoles: [],
+          languages: [],
+          ccpNumber: '',
+          ccpKey: '',
+          initialHrScore: 0,
+          averageMissionRating: 0,
           completedMissionsCount: 0,
           absencesCount: 0,
           isHrVerified: false,
           status: 'in_review',
           hrNotes: `Site Web · ${sub.referenceCode}${subNotes ? ` — ${subNotes}` : ''}`,
-        });
+        } as unknown as Parameters<typeof addPmTalent>[0]);
         createdRef = newTalent.id;
       } else if (category === 'membership_session') {
         const matchedPlanItem = site.catalogItems.find((ci) => ci.id === selectedCatalogId);
@@ -1461,8 +1576,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             ? plans.find(
                 (p) => p.name.trim().toLowerCase() === selectedCatalogTitle.toLowerCase()
               )
-            : undefined) ||
-          plans[0];
+            : undefined);
         const lead = addLead({
           fullName: sub.customerName,
           email: sub.customerEmail || '',
@@ -1530,8 +1644,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
             ? rentableUnits.find(
                 (u) => u.name.trim().toLowerCase() === selectedCatalogTitle.toLowerCase()
               )
-            : undefined) ||
-          rentableUnits[0];
+            : undefined);
         let createdBookingId: string | null = null;
         if (matchedUnit && rawFrom) {
           const startIso = `${rawFrom}T09:00:00.000Z`;
@@ -1611,6 +1724,23 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           email: sub.customerEmail,
         });
         partyIdForOrder = partyIdForOrder || ensuredParty.party.id;
+        const nativeRecordId = convertSubmissionToVerticalErpRecord({
+          category,
+          submission: sub,
+          accountId: currentBusiness.accountId || account?.id || '',
+          businessId: currentBusiness.id,
+          branchId: mainBranch?.id || currentBusiness.id,
+          staffId: currentUser.id,
+          staffName: currentUser.fullName,
+          currency: businessConfig?.currency || 'DZD',
+          partyId: ensuredParty.party.id,
+          subNotes,
+          selectedCatalogTitle,
+          addPmProject,
+          createCommercialDoc,
+          addFreelanceClient,
+          createFreelanceProposal,
+        });
         const createdTask = tasksService.createTask({
           accountId: currentBusiness.accountId || account?.id || '',
           businessId: currentBusiness.id,
@@ -1621,12 +1751,12 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           kind: 'follow_up',
           priority: sub.kind === 'order' ? 'high' : 'normal',
           linkType: conv.linkType,
-          linkId: ensuredParty.party.id,
+          linkId: nativeRecordId || ensuredParty.party.id,
           linkLabel: sub.referenceCode,
           dedupeKey: `web_sub_${sub.id}`,
           createdByStaffId: currentUser.id,
         });
-        createdRef = createdTask.task.id;
+        createdRef = nativeRecordId || createdTask.task.id;
       }
 
       if (reservedRedemptionId) {
@@ -1656,19 +1786,21 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         siteId: site.id,
         submissionId: sub.id,
         nextStatus: 'converted',
-        deductStockCallback: !sub.stockDeductedAt
-          ? (stockLines) => {
-              for (const line of stockLines) {
-                adjustStock(
-                  line.productId,
-                  -line.quantity,
-                  'delta',
-                  `Converted website order ${sub.referenceCode}`,
-                  'Sale'
-                );
+        skipStockDeduct: saleDeductedStockHere || Boolean(sub.stockDeductedAt),
+        deductStockCallback:
+          !saleDeductedStockHere && !sub.stockDeductedAt
+            ? (stockLines) => {
+                for (const line of stockLines) {
+                  adjustStock(
+                    line.productId,
+                    -line.quantity,
+                    'delta',
+                    `Converted website order ${sub.referenceCode}`,
+                    'Sale'
+                  );
+                }
               }
-            }
-          : undefined,
+            : undefined,
         convertedLinkType: conv.linkType,
         convertedLinkId: createdRef,
       });
@@ -1716,6 +1848,10 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       rentableUnits,
       addEduAdmissionLead,
       addPmTalent,
+      addPmProject,
+      createCommercialDoc,
+      addFreelanceClient,
+      createFreelanceProposal,
       adjustStock,
       site?.catalogItems,
       L,
@@ -1741,6 +1877,47 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     (item: SiteCatalogItem) => {
       if (!site) return;
       const updated = websiteService.toggleCatalogItemVisibility(site.id, item.id);
+      if (updated) setSite(updated);
+    },
+    [site]
+  );
+
+  const handleToggleCatalogItemSync = useCallback(
+    (item: SiteCatalogItem) => {
+      if (!site) return;
+      const updated = websiteService.toggleCatalogItemSync(site.id, item.id);
+      if (updated) setSite(updated);
+    },
+    [site]
+  );
+
+  const handleUpdateCatalogItemOverrides = useCallback(
+    (
+      item: SiteCatalogItem,
+      patch: {
+        priceOnRequestManual?: boolean;
+        customTitleFr?: string;
+        customTitleAr?: string;
+      }
+    ) => {
+      if (!site) return;
+      const updated = websiteService.updateCatalogItemOverrides(site.id, item.id, patch);
+      if (updated) {
+        setSite(updated);
+        showToast({
+          type: 'success',
+          title: L('Item Overrides Saved', 'Paramètres enregistrés', 'تم حفظ التعديلات'),
+          message: patch.customTitleFr?.trim() || item.titleFr,
+        });
+      }
+    },
+    [site, L]
+  );
+
+  const handleUpdateSyncConfig = useCallback(
+    (patch: { autoSyncCatalog?: boolean; syncLiveStock?: boolean }) => {
+      if (!site) return;
+      const updated = websiteService.updateSyncConfig(site.id, patch);
       if (updated) setSite(updated);
     },
     [site]
@@ -1830,6 +2007,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       const priceText = item.priceOnRequest
         ? L('On request', 'Sur devis', 'عند الطلب')
         : `${centimesToDzd(item.priceCentimes).toLocaleString()} DZD`;
+      const isFrozen = item.syncEnabled === false;
       const stockSub =
         item.stockQty !== null && item.stockQty !== undefined
           ? `${L('Stock', 'Stock', 'المخزون')}: ${item.stockQty}`
@@ -1840,9 +2018,13 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         subline: item.titleAr && item.titleAr !== item.titleFr ? item.titleAr : item.descFr || item.itemKind,
         avatarText: extractInitials(item.titleFr),
         avatarColor: computeInitialsColor(item.titleFr),
-        categoryLabel: item.sourceTable,
-        statusLabel: item.isVisible ? L('Visible', 'Visible', 'ظاهر') : L('Hidden', 'Masqué', 'مخفي'),
-        statusVariant: item.isVisible ? 'active' : 'warning',
+        categoryLabel: isFrozen ? `${item.sourceTable} · ${L('Frozen', 'Figé', 'مجمد')}` : item.sourceTable,
+        statusLabel: item.isVisible
+          ? isFrozen
+            ? L('Frozen · Orderable', 'Figé · Commandable', 'مجمد · متاح للطلب')
+            : L('Visible', 'Visible', 'ظاهر')
+          : L('Hidden', 'Masqué', 'مخفي'),
+        statusVariant: item.isVisible ? (isFrozen ? 'info' : 'active') : 'warning',
         metricPrimary: priceText,
         metricSecondary: stockSub,
         branchName: item.available ? L('In stock', 'Disponible', 'متوفر') : L('Paused', 'Épuisé', 'غير متوفر'),
@@ -1855,7 +2037,9 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         detailCol2: {
           heading: L('Live ERP Sync', 'Synchronisation ERP', 'مزامنة النظام'),
           primaryText: priceText,
-          secondaryText: stockSub,
+          secondaryText: isFrozen
+            ? L('Paused (keeps last price & stock)', 'En pause (dernier prix/stock figés)', 'متوقف (يحتفظ بآخر سعر ومخزون)')
+            : stockSub,
         },
         detailCol3: {
           heading: L('Catalog Control', 'Visibilité', 'التحكم'),
@@ -1883,9 +2067,14 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     ).length;
 
     if (category === 'membership_session') {
+      const unconvertedPlanSubsCount = submissions.filter(
+        (s) =>
+          s.status !== 'converted' &&
+          (s.kind === 'membership_lead' || s.items.some((i) => i.sourceTable === 'gym_plans'))
+      ).length;
       return [
         { value: 'all', label: L('All', 'Tous', 'الكل'), count: leads.length + submissions.length },
-        { value: 'plans', label: L('Plans & Signups', 'Plans & Inscriptions', 'الباقات والتسجيلات'), count: leads.length },
+        { value: 'plans', label: L('Plans & Signups', 'Plans & Inscriptions', 'الباقات والتسجيلات'), count: leads.length + unconvertedPlanSubsCount },
         { value: 'services', label: L('Services & Coaching', 'Services & Coaching', 'الخدمات والتدريب'), count: svcCount },
         { value: 'products', label: L('Products & Gear', 'Produits & Matériel', 'المنتجات والمعدات'), count: prodCount },
         { value: 'web', label: L('Web Requests', 'Demandes Web', 'طلبات الموقع'), count: submissions.length },
@@ -1954,15 +2143,28 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       if (supportsInscriptionsMerge && displayInboxOffering !== 'all' && displayInboxOffering !== 'web') {
         const payloadType = (s.payload as Record<string, unknown> | undefined)?.signupType;
         if (displayInboxOffering === 'services') {
-          if (s.kind !== 'booking' && !s.items.some((i) => i.sourceTable === 'services')) return false;
+          if (
+            !s.items.some((i) => i.sourceTable === 'services') &&
+            !(s.kind === 'booking' && !s.items.some((i) => i.sourceTable === 'gym_plans' || i.sourceTable === 'edu_courses' || i.sourceTable === 'products'))
+          ) {
+            return false;
+          }
         } else if (displayInboxOffering === 'products') {
-          if (s.kind !== 'order' && !s.items.some((i) => i.sourceTable === 'products')) return false;
+          if (s.kind !== 'order' && !s.items.some((i) => i.sourceTable === 'products' || i.sourceTable === 'pm_collateral')) return false;
         } else if (displayInboxOffering === 'plans') {
-          if (s.kind !== 'booking' && !s.items.some((i) => i.sourceTable === 'gym_plans') && s.kind !== 'callback') {
+          if (
+            s.kind !== 'membership_lead' &&
+            !s.items.some((i) => i.sourceTable === 'gym_plans')
+          ) {
             return false;
           }
         } else if (displayInboxOffering === 'courses') {
-          if (s.kind !== 'booking' && !s.items.some((i) => i.sourceTable === 'edu_courses')) return false;
+          if (
+            !s.items.some((i) => i.sourceTable === 'edu_courses') &&
+            !(s.kind === 'membership_lead' && category === 'education_cohort')
+          ) {
+            return false;
+          }
         } else if (displayInboxOffering === 'talents') {
           if (payloadType !== 'talent' && s.kind !== 'callback') return false;
         } else if (displayInboxOffering === 'briefs') {
@@ -1971,7 +2173,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
           if (
             s.kind !== 'quote' &&
             s.kind !== 'order' &&
-            !s.items.some((i) => i.sourceTable === 'products' || i.sourceTable === 'services')
+            !s.items.some((i) => i.sourceTable === 'products' || i.sourceTable === 'pm_collateral' || i.sourceTable === 'services')
           ) {
             return false;
           }
@@ -2001,6 +2203,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     paymentFilter,
     supportsInscriptionsMerge,
     displayInboxOffering,
+    category,
     inboxSortBy,
     inboxSortDir,
   ]);
@@ -2674,11 +2877,27 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         >
           <span className="flex items-center gap-2">
             <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
-            {L(
-              'Draft text or design edits are awaiting Publish. Prices & stock remain synced live.',
-              'Des modifications texte/design attendent d’être publiées. Prix et stocks restent synchronisés en direct.',
-              'توجد تعديلات غير منشورة بعد، بينما الأسعار والمخزون محدثة تلقائياً.'
-            )}
+            {(() => {
+              const syncCfg = getSiteSyncConfig(site);
+              if (!syncCfg.autoSyncCatalog) {
+                return L(
+                  'Draft design edits are awaiting Publish. Catalog auto-sync is currently paused.',
+                  'Des modifications design attendent d’être publiées. La synchro catalogue est en pause.',
+                  'توجد تعديلات تصميم بانتظار النشر. مزامنة الكتالوج متوقفة مؤقتاً.'
+                );
+              }
+              return syncCfg.syncLiveStock
+                ? L(
+                    'Draft design edits are awaiting Publish. Live prices & stock stay synced automatically.',
+                    'Des modifications design attendent d’être publiées. Prix et stocks restent synchronisés en direct.',
+                    'توجد تعديلات تصميم بانتظار النشر، بينما الأسعار والمخزون محدثة مباشرة.'
+                  )
+                : L(
+                    'Draft design edits are awaiting Publish. Prices stay synced live; live stock is hidden.',
+                    'Des modifications design attendent d’être publiées. Prix en direct ; stock masqué.',
+                    'توجد تعديلات تصميم بانتظار النشر. الأسعار مباشرة والمخزون مخفي.'
+                  );
+            })()}
           </span>
           <Button type="button" tone="accent" size="sm" leading={<Rocket size={16} strokeWidth={2} aria-hidden="true" />} onClick={handlePublish}>
             {L('Publish Now', 'Publier maintenant', 'نشر الآن')}
@@ -3292,6 +3511,54 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
       {/* 5. TAB 3: CATALOG & PHOTO SHOWCASE (100% KINETIC STAGE PARITY) */}
       {displayTab === 'catalog' && (
         <div data-guide-target="website-catalog" className="flex flex-col gap-5">
+          {(() => {
+            const syncCfg = getSiteSyncConfig(site);
+            return (
+              <div
+                data-sq="card"
+                data-sq-border="solid"
+                className="p-4 bg-[var(--card)] [--sq-stroke:var(--atr-divider)] flex flex-wrap items-center justify-between gap-4"
+              >
+                <div className="flex flex-wrap items-center gap-6">
+                  <div className="flex items-center gap-3">
+                    <Toggle
+                      checked={syncCfg.autoSyncCatalog}
+                      onCheckedChange={(checked) => handleUpdateSyncConfig({ autoSyncCatalog: checked })}
+                      aria-label={L('Auto-sync prices & catalog', 'Synchro auto prix & catalogue', 'مزامنة الأسعار والكتالوج تلقائياً')}
+                    />
+                    <div>
+                      <div className="t-small font-semibold text-[var(--ink)]">
+                        {L('Auto-sync prices & catalog', 'Synchro auto prix & catalogue', 'مزامنة الأسعار والكتالوج تلقائياً')}
+                      </div>
+                      <div className="t-cap text-[var(--muted)]">
+                        {syncCfg.autoSyncCatalog
+                          ? L('Price edits push live immediately; design stays gated by Publish.', 'Prix mis à jour en direct ; design soumis à Publication.', 'الأسعار تتحدث مباشرة والتصميم ينتظر النشر.')
+                          : L('Paused: storefront keeps last synced prices & stays orderable.', 'En pause : derniers prix figés, articles toujours commandables.', 'متوقفة: تبقى آخر الأسعار متاحة للطلب.')}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Toggle
+                      checked={syncCfg.syncLiveStock}
+                      disabled={!syncCfg.autoSyncCatalog}
+                      onCheckedChange={(checked) => handleUpdateSyncConfig({ syncLiveStock: checked })}
+                      aria-label={L('Sync & show live stock', 'Afficher le stock en direct', 'مزامنة وعرض المخزون المباشر')}
+                    />
+                    <div>
+                      <div className="t-small font-semibold text-[var(--ink)]">
+                        {L('Sync & show live stock', 'Afficher le stock en direct', 'مزامنة وعرض المخزون المباشر')}
+                      </div>
+                      <div className="t-cap text-[var(--muted)]">
+                        {syncCfg.syncLiveStock
+                          ? L('Enforce stock limits and show availability badges.', 'Appliquer les limites de stock et afficher la disponibilité.', 'تطبيق حدود المخزون وعرض حالة التوفر.')
+                          : L('Hide stock counts and keep items orderable.', 'Masquer les quantités et garder la commande active.', 'إخفاء كمية المخزون وإبقاء الطلب متاحاً.')}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
           <ScreenPod podRole="list">
             <ScreenCollectionToolbar
               title={L('Live ERP Storefront Catalog', 'Catalogue Vitrine Synchronisé ERP', 'الكتالوج المتزامن مع النظام')}
@@ -3435,6 +3702,18 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                       handleToggleCatalogVisibility(item);
                     },
                   },
+                  {
+                    id: 'toggle-sync',
+                    label:
+                      item.syncEnabled === false
+                        ? L('Resume sync', 'Reprendre synchro', 'استئناف المزامنة')
+                        : L('Pause sync (freeze)', 'Figer prix/stock', 'تجميد السعر والمخزون'),
+                    icon: item.syncEnabled === false ? <Unlock size={16} strokeWidth={2} aria-hidden="true" /> : <Lock size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: (e) => {
+                      e.stopPropagation();
+                      handleToggleCatalogItemSync(item);
+                    },
+                  },
                 ]}
                 getDetailActions={(item): KineticDetailAction[] => [
                   {
@@ -3453,6 +3732,15 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                       : L('Make Visible', 'Rendre visible', 'إظهار'),
                     icon: item.isVisible ? <EyeOff size={16} strokeWidth={2} aria-hidden="true" /> : <Eye size={16} strokeWidth={2} aria-hidden="true" />,
                     onClick: () => handleToggleCatalogVisibility(item),
+                  },
+                  {
+                    id: 'toggle-sync',
+                    label:
+                      item.syncEnabled === false
+                        ? L('Resume Live Sync', 'Reprendre synchro', 'استئناف المزامنة')
+                        : L('Freeze Item Sync', 'Figer cet article', 'تجميد هذا العنصر'),
+                    icon: item.syncEnabled === false ? <Unlock size={16} strokeWidth={2} aria-hidden="true" /> : <Lock size={16} strokeWidth={2} aria-hidden="true" />,
+                    onClick: () => handleToggleCatalogItemSync(item),
                   },
                 ]}
                 emptyState={
@@ -4147,6 +4435,8 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         onClose={() => setInspectedCatalogId(null)}
         onSelectItem={(item) => setInspectedCatalogId(item.id)}
         onToggleVisibility={handleToggleCatalogVisibility}
+        onToggleSync={handleToggleCatalogItemSync}
+        onUpdateOverrides={handleUpdateCatalogItemOverrides}
         onResyncErp={handleResyncCatalog}
       />
 

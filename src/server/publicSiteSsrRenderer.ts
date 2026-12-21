@@ -42,6 +42,7 @@ import {
   resolvePlansData,
   resolvePriceListCatalogItems,
 } from '../website/resources/sectionDataResolver';
+import { resolveEffectiveCatalogForSite } from '../website/resources/catalogResolver';
 import { getPrimaryFormTargetId, hasCollectionSectionContent } from '../website/sections/types';
 
 function pickLoc(
@@ -80,8 +81,8 @@ function extractSsrLocations(site: BusinessSiteRecord): SiteLocationRecord[] {
       formattedAddress: addr || '',
       phone: site.settings.phone,
       wilayaCode: site.settings.wilayaCode,
-      lat: 36.7538,
-      lng: 3.0588,
+      lat: Number.NaN,
+      lng: Number.NaN,
       isPrimary: true,
     },
   ];
@@ -114,7 +115,9 @@ function buildDirectionsHref(loc?: Partial<SiteLocationRecord> | null): string {
     const pid = loc.placeId ? `&query_place_id=${encodeURIComponent(loc.placeId)}` : '';
     return `https://www.google.com/maps/search/?api=1&query=${q}${pid}`;
   }
-  const addressQuery = encodeURIComponent(loc?.address || loc?.addressFr || loc?.name || 'Algiers Algeria');
+  const rawAddress = (loc?.address || loc?.addressFr || loc?.name || '').trim();
+  if (!rawAddress) return '';
+  const addressQuery = encodeURIComponent(rawAddress);
   return `https://www.google.com/maps/search/?api=1&query=${addressQuery}`;
 }
 
@@ -327,10 +330,8 @@ export function renderModularPublicSiteHtml(params: {
   const accentDark = ensureAccessibleAccent(rawAccent, PDF_DARK_ANCHOR_BG);
   const accentDarkFg = ensureAccessibleInk(accentDark);
 
-  const effectiveCatalogItems =
-    published && Array.isArray(published.catalogItems)
-      ? published.catalogItems
-      : site.catalogItems || [];
+  // Resolve effective catalog via unified resolver: design stays published, live prices/stock follow sync config & per-item freeze
+  const effectiveCatalogItems = resolveEffectiveCatalogForSite(site);
   const effectiveShowcaseItems =
     published && Array.isArray(published.showcaseItems)
       ? published.showcaseItems
@@ -687,7 +688,7 @@ export function renderModularPublicSiteHtml(params: {
         const zoneCoordQuery = zoneLoc
           ? Number.isFinite(zoneLoc.lat) && Number.isFinite(zoneLoc.lng)
             ? `${zoneLoc.lat},${zoneLoc.lng}`
-            : zoneLoc.address || 'Algiers Algeria'
+            : zoneLoc.address || ''
           : '';
         const zoneEmbed =
           isZonesMap && zonesMapKey && zoneLoc
@@ -1054,7 +1055,8 @@ export function renderModularPublicSiteHtml(params: {
               imageUrl: item.photoUrl ? sanitizePublicHref(item.photoUrl) : '',
               motifIdx: 0,
               available: item.available,
-              stockQty: item.stockQty ?? 0,
+              showLiveStock: (item as { showLiveStock?: boolean }).showLiveStock !== false,
+              stockQty: (item as { showLiveStock?: boolean }).showLiveStock === false ? null : (item.stockQty ?? 0),
               priceOnRequest: Boolean(item.priceOnRequest),
               canAddCart: Boolean(canAddCart && !item.priceOnRequest && item.available),
             })
@@ -1165,7 +1167,8 @@ export function renderModularPublicSiteHtml(params: {
                 imageUrl: item.photoUrl ? sanitizePublicHref(item.photoUrl) : '',
                 motifIdx: idx % 6,
                 available: item.available,
-                stockQty: item.stockQty ?? 0,
+                showLiveStock: (item as { showLiveStock?: boolean }).showLiveStock !== false,
+                stockQty: (item as { showLiveStock?: boolean }).showLiveStock === false ? null : (item.stockQty ?? 0),
                 priceOnRequest: Boolean(item.priceOnRequest),
                 canAddCart: Boolean(canAddCart && !item.priceOnRequest && item.available),
               })
@@ -1874,7 +1877,7 @@ export function renderModularPublicSiteHtml(params: {
         const coordQuery =
           activeLoc && Number.isFinite(activeLoc.lat) && Number.isFinite(activeLoc.lng)
             ? `${activeLoc.lat},${activeLoc.lng}`
-            : activeLoc?.address || 'Algiers Algeria';
+            : activeLoc?.address || '';
 
         const pinSwitchersHtml =
           locations.length > 1
@@ -1883,7 +1886,7 @@ export function renderModularPublicSiteHtml(params: {
                   const q =
                     Number.isFinite(loc.lat) && Number.isFinite(loc.lng)
                       ? `${loc.lat},${loc.lng}`
-                      : loc.address || 'Algiers Algeria';
+                      : loc.address || '';
                   return `<button type="button" data-visit-pin="${escapeHtml(loc.id)}" data-pin-addr="${escapeHtml(loc.formattedAddress || loc.address || loc.addressFr || '')}" data-pin-href="${escapeHtml(buildDirectionsHref(loc))}" data-pin-q="${escapeHtml(q)}" style="padding:4px 10px;border-radius:8px;font-size:12px;font-weight:600;border:1px solid ${lIdx === 0 ? 'var(--a)' : 'var(--mod-line,#E4DCD5)'};color:${lIdx === 0 ? 'var(--a)' : 'inherit'}">${escapeHtml(loc.name || loc.labelFr || s.branchLabel)}</button>`;
                 })
                 .join('')}</div>`
@@ -3098,7 +3101,7 @@ export function renderModularPublicSiteHtml(params: {
           }
           dtlBody.appendChild(headRow);
 
-          if (payload.kind === 'listing') {
+          if (payload.kind === 'listing' && payload.showLiveStock !== false) {
             var availEl = document.createElement('div');
             availEl.style.cssText = 'font-size:12px;font-weight:600;opacity:.78';
             availEl.textContent = (payload.available ? ${JSON.stringify(s.availableNow)} : ${JSON.stringify(s.unavailableNow)}) + (payload.stockQty > 0 && payload.available ? ' · ' + payload.stockQty : '');

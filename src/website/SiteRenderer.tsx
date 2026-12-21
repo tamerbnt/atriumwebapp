@@ -15,6 +15,7 @@ import type {
   SiteSectionKind,
   WebsiteLanguage,
 } from '../types';
+import { resolveEffectiveCatalogForSite } from './resources/catalogResolver';
 import { getCategoryBlueprint, resolveOrderedModules } from './resources/categoryBlueprints';
 import { MOTION_DURATIONS_MS, SITE_MOTION_CSS } from './resources/motionTokens';
 import {
@@ -91,7 +92,7 @@ export interface SiteRendererProps {
     summaryRows?: SummaryRecapRow[];
   }>;
   onVerifyVoucher?: (code: string) => Promise<{ valid: boolean; discountLabel?: string }>;
-  onTrackParcel?: (trackingCode: string) => Promise<{
+  onTrackParcel?: (trackingCode: string, phoneLast4?: string) => Promise<{
     found: boolean;
     stageIndex?: number;
     statusLabel?: string;
@@ -560,7 +561,7 @@ export const SiteRenderer: React.FC<SiteRendererProps> = React.memo(
         navAnchors,
         locations,
         teamMembers,
-        catalogItems: site.catalogItems || [],
+        catalogItems: resolveEffectiveCatalogForSite(site),
         showcaseItems: site.showcaseItems || [],
         cart,
         onAddToCart: handleAddToCart,

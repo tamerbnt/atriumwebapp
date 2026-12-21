@@ -1,9 +1,6 @@
 import React, { useState } from 'react';
-import { PackageCheck, Truck } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { SiteModuleConfig } from '../../types';
-import { FloatingField } from '../motion/FloatingField';
-import { LoadingMorphButton } from '../motion/LoadingMorphButton';
-import { MOTION_DURATIONS_MS } from '../resources/motionTokens';
 import { getWebsiteStrings } from '../resources/i18n';
 import { SectionShell } from './SectionShell';
 import type { SiteRenderContext } from './types';
@@ -13,134 +10,117 @@ interface TrackerSectionProps {
   module: SiteModuleConfig;
 }
 
-export const TrackerSection: React.FC<TrackerSectionProps> = ({
-  ctx,
-  module,
-}) => {
+export const TrackerSection: React.FC<TrackerSectionProps> = ({ ctx, module }) => {
   const s = getWebsiteStrings(ctx.lang);
-  const [trackingCode, setTrackingCode] = useState('');
-  const [shaking, setShaking] = useState(false);
-  const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle');
+  const [code, setCode] = useState('');
+  const [phone4, setPhone4] = useState('');
+  const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{
-    searched: boolean;
     found: boolean;
-    stageIndex: number;
+    stageIndex?: number;
     statusLabel?: string;
     destination?: string;
     updatedAt?: string;
   } | null>(null);
 
-  const handleTrack = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = trackingCode.trim();
-    if (!cleaned) {
-      setShaking(true);
-      window.setTimeout(() => setShaking(false), MOTION_DURATIONS_MS.shake);
-      return;
-    }
-
-    setStatus('loading');
-    const startedAt = Date.now();
+    const trimmed = code.trim();
+    const cleanPhone4 = phone4.replace(/\D/g, '').slice(-4);
+    if (!trimmed || cleanPhone4.length !== 4 || !ctx.onTrackParcel || loading) return;
+    setLoading(true);
     try {
-      const res = ctx.onTrackParcel
-        ? await ctx.onTrackParcel(cleaned)
-        : { found: false, stageIndex: 0 };
-
-      const elapsed = Date.now() - startedAt;
-      const waitMore = Math.max(0, MOTION_DURATIONS_MS.loadingSpin - elapsed);
-      if (waitMore > 0) {
-        await new Promise((resolve) => window.setTimeout(resolve, waitMore));
-      }
-
-      setResult({
-        searched: true,
-        found: res.found,
-        stageIndex: res.stageIndex ?? 0,
-        statusLabel: res.statusLabel,
-        destination: res.destination,
-        updatedAt: res.updatedAt,
-      });
-      setStatus('done');
-      window.setTimeout(() => setStatus('idle'), MOTION_DURATIONS_MS.loadingResetDelay);
-    } catch {
-      setStatus('idle');
-      setResult({ searched: true, found: false, stageIndex: 0 });
+      const res = await ctx.onTrackParcel(trimmed, cleanPhone4);
+      setResult(res);
+    } finally {
+      setLoading(false);
     }
   };
 
+  const activeStage = result?.found ? Math.max(0, result.stageIndex ?? 0) : -1;
+
   return (
     <SectionShell ctx={ctx} module={module}>
-      <div className="k4 space-y-6 text-start">
-        <form
-          onSubmit={handleTrack}
-          className="atr-cq-row"
-          style={{ gap: '12px' }}
-        >
-          <div className="flex-1">
-            <FloatingField
-              label={s.trackingInputLabel}
-              value={trackingCode}
-              onChange={setTrackingCode}
-              shaking={shaking}
-              required
-            />
-          </div>
-          <LoadingMorphButton status={status} label={s.trackButton} />
+      <div className="flex flex-col gap-8">
+        <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-3 max-w-2xl">
+          <input
+            type="text"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder={s.trackingInputLabel}
+            aria-label={s.trackingInputLabel}
+            className="flex-1 min-w-[200px] rounded-xl border px-4 py-2.5 text-sm bg-transparent"
+            style={{ borderColor: 'var(--mod-line, #E4DCD5)', color: 'var(--mod-fg)' }}
+          />
+          <input
+            type="text"
+            inputMode="numeric"
+            maxLength={4}
+            pattern="[0-9]{4}"
+            value={phone4}
+            onChange={(e) => setPhone4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+            placeholder={ctx.lang === 'ar' ? 'آخر 4 أرقام الهاتف' : ctx.lang === 'en' ? 'Last 4 phone digits' : '4 derniers chiffres tél.'}
+            aria-label={ctx.lang === 'ar' ? 'آخر 4 أرقام الهاتف' : ctx.lang === 'en' ? 'Last 4 phone digits' : '4 derniers chiffres tél.'}
+            className="w-44 rounded-xl border px-4 py-2.5 text-sm bg-transparent"
+            style={{ borderColor: 'var(--mod-line, #E4DCD5)', color: 'var(--mod-fg)' }}
+          />
+          <button
+            type="submit"
+            disabled={loading || !code.trim() || phone4.replace(/\D/g, '').length !== 4}
+            className="btn b1 sm inline-flex items-center gap-2"
+          >
+            <Search size={16} aria-hidden="true" />
+            <span>{s.trackButton}</span>
+          </button>
         </form>
 
-        <div className="atr-timeline-track" data-cols="4">
-          {s.trackStatuses.map((stepLabel, idx) => {
-            const active = Boolean(result?.found && idx <= result.stageIndex);
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          {s.trackStatuses.map((statusLabel, idx) => {
+            const done = activeStage >= idx;
             return (
-              <div
-                key={stepLabel}
-                className="relative z-10 flex flex-col gap-2 text-start"
-              >
+              <div key={statusLabel} className="flex flex-col gap-2 text-start">
                 <div
-                  className="w-10 h-10 rounded-full flex items-center justify-center border-2 transition-colors"
+                  className="w-10 h-10 rounded-full flex items-center justify-center border-2 font-bold text-sm"
                   style={{
-                    borderColor: active ? 'var(--a)' : 'var(--mod-line, #E4DCD5)',
-                    backgroundColor: active
-                      ? 'var(--a)'
-                      : 'var(--mod-card-bg, #FFFFFF)',
-                    color: active ? 'var(--a-fg, #FFFFFF)' : 'var(--mod-muted, #4A443E)',
+                    borderColor: done ? 'var(--a)' : 'var(--mod-line, #E4DCD5)',
+                    backgroundColor: done ? 'var(--a)' : 'var(--mod-card-bg, #FFFFFF)',
+                    color: done ? 'var(--a-fg, #FFFFFF)' : 'var(--mod-muted, #4A443E)',
+                    fontFamily: "'Barlow Condensed', sans-serif",
                   }}
                 >
-                  {idx === s.trackStatuses.length - 1 ? (
-                    <PackageCheck size={20} strokeWidth={1.8} aria-hidden="true" />
-                  ) : (
-                    <Truck size={20} strokeWidth={1.8} aria-hidden="true" />
-                  )}
+                  {idx + 1}
                 </div>
                 <span
-                  className="text-xs font-bold uppercase tracking-wider"
-                  style={{
-                    color: active ? 'var(--mod-fg, #14110F)' : 'var(--mod-muted, #4A443E)',
-                  }}
+                  className="text-xs font-semibold"
+                  style={{ color: done ? 'var(--mod-fg)' : 'var(--mod-muted, #4A443E)' }}
                 >
-                  {stepLabel}
+                  {statusLabel}
                 </span>
               </div>
             );
           })}
         </div>
 
-        {result?.searched && !result.found && (
-          <p className="text-sm text-[#C23B3B] font-medium">{s.trackNotFound}</p>
-        )}
-        {result?.searched && result.found && (
-          <div className="text-sm flex flex-wrap items-center gap-4 pt-1">
-            <span className="font-semibold">
-              {s.trackResultStatus}:{' '}
-              <strong style={{ color: 'var(--a)' }}>
-                {result.statusLabel || s.trackStatuses[result.stageIndex]}
-              </strong>
-            </span>
-            {result.destination && <span>{result.destination}</span>}
-            {result.updatedAt && (
-              <span style={{ color: 'var(--mod-muted, #4A443E)' }}>
-                {result.updatedAt}
-              </span>
+        {result && (
+          <div
+            className="rounded-xl border p-4 text-sm text-start max-w-xl"
+            style={{
+              borderColor: 'var(--mod-line, #E4DCD5)',
+              backgroundColor: 'var(--mod-card-bg, #FFFFFF)',
+            }}
+          >
+            {result.found ? (
+              <div className="space-y-1">
+                {result.statusLabel && <p className="font-semibold">{result.statusLabel}</p>}
+                {result.destination && (
+                  <p style={{ color: 'var(--mod-muted, #4A443E)' }}>{result.destination}</p>
+                )}
+                {result.updatedAt && (
+                  <p className="text-xs opacity-70">{result.updatedAt}</p>
+                )}
+              </div>
+            ) : (
+              <p style={{ color: 'var(--mod-muted, #4A443E)' }}>{s.trackNotFound}</p>
             )}
           </div>
         )}

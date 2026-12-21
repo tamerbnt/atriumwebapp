@@ -272,6 +272,15 @@ export interface CatalogItemInspectorProps {
   onClose: () => void;
   onSelectItem: (item: SiteCatalogItem) => void;
   onToggleVisibility: (item: SiteCatalogItem) => void;
+  onToggleSync?: (item: SiteCatalogItem) => void;
+  onUpdateOverrides?: (
+    item: SiteCatalogItem,
+    patch: {
+      priceOnRequestManual?: boolean;
+      customTitleFr?: string;
+      customTitleAr?: string;
+    }
+  ) => void;
   onResyncErp: () => void;
 }
 
@@ -284,11 +293,21 @@ export const CatalogItemSlideOverInspector: React.FC<CatalogItemInspectorProps> 
   onClose,
   onSelectItem,
   onToggleVisibility,
+  onToggleSync,
+  onUpdateOverrides,
   onResyncErp,
 }) => {
   const isAr = language === 'ar';
   const isFr = language === 'fr';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isFr ? fr : en);
+
+  const [draftTitleFr, setDraftTitleFr] = React.useState('');
+  const [draftTitleAr, setDraftTitleAr] = React.useState('');
+
+  React.useEffect(() => {
+    setDraftTitleFr(item?.customTitleFr ?? '');
+    setDraftTitleAr(item?.customTitleAr ?? '');
+  }, [item?.id, item?.customTitleFr, item?.customTitleAr]);
 
   return (
     <KineticSlideOverInspector<SiteCatalogItem>
@@ -324,26 +343,103 @@ export const CatalogItemSlideOverInspector: React.FC<CatalogItemInspectorProps> 
                 : `${centimesToDzd(cur.priceCentimes).toLocaleString()} DZD`
             }
             tone={cur.isVisible ? 'ok' : 'default'}
-            caption={L(
-              'Synced directly with your live ERP catalog & stock ledger',
-              'Synchronisé en temps réel avec votre catalogue et stock ERP',
-              'متزامن مباشرة مع أسعار ومخزون النظام'
-            )}
+            caption={
+              cur.syncEnabled === false
+                ? L(
+                    'Sync paused — displaying frozen last-synced price & stock',
+                    'Sync en pause — prix et stock gelés à la dernière synchro',
+                    'المزامنة متوقفة — يتم عرض آخر سعر ومخزون مجمد'
+                  )
+                : L(
+                    'Synced directly with your live ERP catalog & stock ledger',
+                    'Synchronisé en temps réel avec votre catalogue et stock ERP',
+                    'متزامن مباشرة مع أسعار ومخزون النظام'
+                  )
+            }
           />
 
-          <InspectorSection index={0} title={L('Storefront Visibility', 'Visibilité sur la vitrine', 'الظهور على الموقع')}>
-            <InspectorCard className="py-3 flex items-center justify-between gap-3">
-              <div>
-                <div className="t-small font-semibold">{L('Show on Public Site', 'Afficher sur le site', 'عرض في الموقع')}</div>
-                <div className="t-cap text-[var(--muted)]">
-                  {L('Toggle public ordering & display without editing ERP', 'Activez ou masquez cet article en un clic', 'إظهار أو إخفاء العنصر بنقرة واحدة')}
+          <InspectorSection index={0} title={L('Storefront Visibility & Sync', 'Visibilité & Sync', 'الظهور والمزامنة')}>
+            <InspectorCard className="flex flex-col divide-y divide-[var(--border)]">
+              <div className="py-3 flex items-center justify-between gap-3">
+                <div>
+                  <div className="t-small font-semibold">{L('Show on Public Site', 'Afficher sur le site', 'عرض في الموقع')}</div>
+                  <div className="t-cap text-[var(--muted)]">
+                    {L('Toggle public ordering & display without editing ERP', 'Activez ou masquez cet article en un clic', 'إظهار أو إخفاء العنصر بنقرة واحدة')}
+                  </div>
                 </div>
+                <Toggle checked={cur.isVisible} onCheckedChange={() => onToggleVisibility(cur)} />
               </div>
-              <Toggle checked={cur.isVisible} onCheckedChange={() => onToggleVisibility(cur)} />
+              {onToggleSync && (
+                <div className="py-3 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="t-small font-semibold">{L('Live ERP Sync', 'Sync ERP en direct', 'مزامنة مباشرة')}</div>
+                    <div className="t-cap text-[var(--muted)]">
+                      {L('Pause to freeze this item’s price & stock while keeping it orderable', 'Geler prix et stock tout en gardant l’article commandable', 'إيقاف التحديث لتجميد السعر والمخزون مع إبقاء الطلب متاحاً')}
+                    </div>
+                  </div>
+                  <Toggle checked={cur.syncEnabled !== false} onCheckedChange={() => onToggleSync(cur)} />
+                </div>
+              )}
+              {onUpdateOverrides && (
+                <div className="py-3 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="t-small font-semibold">{L('Price on Request', 'Prix sur devis', 'السعر عند الطلب')}</div>
+                    <div className="t-cap text-[var(--muted)]">
+                      {L('Hide numeric price and ask visitors to request a quote', 'Masquer le prix chiffré et demander un devis', 'إخفاء السعر الرقمي وطلب تسعيرة')}
+                    </div>
+                  </div>
+                  <Toggle
+                    checked={Boolean(cur.priceOnRequestManual ?? cur.priceOnRequest)}
+                    onCheckedChange={(checked) =>
+                      onUpdateOverrides(cur, { priceOnRequestManual: checked })
+                    }
+                  />
+                </div>
+              )}
             </InspectorCard>
           </InspectorSection>
 
-          <InspectorSection index={1} title={L('Catalog Metadata', 'Détails Catalogue ERP', 'تفاصيل العنصر')}>
+          {onUpdateOverrides && (
+            <InspectorSection index={1} title={L('Website Title Overrides', 'Titres personnalisés', 'عناوين مخصصة للموقع')}>
+              <InspectorCard className="py-3 flex flex-col gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="t-cap text-[var(--muted)]">{L('Custom Title (FR)', 'Titre personnalisé (FR)', 'عنوان مخصص (فرنسية)')}</span>
+                  <input
+                    type="text"
+                    className="w-full rounded-[var(--r-sm,8px)] border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 t-small text-[var(--text-1)]"
+                    value={draftTitleFr}
+                    placeholder={cur.titleFr}
+                    onChange={(e) => setDraftTitleFr(e.target.value)}
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="t-cap text-[var(--muted)]">{L('Custom Title (AR)', 'Titre personnalisé (AR)', 'عنوان مخصص (عربية)')}</span>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    className="w-full rounded-[var(--r-sm,8px)] border border-[var(--border)] bg-[var(--surface-1)] px-3 py-2 t-small text-[var(--text-1)]"
+                    value={draftTitleAr}
+                    placeholder={cur.titleAr || cur.titleFr}
+                    onChange={(e) => setDraftTitleAr(e.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateOverrides(cur, {
+                      customTitleFr: draftTitleFr,
+                      customTitleAr: draftTitleAr,
+                    })
+                  }
+                  className="self-end rounded-[var(--r-sm,8px)] bg-[var(--brand-accent)] px-3 py-1.5 t-cap font-semibold text-white hover:opacity-90"
+                >
+                  {L('Save Overrides', 'Enregistrer', 'حفظ')}
+                </button>
+              </InspectorCard>
+            </InspectorSection>
+          )}
+
+          <InspectorSection index={onUpdateOverrides ? 2 : 1} title={L('Catalog Metadata', 'Détails Catalogue ERP', 'تفاصيل العنصر')}>
             <InspectorCard>
               <InspectorKeyValue icon={<Tag size={20} strokeWidth={1.8} aria-hidden="true" />} label={L('French Title', 'Titre FR', 'الاسم بالفرنسية')} value={cur.titleFr} />
               <InspectorKeyValue icon={<Tag size={20} strokeWidth={1.8} aria-hidden="true" />} label={L('Arabic Title', 'Titre AR', 'الاسم بالعربية')} value={cur.titleAr || '—'} />
