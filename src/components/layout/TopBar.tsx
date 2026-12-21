@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Menu as MenuIcon,
-  Lock,
   LogOut,
   Play,
   Pause,
@@ -39,7 +38,6 @@ import {
   toggleTopBarCollapsedAction as toggleTopBarCollapsed,
   toggleTopBarAutoHideAction as toggleTopBarAutoHide,
   setFocusModeAction as setFocusMode,
-  openFastSwitchAction as openFastSwitch,
   logoutAction as logout,
   pauseTimerAction as pauseTimer,
   resumeTimerAction as resumeTimer,
@@ -821,13 +819,6 @@ const TopBarInner: React.FC<TopBarProps> = ({
             placement="bottom-end"
             aria-label="Account menu"
             items={[
-              {
-                id: 'lock',
-                label: language === 'ar' ? 'تبديل المستخدم' : language === 'fr' ? 'Changer Agent' : 'Switch Staff',
-                description: language === 'ar' ? 'دخول سريع بالرمز' : language === 'fr' ? 'Accès rapide PIN' : 'Quick PIN switch',
-                icon: <Lock size={16} strokeWidth={2} aria-hidden="true" />,
-                onSelect: () => openFastSwitch(),
-              },
               {
                 id: 'autohide',
                 label: isTopBarAutoHide
