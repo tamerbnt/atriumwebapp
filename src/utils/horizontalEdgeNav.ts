@@ -31,6 +31,11 @@ interface ScrollerPair {
   leftLabelEl: HTMLSpanElement;
   rightLabelEl: HTMLSpanElement;
   cleanupDrag?: () => void;
+  cleanupHover?: () => void;
+  isElHovered: boolean;
+  isLeftBtnHovered: boolean;
+  isRightBtnHovered: boolean;
+  isFocusWithin: boolean;
   lastVariant?: 'compact' | 'card';
   lastZIndex?: number;
   lastLeftTransform?: string;
@@ -572,6 +577,7 @@ export function initHorizontalEdgeNav(): () => void {
       ro?.unobserve(pair.observedInner);
     }
     pair.cleanupDrag?.();
+    pair.cleanupHover?.();
     pair.leftSlot.remove();
     pair.rightSlot.remove();
     pairs.delete(el);
@@ -651,7 +657,99 @@ export function initHorizontalEdgeNav(): () => void {
       leftLabelEl: leftCtrl.labelEl,
       rightLabelEl: rightCtrl.labelEl,
       cleanupDrag,
+      isElHovered: false,
+      isLeftBtnHovered: false,
+      isRightBtnHovered: false,
+      isFocusWithin: false,
     };
+
+    const onElPointerEnter = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      if (!pair.isElHovered) {
+        pair.isElHovered = true;
+        scheduleSync();
+      }
+    };
+    const onElPointerLeave = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      if (pair.isElHovered) {
+        pair.isElHovered = false;
+        scheduleSync();
+      }
+    };
+    const onLeftBtnEnter = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      if (!pair.isLeftBtnHovered) {
+        pair.isLeftBtnHovered = true;
+        scheduleSync();
+      }
+    };
+    const onLeftBtnLeave = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      if (pair.isLeftBtnHovered) {
+        pair.isLeftBtnHovered = false;
+        scheduleSync();
+      }
+    };
+    const onRightBtnEnter = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      if (!pair.isRightBtnHovered) {
+        pair.isRightBtnHovered = true;
+        scheduleSync();
+      }
+    };
+    const onRightBtnLeave = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      if (pair.isRightBtnHovered) {
+        pair.isRightBtnHovered = false;
+        scheduleSync();
+      }
+    };
+    const onFocusIn = () => {
+      if (!pair.isFocusWithin) {
+        pair.isFocusWithin = true;
+        scheduleSync();
+      }
+    };
+    const onFocusOut = (e: FocusEvent) => {
+      const next = e.relatedTarget as Node | null;
+      if (next && (el.contains(next) || pair.leftSlot.contains(next) || pair.rightSlot.contains(next))) {
+        return;
+      }
+      if (pair.isFocusWithin) {
+        pair.isFocusWithin = false;
+        scheduleSync();
+      }
+    };
+
+    el.addEventListener('pointerenter', onElPointerEnter);
+    el.addEventListener('pointerleave', onElPointerLeave);
+    el.addEventListener('focusin', onFocusIn);
+    el.addEventListener('focusout', onFocusOut);
+    pair.leftBtn.addEventListener('pointerenter', onLeftBtnEnter);
+    pair.leftBtn.addEventListener('pointerleave', onLeftBtnLeave);
+    pair.leftBtn.addEventListener('focusin', onFocusIn);
+    pair.leftBtn.addEventListener('focusout', onFocusOut);
+    pair.rightBtn.addEventListener('pointerenter', onRightBtnEnter);
+    pair.rightBtn.addEventListener('pointerleave', onRightBtnLeave);
+    pair.rightBtn.addEventListener('focusin', onFocusIn);
+    pair.rightBtn.addEventListener('focusout', onFocusOut);
+
+    pair.cleanupHover = () => {
+      el.removeEventListener('pointerenter', onElPointerEnter);
+      el.removeEventListener('pointerleave', onElPointerLeave);
+      el.removeEventListener('focusin', onFocusIn);
+      el.removeEventListener('focusout', onFocusOut);
+      pair.leftBtn.removeEventListener('pointerenter', onLeftBtnEnter);
+      pair.leftBtn.removeEventListener('pointerleave', onLeftBtnLeave);
+      pair.leftBtn.removeEventListener('focusin', onFocusIn);
+      pair.leftBtn.removeEventListener('focusout', onFocusOut);
+      pair.rightBtn.removeEventListener('pointerenter', onRightBtnEnter);
+      pair.rightBtn.removeEventListener('pointerleave', onRightBtnLeave);
+      pair.rightBtn.removeEventListener('focusin', onFocusIn);
+      pair.rightBtn.removeEventListener('focusout', onFocusOut);
+    };
+
     pairs.set(el, pair);
     ro?.observe(el);
     if (observedInner) {
@@ -806,8 +904,23 @@ export function initHorizontalEdgeNav(): () => void {
         sbOverlayRect !== null &&
         isRectOccludedByOverlay(rightX, btnW, centerY, sbOverlayRect);
 
-      const showLeft = centerInView && dirState.canScrollLeft && !leftOccluded;
-      const showRight = centerInView && dirState.canScrollRight && !rightOccluded;
+      const isActiveInteraction =
+        pair.isElHovered ||
+        pair.isLeftBtnHovered ||
+        pair.isRightBtnHovered ||
+        pair.isFocusWithin;
+
+      const showLeft =
+        isActiveInteraction && centerInView && dirState.canScrollLeft && !leftOccluded;
+      const showRight =
+        isActiveInteraction && centerInView && dirState.canScrollRight && !rightOccluded;
+
+      if (!showLeft && pair.isLeftBtnHovered) {
+        pair.isLeftBtnHovered = false;
+      }
+      if (!showRight && pair.isRightBtnHovered) {
+        pair.isRightBtnHovered = false;
+      }
 
       const btnY = centerY - btnH / 2;
 

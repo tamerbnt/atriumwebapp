@@ -733,49 +733,56 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
           )}
 
           {/* Branded Horizontal Edge Scroll Buttons (.atr-edge-fab) */}
-          {mode === 'setup_steps' && steps.length > 1 && (
-            <>
-              <div dir="ltr" className="absolute left-3 top-1/2 -translate-y-1/2 z-20 flex items-center justify-start">
-                <button
-                  type="button"
-                  className="atr-edge-fab"
-                  data-edge-nav="left"
-                  data-visible="true"
-                  data-no-liquid="true"
-                  data-no-drag="true"
-                  aria-label={leftAria}
-                  onClick={() => handleEdgeNav('left')}
-                >
-                  <span className="atr-edge-fab-ico" aria-hidden="true">
-                    <ChevronLeft size={16} strokeWidth={2} />
-                  </span>
-                  <span className="atr-edge-fab-lab" dir="auto">
-                    {leftLabel}
-                  </span>
-                </button>
-              </div>
+          {mode === 'setup_steps' && steps.length > 1 && (() => {
+            const showEdgeNav = isHovered || isFocusedInside;
+            return (
+              <>
+                <div dir="ltr" className="absolute left-3 top-1/2 -translate-y-1/2 z-20 flex items-center justify-start pointer-events-none">
+                  <button
+                    type="button"
+                    className="atr-edge-fab"
+                    data-edge-nav="left"
+                    data-visible={showEdgeNav ? 'true' : 'false'}
+                    aria-hidden={!showEdgeNav}
+                    tabIndex={showEdgeNav ? 0 : -1}
+                    data-no-liquid="true"
+                    data-no-drag="true"
+                    aria-label={leftAria}
+                    onClick={() => handleEdgeNav('left')}
+                  >
+                    <span className="atr-edge-fab-ico" aria-hidden="true">
+                      <ChevronLeft size={16} strokeWidth={2} />
+                    </span>
+                    <span className="atr-edge-fab-lab" dir="auto">
+                      {leftLabel}
+                    </span>
+                  </button>
+                </div>
 
-              <div dir="ltr" className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex items-center justify-end">
-                <button
-                  type="button"
-                  className="atr-edge-fab"
-                  data-edge-nav="right"
-                  data-visible="true"
-                  data-no-liquid="true"
-                  data-no-drag="true"
-                  aria-label={rightAria}
-                  onClick={() => handleEdgeNav('right')}
-                >
-                  <span className="atr-edge-fab-ico" aria-hidden="true">
-                    <ChevronRight size={16} strokeWidth={2} />
-                  </span>
-                  <span className="atr-edge-fab-lab" dir="auto">
-                    {rightLabel}
-                  </span>
-                </button>
-              </div>
-            </>
-          )}
+                <div dir="ltr" className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex items-center justify-end pointer-events-none">
+                  <button
+                    type="button"
+                    className="atr-edge-fab"
+                    data-edge-nav="right"
+                    data-visible={showEdgeNav ? 'true' : 'false'}
+                    aria-hidden={!showEdgeNav}
+                    tabIndex={showEdgeNav ? 0 : -1}
+                    data-no-liquid="true"
+                    data-no-drag="true"
+                    aria-label={rightAria}
+                    onClick={() => handleEdgeNav('right')}
+                  >
+                    <span className="atr-edge-fab-ico" aria-hidden="true">
+                      <ChevronRight size={16} strokeWidth={2} />
+                    </span>
+                    <span className="atr-edge-fab-lab" dir="auto">
+                      {rightLabel}
+                    </span>
+                  </button>
+                </div>
+              </>
+            );
+          })()}
         </>
       )}
     </div>
