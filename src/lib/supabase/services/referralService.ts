@@ -39,11 +39,10 @@ export function readReferralModalPref(accountId: string | null | undefined): Ref
 
 export function shouldShowDailyReferralModal(
   accountId: string | null | undefined,
-  nowMs: number = Date.now()
+  _nowMs: number = Date.now()
 ): boolean {
   const pref = readReferralModalPref(accountId);
-  if (pref.dismissedForever === true) return false;
-  return pref.lastShownDate !== getLocalDateKey(nowMs);
+  return pref.dismissedForever !== true;
 }
 
 export function markReferralModalShownToday(
