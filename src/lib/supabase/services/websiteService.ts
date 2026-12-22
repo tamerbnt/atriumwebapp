@@ -705,12 +705,19 @@ async function syncSiteSnapshotToServer(
     });
     if (!resp.ok) {
       pendingSyncSites.set(site.id, site);
+      const errBody = (
+        await parseJsonSafe<{ error?: string; message?: string; errorCode?: string }>(resp)
+      ).data;
+      const detail =
+        (typeof errBody?.error === 'string' && errBody.error.trim()) ||
+        (typeof errBody?.message === 'string' && errBody.message.trim()) ||
+        '';
       const result: SiteServerSyncResult = {
         ok: false,
         status: resp.status,
-        error: `HTTP ${resp.status}`,
+        error: detail ? `HTTP ${resp.status}: ${detail}` : `HTTP ${resp.status}`,
       };
-      console.warn('[websiteService] /api/sites/sync-public returned', resp.status);
+      console.warn('[websiteService] /api/sites/sync-public returned', resp.status, detail || undefined);
       syncErrorListeners.forEach((fn) => fn(result));
       return result;
     }
@@ -830,6 +837,7 @@ export const websiteService = {
     branch?: Branch;
     config?: BusinessCategoryConfig;
     source: LiveErpSourceBundle;
+    skipSyncIfUnchanged?: boolean;
   }): BusinessSiteRecord {
     const existing = websiteService.getSiteForBusiness(params.business.id);
     const cat = normalizeBusinessCategory(params.business.category) as BusinessCategory;
@@ -849,6 +857,17 @@ export const websiteService = {
         params.source.staff,
         params.business.id
       );
+      const nextShowcase = existing.showcaseItems.map((sh) => ({
+        ...sh,
+        id: isUuid(sh.id) ? sh.id : makeUuid(),
+        siteId: migratedId,
+      }));
+      const nextVersions = existing.versions.map((v) => ({
+        ...v,
+        id: isUuid(v.id) ? v.id : makeUuid(),
+        siteId: migratedId,
+      }));
+      const nextLogoUrl = existing.draftContent.logoUrl || params.business.logoUrl;
       const updatedSite: BusinessSiteRecord = {
         ...existing,
         id: migratedId,
@@ -857,19 +876,11 @@ export const websiteService = {
           ...existing.settings,
           siteId: migratedId,
         },
-        showcaseItems: existing.showcaseItems.map((sh) => ({
-          ...sh,
-          id: isUuid(sh.id) ? sh.id : makeUuid(),
-          siteId: migratedId,
-        })),
-        versions: existing.versions.map((v) => ({
-          ...v,
-          id: isUuid(v.id) ? v.id : makeUuid(),
-          siteId: migratedId,
-        })),
+        showcaseItems: nextShowcase,
+        versions: nextVersions,
         draftContent: {
           ...existing.draftContent,
-          logoUrl: existing.draftContent.logoUrl || params.business.logoUrl,
+          logoUrl: nextLogoUrl,
           teamMembers: syncedTeam.teamMembers,
         },
         draftUpdatedAt: syncedTeam.changed ? new Date().toISOString() : existing.draftUpdatedAt,
@@ -877,7 +888,39 @@ export const websiteService = {
       };
       const all = readSites().map((s) => (s.id === existing.id ? updatedSite : s));
       writeSites(all);
-      void syncSiteSnapshotToServer(updatedSite);
+      const idChanged = migratedId !== existing.id;
+      const showcaseMigrated = nextShowcase.some((sh, i) => sh.id !== existing.showcaseItems[i]?.id);
+      const versionsMigrated = nextVersions.some((v, i) => v.id !== existing.versions[i]?.id);
+      const metaChanged =
+        existing.businessName !== resolvedBizName ||
+        existing.draftContent.logoUrl !== nextLogoUrl;
+      const catalogChanged =
+        updatedCatalog.length !== existing.catalogItems.length ||
+        updatedCatalog.some((c, i) => {
+          const prev = existing.catalogItems[i];
+          return (
+            !prev ||
+            c.id !== prev.id ||
+            c.priceCentimes !== prev.priceCentimes ||
+            c.stockQty !== prev.stockQty ||
+            c.available !== prev.available ||
+            c.titleFr !== prev.titleFr ||
+            c.titleAr !== prev.titleAr ||
+            c.isVisible !== prev.isVisible
+          );
+        });
+      const shouldSync =
+        !params.skipSyncIfUnchanged ||
+        idChanged ||
+        showcaseMigrated ||
+        versionsMigrated ||
+        metaChanged ||
+        syncedTeam.changed ||
+        catalogChanged ||
+        pendingSyncSites.has(updatedSite.id);
+      if (shouldSync) {
+        void syncSiteSnapshotToServer(updatedSite);
+      }
       return updatedSite;
     }
 
@@ -1456,14 +1499,20 @@ export const websiteService = {
     return updated;
   },
 
-  async fetchSubmissions(siteId: string): Promise<SiteSubmissionRecord[]> {
+  async fetchSubmissions(siteId: string, businessId?: string): Promise<SiteSubmissionRecord[]> {
     const cached = readSubmissions().filter((s) => s.siteId === siteId);
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return cached;
     try {
       const headers = await getAuthHeaders();
-      const resp = await authenticatedFetch(`/api/sites/${encodeURIComponent(siteId)}/submissions`, {
-        headers,
-      });
+      const resolvedBizId =
+        (typeof businessId === 'string' && businessId.trim()) ||
+        readSites().find((s) => s.id === siteId)?.businessId ||
+        '';
+      const qs = resolvedBizId ? `?businessId=${encodeURIComponent(resolvedBizId)}` : '';
+      const resp = await authenticatedFetch(
+        `/api/sites/${encodeURIComponent(siteId)}/submissions${qs}`,
+        { headers }
+      );
       if (!resp.ok) {
         console.warn('[websiteService] submissions fetch returned', resp.status);
         return cached;

@@ -13,6 +13,7 @@ import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
 import { LabelInput } from '../ui/LabelInput';
 import { AtriumButton } from '../ui/AtriumButton';
+import { LivePopoverPanel, popoverClasses } from '../ui/live/LivePopoverPanel';
 
 export const AcceptInviteScreen: React.FC<{ onAccepted?: () => void }> = ({ onAccepted }) => {
   const { setLanguage, setSystemDefaultLanguage } = useAtriumActions();
@@ -32,6 +33,7 @@ export const AcceptInviteScreen: React.FC<{ onAccepted?: () => void }> = ({ onAc
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [langAnchorEl, setLangAnchorEl] = useState<HTMLButtonElement | null>(null);
   const [viewportHeight, setViewportHeight] = useState<number>(() =>
     typeof window !== 'undefined' ? window.innerHeight : 900
   );
@@ -132,9 +134,12 @@ export const AcceptInviteScreen: React.FC<{ onAccepted?: () => void }> = ({ onAc
 
                     <div className="relative z-30">
                       <button
+                        ref={setLangAnchorEl}
                         type="button"
                         data-sq="ctl-sm"
                         data-sq-border="solid"
+                        aria-haspopup="menu"
+                        aria-expanded={langMenuOpen}
                         onClick={() => setLangMenuOpen((v) => !v)}
                         className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/[0.06] hover:bg-white/[0.12] [--sq-stroke:rgba(255,255,255,0.14)] text-white t-small font-medium flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                       >
@@ -142,54 +147,55 @@ export const AcceptInviteScreen: React.FC<{ onAccepted?: () => void }> = ({ onAc
                         <span>{language === 'ar' ? 'العربية' : language === 'fr' ? 'Français' : 'English'}</span>
                       </button>
 
-                      {langMenuOpen && (
-                        <div className="absolute top-full end-0 mt-[8px] w-48 sq-elev-pop z-40">
-                          <div
-                            data-sq="table"
-                            data-sq-border="solid"
-                            className="w-full rounded-[var(--r-table,20px)] bg-[#1A1614] [--sq-stroke:rgba(255,255,255,0.14)] p-[var(--s2,8px)] flex flex-col gap-[var(--s1,4px)] shadow-2xl"
+                      <LivePopoverPanel
+                        anchor={langAnchorEl}
+                        open={langMenuOpen}
+                        role="menu"
+                        theme="dark"
+                        placement="bottom-end"
+                        width={192}
+                        focus="first"
+                        onRequestClose={() => setLangMenuOpen(false)}
+                      >
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={isLanguageAuto}
+                          data-atr-item=""
+                          tabIndex={-1}
+                          onClick={() => {
+                            setSystemDefaultLanguage();
+                            setLangMenuOpen(false);
+                          }}
+                          className={`${popoverClasses.item} w-full flex items-center justify-between text-start`}
+                        >
+                          <span>{t('settings_system_default', language)}</span>
+                          {isLanguageAuto && <Check size={15} strokeWidth={2} aria-hidden="true" />}
+                        </button>
+                        <div className={popoverClasses.hr} role="separator" />
+                        {(['en', 'fr', 'ar'] as const).map((code) => (
+                          <button
+                            key={code}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={!isLanguageAuto && language === code}
+                            data-atr-item=""
+                            tabIndex={-1}
+                            onClick={() => {
+                              setLanguage(code, false);
+                              setLangMenuOpen(false);
+                            }}
+                            className={`${popoverClasses.item} w-full flex items-center justify-between text-start`}
                           >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSystemDefaultLanguage();
-                                setLangMenuOpen(false);
-                              }}
-                              className={`w-full px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] t-label flex items-center justify-between cursor-pointer transition-colors ${
-                                isLanguageAuto
-                                  ? 'bg-white/15 text-[var(--brand-on-dark)] font-semibold'
-                                  : 'text-white/85 hover:bg-white/10 hover:text-white'
-                              }`}
-                            >
-                              <span>{t('settings_system_default', language)}</span>
-                              {isLanguageAuto && <Check size={15} strokeWidth={2} aria-hidden="true" />}
-                            </button>
-                            <div className="h-px bg-white/[0.08]" />
-                            {(['en', 'fr', 'ar'] as const).map((code) => (
-                              <button
-                                key={code}
-                                type="button"
-                                onClick={() => {
-                                  setLanguage(code, false);
-                                  setLangMenuOpen(false);
-                                }}
-                                className={`w-full px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-row,12px)] t-label flex items-center justify-between cursor-pointer transition-colors ${
-                                  !isLanguageAuto && language === code
-                                    ? 'bg-white/15 text-[var(--brand-on-dark)] font-semibold'
-                                    : 'text-white/85 hover:bg-white/10 hover:text-white'
-                                }`}
-                              >
-                                <span>
-                                  {code === 'en' ? 'English (US)' : code === 'fr' ? 'Français' : 'العربية (RTL)'}
-                                </span>
-                                {!isLanguageAuto && language === code && (
-                                  <Check size={15} strokeWidth={2} aria-hidden="true" />
-                                )}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                            <span>
+                              {code === 'en' ? 'English (US)' : code === 'fr' ? 'Français' : 'العربية (RTL)'}
+                            </span>
+                            {!isLanguageAuto && language === code && (
+                              <Check size={15} strokeWidth={2} aria-hidden="true" />
+                            )}
+                          </button>
+                        ))}
+                      </LivePopoverPanel>
                     </div>
                   </div>
 

@@ -143,7 +143,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
     return (
       <aside
         aria-label={`${strings.actionsTitle} & ${strings.paymentTitle}`}
-        className="boutique-caisse-actions-aside flex-1 min-h-0 md:overflow-hidden flex flex-col gap-2.5 xl:gap-3"
+        className="boutique-caisse-actions-aside flex-1 min-h-0 flex flex-col gap-2.5 xl:gap-3"
       >
         {/* 2x4 Actions Keypad Card */}
         <div
@@ -156,7 +156,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
           </span>
 
           {discDrawerOpen && (
-            <div className="md:absolute md:inset-x-3 md:top-9 md:z-20 md:shadow-lg p-2.5 rounded-[12px] bg-[var(--card)] border border-[var(--pri)] flex flex-col gap-2">
+            <div className="md:absolute md:inset-x-3 md:top-9 md:z-30 md:shadow-lg p-2.5 rounded-[12px] bg-[var(--card)] border border-[var(--pri)] flex flex-col gap-2 max-h-[260px] overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
                 <small className="text-[12px] font-semibold text-[var(--muted)]">
                   {strings.ticketDiscountTitle}
@@ -212,7 +212,7 @@ export const ActionsPaymentPanel: React.FC<ActionsPaymentPanelProps> = React.mem
           )}
 
           {recallDrawerOpen && heldTickets.length > 0 && (
-            <div className="md:absolute md:inset-x-3 md:top-9 md:z-20 md:shadow-lg p-2.5 rounded-[12px] bg-[var(--card)] border border-[var(--pri)] flex flex-col gap-1.5 max-h-[190px] overflow-y-auto">
+            <div className="md:absolute md:inset-x-3 md:top-9 md:z-30 md:shadow-lg p-2.5 rounded-[12px] bg-[var(--card)] border border-[var(--pri)] flex flex-col gap-1.5 max-h-[190px] overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
                 <small className="text-[12px] font-semibold text-[var(--text-2)]">
                   {strings.heldTicketsTitle}

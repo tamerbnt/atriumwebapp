@@ -21,7 +21,14 @@ ensureModalTriggerTracking();
 // Case A Google Maps Quota & Billing Defense & PWA Service Worker Registration
 if (typeof window !== 'undefined') {
   if (import.meta.env.PROD || import.meta.env.VITE_PWA_DEV === 'true') {
-    registerSW({ immediate: true });
+    registerSW({
+      immediate: true,
+      onRegisteredSW(_swUrl, registration) {
+        if (registration && typeof registration.update === 'function') {
+          void registration.update().catch(() => undefined);
+        }
+      },
+    });
   }
   (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {
     window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));

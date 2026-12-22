@@ -165,6 +165,13 @@ export const securityService = {
     };
 
     const fetchPolicy = async () => {
+      if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+        const serverRes = await securityService.fetchServerSecurityPolicy(bizUuid);
+        if (serverRes.ok) {
+          return serverRes.policy ?? null;
+        }
+        return null;
+      }
       try {
         const res = await (client as any)
           .from('security_workspace_policies')

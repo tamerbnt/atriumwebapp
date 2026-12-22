@@ -92,7 +92,11 @@ import {
   type RolePermissionState,
 } from './utils/routePermissions';
 import { isScreenValidForCategory } from './utils/categoryScreens';
-import { matchShortcutEvent, type ShortcutEvaluationContext } from './utils/shortcuts';
+import {
+  hasActiveBlockingOverlay,
+  matchShortcutEvent,
+  type ShortcutEvaluationContext,
+} from './utils/shortcuts';
 import { ShortcutAccessProvider } from './components/ui/shortcuts';
 import { getEffectiveUserRole, normalizeBusinessCategory } from './utils/staffRules';
 import { resolveCategoryCapabilities } from './utils/categoryCapabilities';
@@ -869,13 +873,7 @@ export default function App() {
         isTenantLifecycleModalOpen ||
         hasPendingFacilitySwitch ||
         isMobileSidebarOpen ||
-        (typeof document !== 'undefined' &&
-          (Boolean(document.fullscreenElement) ||
-            Boolean(
-              document.querySelector(
-                '[data-atr-popover-open="true"], [role="dialog"], [aria-modal="true"], [role="menu"], [role="listbox"], .pnl-inspector[data-open="true"]'
-              )
-            )));
+        hasActiveBlockingOverlay(typeof document !== 'undefined' ? document : undefined);
 
       const liveCtx: ShortcutEvaluationContext = {
         ...baseCtx,
@@ -927,9 +925,22 @@ export default function App() {
       // Global shell actions
       if (def.id === 'global.search' || def.id === 'global.search_slash') {
         e.preventDefault();
-        document
-          .querySelector<HTMLInputElement>('input[aria-controls="topbar-search-listbox"]')
-          ?.focus();
+        if (meta.isFocusMode) {
+          setFocusMode(false);
+        }
+        if (meta.isTopBarCollapsed) {
+          setTopBarCollapsed(false);
+        }
+        const focusSearchInput = () => {
+          document
+            .querySelector<HTMLInputElement>('input[aria-controls="topbar-search-listbox"]')
+            ?.focus();
+        };
+        if (meta.isFocusMode || meta.isTopBarCollapsed) {
+          requestAnimationFrame(() => requestAnimationFrame(focusSearchInput));
+        } else {
+          focusSearchInput();
+        }
         return;
       }
       if (def.id === 'global.undo') {
@@ -1540,6 +1551,7 @@ export default function App() {
   useEffect(() => {
     if (
       !isAuthenticated ||
+      !hasEnteredWorkspace ||
       sessionLockState?.isLocked ||
       !currentBusinessId ||
       !currentBusiness?.id ||
@@ -1554,7 +1566,7 @@ export default function App() {
 
     const refresh = async () => {
       if (cancelled || !activeSiteId) return;
-      const latest = await websiteService.fetchSubmissions(activeSiteId);
+      const latest = await websiteService.fetchSubmissions(activeSiteId, currentBusinessId);
       if (cancelled) return;
       if (!primed) {
         for (const s of latest) seenIds.add(s.id);
@@ -1647,6 +1659,7 @@ export default function App() {
     };
   }, [
     isAuthenticated,
+    hasEnteredWorkspace,
     sessionLockState?.isLocked,
     currentBusinessId,
     currentBusiness?.id,

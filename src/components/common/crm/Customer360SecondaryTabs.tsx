@@ -535,7 +535,7 @@ const Customer360CommsTab: React.FC<{
           {previewRender.missingVariables.length > 0 && (
             <div
               data-testid="crm-missing-vars-warning"
-              className="pt-2 flex flex-wrap items-center justify-between gap-2 text-amber-700 dark:text-amber-300 t-cap font-semibold"
+              className="pt-2 flex flex-wrap items-center justify-between gap-2 text-[var(--warn-fg)] t-cap font-semibold"
             >
               <span>
                 {L('Missing variables:', 'Variables manquantes :', 'متغيرات مفقودة:')}{' '}
@@ -648,8 +648,8 @@ const Customer360CommsTab: React.FC<{
                 log.status === 'sent'
                   ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
                   : log.status === 'opened' || log.status === 'blocked_opt_out' || log.status === 'queued'
-                  ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                  : 'bg-rose-500/12 text-[var(--atr-danger)]';
+                  ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+                  : 'bg-[var(--danger-bg,rgba(225,29,72,0.12))] text-[var(--danger-fg,var(--atr-danger))]';
 
               return (
               <div
@@ -661,7 +661,7 @@ const Customer360CommsTab: React.FC<{
                     {log.channel === 'email' ? (
                       <Mail size={15} aria-hidden="true" className="text-[var(--pri)] shrink-0" />
                     ) : (
-                      <MessageSquare size={15} aria-hidden="true" className="text-emerald-600 shrink-0" />
+                      <MessageSquare size={15} aria-hidden="true" className="text-[var(--ok-fg)] shrink-0" />
                     )}
                     <span>
                       {log.channel === 'whatsapp'

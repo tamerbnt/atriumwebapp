@@ -10,6 +10,7 @@ import {
 import { Crosshair, MapPin, Plus, RotateCw, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../components/ui/LabelInput';
+import { LivePopoverPanel, popoverClasses } from '../../components/ui/live/LivePopoverPanel';
 import type {
   BusinessCategory,
   SiteLocationRecord,
@@ -223,7 +224,7 @@ const PlacesAutocompleteField: React.FC<PlacesAutocompleteFieldProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [anchorEl, setAnchorEl] = useState<HTMLDivElement | null>(null);
   const requestOptions = useMemo<Partial<google.maps.places.AutocompleteRequest>>(
     () => ({ language: lang, region: 'dz' }),
     [lang]
@@ -272,27 +273,9 @@ const PlacesAutocompleteField: React.FC<PlacesAutocompleteFieldProps> = ({
     if (suggestions.length > 0) setOpen(true);
   }, [suggestions.length]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (ev: PointerEvent) => {
-      if (containerRef.current && !containerRef.current.contains(ev.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open]);
-
   return (
-    <div ref={containerRef} className="relative space-y-1.5">
-      <div className="relative flex items-center">
+    <div className="relative space-y-1.5">
+      <div ref={setAnchorEl} className="relative flex items-center">
         <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Search size={20} strokeWidth={1.8} aria-hidden="true" className="absolute start-3 pointer-events-none" /></span>
         <input
           type="text"
@@ -327,30 +310,39 @@ const PlacesAutocompleteField: React.FC<PlacesAutocompleteFieldProps> = ({
         </div>
       )}
 
-      {open && suggestions.length > 0 && (
-        <ul className="absolute z-50 mt-1 w-full max-h-48 overflow-y-auto rounded-[10px] border border-[var(--atr-divider)] bg-[var(--card)] shadow-lg divide-y divide-[var(--atr-divider)]">
-          {suggestions.map((item) => {
-            const pred = item.placePrediction;
-            if (!pred) return null;
-            const mainText = pred.mainText?.text || pred.text?.text || '';
-            const secondaryText = pred.secondaryText?.text || '';
-            return (
-              <li key={pred.placeId || mainText}>
-                <button
-                  type="button"
-                  onClick={() => void handleSelectSuggestion(item)}
-                  className="w-full text-start px-3 py-2 text-xs text-[var(--ink)] hover:bg-[var(--hover)] flex flex-col transition-colors"
-                >
-                  <span className="font-semibold">{mainText}</span>
-                  {secondaryText && (
-                    <span className="text-[11px] text-[var(--muted)]">{secondaryText}</span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <LivePopoverPanel
+        anchor={anchorEl}
+        open={open && suggestions.length > 0}
+        role="listbox"
+        placement="bottom-start"
+        width="anchor"
+        focus={null}
+        onRequestClose={() => setOpen(false)}
+        className="max-h-48 overflow-y-auto"
+      >
+        {suggestions.map((item) => {
+          const pred = item.placePrediction;
+          if (!pred) return null;
+          const mainText = pred.mainText?.text || pred.text?.text || '';
+          const secondaryText = pred.secondaryText?.text || '';
+          return (
+            <button
+              key={pred.placeId || mainText}
+              type="button"
+              role="option"
+              data-atr-item=""
+              tabIndex={-1}
+              onClick={() => void handleSelectSuggestion(item)}
+              className={`${popoverClasses.item} w-full text-start flex flex-col items-start`}
+            >
+              <span className="font-semibold text-xs text-[var(--ink)]">{mainText}</span>
+              {secondaryText && (
+                <span className="text-[11px] text-[var(--muted)]">{secondaryText}</span>
+              )}
+            </button>
+          );
+        })}
+      </LivePopoverPanel>
     </div>
   );
 };

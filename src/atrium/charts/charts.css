@@ -48,8 +48,8 @@
   --ax-shadow-h: 0 12px 36px rgba(10, 10, 10, 0.07);
   --ax-tip-bg: var(--tip-bg);
   --ax-tip-on: var(--tip-fg);
-  --ax-tip-acc: var(--logo);
-  --ax-tip-ok: var(--ok-fg);
+  --ax-tip-acc: var(--brand-on-dark, var(--logo));
+  --ax-tip-ok: #6EE7B7;
   color-scheme: light;
 }
 
@@ -83,7 +83,7 @@
   --ax-tip-bg: var(--tip-bg);
   --ax-tip-on: var(--tip-fg);
   --ax-tip-acc: var(--hero-base, var(--hero));
-  --ax-tip-ok: var(--ok-fg);
+  --ax-tip-ok: #047857;
   --atr-line: var(--line);
   --atr-ink: var(--ink);
   --atr-acc: var(--pri);
@@ -107,8 +107,8 @@
   --ax-c4: var(--hero-m);
   --ax-c5: color-mix(in srgb, var(--hero-m) 45%, var(--hero-base, var(--hero)));
   --ax-c6: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 85%, #FFFFFF);
-  --ax-ok: var(--ok-fg);
-  --ax-okbg: color-mix(in srgb, var(--hero-base, var(--hero)) 84%, #FFFFFF);
+  --ax-ok: #A7F3D0;
+  --ax-okbg: color-mix(in srgb, #6EE7B7 14%, color-mix(in srgb, var(--hero-base, var(--hero)) 72%, #000000));
   --ax-badbg: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 18%, transparent);
   --ax-waffle-off: color-mix(in srgb, var(--hero-base, var(--hero)) 82%, #FFFFFF);
   --ax-th: color-mix(in srgb, var(--hero-base, var(--hero)) 86%, #FFFFFF);
@@ -116,10 +116,17 @@
   --ax-es-fg: var(--hero-t);
   --ax-es-bg: var(--hero-base, var(--hero));
   --ax-shadow-h: 0 14px 36px rgba(0, 0, 0, 0.45);
-  --ax-tip-bg: var(--tip-bg);
-  --ax-tip-on: var(--tip-fg);
+  --ax-tip-bg: color-mix(in srgb, var(--hero-base, var(--hero)) 92%, #000000);
+  --ax-tip-on: var(--hero-t);
   --ax-tip-acc: var(--brand-on-dark, var(--logo));
-  --ax-tip-ok: var(--ok-fg);
+  --ax-tip-ok: #A7F3D0;
+  --chip: color-mix(in srgb, var(--hero-base, var(--hero)) 88%, #000000);
+  --ink: var(--hero-t);
+  --muted: color-mix(in srgb, var(--hero-m) 65%, #FFFFFF);
+  --text-1: var(--hero-t);
+  --pri: var(--brand-on-dark, var(--logo));
+  --pri-h: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 86%, #FFFFFF);
+  --on-pri: var(--hero-base, var(--hero));
   --atr-line: var(--hero-line);
   --atr-ink: var(--hero-t);
   --atr-acc: var(--brand-on-dark, var(--logo));
@@ -154,8 +161,8 @@
   --ax-shadow-h: 0 12px 36px rgba(10, 10, 10, 0.07);
   --ax-tip-bg: var(--tip-bg);
   --ax-tip-on: var(--tip-fg);
-  --ax-tip-acc: var(--logo);
-  --ax-tip-ok: var(--ok-fg);
+  --ax-tip-acc: var(--brand-on-dark, var(--logo));
+  --ax-tip-ok: #6EE7B7;
   --atr-line: var(--line);
   --atr-ink: var(--ink);
   --atr-acc: var(--pri);

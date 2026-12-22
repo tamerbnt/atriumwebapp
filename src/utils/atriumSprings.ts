@@ -945,7 +945,11 @@ export function calculatePopoverPlacement(
     flipToTop = false;
   }
 
-  let left = preferredPlacement.endsWith('end') ? targetRect.right - panelWidth : targetRect.left;
+  const isRtl =
+    typeof document !== 'undefined' &&
+    document.documentElement?.dir === 'rtl';
+  const alignRight = preferredPlacement.endsWith('end') ? !isRtl : isRtl;
+  let left = alignRight ? targetRect.right - panelWidth : targetRect.left;
   left = Math.min(Math.max(padding, left), Math.max(padding, viewport.width - panelWidth - padding));
 
   return {

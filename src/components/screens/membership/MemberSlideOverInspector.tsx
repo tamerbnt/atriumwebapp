@@ -788,8 +788,8 @@ export const MemberSlideOverInspector: React.FC<MemberSlideOverInspectorProps> =
       <aside
         ref={panelRef}
         dir={esLocale === 'ar' ? 'rtl' : 'ltr'}
-        role="dialog"
-        aria-modal="true"
+        role={isOpen ? 'dialog' : undefined}
+        aria-modal={isOpen ? 'true' : undefined}
         aria-hidden={!isOpen}
         aria-labelledby="member-drawer-title"
         data-sq="panel"

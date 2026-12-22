@@ -2302,29 +2302,42 @@ export function renderDisabledOrSuspendedSiteHtml(params: {
   const isAr = params.lang === 'ar';
   const isEn = params.lang === 'en';
   const dir = isAr ? 'rtl' : 'ltr';
+  const isNotFound = !params.site;
   const isSuspended = params.site?.status === 'suspended';
-  const title = isSuspended
+  const title = isNotFound
     ? isAr
-      ? 'الموقع موقوف مؤقتاً'
+      ? 'الصفحة غير موجودة'
       : isEn
-        ? 'Site temporarily suspended'
-        : 'Site suspendu temporairement'
-    : isAr
-      ? 'الصفحة غير متاحة مؤقتاً'
-      : isEn
-        ? 'Site temporarily unavailable'
-        : 'Site temporairement indisponible';
-  const body = isSuspended
+        ? 'Site not found'
+        : 'Site introuvable'
+    : isSuspended
+      ? isAr
+        ? 'الموقع موقوف مؤقتاً'
+        : isEn
+          ? 'Site temporarily suspended'
+          : 'Site suspendu temporairement'
+      : isAr
+        ? 'الصفحة غير متاحة مؤقتاً'
+        : isEn
+          ? 'Site temporarily unavailable'
+          : 'Site temporairement indisponible';
+  const body = isNotFound
     ? isAr
-      ? 'تم تعليق هذا الموقع من قبل الإدارة.'
+      ? 'هذا الرابط غير متاح أو لم يتم نشر الموقع بعد.'
       : isEn
-        ? 'This public site has been suspended by the platform.'
-        : 'Ce site public a été suspendu par la plateforme.'
-    : isAr
-      ? 'أغلق صاحب المنشأة هذه الصفحة مؤقتاً. لا يتم قبول أي طلبات حالياً.'
-      : isEn
-        ? 'This business has temporarily taken its public page offline. No requests are accepted at the moment.'
-        : 'Cet établissement a mis sa page hors ligne temporairement. Aucune commande ou demande n’est acceptée pour le moment.';
+        ? 'This address does not match a published website yet.'
+        : 'Cette adresse ne correspond à aucun site publié pour le moment.'
+    : isSuspended
+      ? isAr
+        ? 'تم تعليق هذا الموقع من قبل الإدارة.'
+        : isEn
+          ? 'This public site has been suspended by the platform.'
+          : 'Ce site public a été suspendu par la plateforme.'
+      : isAr
+        ? 'أغلق صاحب المنشأة هذه الصفحة مؤقتاً. لا يتم قبول أي طلبات حالياً.'
+        : isEn
+          ? 'This business has temporarily taken its public page offline. No requests are accepted at the moment.'
+          : 'Cet établissement a mis sa page hors ligne temporairement. Aucune commande ou demande n’est acceptée pour le moment.';
 
   const html = `<!doctype html>
 <html lang="${escapeHtml(params.lang)}" dir="${dir}">
@@ -2347,7 +2360,7 @@ export function renderDisabledOrSuspendedSiteHtml(params: {
   </main>
 </body>
 </html>`;
-  return { statusCode: 503, html };
+  return { statusCode: isNotFound ? 404 : 503, html };
 }
 
 export function renderPublishedPublicSiteHtml(params: {

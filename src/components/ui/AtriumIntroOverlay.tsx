@@ -952,7 +952,7 @@ export const AtriumIntroOverlay: React.FC<AtriumIntroOverlayProps> = ({
       }
       render(0);
       t0 = performance.now();
-      if (soundOn) {
+      if (soundOn && navigator.userActivation?.hasBeenActive) {
         audioEngine.syncPlayhead();
       }
       raf = requestAnimationFrame(loop);

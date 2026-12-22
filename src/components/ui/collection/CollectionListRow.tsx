@@ -273,6 +273,7 @@ export const CollectionListRow: React.FC<CollectionListRowProps> = ({
             isOpen={isKebabOpen}
             onClose={() => setIsKebabOpen(false)}
             items={kebabItems}
+            anchorRef={kebabButtonRef}
           />
         </div>
       </div>

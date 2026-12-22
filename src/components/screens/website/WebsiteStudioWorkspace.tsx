@@ -462,7 +462,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   );
 
   // Refs & Two-phase stage mount
-  const qrCanvasRef = useRef<HTMLCanvasElement>(null);
+  const [qrCanvasEl, setQrCanvasEl] = useState<HTMLCanvasElement | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const showcaseInputRef = useRef<HTMLInputElement>(null);
   const inboxFilterBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -514,15 +514,16 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     setIsInitialLoading(true);
     try {
       // Server-first hydration so returning on a fresh device or cleared browser loads the existing site
-      await websiteService.fetchSiteFromServerForBusiness(currentBusiness.id);
+      const remoteSite = await websiteService.fetchSiteFromServerForBusiness(currentBusiness.id);
       const loaded = websiteService.initializeOrLoadSiteFromBusiness({
         business: currentBusiness,
         branch: mainBranch,
         config: businessConfig,
         source: erpBundle,
+        skipSyncIfUnchanged: Boolean(remoteSite),
       });
       setSite(loaded);
-      const subs = await websiteService.fetchSubmissions(loaded.id);
+      const subs = await websiteService.fetchSubmissions(loaded.id, currentBusiness.id);
       seenSubmissionIdsRef.current = new Set(subs.map((x) => x.id));
       setSubmissions(subs);
       // Support deep-link opening of a specific submission from NotificationDropdown (any screen)
@@ -552,7 +553,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
     return websiteService.onSubmissionsChange(() => {
       const latest = websiteService.getSiteForBusiness(currentBusiness.id);
       if (!latest) return;
-      void websiteService.fetchSubmissions(latest.id).then((subs) => {
+      void websiteService.fetchSubmissions(latest.id, currentBusiness.id).then((subs) => {
         seenSubmissionIdsRef.current = new Set(subs.map((x) => x.id));
         setSubmissions(subs);
       });
@@ -680,11 +681,17 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   }, [site]);
 
   useEffect(() => {
-    if (!qrCanvasRef.current || !publicSiteUrl) return;
-    QRCode.toCanvas(qrCanvasRef.current, publicSiteUrl, { width: 148, margin: 1 }).catch(() => {
-      // ignore qr render warnings in headless environments
+    if (!qrCanvasEl || !publicSiteUrl) return;
+    let cancelled = false;
+    QRCode.toCanvas(qrCanvasEl, publicSiteUrl, { width: 148, margin: 1 }).catch(() => {
+      if (!cancelled) {
+        // ignore qr render warnings in headless environments
+      }
     });
-  }, [publicSiteUrl, activeTab]);
+    return () => {
+      cancelled = true;
+    };
+  }, [qrCanvasEl, publicSiteUrl]);
 
   // Actions
   const handlePublish = useCallback(() => {
@@ -3038,7 +3045,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                 data-sq-border="solid"
                 className="p-4 bg-[var(--card)] flex flex-col items-center text-center gap-2.5"
               >
-                <canvas ref={qrCanvasRef} className="rounded-xl bg-white p-2 shadow-2xs" />
+                <canvas ref={setQrCanvasEl} className="rounded-xl bg-white p-2 shadow-2xs" />
                 <div className="t-small font-semibold text-[var(--ink)]">
                   /s/{site.slug}
                 </div>

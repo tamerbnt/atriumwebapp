@@ -113,7 +113,7 @@ export class SegBody implements Body {
       const a = this.geo[k];
       const w = a[1] - a[0];
       const ov = w > 0 ? clamp((Math.min(r, a[1]) - Math.max(l, a[0])) / w, 0, 1) : 0;
-      const col = `color-mix(in srgb, var(--atr-onacc) ${f(ov * 100)}%, var(--atr-ink))`;
+      const col = `color-mix(in srgb, var(--on-pri) ${f(ov * 100)}%, var(--text-1, var(--atr-ink)))`;
       if (col !== this.lastColors[k]) {
         this.opts[k].style.color = col;
         this.lastColors[k] = col;

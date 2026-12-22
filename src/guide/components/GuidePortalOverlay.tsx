@@ -1070,7 +1070,7 @@ export const GuidePortalOverlay: React.FC<GuidePortalOverlayProps> = ({
       <div
         ref={cardRef}
         id="gd-card"
-        role="dialog"
+        role={isModalVisible ? 'dialog' : undefined}
         aria-modal={isModalVisible ? 'true' : undefined}
         aria-hidden={!isModalVisible}
         aria-labelledby="gd-title"

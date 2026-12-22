@@ -62,7 +62,7 @@ export function formatComboTokens(
   return tokens;
 }
 
-/** Formats a combo into a compact readable label (e.g. "⌘⇧F" on Mac, "Ctrl+Shift+F" on Windows). */
+/** Formats a combo into a compact readable label (e.g. "⌥⇧Z" on Mac, "Alt+Shift+Z" on Windows). */
 export function formatComboLabel(
   combo: ShortcutCombo,
   mac: boolean = isMacPlatform()
@@ -108,17 +108,33 @@ export function getComboSignature(combo: ShortcutCombo): string {
   return parts.join('+');
 }
 
-/** Checks whether a KeyboardEvent matches a ShortcutCombo accurately across platforms. */
+const KEY_CODE_FALLBACK_MAP: Record<string, string> = {
+  ',': 'comma',
+  '.': 'period',
+  '/': 'slash',
+  '\\': 'backslash',
+};
+
+/** Checks whether a KeyboardEvent matches a ShortcutCombo accurately across platforms and layouts. */
 export function matchesCombo(e: KeyboardEvent, combo: ShortcutCombo): boolean {
   const eventKey = (e.key || '').toLowerCase();
   const targetKey = combo.key.toLowerCase();
 
-  // For Option/Alt chords on macOS, e.key can produce accented characters (e.g. Alt+K -> '˚').
-  // Fall back to e.code (KeyA..KeyZ) strictly when Alt is pressed without Ctrl/Meta.
+  // For Option/Alt chords on macOS (e.g. Alt+K -> '˚') and shifted/Alt punctuation chords
+  // across QWERTY/AZERTY (e.g. Alt+Shift+, -> '<' or '?' or '¯'), fall back to physical e.code.
   let keyMatches = eventKey === targetKey;
-  if (!keyMatches && combo.alt && e.altKey && !e.ctrlKey && !e.metaKey && /^[a-z]$/.test(targetKey)) {
-    const code = (e as KeyboardEvent & { code?: string }).code || '';
-    keyMatches = code.toLowerCase() === `key${targetKey}`;
+  if (!keyMatches) {
+    const code = ((e as KeyboardEvent & { code?: string }).code || '').toLowerCase();
+    const hasAltChord = Boolean(combo.alt && e.altKey && !e.ctrlKey && !e.metaKey);
+    if (hasAltChord && /^[a-z]$/.test(targetKey)) {
+      keyMatches = code === `key${targetKey}`;
+    } else if (
+      (combo.alt || combo.shift || combo.mod || combo.ctrl) &&
+      (e.altKey || e.shiftKey || e.metaKey || e.ctrlKey) &&
+      KEY_CODE_FALLBACK_MAP[targetKey]
+    ) {
+      keyMatches = code === KEY_CODE_FALLBACK_MAP[targetKey];
+    }
   }
   if (!keyMatches) return false;
 

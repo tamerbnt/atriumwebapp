@@ -43,6 +43,7 @@ import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonKioskGrid, SkeletonPageHeader } from '../../ui/skeleton/StructuralSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
 import { EmptyState } from '../../../atrium/components/EmptyState';
+import { LivePopoverPanel, popoverClasses } from '../../ui/live/LivePopoverPanel';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LiveSegmentedControl } from '../../ui/live/LiveSegmentedControl';
@@ -254,6 +255,8 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
   } | null>(null);
   const [dayPassActionReason, setDayPassActionReason] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const [searchAnchorEl, setSearchAnchorEl] = useState<HTMLDivElement | null>(null);
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(true);
 
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
 
@@ -925,6 +928,7 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                   : 'Scanner Code-Barres / Badge NFC / Recherche Adhérent'}
               </label>
               <div
+                ref={setSearchAnchorEl}
                 data-sq="card"
                 data-sq-border="none"
                 className="flex items-center gap-3 h-14 px-4 bg-[var(--panel)] focus-within:bg-[var(--card)] focus-within:ring-2 focus-within:ring-[var(--pri)]/30 transition-all"
@@ -935,7 +939,11 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                   ref={inputRef}
                   type="text"
                   value={scanInput}
-                  onChange={(e) => setScanInput(e.target.value)}
+                  onFocus={() => setSearchDropdownOpen(true)}
+                  onChange={(e) => {
+                    setScanInput(e.target.value);
+                    setSearchDropdownOpen(true);
+                  }}
                   placeholder={
                     isRtl
                       ? 'امسح الباركود أو ابدأ بالكتابة...'
@@ -972,49 +980,53 @@ export const GymFrontDeskKiosk: React.FC = React.memo(() => {
                   </>
                 )}
               </div>
-              {searchResults.length > 0 && (
-                <div className="sq-elev-pop absolute z-20 left-0 right-0 mt-2">
-                  <div
-                    data-sq="card"
-                    data-sq-border="solid"
-                    className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] overflow-hidden divide-y divide-[var(--line)]"
+              <LivePopoverPanel
+                anchor={searchAnchorEl}
+                open={searchDropdownOpen && searchResults.length > 0}
+                role="listbox"
+                placement="bottom-start"
+                width="anchor"
+                focus={null}
+                onRequestClose={() => setSearchDropdownOpen(false)}
+                className="max-h-72 overflow-y-auto"
+              >
+                {searchResults.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="option"
+                    data-atr-item=""
+                    tabIndex={-1}
+                    disabled={isReadOnlyAuditor}
+                    onClick={() => {
+                      if (!isReadOnlyAuditor) handleValidateCheckIn(m);
+                    }}
+                    className={`${popoverClasses.item} w-full text-start p-3 disabled:opacity-60 flex items-center justify-between gap-3`}
                   >
-                    {searchResults.map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        disabled={isReadOnlyAuditor}
-                        onClick={() => {
-                          if (!isReadOnlyAuditor) handleValidateCheckIn(m);
-                        }}
-                        className="w-full text-left rtl:text-right p-3 hover:bg-[var(--hover)] disabled:opacity-60 flex items-center justify-between cursor-pointer transition-colors"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-[var(--chip)] flex items-center justify-center font-semibold t-small text-[var(--brand-text)]">
-                            {m.fullName.charAt(0)}
-                          </div>
-                          <div>
-                            <p className="t-small font-semibold text-[var(--ink)]">{m.fullName}</p>
-                            <p className="t-cap text-[var(--muted)]">
-                              {m.phoneNumber || m.id} • {m.membershipPlanName || 'Pass'} •{' '}
-                              {resolveRecordBranch(m, branchesById, currentBranch, language).name}
-                            </p>
-                          </div>
-                        </div>
-                        <span
-                          className={`t-small font-semibold px-2 py-1 rounded-full ${
-                            m.status === 'Active'
-                              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                              : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400'
-                          }`}
-                        >
-                          {m.status}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-full bg-[var(--chip)] flex items-center justify-center font-semibold t-small text-[var(--brand-text)] shrink-0">
+                        {m.fullName.charAt(0)}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="t-small font-semibold text-[var(--ink)] truncate">{m.fullName}</p>
+                        <p className="t-cap text-[var(--muted)] truncate">
+                          {m.phoneNumber || m.id} • {m.membershipPlanName || 'Pass'} •{' '}
+                          {resolveRecordBranch(m, branchesById, currentBranch, language).name}
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`t-small font-semibold px-2 py-1 rounded-full shrink-0 ${
+                        m.status === 'Active'
+                          ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                          : 'bg-[var(--danger-bg,rgba(225,29,72,0.12))] text-[var(--danger-fg,var(--atr-danger))]'
+                      }`}
+                    >
+                      {m.status}
+                    </span>
+                  </button>
+                ))}
+              </LivePopoverPanel>
             </form>
 
             {lastCheckInResult && (

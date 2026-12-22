@@ -16,7 +16,7 @@ export const GLOBAL_SHORTCUTS: ShortcutDef[] = [
     requiresNoInput: false,
     requiresNoOverlay: false,
     targetSelector: 'input[aria-controls="topbar-search-listbox"]',
-    combos: [{ mod: true, key: 'k' }],
+    combos: [{ mod: true, key: 'j' }],
     label: L('Recherche globale', 'Global search', 'البحث الشامل'),
     description: L(
       'Ouvrir la recherche rapide pour accéder aux clients, documents ou écrans autorisés.',
@@ -89,7 +89,7 @@ export const GLOBAL_SHORTCUTS: ShortcutDef[] = [
     requiredAccess: 'none_ok',
     requiresNoInput: false,
     requiresNoOverlay: false,
-    combos: [{ mod: true, shift: true, key: 'f' }],
+    combos: [{ alt: true, shift: true, key: 'z' }],
     label: L('Mode concentration', 'Focus Mode', 'وضع التركيز'),
     description: L(
       'Masque ou réaffiche les barres latérales et supérieures pour un travail sans distraction.',
@@ -107,7 +107,7 @@ export const GLOBAL_SHORTCUTS: ShortcutDef[] = [
     requiredAccess: 'none_ok',
     requiresNoInput: false,
     requiresNoOverlay: false,
-    combos: [{ mod: true, key: '\\' }],
+    combos: [{ alt: true, shift: true, key: 'b' }],
     label: L('Réduire / afficher la barre', 'Collapse / expand header', 'طي أو إظهار الشريط العلوي'),
     description: L(
       'Replie ou déploie la barre supérieure (hors Mode concentration).',
@@ -224,7 +224,7 @@ export const NAVIGATION_SHORTCUTS: ShortcutDef[] = [
     requiredAccess: 'view',
     requiresNoInput: false,
     requiresNoOverlay: true,
-    combos: [{ mod: true, key: ',' }],
+    combos: [{ alt: true, shift: true, key: ',' }],
     label: L('Ouvrir les paramètres', 'Open Settings', 'فتح الإعدادات'),
     description: L(
       'Accède à l’écran Paramètres et Guide (selon vos droits d’accès).',
@@ -466,8 +466,8 @@ export const CATEGORY_SHORTCUTS: Record<BusinessCategory, ShortcutDef[]> = {
       category: 'appointment_service',
       allowedScreens: 'any',
       targetScreen: 'scheduler',
-      targetSelector: 'button[data-action="quick-chair"], button[data-action="book-appointment"]',
-      dataActions: ['quick-chair', 'book-appointment'],
+      targetSelector: 'button[data-action="book-appointment"]',
+      dataActions: ['book-appointment'],
       actionKind: 'navigate',
       requiredAccess: 'view',
       requiresNoInput: true,
@@ -560,7 +560,7 @@ export const CATEGORY_SHORTCUTS: Record<BusinessCategory, ShortcutDef[]> = {
       requireFinanceTab: true,
       requiresNoInput: true,
       requiresNoOverlay: true,
-      combos: [{ alt: true, key: 'f' }],
+      combos: [{ alt: true, shift: true, key: 'p' }],
       label: L('Paie & CCP', 'Payroll & CCP', 'الأجور وCCP'),
       description: L(
         'Ouvre le module Paie & virements CCP (rôles comptables autorisés).',

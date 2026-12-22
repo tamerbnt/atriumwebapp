@@ -24,6 +24,7 @@ import {
   normalizePhoneNumber,
 } from '../../../utils/phoneNumber';
 import { resolveCrmText } from '../../../utils/crmPartyEngine';
+import { LivePopoverPanel } from '../../ui/live/LivePopoverPanel';
 
 export interface ClickToWhatsAppButtonProps {
   party?: CrmParty | null;
@@ -97,6 +98,7 @@ export const ClickToWhatsAppButton: React.FC<ClickToWhatsAppButtonProps> = ({
   const [editingPhone, setEditingPhone] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState(effectivePhone);
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const [triggerEl, setTriggerEl] = useState<HTMLButtonElement | null>(null);
   const [selectedTplId, setSelectedTplId] = useState('');
   const [messageDraft, setMessageDraft] = useState(defaultMessage);
   const [consentAck, setConsentAck] = useState(false);
@@ -340,6 +342,7 @@ export const ClickToWhatsAppButton: React.FC<ClickToWhatsAppButtonProps> = ({
     <div className="relative inline-flex flex-col gap-2 max-w-full">
       <div className="flex flex-wrap items-center gap-2">
         <button
+          ref={setTriggerEl}
           type="button"
           disabled={isDisabled}
           onClick={handlePrimaryClick}
@@ -374,7 +377,7 @@ export const ClickToWhatsAppButton: React.FC<ClickToWhatsAppButtonProps> = ({
 
       {/* Missing or invalid phone edge states */}
       {!phoneNorm.valid && (
-        <div className="text-xs text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+        <div className="text-xs text-[var(--warn-fg)] flex items-center gap-1.5">
           <AlertTriangle size={15} aria-hidden="true" className="shrink-0" />
           <span>
             {effectivePhone
@@ -410,14 +413,20 @@ export const ClickToWhatsAppButton: React.FC<ClickToWhatsAppButtonProps> = ({
       )}
 
       {/* Optional Quick Preview Popover */}
-      {popoverOpen && phoneNorm.valid && (
-        <div
-          role="dialog"
-          aria-label={L('WhatsApp message preview', 'Aperçu WhatsApp', 'معاينة رسالة واتساب')}
-          className="p-3.5 rounded-2xl border border-[var(--line)] bg-[var(--atr-pop)] shadow-xl space-y-2.5 w-full min-w-[280px] max-w-[380px] z-30"
-        >
+      <LivePopoverPanel
+        anchor={triggerEl}
+        open={popoverOpen && phoneNorm.valid}
+        role="dialog"
+        aria-label={L('WhatsApp message preview', 'Aperçu WhatsApp', 'معاينة رسالة واتساب')}
+        placement="bottom-start"
+        width={340}
+        focus={null}
+        onRequestClose={() => setPopoverOpen(false)}
+        className="p-3.5 space-y-2.5 max-w-[calc(100vw-16px)]"
+      >
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+            <span className="text-xs font-semibold inline-flex items-center gap-1.5 text-[var(--ok-fg)]">
               <CheckCircle2 size={15} aria-hidden="true" />
               {L('WhatsApp-ready', 'Prêt pour WhatsApp', 'جاهز لواتساب')} · +{phoneNorm.waDigits}
             </span>
@@ -435,8 +444,8 @@ export const ClickToWhatsAppButton: React.FC<ClickToWhatsAppButtonProps> = ({
           </div>
 
           {hasConsentIssue && (
-            <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs space-y-1.5">
-              <div className="flex items-center gap-1.5 font-semibold text-amber-800 dark:text-amber-300">
+            <div className="p-2.5 rounded-xl bg-[var(--warn-bg)] border border-[var(--warn-bdr)] text-xs space-y-1.5">
+              <div className="flex items-center gap-1.5 font-semibold text-[var(--warn-fg)]">
                 <AlertTriangle size={15} aria-hidden="true" className="shrink-0" />
                 <span>
                   {L(
@@ -564,15 +573,15 @@ export const ClickToWhatsAppButton: React.FC<ClickToWhatsAppButtonProps> = ({
             </button>
           </div>
         </div>
-      )}
+      </LivePopoverPanel>
 
       {/* Pop-up blocked visible fallback link */}
       {popupBlockedUrl && (
         <div
           aria-live="polite"
-          className="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs space-y-1.5"
+          className="p-3 rounded-xl border border-[var(--warn-bdr)] bg-[var(--warn-bg)] text-xs space-y-1.5"
         >
-          <div className="font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+          <div className="font-semibold text-[var(--warn-fg)] flex items-center gap-1.5">
             <AlertTriangle size={15} aria-hidden="true" />
             <span>
               {L(
@@ -603,9 +612,9 @@ export const ClickToWhatsAppButton: React.FC<ClickToWhatsAppButtonProps> = ({
         <div
           aria-live="polite"
           role="status"
-          className="p-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 space-y-2 text-xs"
+          className="p-3 rounded-xl border border-[var(--ok-fg)]/40 bg-[var(--ok-bg)] space-y-2 text-xs"
         >
-          <div className="font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+          <div className="font-semibold text-[var(--ok-fg)] flex items-center gap-1.5">
             <MessageCircle size={16} aria-hidden="true" />
             <span>{L('Did you send it?', 'L’avez-vous envoyé ?', 'هل قمت بإرسالها؟')}</span>
           </div>

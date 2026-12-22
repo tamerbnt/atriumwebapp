@@ -3875,7 +3875,7 @@ html[data-atr-motion='off'] .atrium-toast-card.is-open {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
-.r:disabled { opacity: 0.4; cursor: not-allowed; }
+.r:disabled { opacity: 0.62; cursor: not-allowed; }
 .r b { display: block; font-weight: 500; }
 .r small {
   display: block;
@@ -4652,15 +4652,15 @@ html[data-atr-motion='off'] .atrium-toast-card.is-open {
   color: var(--hero-t);
   color-scheme: dark;
   --app: var(--hero-base, var(--hero));
-  --panel: color-mix(in srgb, var(--hero-base, var(--hero)) 92%, #FFFFFF);
-  --pod: color-mix(in srgb, var(--hero-base, var(--hero)) 90%, #FFFFFF);
-  --card: color-mix(in srgb, var(--hero-base, var(--hero)) 86%, #FFFFFF);
-  --chip: color-mix(in srgb, var(--hero-base, var(--hero)) 81%, #FFFFFF);
-  --tile: color-mix(in srgb, var(--hero-base, var(--hero)) 81%, #FFFFFF);
-  --hover: color-mix(in srgb, var(--hero-base, var(--hero)) 77%, #FFFFFF);
+  --panel: color-mix(in srgb, var(--hero-base, var(--hero)) 90%, #000000);
+  --pod: color-mix(in srgb, var(--hero-base, var(--hero)) 94%, #000000);
+  --card: color-mix(in srgb, var(--hero-base, var(--hero)) 95%, #FFFFFF);
+  --chip: color-mix(in srgb, var(--hero-base, var(--hero)) 92%, #FFFFFF);
+  --tile: color-mix(in srgb, var(--hero-base, var(--hero)) 92%, #FFFFFF);
+  --hover: color-mix(in srgb, var(--hero-base, var(--hero)) 86%, #FFFFFF);
   --line: var(--hero-line);
   --ink: var(--hero-t);
-  --muted: var(--hero-m);
+  --muted: color-mix(in srgb, var(--hero-m) 65%, #FFFFFF);
   --pri: var(--brand-on-dark, var(--logo));
   --pri-h: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 86%, #FFFFFF);
   --on-pri: var(--hero-base, var(--hero));
@@ -4668,7 +4668,7 @@ html[data-atr-motion='off'] .atrium-toast-card.is-open {
   --focus-ring: var(--hero-t);
   --btn-outline-fg: var(--hero-t);
   --btn-outline-bdr: var(--hero-line);
-  --btn-outline-hover: color-mix(in srgb, var(--hero-base, var(--hero)) 82%, #FFFFFF);
+  --btn-outline-hover: color-mix(in srgb, var(--hero-base, var(--hero)) 88%, #FFFFFF);
   --sk1: color-mix(in srgb, var(--hero-base, var(--hero)) 86%, #FFFFFF);
   --sk2: color-mix(in srgb, var(--hero-base, var(--hero)) 82%, #FFFFFF);
   --sk3: color-mix(in srgb, var(--hero-base, var(--hero)) 74%, #FFFFFF);
@@ -4684,42 +4684,42 @@ html[data-atr-motion='off'] .atrium-toast-card.is-open {
   --sq-css-ctl-hover: var(--hero-m);
   --text-1: var(--hero-t);
   --text-2: var(--hero-b);
-  --text-3: var(--hero-m);
+  --text-3: color-mix(in srgb, var(--hero-m) 65%, #FFFFFF);
   --atr-ink: var(--hero-t);
   --atr-ink-2: var(--hero-b);
-  --atr-ink-3: var(--hero-m);
-  --atr-ink-4: var(--hero-m);
-  --atr-mut: var(--hero-m);
+  --atr-ink-3: color-mix(in srgb, var(--hero-m) 65%, #FFFFFF);
+  --atr-ink-4: color-mix(in srgb, var(--hero-m) 65%, #FFFFFF);
+  --atr-mut: color-mix(in srgb, var(--hero-m) 65%, #FFFFFF);
   --atr-bg: var(--hero-base, var(--hero));
-  --atr-card: color-mix(in srgb, var(--hero-base, var(--hero)) 90%, #FFFFFF);
-  --atr-elev: color-mix(in srgb, var(--hero-base, var(--hero)) 86%, #FFFFFF);
-  --atr-pop: color-mix(in srgb, var(--hero-base, var(--hero)) 83%, #FFFFFF);
-  --atr-soft: color-mix(in srgb, var(--hero-base, var(--hero)) 81%, #FFFFFF);
-  --atr-ghost-hover: color-mix(in srgb, var(--hero-base, var(--hero)) 77%, #FFFFFF);
+  --atr-card: color-mix(in srgb, var(--hero-base, var(--hero)) 95%, #FFFFFF);
+  --atr-elev: color-mix(in srgb, var(--hero-base, var(--hero)) 94%, #FFFFFF);
+  --atr-pop: color-mix(in srgb, var(--hero-base, var(--hero)) 93%, #FFFFFF);
+  --atr-soft: color-mix(in srgb, var(--hero-base, var(--hero)) 92%, #FFFFFF);
+  --atr-ghost-hover: color-mix(in srgb, var(--hero-base, var(--hero)) 86%, #FFFFFF);
   --atr-divider: var(--hero-line);
   --atr-line: var(--hero-line);
-  --ok-fg: #6EE7B7;
-  --ok-bg: color-mix(in srgb, #6EE7B7 16%, var(--hero-base, var(--hero)));
-  --atr-ok: #6EE7B7;
-  --atr-okbg: color-mix(in srgb, #6EE7B7 16%, var(--hero-base, var(--hero)));
+  --ok-fg: #A7F3D0;
+  --ok-bg: color-mix(in srgb, #6EE7B7 14%, color-mix(in srgb, var(--hero-base, var(--hero)) 72%, #000000));
+  --atr-ok: #A7F3D0;
+  --atr-okbg: color-mix(in srgb, #6EE7B7 14%, color-mix(in srgb, var(--hero-base, var(--hero)) 72%, #000000));
   --warn-fg: #FCD34D;
-  --warn-bg: color-mix(in srgb, #FCD34D 16%, var(--hero-base, var(--hero)));
+  --warn-bg: color-mix(in srgb, #FCD34D 14%, color-mix(in srgb, var(--hero-base, var(--hero)) 72%, #000000));
   --warn-bdr: color-mix(in srgb, #FCD34D 34%, var(--hero-base, var(--hero)));
   --atr-warn: #FCD34D;
-  --danger-fg: #FFB4B4;
-  --danger-bg: color-mix(in srgb, #FFB4B4 16%, var(--hero-base, var(--hero)));
-  --danger-bdr: color-mix(in srgb, #FFB4B4 34%, var(--hero-base, var(--hero)));
+  --danger-fg: #FECACA;
+  --danger-bg: color-mix(in srgb, #FECACA 14%, color-mix(in srgb, var(--hero-base, var(--hero)) 72%, #000000));
+  --danger-bdr: color-mix(in srgb, #FECACA 34%, var(--hero-base, var(--hero)));
   --danger-solid: #E11D48;
-  --atr-danger: #FFB4B4;
-  --info-fg: #A5D8FF;
-  --info-bg: color-mix(in srgb, #A5D8FF 16%, var(--hero-base, var(--hero)));
-  --info-bdr: color-mix(in srgb, #A5D8FF 34%, var(--hero-base, var(--hero)));
+  --atr-danger: #FECACA;
+  --info-fg: #BAE6FD;
+  --info-bg: color-mix(in srgb, #BAE6FD 14%, color-mix(in srgb, var(--hero-base, var(--hero)) 72%, #000000));
+  --info-bdr: color-mix(in srgb, #BAE6FD 34%, var(--hero-base, var(--hero)));
   --atr-acc: var(--brand-on-dark, var(--logo));
   --atr-onacc: var(--hero-base, var(--hero));
   --atr-accq: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 84%, #FFFFFF);
-  --atr-acc-text: var(--brand-on-dark);
+  --atr-acc-text: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 75%, #FFFFFF);
   --atr-hl: color-mix(in srgb, var(--brand-on-dark) 20%, transparent);
-  --brand-text: var(--brand-on-dark);
+  --brand-text: color-mix(in srgb, var(--brand-on-dark, var(--logo)) 75%, #FFFFFF);
   --brand-fill: var(--brand-on-dark, var(--logo));
 }
 

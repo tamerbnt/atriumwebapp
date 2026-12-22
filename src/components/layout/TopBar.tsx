@@ -21,7 +21,7 @@ import {
   Layout,
   User,
 } from 'lucide-react';
-import { formatComboLabel, isMacPlatform } from '../../utils/shortcuts';
+import { findShortcutById, formatComboLabel, isMacPlatform } from '../../utils/shortcuts';
 import { ActionTooltip } from '../ui/shortcuts';
 import { Avatar } from '../ui/Avatar';
 import { UniversalCameraScannerModal } from '../common/autoid/UniversalCameraScannerModal';
@@ -835,7 +835,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 label: isFocusMode
                   ? t('focus_mode_exit', language)
                   : t('focus_mode_label', language),
-                description: `${isFocusMode ? t('focus_mode_active_desc', language) : t('focus_mode_desc', language)} · ${formatComboLabel({ mod: true, shift: true, key: 'f' }, isMacPlatform())}`,
+                description: `${isFocusMode ? t('focus_mode_active_desc', language) : t('focus_mode_desc', language)} · ${formatComboLabel(findShortcutById('global.focus_mode')?.combos[0] ?? { alt: true, shift: true, key: 'z' }, isMacPlatform())}`,
                 icon: <Focus size={16} strokeWidth={2} aria-hidden="true" />,
                 onSelect: () => {
                   const entering = !isFocusMode;

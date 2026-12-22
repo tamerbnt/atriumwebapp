@@ -608,8 +608,8 @@ export const KineticModalShell: React.FC<KineticModalShellProps> = ({
     >
       <div
         ref={dialogRef}
-        role={role}
-        aria-modal="true"
+        role={effectiveIsOpen ? role : undefined}
+        aria-modal={effectiveIsOpen ? 'true' : undefined}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         data-kinetic-modal-dialog="true"

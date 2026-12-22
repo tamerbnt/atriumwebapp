@@ -612,7 +612,7 @@ export const ScreenKpiBanner: React.FC<ScreenKpiBannerProps> = React.memo(({
                   <span className="t-small text-[var(--hero-m)] truncate">
                     {darkCard.label}
                   </span>
-                  <span className="inline-flex self-start items-center gap-[var(--s1,4px)] h-[var(--badge-h,22px)] px-[var(--s2,8px)] rounded-full t-small bg-[var(--hero-line)] text-[var(--logo)] tabular-nums shrink-0">
+                  <span className="inline-flex self-start items-center gap-[var(--s1,4px)] h-[var(--badge-h,22px)] px-[var(--s2,8px)] rounded-full t-small bg-[var(--hero-line)] text-[var(--brand-on-dark,var(--logo))] tabular-nums shrink-0">
                     <span ref={darkChipCountRef}>
                       {darkCard.formatBadgeValue
                         ? darkCard.formatBadgeValue(darkCard.badgeCount)
@@ -622,7 +622,7 @@ export const ScreenKpiBanner: React.FC<ScreenKpiBannerProps> = React.memo(({
                   </span>
                 </div>
                 <div className="relative z-10 mt-auto flex flex-col gap-1">
-                  <div className="t-kpi-m text-[var(--logo)] tabular-nums" ref={darkBigCountRef}>
+                  <div className="t-kpi-m text-[var(--brand-on-dark,var(--logo))] tabular-nums" ref={darkBigCountRef}>
                     {formatDarkValue(darkCard)}
                   </div>
                   <p className="t-cap text-[var(--hero-m)] truncate" title={formatDarkBadge(darkCard)}>

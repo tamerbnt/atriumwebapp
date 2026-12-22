@@ -125,9 +125,9 @@ export const SHARED_TOUR_STEPS: GuideTourStepDef[] = [
       ar: 'ابحثوا عن أي سجل فوراً',
     },
     body: {
-      fr: 'Tapez un nom, un code ou une facture pour ouvrir la fiche voulue. La palette de commandes reste accessible à tout moment via Ctrl+K ou ⌘K.',
-      en: 'Type any name, reference, or screen to jump straight to it. Quick commands and shortcuts remain available via Ctrl+K or ⌘K.',
-      ar: 'اكتبوا أي اسم أو مرجع أو شاشة للوصول المباشر. تبقى الأوامر السريعة متاحة دائماً عبر Ctrl+K أو ⌘K.',
+      fr: 'Tapez un nom, un code ou une facture pour ouvrir la fiche voulue. La palette de commandes reste accessible à tout moment via Ctrl+J ou ⌘J.',
+      en: 'Type any name, reference, or screen to jump straight to it. Quick commands and shortcuts remain available via Ctrl+J or ⌘J.',
+      ar: 'اكتبوا أي اسم أو مرجع أو شاشة للوصول المباشر. تبقى الأوامر السريعة متاحة دائماً عبر Ctrl+J أو ⌘J.',
     },
     cta: {
       fr: 'Suivant',

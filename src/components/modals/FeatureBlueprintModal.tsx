@@ -98,9 +98,9 @@ const BLUEPRINTS: Record<string, BlueprintData> = {
           en: 'Instant Seek Search & Global Command Palette',
         },
         desc: {
-          fr: 'Accès en moins de 100 ms à n’importe quel client, facture ou écran via le raccourci global Ctrl+K ou la loupe cinétique Seek.',
-          ar: 'وصول في أقل من 100 ملي ثانية لأي عميل، سجل أو فاتورة عبر الاختصار الشامل Ctrl+K أو محرك Seek التفاعلي.',
-          en: 'Sub-100ms instant lookup across clients, documents, and tools via global Ctrl+K or expanding Seek search.',
+          fr: 'Accès en moins de 100 ms à n’importe quel client, facture ou écran via le raccourci global Ctrl+J ou la loupe cinétique Seek.',
+          ar: 'وصول في أقل من 100 ملي ثانية لأي عميل، سجل أو فاتورة عبر الاختصار الشامل Ctrl+J أو محرك Seek التفاعلي.',
+          en: 'Sub-100ms instant lookup across clients, documents, and tools via global Ctrl+J or expanding Seek search.',
         },
       },
     ],

@@ -578,8 +578,8 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
     rfm.tier === 'champion' || rfm.tier === 'loyal'
       ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
       : rfm.tier === 'at_risk' || rfm.tier === 'dormant'
-      ? 'bg-rose-500/12 text-[var(--atr-danger)]'
-      : 'bg-sky-500/12 text-sky-700 dark:text-sky-300';
+      ? 'bg-[var(--danger-bg,rgba(225,29,72,0.12))] text-[var(--danger-fg,var(--atr-danger))]'
+      : 'bg-[var(--info-bg)] text-[var(--info-fg)]';
 
   return (
     <div data-testid="customer-360-panel" className="space-y-4 select-text">
@@ -605,7 +605,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
               RFM {rfm.score}/100 · {rfm.tier.toUpperCase()}
             </span>
             {activeParty.sharedPhoneGroup && (
-              <span className="px-2.5 py-0.5 rounded-full t-small font-medium bg-sky-500/12 text-sky-700 dark:text-sky-300 inline-flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full t-small font-medium bg-[var(--info-bg)] text-[var(--info-fg)] inline-flex items-center gap-1">
                 <Users size={20} strokeWidth={1.8} aria-hidden="true" />
                 {L('Shared line', 'Ligne partagée', 'رقم مشترك')}
               </span>
@@ -1025,9 +1025,9 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
       {duplicates.length > 0 && (
         <div
           data-testid="crm-duplicate-banner"
-          className="p-3.5 rounded-2xl bg-amber-500/12 border border-amber-500/35 space-y-2"
+          className="p-3.5 rounded-2xl bg-[var(--warn-bg)] border border-[var(--warn-bdr)] space-y-2"
         >
-          <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-semibold t-small">
+          <div className="flex items-center gap-2 text-[var(--warn-fg)] font-semibold t-small">
             <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
             <span>
               {duplicates[0].isSharedFamilyPhone
@@ -1176,7 +1176,7 @@ export const Customer360Panel: React.FC<Customer360PanelProps> = ({
                       <MessageCircle
                         size={16}
                         aria-hidden="true"
-                        className="mt-0.5 shrink-0 text-emerald-600"
+                        className="mt-0.5 shrink-0 text-[var(--ok-fg)]"
                       />
                     )}
                     <div className="min-w-0">

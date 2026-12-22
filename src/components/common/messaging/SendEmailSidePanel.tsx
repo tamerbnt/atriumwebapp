@@ -561,8 +561,8 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
               <span>{L('Checking email connection…', 'Vérification de la connexion e-mail…', 'جاري التحقق من اتصال البريد…')}</span>
             </div>
           ) : !canSendByRbac ? (
-            <div className="p-4 rounded-xl border border-amber-500/40 bg-amber-500/10 space-y-2">
-              <div className="flex items-center gap-2 font-semibold text-sm text-amber-800 dark:text-amber-300">
+            <div className="p-4 rounded-xl border border-[var(--warn-bdr)] bg-[var(--warn-bg)] space-y-2">
+              <div className="flex items-center gap-2 font-semibold text-sm text-[var(--warn-fg)]">
                 <ShieldAlert size={20} aria-hidden="true" className="shrink-0" />
                 <span>{L('Email sending restricted', 'Envoi d’e-mail restreint', 'إرسال البريد مقيد')}</span>
               </div>
@@ -575,8 +575,8 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
               </p>
             </div>
           ) : availability && !availability.connected ? (
-            <div className="p-4 rounded-xl border border-amber-500/40 bg-amber-500/10 space-y-3">
-              <div className="flex items-center gap-2 font-semibold text-sm text-amber-800 dark:text-amber-300">
+            <div className="p-4 rounded-xl border border-[var(--warn-bdr)] bg-[var(--warn-bg)] space-y-3">
+              <div className="flex items-center gap-2 font-semibold text-sm text-[var(--warn-fg)]">
                 <AlertTriangle size={20} aria-hidden="true" className="shrink-0" />
                 <span>
                   {availability.needsAttention
@@ -636,9 +636,9 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
               {hasConsentIssue && (
                 <div
                   role="alert"
-                  className="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 space-y-2 text-xs"
+                  className="p-3 rounded-xl border border-[var(--warn-bdr)] bg-[var(--warn-bg)] space-y-2 text-xs"
                 >
-                  <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300">
+                  <div className="flex items-center gap-2 font-semibold text-[var(--warn-fg)]">
                     <AlertTriangle size={18} aria-hidden="true" className="shrink-0" />
                     <span>
                       {blockedByOptOut
@@ -875,8 +875,8 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
               <div
                 className={`p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
                   statusMessage.tone === 'success'
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
-                    : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                    ? 'border-[var(--ok-fg)]/40 bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                    : 'border-[var(--danger-bdr)] bg-[var(--danger-bg)] text-[var(--danger-fg)]'
                 }`}
               >
                 <span className="inline-flex items-center gap-2 font-medium">
