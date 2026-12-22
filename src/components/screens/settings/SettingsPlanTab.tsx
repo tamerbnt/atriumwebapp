@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { normalizeSubscriptionStatus } from '../../../utils/rules';
+import { ReferralProgramCard } from './ReferralProgramCard';
 import type {
   AccountSubscription,
   Branch,
@@ -829,6 +830,14 @@ export const SettingsPlanTab: React.FC<SettingsPlanTabProps> = ({
           )}
         </div>
       </section>
+
+      {isOwner && !subscription.isLifetime && (
+        <ReferralProgramCard
+          language={language}
+          isOwner={isOwner}
+          isLifetime={Boolean(subscription.isLifetime)}
+        />
+      )}
     </div>
   );
 };

@@ -20,7 +20,7 @@ import {
   useAtriumSelector,
 } from '../../services/store';
 import { securityService } from '../../lib/supabase/services/securityService';
-import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabase/client';
+import { isSupabaseConfigured } from '../../lib/supabase/client';
 import type { CurrentUser, StaffMember } from '../../types/index';
 import {
   createDefaultSecurityPolicy,
@@ -64,6 +64,11 @@ function getCopy(lang?: string) {
       invalidPin: 'رمز PIN غير صحيح.',
       invalidCreds: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
       invalid2fa: 'رمز التحقق الثنائي أو رمز الاسترداد غير صحيح.',
+      replayed2fa: 'تم استخدام هذا الرمز بالفعل. انتظر الرمز التالي المكوّن من 6 أرقام.',
+      expiredChallenge: 'انتهت صلاحية جلسة التحقق. أدخل بياناتك من جديد.',
+      recoveryTitle: 'مطلوب استرداد التحقق بخطوتين',
+      recoveryBody:
+        'تعذر فك تشفير سر التحقق بخطوتين بسبب تغيّر مفتاح التشفير على الخادم. أعد ضبط المفتاح أو اطلب إعادة تعيين إدارية، ثم سجّل الخروج وحاول مجدداً.',
       lockedOut: (s: number) => `تم قفل المحاولات مؤقتاً. حاول بعد ${s} ثانية.`,
       offlinePassword: 'يتطلب التحقق بكلمة المرور اتصالاً بالخادم.',
       enterEmailPwd: 'أدخل البريد الإلكتروني وكلمة المرور.',
@@ -95,6 +100,11 @@ function getCopy(lang?: string) {
       invalidPin: 'Code PIN incorrect.',
       invalidCreds: 'E-mail ou mot de passe incorrect.',
       invalid2fa: 'Code 2FA ou code de récupération invalide.',
+      replayed2fa: 'Ce code a déjà été utilisé. Attendez le prochain code à 6 chiffres.',
+      expiredChallenge: 'Session de vérification expirée. Veuillez ressaisir vos identifiants.',
+      recoveryTitle: 'Récupération 2FA requise',
+      recoveryBody:
+        'Impossible de déchiffrer le secret 2FA (clé serveur modifiée ou manquante). Restaurez MFA_SECRET_ENCRYPTION_KEY ou contactez le support administrateur.',
       lockedOut: (s: number) => `Trop de tentatives. Réessayez dans ${s}s.`,
       offlinePassword: 'La connexion par mot de passe nécessite le serveur.',
       enterEmailPwd: 'Veuillez saisir votre e-mail et votre mot de passe.',
@@ -125,6 +135,11 @@ function getCopy(lang?: string) {
     invalidPin: 'Incorrect PIN code.',
     invalidCreds: 'Incorrect email or password.',
     invalid2fa: 'Invalid authenticator or recovery code.',
+    replayed2fa: 'This 6-digit code was already used. Wait for the next code.',
+    expiredChallenge: 'Verification session expired. Please enter your credentials again.',
+    recoveryTitle: '2FA recovery required',
+    recoveryBody:
+      'The stored 2FA secret cannot be decrypted because the server encryption key changed or is missing. Restore MFA_SECRET_ENCRYPTION_KEY or ask an administrator to reset owner 2FA.',
     lockedOut: (s: number) => `Too many attempts. Try again in ${s}s.`,
     offlinePassword: 'Password unlock requires a live server connection.',
     enterEmailPwd: 'Enter both your email and password.',
@@ -216,6 +231,8 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
   const [showPassword, setShowPassword] = useState(false);
 
   const [requires2faStep, setRequires2faStep] = useState(false);
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [mfaRecoveryRequired, setMfaRecoveryRequired] = useState(false);
   const [pending2faName, setPending2faName] = useState<string | null>(null);
   const [pendingMode, setPendingMode] = useState<UnlockTab>('pin');
   const [totpCode, setTotpCode] = useState('');
@@ -240,6 +257,8 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
     setPasswordInput('');
     setShowPassword(false);
     setRequires2faStep(false);
+    setChallengeToken(null);
+    setMfaRecoveryRequired(false);
     setPending2faName(null);
     setTotpCode('');
     setError(null);
@@ -270,9 +289,101 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
     }
   }, []);
 
+  const submitMfaChallenge = useCallback(
+    async (twoFaCode: string) => {
+      if (busy || isLockedOut || !challengeToken) return;
+      setBusy(true);
+      setError(null);
+      try {
+        const res = await securityService.unlockSessionViaServer({
+          businessId: currentBusinessId,
+          branchId: currentBranchId,
+          terminalId: terminalIdRef.current,
+          mode: pendingMode,
+          challengeToken,
+          totpOrRecoveryCode: twoFaCode,
+        });
+
+        if (res.ok) {
+          applyVerifiedUnlockAction({
+            user: res.staff
+              ? {
+                  id: res.staff.id,
+                  fullName: res.staff.fullName,
+                  email: res.staff.email,
+                  role: res.staff.role as CurrentUser['role'],
+                  roleRank: res.staff.roleRank,
+                  branchId: res.staff.branchId,
+                }
+              : undefined,
+            token: res.token,
+            policy: res.policy,
+          });
+          setPinInput('');
+          setPasswordInput('');
+          setTotpCode('');
+          setChallengeToken(null);
+          setMfaRecoveryRequired(false);
+          setRequires2faStep(false);
+          onClose();
+          return;
+        }
+
+        if (res.errorCode === 'mfa_decryption_failed') {
+          setMfaRecoveryRequired(true);
+          setRequires2faStep(true);
+          setError(copy.recoveryBody);
+          return;
+        }
+
+        if (res.errorCode === 'mfa_challenge_expired') {
+          setChallengeToken(null);
+          setRequires2faStep(false);
+          setTotpCode('');
+          setPinInput('');
+          triggerError(copy.expiredChallenge, false);
+          return;
+        }
+
+        if (res.locked && res.retryAfterSeconds) {
+          const now = Date.now();
+          setNowMs(now);
+          setServerLockUntilMs(now + res.retryAfterSeconds * 1000);
+          triggerError(res.error || copy.lockedOut(res.retryAfterSeconds), false);
+          return;
+        }
+
+        if (res.errorCode === 'mfa_code_replayed') {
+          triggerError(copy.replayed2fa, false);
+          return;
+        }
+
+        triggerError(res.error || copy.invalid2fa, false);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [
+      applyVerifiedUnlockAction,
+      busy,
+      challengeToken,
+      copy,
+      currentBranchId,
+      currentBusinessId,
+      isLockedOut,
+      onClose,
+      pendingMode,
+      triggerError,
+    ]
+  );
+
   const submitPin = useCallback(
     async (pin: string, twoFaCode?: string) => {
       if (busy || isLockedOut) return;
+      if (twoFaCode && challengeToken) {
+        await submitMfaChallenge(twoFaCode);
+        return;
+      }
       setBusy(true);
       setError(null);
       try {
@@ -303,12 +414,18 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
           });
           setPinInput('');
           setTotpCode('');
+          setChallengeToken(null);
+          setMfaRecoveryRequired(false);
           setRequires2faStep(false);
           onClose();
           return;
         }
 
         if (res.fallbackToLocal) {
+          if (isSupabaseConfigured() && policy.owner2faEnabled && !policy.owner2faVerifier) {
+            triggerError(copy.offlinePassword, true);
+            return;
+          }
           const localRes = unlockActiveSessionWithPinAnd2fa({
             pin,
             totpOrRecoveryCode: twoFaCode,
@@ -338,6 +455,16 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
           return;
         }
 
+        if (res.errorCode === 'mfa_decryption_failed') {
+          setPendingMode('pin');
+          setPending2faName(res.matchedUserName || selectedStaff?.fullName || currentUser.fullName);
+          setMfaRecoveryRequired(true);
+          setRequires2faStep(true);
+          setChallengeToken(null);
+          setError(copy.recoveryBody);
+          return;
+        }
+
         if (res.locked && res.retryAfterSeconds) {
           const now = Date.now();
           setNowMs(now);
@@ -349,9 +476,16 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
         if (res.requires2fa) {
           setPendingMode('pin');
           setPending2faName(res.matchedUserName || selectedStaff?.fullName || currentUser.fullName);
+          if (res.challengeToken) {
+            setChallengeToken(res.challengeToken);
+          }
+          setMfaRecoveryRequired(false);
           setRequires2faStep(true);
           if (twoFaCode || res.error) {
-            triggerError(res.error || copy.invalid2fa, false);
+            triggerError(
+              res.errorCode === 'mfa_code_replayed' ? copy.replayed2fa : res.error || copy.invalid2fa,
+              false
+            );
           }
           return;
         }
@@ -364,13 +498,17 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
     [
       applyVerifiedUnlockAction,
       busy,
+      challengeToken,
       copy,
       currentBranchId,
       currentBusinessId,
       currentUser.fullName,
       isLockedOut,
       onClose,
+      policy.owner2faEnabled,
+      policy.owner2faVerifier,
       selectedStaff,
+      submitMfaChallenge,
       triggerError,
       unlockActiveSessionWithPinAnd2fa,
     ]
@@ -379,6 +517,10 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
   const submitPassword = useCallback(
     async (twoFaCode?: string) => {
       if (busy || isLockedOut) return;
+      if (twoFaCode && challengeToken) {
+        await submitMfaChallenge(twoFaCode);
+        return;
+      }
       const email = emailInput.trim();
       if (!email || !passwordInput) {
         triggerError(copy.enterEmailPwd, false);
@@ -414,32 +556,26 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
           });
           setPasswordInput('');
           setTotpCode('');
+          setChallengeToken(null);
+          setMfaRecoveryRequired(false);
           setRequires2faStep(false);
           onClose();
           return;
         }
 
         if (res.fallbackToLocal) {
-          if (isSupabaseConfigured()) {
-            const client = getSupabaseClient();
-            if (client) {
-              const { error: authErr } = await client.auth.signInWithPassword({
-                email,
-                password: passwordInput,
-              });
-              if (!authErr) {
-                applyVerifiedUnlockAction({});
-                setPasswordInput('');
-                setTotpCode('');
-                setRequires2faStep(false);
-                onClose();
-                return;
-              }
-              triggerError(copy.invalidCreds, false);
-              return;
-            }
-          }
+          // Never bypass server-enforced 2FA via direct client signInWithPassword unlock.
           triggerError(copy.offlinePassword, false);
+          return;
+        }
+
+        if (res.errorCode === 'mfa_decryption_failed') {
+          setPendingMode('password');
+          setPending2faName(res.matchedUserName || currentUser.fullName);
+          setMfaRecoveryRequired(true);
+          setRequires2faStep(true);
+          setChallengeToken(null);
+          setError(copy.recoveryBody);
           return;
         }
 
@@ -454,9 +590,16 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
         if (res.requires2fa) {
           setPendingMode('password');
           setPending2faName(res.matchedUserName || currentUser.fullName);
+          if (res.challengeToken) {
+            setChallengeToken(res.challengeToken);
+          }
+          setMfaRecoveryRequired(false);
           setRequires2faStep(true);
           if (twoFaCode || res.error) {
-            triggerError(res.error || copy.invalid2fa, false);
+            triggerError(
+              res.errorCode === 'mfa_code_replayed' ? copy.replayed2fa : res.error || copy.invalid2fa,
+              false
+            );
           }
           return;
         }
@@ -469,6 +612,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
     [
       applyVerifiedUnlockAction,
       busy,
+      challengeToken,
       copy,
       currentBranchId,
       currentBusinessId,
@@ -477,6 +621,7 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
       isLockedOut,
       onClose,
       passwordInput,
+      submitMfaChallenge,
       triggerError,
     ]
   );
@@ -682,13 +827,39 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
               );
             })}
           </div>
+        ) : requires2faStep && mfaRecoveryRequired ? (
+          /* Halt 6-digit retry loop on server encryption key mismatch */
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--danger-fg)]">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{copy.recoveryTitle}</span>
+            </div>
+            <p className="text-xs leading-relaxed text-[var(--muted)]">{copy.recoveryBody}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setRequires2faStep(false);
+                setChallengeToken(null);
+                setMfaRecoveryRequired(false);
+                setTotpCode('');
+                setPinInput('');
+                setError(null);
+              }}
+              className="w-full h-9 rounded-xl text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>{copy.back}</span>
+            </button>
+          </div>
         ) : requires2faStep ? (
           /* Conditional 2FA Challenge */
           <form
             onSubmit={(e) => {
               e.preventDefault();
               if (!totpCode.trim() || busy || isLockedOut) return;
-              if (pendingMode === 'password') {
+              if (challengeToken) {
+                void submitMfaChallenge(totpCode.trim());
+              } else if (pendingMode === 'password') {
                 void submitPassword(totpCode.trim());
               } else {
                 void submitPin(pinInput, totpCode.trim());
@@ -726,6 +897,8 @@ export const FastSwitchModal: React.FC<FastSwitchModalProps> = ({ isOpen, onClos
               type="button"
               onClick={() => {
                 setRequires2faStep(false);
+                setChallengeToken(null);
+                setMfaRecoveryRequired(false);
                 setTotpCode('');
                 setPinInput('');
                 setError(null);

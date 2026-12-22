@@ -86,6 +86,18 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
     notes: 'Temporary onboarding answers & preferences preserved across email confirmation before final workspace provisioning',
   },
   {
+    key: 'atrium_pending_referral_code_v1',
+    scope: 'auth_onboarding',
+    preserveOnCacheReset: true,
+    notes: 'Pending referral attribution code captured from ?ref= link or manual input before new owner onboarding completes',
+  },
+  {
+    key: 'atrium_referral_modal_prefs_v1',
+    scope: 'ui_preference',
+    preserveOnCacheReset: true,
+    notes: 'Per-account daily display date and permanent dismissal flag for the startup referral invite modal',
+  },
+  {
     key: 'atrium_language',
     scope: 'ui_preference',
     preserveOnCacheReset: true,

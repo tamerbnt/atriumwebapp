@@ -7,14 +7,29 @@ import {
   recordFailedPinAttempt as recordMemoryFailedPinAttempt,
 } from './actingStaffAuth';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-const STEP_UP_TTL_SECONDS = 5 * 60;
+export const STEP_UP_TTL_SECONDS = 10 * 60;
 const PENDING_2FA_TTL_MS = 10 * 60 * 1000;
+export const MFA_CHALLENGE_TTL_SECONDS = 5 * 60;
 
 const EPHEMERAL_MFA_KEY = crypto.randomBytes(32);
 const EPHEMERAL_STEP_UP_SECRET = crypto.randomBytes(32).toString('hex');
 let warnedMissingMfaKey = false;
+
+function isMissingColumnError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  const code = String(err.code || '');
+  const msg = String(err.message || '');
+  return code === '42703' || code === 'PGRST204' || /column .* does not exist/i.test(msg);
+}
+
+function isMissingRpcError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  const code = String(err.code || '');
+  const msg = String(err.message || '');
+  return code === '42883' || code === 'PGRST202' || /function .* does not exist/i.test(msg);
+}
 
 function getMfaCipherKey(): Buffer {
   const isProd = process.env.NODE_ENV === 'production';
@@ -167,23 +182,43 @@ export function generateTotpCode(
   return String(code).padStart(6, '0');
 }
 
+export function normalizeOtpDigits(input: string): string {
+  return (input || '')
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+    .replace(/[\s\u200B-\u200F\u202A-\u202E-]+/g, '');
+}
+
+export function verifyServerTotpCodeWithStep(
+  secretBase32: string,
+  code: string,
+  timestampMs = Date.now(),
+  windowSteps = 2
+): { valid: boolean; matchedStep?: number } {
+  const cleanCode = normalizeOtpDigits(code);
+  if (!/^\d{6}$/.test(cleanCode) || !secretBase32) {
+    return { valid: false };
+  }
+  const codeBuf = Buffer.from(cleanCode, 'utf8');
+  const baseStep = Math.floor(timestampMs / 1000 / 30);
+  for (let w = -windowSteps; w <= windowSteps; w++) {
+    const step = baseStep + w;
+    const candidate = generateTotpCode(secretBase32, step * 30_000, 30);
+    const candBuf = Buffer.from(candidate, 'utf8');
+    if (candBuf.length === codeBuf.length && crypto.timingSafeEqual(candBuf, codeBuf)) {
+      return { valid: true, matchedStep: step };
+    }
+  }
+  return { valid: false };
+}
+
 export function verifyServerTotpCode(
   secretBase32: string,
   code: string,
   timestampMs = Date.now(),
-  windowSteps = 1
+  windowSteps = 2
 ): boolean {
-  const cleanCode = (code || '').replace(/\s+/g, '');
-  if (!/^\d{6}$/.test(cleanCode) || !secretBase32) return false;
-  const codeBuf = Buffer.from(cleanCode, 'utf8');
-  for (let w = -windowSteps; w <= windowSteps; w++) {
-    const candidate = generateTotpCode(secretBase32, timestampMs + w * 30_000, 30);
-    const candBuf = Buffer.from(candidate, 'utf8');
-    if (candBuf.length === codeBuf.length && crypto.timingSafeEqual(candBuf, codeBuf)) {
-      return true;
-    }
-  }
-  return false;
+  return verifyServerTotpCodeWithStep(secretBase32, code, timestampMs, windowSteps).valid;
 }
 
 export function generateRecoveryCodes(count = 6): string[] {
@@ -201,7 +236,12 @@ export function generateRecoveryCodes(count = 6): string[] {
 }
 
 function normalizeRecoveryCode(code: string): string {
-  return (code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return (code || '')
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
 }
 
 export function hashRecoveryCode(code: string, _businessId: string): string {
@@ -271,7 +311,7 @@ function verifyRecoveryCodeAgainstList(
 }
 
 // ============================================================================
-// Short-lived Step-Up Auth Token (5-minute TTL after Email + Password check)
+// Short-lived Step-Up Auth Token (10-minute TTL, matching pending 2FA setup)
 // ============================================================================
 
 export interface StepUpClaims {
@@ -354,14 +394,181 @@ export function verifyStepUpToken(
   }
 }
 
-// Per-user step-up brute-force rate limit (in-memory cache + optional Postgres persistence)
+// ============================================================================
+// Short-lived Signed MFA Challenge Token (5-minute TTL, step-2 verification)
+// Session tokens (Supabase access/refresh) stay strictly server-side until verified.
+// ============================================================================
+
+export type MfaChallengePurpose = 'login' | 'switch' | 'pin_unlock' | 'unlock' | 'oauth';
+
+export interface MfaChallengeClaims {
+  v: 1;
+  jti: string;
+  purpose: MfaChallengePurpose;
+  userId: string;
+  email: string;
+  fullName: string;
+  role: string;
+  roleRank: number;
+  staffId?: string | null;
+  businessId: string;
+  branchId?: string | null;
+  accountId: string;
+  authMethod: 'pin' | 'password' | 'oauth';
+  terminalId?: string;
+  iat: number;
+  exp: number;
+}
+
+export interface MfaChallengeSessionBundle {
+  accessToken: string;
+  refreshToken: string;
+  context?: Record<string, unknown>;
+}
+
+const pendingChallengeSessions = new Map<
+  string,
+  { bundle: MfaChallengeSessionBundle; expMs: number }
+>();
+
+function pruneExpiredChallengeSessions(nowMs = Date.now()): void {
+  for (const [k, v] of pendingChallengeSessions.entries()) {
+    if (v.expMs <= nowMs) {
+      pendingChallengeSessions.delete(k);
+    }
+  }
+}
+
+export function issueMfaChallengeToken(params: {
+  purpose: MfaChallengePurpose;
+  userId: string;
+  email: string;
+  fullName: string;
+  role: string;
+  roleRank: number;
+  staffId?: string | null;
+  businessId: string;
+  branchId?: string | null;
+  accountId: string;
+  authMethod: 'pin' | 'password' | 'oauth';
+  terminalId?: string;
+  sessionBundle?: MfaChallengeSessionBundle;
+  nowMs?: number;
+}): { token: string; expiresAt: string; expiresInSeconds: number; jti: string } {
+  const nowMs = params.nowMs ?? Date.now();
+  pruneExpiredChallengeSessions(nowMs);
+  const nowSec = Math.floor(nowMs / 1000);
+  const jti = crypto.randomBytes(16).toString('base64url');
+  const claims: MfaChallengeClaims = {
+    v: 1,
+    jti,
+    purpose: params.purpose,
+    userId: params.userId,
+    email: params.email.trim().toLowerCase(),
+    fullName: params.fullName,
+    role: params.role,
+    roleRank: params.roleRank,
+    staffId: params.staffId ?? null,
+    businessId: params.businessId,
+    branchId: params.branchId ?? null,
+    accountId: params.accountId,
+    authMethod: params.authMethod,
+    terminalId: params.terminalId,
+    iat: nowSec,
+    exp: nowSec + MFA_CHALLENGE_TTL_SECONDS,
+  };
+  if (params.sessionBundle) {
+    pendingChallengeSessions.set(jti, {
+      bundle: params.sessionBundle,
+      expMs: claims.exp * 1000,
+    });
+  }
+  const body = Buffer.from(JSON.stringify(claims), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getStepUpSigningSecret())
+    .update(`mct1:${body}`)
+    .digest('base64url')
+    .slice(0, 28);
+  return {
+    token: `MCT1.${body}.${sig}`,
+    expiresAt: new Date(claims.exp * 1000).toISOString(),
+    expiresInSeconds: MFA_CHALLENGE_TTL_SECONDS,
+    jti,
+  };
+}
+
+export function verifyMfaChallengeToken(
+  token: string | undefined | null,
+  opts?: { expectedPurpose?: MfaChallengePurpose | MfaChallengePurpose[]; nowMs?: number }
+): { valid: boolean; claims?: MfaChallengeClaims; reason?: string } {
+  const clean = typeof token === 'string' ? token.trim() : '';
+  const parts = clean.split('.');
+  if (parts.length !== 3 || parts[0] !== 'MCT1') {
+    return { valid: false, reason: 'missing_or_malformed_mfa_challenge' };
+  }
+  const [, body, sig] = parts;
+  const expected = crypto
+    .createHmac('sha256', getStepUpSigningSecret())
+    .update(`mct1:${body}`)
+    .digest('base64url')
+    .slice(0, 28);
+  const a = Buffer.from(sig, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return { valid: false, reason: 'invalid_mfa_challenge_signature' };
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as MfaChallengeClaims;
+    if (!parsed || parsed.v !== 1 || !parsed.jti || !parsed.businessId || !parsed.accountId) {
+      return { valid: false, reason: 'invalid_mfa_challenge_claims' };
+    }
+    const nowSec = Math.floor((opts?.nowMs ?? Date.now()) / 1000);
+    if (parsed.exp < nowSec) {
+      pendingChallengeSessions.delete(parsed.jti);
+      return { valid: false, reason: 'mfa_challenge_expired' };
+    }
+    if (opts?.expectedPurpose) {
+      const allowed = Array.isArray(opts.expectedPurpose)
+        ? opts.expectedPurpose
+        : [opts.expectedPurpose];
+      if (!allowed.includes(parsed.purpose)) {
+        return { valid: false, reason: 'mfa_challenge_purpose_mismatch' };
+      }
+    }
+    return { valid: true, claims: parsed };
+  } catch {
+    return { valid: false, reason: 'mfa_challenge_decode_error' };
+  }
+}
+
+export function peekMfaChallengeSession(jti: string): MfaChallengeSessionBundle | null {
+  pruneExpiredChallengeSessions();
+  const entry = pendingChallengeSessions.get(jti);
+  return entry ? entry.bundle : null;
+}
+
+export function consumeMfaChallengeSession(jti: string): MfaChallengeSessionBundle | null {
+  pruneExpiredChallengeSessions();
+  const entry = pendingChallengeSessions.get(jti);
+  if (!entry) return null;
+  pendingChallengeSessions.delete(jti);
+  return entry.bundle;
+}
+
+// Per-user step-up brute-force rate limit (in-memory cache + awaited Postgres persistence)
 const stepUpFailures = new Map<string, { count: number; lockedUntilMs: number }>();
+
+function normalizeStepUpScopeKey(key: string): string {
+  const clean = (key || '').trim();
+  return clean.startsWith('stepup:') ? clean : `stepup:${clean}`;
+}
 
 export function checkStepUpRateLimit(key: string, nowMs = Date.now()): {
   allowed: boolean;
   retryAfterSeconds: number;
 } {
-  const entry = stepUpFailures.get(key);
+  const scopeKey = normalizeStepUpScopeKey(key);
+  const entry = stepUpFailures.get(scopeKey);
   if (!entry) return { allowed: true, retryAfterSeconds: 0 };
   if (entry.lockedUntilMs > nowMs) {
     return {
@@ -370,38 +577,63 @@ export function checkStepUpRateLimit(key: string, nowMs = Date.now()): {
     };
   }
   if (entry.lockedUntilMs > 0 && entry.lockedUntilMs <= nowMs) {
-    stepUpFailures.delete(key);
+    stepUpFailures.delete(scopeKey);
   }
   return { allowed: true, retryAfterSeconds: 0 };
 }
 
-export function recordStepUpFailure(key: string, nowMs = Date.now()): void {
-  const current = stepUpFailures.get(key) || { count: 0, lockedUntilMs: 0 };
+export async function recordStepUpFailure(key: string, nowMs = Date.now()): Promise<void> {
+  const scopeKey = normalizeStepUpScopeKey(key);
+  const current = stepUpFailures.get(scopeKey) || { count: 0, lockedUntilMs: 0 };
   const nextCount = current.count + 1;
   const lockedUntilMs = nextCount >= 5 ? nowMs + 5 * 60_000 : 0;
-  stepUpFailures.set(key, {
+  stepUpFailures.set(scopeKey, {
     count: nextCount,
     lockedUntilMs,
   });
   const admin = getAdminSupabase();
   if (admin) {
-    void admin.from('server_security_rate_limits').upsert(
-      {
-        scope_key: `stepup:${key}`,
-        failures: nextCount,
-        locked_until: lockedUntilMs > 0 ? new Date(lockedUntilMs).toISOString() : null,
-        updated_at: new Date(nowMs).toISOString(),
-      },
-      { onConflict: 'scope_key' }
-    );
+    try {
+      const { error } = await admin.from('server_security_rate_limits').upsert(
+        {
+          scope_key: scopeKey,
+          failures: nextCount,
+          locked_until: lockedUntilMs > 0 ? new Date(lockedUntilMs).toISOString() : null,
+          updated_at: new Date(nowMs).toISOString(),
+        },
+        { onConflict: 'scope_key' }
+      );
+      if (error) {
+        console.warn('[mfaService] recordStepUpFailure DB upsert failed:', error.message);
+      }
+    } catch (err) {
+      console.warn(
+        '[mfaService] recordStepUpFailure exception:',
+        err instanceof Error ? err.message : err
+      );
+    }
   }
 }
 
-export function clearStepUpFailures(key: string): void {
-  stepUpFailures.delete(key);
+export async function clearStepUpFailures(key: string): Promise<void> {
+  const scopeKey = normalizeStepUpScopeKey(key);
+  stepUpFailures.delete(scopeKey);
   const admin = getAdminSupabase();
   if (admin) {
-    void admin.from('server_security_rate_limits').delete().eq('scope_key', `stepup:${key}`);
+    try {
+      const { error } = await admin
+        .from('server_security_rate_limits')
+        .delete()
+        .eq('scope_key', scopeKey);
+      if (error) {
+        console.warn('[mfaService] clearStepUpFailures DB delete failed:', error.message);
+      }
+    } catch (err) {
+      console.warn(
+        '[mfaService] clearStepUpFailures exception:',
+        err instanceof Error ? err.message : err
+      );
+    }
   }
 }
 
@@ -409,7 +641,8 @@ export async function checkStepUpRateLimitPersistent(
   key: string,
   nowMs = Date.now()
 ): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
-  const mem = checkStepUpRateLimit(key, nowMs);
+  const scopeKey = normalizeStepUpScopeKey(key);
+  const mem = checkStepUpRateLimit(scopeKey, nowMs);
   if (!mem.allowed) return mem;
   const admin = getAdminSupabase();
   if (!admin) return mem;
@@ -417,12 +650,12 @@ export async function checkStepUpRateLimitPersistent(
     const { data, error } = await admin
       .from('server_security_rate_limits')
       .select('failures, locked_until')
-      .eq('scope_key', `stepup:${key}`)
+      .eq('scope_key', scopeKey)
       .maybeSingle();
     if (error || !data) return mem;
     const lockedMs = data.locked_until ? Date.parse(String(data.locked_until)) : 0;
     if (lockedMs > nowMs) {
-      stepUpFailures.set(key, { count: Number(data.failures || 5), lockedUntilMs: lockedMs });
+      stepUpFailures.set(scopeKey, { count: Number(data.failures || 5), lockedUntilMs: lockedMs });
       return {
         allowed: false,
         retryAfterSeconds: Math.max(1, Math.ceil((lockedMs - nowMs) / 1000)),
@@ -529,6 +762,29 @@ export async function recordDbFailedPinAttempt(params: {
   }
 
   try {
+    // Primary atomic Postgres RPC (eliminates concurrent read-modify-write races)
+    const { data: rpcData, error: rpcErr } = await admin.rpc('increment_staff_pin_lockout', {
+      p_account_id: params.accountId && UUID_RE.test(params.accountId) ? params.accountId : null,
+      p_business_id: params.businessId,
+      p_terminal_id: safeTerm,
+      p_staff_id: params.staffId && UUID_RE.test(params.staffId) ? params.staffId : null,
+      p_max_attempts: safeMax,
+      p_lockout_seconds: safeLockSec,
+    });
+    if (!rpcErr && rpcData && typeof rpcData === 'object') {
+      const row = rpcData as Record<string, unknown>;
+      return {
+        locked: Boolean(row.locked),
+        failedAttempts: Number(row.failed_attempts ?? 0),
+        remainingAttempts: Number(row.remaining_attempts ?? 0),
+        retryAfterSeconds: Number(row.retry_after_seconds ?? 0),
+      };
+    }
+    if (rpcErr && !isMissingRpcError(rpcErr)) {
+      console.warn('[mfaService] increment_staff_pin_lockout RPC error:', rpcErr.message);
+    }
+
+    // Legacy JS fallback only if incremental delta SQL RPC is not yet installed
     const nowIso = new Date(nowMs).toISOString();
     const { data: existing, error: selErr } = await admin
       .from('staff_pin_lockouts')
@@ -637,6 +893,7 @@ export interface SafeSecurityPolicyDto {
   businessId: string;
   owner2faEnabled: boolean;
   owner2faConfigured: boolean;
+  mfaDecryptionFailed: boolean;
   owner2faSecretMasked: string | null;
   owner2faRecoveryCount: number;
   owner2faVerifiedAt: string | null;
@@ -658,11 +915,15 @@ interface StoredPolicyRecord {
   encryptedSecret: string | null;
   pendingEncryptedSecret: string | null;
   pendingExpiresAt: string | null;
+  pendingRecoveryHashes: string[];
   recoveryHashes: string[];
+  lastUsedStep: number | null;
 }
 
 // In-memory store strictly for local/preview mode when Supabase admin is unconfigured
 const localPolicyCache = new Map<string, StoredPolicyRecord>();
+// Fallback staging map if owner_2fa_pending_recovery_hashes column is not yet migrated
+const pendingRecoveryFallbackCache = new Map<string, string[]>();
 
 function parseHashesArray(raw: unknown): string[] {
   if (Array.isArray(raw)) {
@@ -689,6 +950,7 @@ function buildDefaultSafePolicy(businessId: string, accountId: string): SafeSecu
     businessId,
     owner2faEnabled: false,
     owner2faConfigured: false,
+    mfaDecryptionFailed: false,
     owner2faSecretMasked: null,
     owner2faRecoveryCount: 0,
     owner2faVerifiedAt: null,
@@ -708,15 +970,22 @@ function buildDefaultSafePolicy(businessId: string, accountId: string): SafeSecu
 
 function mapFullDbRowToRecord(row: Record<string, any>): StoredPolicyRecord {
   const hashes = parseHashesArray(row.owner_2fa_recovery_hashes);
+  const pendingHashes = parseHashesArray(row.owner_2fa_pending_recovery_hashes);
   const encryptedSecret =
     typeof row.owner_2fa_secret_encrypted === 'string' && row.owner_2fa_secret_encrypted.trim()
       ? row.owner_2fa_secret_encrypted.trim()
       : null;
-  const isProd = process.env.NODE_ENV === 'production';
+  const isProd = process.env.NODE_ENV === 'production' || process.env.REQUIRE_PROD_SECRETS === 'true';
   const decryptedOk = Boolean(encryptedSecret && decryptMfaSecret(encryptedSecret));
   const rawEnabled = Boolean(row.owner_2fa_enabled);
+  const mfaDecryptionFailed = rawEnabled && (!encryptedSecret || !decryptedOk);
   // In production, never silently downgrade an enabled 2FA policy to disabled if decryption fails.
   const isEffectivelyConfigured = rawEnabled && (decryptedOk || isProd);
+  const rawStep = row.owner_2fa_last_used_step;
+  const lastUsedStep =
+    rawStep !== null && rawStep !== undefined && Number.isFinite(Number(rawStep))
+      ? Number(rawStep)
+      : null;
   return {
     row: {
       id: String(row.id),
@@ -724,6 +993,7 @@ function mapFullDbRowToRecord(row: Record<string, any>): StoredPolicyRecord {
       businessId: String(row.business_id || ''),
       owner2faEnabled: isEffectivelyConfigured,
       owner2faConfigured: decryptedOk,
+      mfaDecryptionFailed,
       owner2faSecretMasked:
         isEffectivelyConfigured && typeof row.owner_2fa_secret_masked === 'string'
           ? row.owner_2fa_secret_masked
@@ -757,7 +1027,12 @@ function mapFullDbRowToRecord(row: Record<string, any>): StoredPolicyRecord {
       typeof row.owner_2fa_pending_expires_at === 'string'
         ? row.owner_2fa_pending_expires_at
         : null,
+    pendingRecoveryHashes:
+      pendingHashes.length > 0
+        ? pendingHashes
+        : pendingRecoveryFallbackCache.get(String(row.business_id || '')) || [],
     recoveryHashes: hashes,
+    lastUsedStep,
   };
 }
 
@@ -771,7 +1046,9 @@ async function loadStoredPolicy(businessId: string, accountId: string): Promise<
       encryptedSecret: null,
       pendingEncryptedSecret: null,
       pendingExpiresAt: null,
+      pendingRecoveryHashes: [],
       recoveryHashes: [],
+      lastUsedStep: null,
     };
     localPolicyCache.set(businessId, def);
     return def;
@@ -790,7 +1067,9 @@ async function loadStoredPolicy(businessId: string, accountId: string): Promise<
       encryptedSecret: null,
       pendingEncryptedSecret: null,
       pendingExpiresAt: null,
+      pendingRecoveryHashes: [],
       recoveryHashes: [],
+      lastUsedStep: null,
     };
   }
   return mapFullDbRowToRecord(data);
@@ -938,9 +1217,10 @@ export async function beginOwner2faEnrollmentServer(params: {
       ...current,
       pendingEncryptedSecret: encryptedPending,
       pendingExpiresAt: expiresAt,
-      recoveryHashes,
+      pendingRecoveryHashes: recoveryHashes,
     });
   } else {
+    // Stage new recovery hashes separately so canceling/expiring never clobbers active codes.
     const { error } = await admin
       .from('security_workspace_policies')
       .upsert(
@@ -949,13 +1229,35 @@ export async function beginOwner2faEnrollmentServer(params: {
           business_id: params.businessId,
           owner_2fa_pending_secret_encrypted: encryptedPending,
           owner_2fa_pending_expires_at: expiresAt,
-          owner_2fa_recovery_hashes: recoveryHashes,
+          owner_2fa_pending_recovery_hashes: recoveryHashes,
           updated_at: nowIso,
         },
         { onConflict: 'business_id' }
       );
-    if (error) {
+    if (error && isMissingColumnError(error)) {
+      pendingRecoveryFallbackCache.set(params.businessId, recoveryHashes);
+      const { error: fallbackErr } = await admin
+        .from('security_workspace_policies')
+        .upsert(
+          {
+            account_id: UUID_RE.test(params.accountId) ? params.accountId : null,
+            business_id: params.businessId,
+            owner_2fa_pending_secret_encrypted: encryptedPending,
+            owner_2fa_pending_expires_at: expiresAt,
+            updated_at: nowIso,
+          },
+          { onConflict: 'business_id' }
+        );
+      if (fallbackErr) {
+        throw new Error(fallbackErr.message || 'Failed to store pending 2FA enrollment.');
+      }
+      console.warn(
+        '[mfaService] owner_2fa_pending_recovery_hashes column not yet applied; staged pending recovery codes in memory.'
+      );
+    } else if (error) {
       throw new Error(error.message || 'Failed to store pending 2FA enrollment.');
+    } else {
+      pendingRecoveryFallbackCache.delete(params.businessId);
     }
   }
 
@@ -986,10 +1288,15 @@ export async function confirmOwner2faEnrollmentServer(params: {
   if (!plainSecret) {
     return { ok: false, error: 'ENROLLMENT_SECRET_UNREADABLE' };
   }
-  if (!verifyServerTotpCode(plainSecret, params.totpCode)) {
+  const totpCheck = verifyServerTotpCodeWithStep(plainSecret, params.totpCode);
+  if (!totpCheck.valid) {
     return { ok: false, error: 'INVALID_TOTP_CODE' };
   }
 
+  const nextRecoveryHashes =
+    current.pendingRecoveryHashes.length > 0
+      ? current.pendingRecoveryHashes
+      : pendingRecoveryFallbackCache.get(params.businessId) || current.recoveryHashes;
   const nowIso = new Date().toISOString();
   const masked = maskTotpSecret(plainSecret);
   const admin = getAdminSupabase();
@@ -1000,8 +1307,9 @@ export async function confirmOwner2faEnrollmentServer(params: {
         ...current.row,
         owner2faEnabled: true,
         owner2faConfigured: true,
+        mfaDecryptionFailed: false,
         owner2faSecretMasked: masked,
-        owner2faRecoveryCount: current.recoveryHashes.length,
+        owner2faRecoveryCount: nextRecoveryHashes.length,
         owner2faVerifiedAt: nowIso,
         version: current.row.version + 1,
         updatedAt: nowIso,
@@ -1009,34 +1317,60 @@ export async function confirmOwner2faEnrollmentServer(params: {
       encryptedSecret: current.pendingEncryptedSecret,
       pendingEncryptedSecret: null,
       pendingExpiresAt: null,
-      recoveryHashes: current.recoveryHashes,
+      pendingRecoveryHashes: [],
+      recoveryHashes: nextRecoveryHashes,
+      lastUsedStep: totpCheck.matchedStep ?? null,
     };
     localPolicyCache.set(params.businessId, updated);
+    pendingRecoveryFallbackCache.delete(params.businessId);
     return { ok: true, policy: updated.row };
   }
 
-  const { data, error } = await admin
+  const fullPatch: Record<string, unknown> = {
+    owner_2fa_enabled: true,
+    owner_2fa_secret_encrypted: current.pendingEncryptedSecret,
+    owner_2fa_pending_secret_encrypted: null,
+    owner_2fa_pending_expires_at: null,
+    owner_2fa_pending_recovery_hashes: [],
+    owner_2fa_recovery_hashes: nextRecoveryHashes,
+    owner_2fa_last_used_step: totpCheck.matchedStep ?? null,
+    owner_2fa_secret_masked: masked,
+    owner_2fa_verified_at: nowIso,
+    updated_by_staff_id:
+      params.updatedByStaffId && UUID_RE.test(params.updatedByStaffId) ? params.updatedByStaffId : null,
+    version: current.row.version + 1,
+    updated_at: nowIso,
+  };
+
+  let { data, error } = await admin
     .from('security_workspace_policies')
-    .update({
-      owner_2fa_enabled: true,
-      owner_2fa_secret_encrypted: current.pendingEncryptedSecret,
-      owner_2fa_pending_secret_encrypted: null,
-      owner_2fa_pending_expires_at: null,
-      owner_2fa_secret_masked: masked,
-      owner_2fa_verified_at: nowIso,
-      updated_by_staff_id:
-        params.updatedByStaffId && UUID_RE.test(params.updatedByStaffId) ? params.updatedByStaffId : null,
-      version: current.row.version + 1,
-      updated_at: nowIso,
-    })
+    .update(fullPatch)
     .eq('business_id', params.businessId)
     .is('deleted_at', null)
     .select('*')
     .single();
 
+  if (error && isMissingColumnError(error)) {
+    const {
+      owner_2fa_pending_recovery_hashes: _omitPending,
+      owner_2fa_last_used_step: _omitStep,
+      ...basePatch
+    } = fullPatch;
+    const retry = await admin
+      .from('security_workspace_policies')
+      .update(basePatch)
+      .eq('business_id', params.businessId)
+      .is('deleted_at', null)
+      .select('*')
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+
   if (error || !data) {
     throw new Error(error?.message || 'Failed to activate 2FA.');
   }
+  pendingRecoveryFallbackCache.delete(params.businessId);
   return { ok: true, policy: mapFullDbRowToRecord(data).row };
 }
 
@@ -1048,10 +1382,11 @@ export async function verifyOwner2faChallengeServer(params: {
   required: boolean;
   ok: boolean;
   configError?: boolean;
+  replayedCode?: boolean;
   usedRecoveryCode?: boolean;
   remainingRecoveryCount?: number;
 }> {
-  const isProd = process.env.NODE_ENV === 'production';
+  const isProd = process.env.NODE_ENV === 'production' || process.env.REQUIRE_PROD_SECRETS === 'true';
   const current = await loadStoredPolicy(params.businessId, params.accountId);
   if (!current.row.owner2faEnabled) {
     return { required: false, ok: true };
@@ -1079,7 +1414,36 @@ export async function verifyOwner2faChallengeServer(params: {
     return { required: true, ok: false };
   }
 
-  if (verifyServerTotpCode(plainSecret, clean)) {
+  const totpCheck = verifyServerTotpCodeWithStep(plainSecret, clean);
+  if (totpCheck.valid) {
+    if (
+      totpCheck.matchedStep !== undefined &&
+      current.lastUsedStep !== null &&
+      totpCheck.matchedStep <= current.lastUsedStep
+    ) {
+      return { required: true, ok: false, replayedCode: true };
+    }
+    const admin = getAdminSupabase();
+    if (totpCheck.matchedStep !== undefined) {
+      if (!admin || !UUID_RE.test(params.businessId)) {
+        localPolicyCache.set(params.businessId, {
+          ...current,
+          lastUsedStep: totpCheck.matchedStep,
+        });
+      } else {
+        const { error: stepErr } = await admin
+          .from('security_workspace_policies')
+          .update({
+            owner_2fa_last_used_step: totpCheck.matchedStep,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('business_id', params.businessId)
+          .is('deleted_at', null);
+        if (stepErr && !isMissingColumnError(stepErr)) {
+          console.warn('[mfaService] last_used_step update failed:', stepErr.message);
+        }
+      }
+    }
     return {
       required: true,
       ok: true,
@@ -1134,25 +1498,48 @@ export async function disableOwner2faServer(params: {
   verificationCode: string;
   updatedByStaffId?: string | null;
 }): Promise<{ ok: boolean; error?: string; policy?: SafeSecurityPolicyDto }> {
+  const isProd = process.env.NODE_ENV === 'production' || process.env.REQUIRE_PROD_SECRETS === 'true';
   const current = await loadStoredPolicy(params.businessId, params.accountId);
+  const admin = getAdminSupabase();
+  const nowIso = new Date().toISOString();
+
   if (!current.row.owner2faEnabled || !current.encryptedSecret) {
-    // Allow cleaning up any phantom legacy flag
-    const admin = getAdminSupabase();
+    // In production, if enabled flag is true but encrypted secret is missing, fail closed.
+    if (isProd && current.row.owner2faEnabled && !current.encryptedSecret) {
+      return { ok: false, error: 'MFA_DECRYPTION_FAILED' };
+    }
     if (admin && UUID_RE.test(params.businessId)) {
-      const { error: cleanupErr } = await admin
+      const cleanupPatch: Record<string, unknown> = {
+        owner_2fa_enabled: false,
+        owner_2fa_secret_encrypted: null,
+        owner_2fa_pending_secret_encrypted: null,
+        owner_2fa_pending_expires_at: null,
+        owner_2fa_pending_recovery_hashes: [],
+        owner_2fa_secret_masked: null,
+        owner_2fa_recovery_hashes: [],
+        owner_2fa_last_used_step: null,
+        owner_2fa_verified_at: null,
+        updated_at: nowIso,
+      };
+      let { error: cleanupErr } = await admin
         .from('security_workspace_policies')
-        .update({
-          owner_2fa_enabled: false,
-          owner_2fa_secret_encrypted: null,
-          owner_2fa_pending_secret_encrypted: null,
-          owner_2fa_pending_expires_at: null,
-          owner_2fa_secret_masked: null,
-          owner_2fa_recovery_hashes: [],
-          owner_2fa_verified_at: null,
-          updated_at: new Date().toISOString(),
-        })
+        .update(cleanupPatch)
         .eq('business_id', params.businessId)
         .is('deleted_at', null);
+      if (cleanupErr && isMissingColumnError(cleanupErr)) {
+        const {
+          owner_2fa_pending_recovery_hashes: _omitPending,
+          owner_2fa_last_used_step: _omitStep,
+          ...baseCleanup
+        } = cleanupPatch;
+        cleanupErr = (
+          await admin
+            .from('security_workspace_policies')
+            .update(baseCleanup)
+            .eq('business_id', params.businessId)
+            .is('deleted_at', null)
+        ).error;
+      }
       if (cleanupErr) {
         console.warn('[mfaService] disable 2FA cleanup failed:', cleanupErr.message);
         return { ok: false, error: 'DB_UPDATE_FAILED' };
@@ -1164,6 +1551,7 @@ export async function disableOwner2faServer(params: {
         ...current.row,
         owner2faEnabled: false,
         owner2faConfigured: false,
+        mfaDecryptionFailed: false,
         owner2faSecretMasked: null,
         owner2faRecoveryCount: 0,
         owner2faVerifiedAt: null,
@@ -1171,23 +1559,37 @@ export async function disableOwner2faServer(params: {
     };
   }
 
-  const check = await verifyOwner2faChallengeServer({
-    businessId: params.businessId,
-    accountId: params.accountId,
-    code: params.verificationCode,
-  });
-  if (!check.ok) {
+  const plainSecret = decryptMfaSecret(current.encryptedSecret);
+  if (!plainSecret) {
+    return { ok: false, error: 'MFA_DECRYPTION_FAILED' };
+  }
+
+  // Verify TOTP or recovery code purely in memory so we never burn a recovery code
+  // before the final disable DB update succeeds.
+  const cleanCode = (params.verificationCode || '').trim();
+  const totpCheck = verifyServerTotpCodeWithStep(plainSecret, cleanCode);
+  const totpOk =
+    totpCheck.valid &&
+    !(
+      totpCheck.matchedStep !== undefined &&
+      current.lastUsedStep !== null &&
+      totpCheck.matchedStep <= current.lastUsedStep
+    );
+  const recOk =
+    !totpOk &&
+    verifyRecoveryCodeAgainstList(cleanCode, current.recoveryHashes, params.businessId).matched;
+
+  if (!totpOk && !recOk) {
     return { ok: false, error: 'INVALID_VERIFICATION_CODE' };
   }
 
-  const nowIso = new Date().toISOString();
-  const admin = getAdminSupabase();
   if (!admin || !UUID_RE.test(params.businessId)) {
     const updated: StoredPolicyRecord = {
       row: {
         ...current.row,
         owner2faEnabled: false,
         owner2faConfigured: false,
+        mfaDecryptionFailed: false,
         owner2faSecretMasked: null,
         owner2faRecoveryCount: 0,
         owner2faVerifiedAt: null,
@@ -1197,34 +1599,59 @@ export async function disableOwner2faServer(params: {
       encryptedSecret: null,
       pendingEncryptedSecret: null,
       pendingExpiresAt: null,
+      pendingRecoveryHashes: [],
       recoveryHashes: [],
+      lastUsedStep: null,
     };
     localPolicyCache.set(params.businessId, updated);
+    pendingRecoveryFallbackCache.delete(params.businessId);
     return { ok: true, policy: updated.row };
   }
 
-  const { data, error } = await admin
+  const disablePatch: Record<string, unknown> = {
+    owner_2fa_enabled: false,
+    owner_2fa_secret_encrypted: null,
+    owner_2fa_pending_secret_encrypted: null,
+    owner_2fa_pending_expires_at: null,
+    owner_2fa_pending_recovery_hashes: [],
+    owner_2fa_secret_masked: null,
+    owner_2fa_recovery_hashes: [],
+    owner_2fa_last_used_step: null,
+    owner_2fa_verified_at: null,
+    updated_by_staff_id:
+      params.updatedByStaffId && UUID_RE.test(params.updatedByStaffId) ? params.updatedByStaffId : null,
+    version: current.row.version + 1,
+    updated_at: nowIso,
+  };
+
+  let { data, error } = await admin
     .from('security_workspace_policies')
-    .update({
-      owner_2fa_enabled: false,
-      owner_2fa_secret_encrypted: null,
-      owner_2fa_pending_secret_encrypted: null,
-      owner_2fa_pending_expires_at: null,
-      owner_2fa_secret_masked: null,
-      owner_2fa_recovery_hashes: [],
-      owner_2fa_verified_at: null,
-      updated_by_staff_id:
-        params.updatedByStaffId && UUID_RE.test(params.updatedByStaffId) ? params.updatedByStaffId : null,
-      version: current.row.version + 1,
-      updated_at: nowIso,
-    })
+    .update(disablePatch)
     .eq('business_id', params.businessId)
     .is('deleted_at', null)
     .select('*')
     .single();
 
+  if (error && isMissingColumnError(error)) {
+    const {
+      owner_2fa_pending_recovery_hashes: _omitPending,
+      owner_2fa_last_used_step: _omitStep,
+      ...baseDisable
+    } = disablePatch;
+    const retry = await admin
+      .from('security_workspace_policies')
+      .update(baseDisable)
+      .eq('business_id', params.businessId)
+      .is('deleted_at', null)
+      .select('*')
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+
   if (error || !data) {
     throw new Error(error?.message || 'Failed to disable 2FA.');
   }
+  pendingRecoveryFallbackCache.delete(params.businessId);
   return { ok: true, policy: mapFullDbRowToRecord(data).row };
 }

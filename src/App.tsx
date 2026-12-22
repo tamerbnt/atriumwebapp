@@ -21,6 +21,7 @@ import {
   completeCloudSpaceLoginAction,
   switchFromOnboardingToLoginAction,
   setScreenAction,
+  openSettingsTabAction,
   selectMemberAction,
   showToastAction,
   atriumActions,
@@ -37,6 +38,14 @@ import { securityService } from './lib/supabase/services/securityService';
 import { websiteService } from './lib/supabase/services/websiteService';
 import { realtimeService } from './lib/supabase/services/realtimeService';
 import { notificationsService } from './lib/supabase/services/notificationsService';
+import {
+  captureReferralCodeFromUrl,
+  dismissReferralModalForever,
+  markReferralModalShownToday,
+  referralService,
+  shouldShowDailyReferralModal,
+  type ReferralSummaryResponse,
+} from './lib/supabase/services/referralService';
 import { isSupabaseConfigured } from './lib/supabase/client';
 import { authenticatedFetch, parseJsonSafe } from './lib/supabase/authenticatedFetch';
 import { attachGlobalHidScanner, emitScanEvent, subscribeScanBus } from './services/scanBus';
@@ -129,6 +138,9 @@ const LeadModal = React.lazy(() =>
 );
 const DesktopUpgradeModal = React.lazy(() =>
   import('./components/modals/DesktopUpgradeModal').then((m) => ({ default: m.DesktopUpgradeModal }))
+);
+const ReferralInviteModal = React.lazy(() =>
+  import('./components/modals/ReferralInviteModal').then((m) => ({ default: m.ReferralInviteModal }))
 );
 const ConcurrencyConflictModal = React.lazy(() =>
   import('./components/modals/ConcurrencyConflictModal').then((m) => ({
@@ -510,6 +522,7 @@ export default function App() {
   const [isBootIntroPending, setIsBootIntroPending] = useState<boolean>(() => !isOAuthReturnBoot);
 
   useEffect(() => {
+    captureReferralCodeFromUrl();
     void loadPowerOnboarding().catch(() => undefined);
     void loadLoginScreen().catch(() => undefined);
     preloadOnboardingShowcaseImages();
@@ -1388,6 +1401,98 @@ export default function App() {
       void PaywallScreen.preload().catch(() => undefined);
     }
   }, [isDesktopUpgradeModalOpen]);
+
+  // Daily startup referral invite modal (strictly deferred behind upgrade modal & tours)
+  const [referralModalSummary, setReferralModalSummary] = useState<ReferralSummaryResponse | null>(null);
+  const [isReferralModalOpen, setIsReferralModalOpen] = useState(false);
+  const hasCheckedReferralModalRef = useRef(false);
+  const paywallOpenRef = useRef(false);
+  paywallOpenRef.current = paywallState.isOpen;
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      hasCheckedReferralModalRef.current = false;
+      setIsReferralModalOpen(false);
+      return;
+    }
+    const isOwnerRole = (effectiveRole || '').toLowerCase() === 'owner';
+    if (!isOwnerRole || subscription?.isLifetime) return;
+    if (isSubscriptionHardLocked) return;
+    if (hasCheckedReferralModalRef.current || hasAutoOpenedUpgradeRef.current) return;
+    if (shouldAutoOpenUpgradeForPlan) return;
+    if (
+      isIntroActive ||
+      showPowerOnboarding ||
+      isOnboardingOpen ||
+      Boolean(dashboardCurtain) ||
+      isPostCurtainSettling ||
+      Boolean(verifyParamToken) ||
+      hasConcurrencyConflicts ||
+      isVoucherModalOpen ||
+      isMemberModalOpen ||
+      isLeadModalOpen ||
+      isFastSwitchOpen ||
+      isDesktopUpgradeModalOpen ||
+      paywallState.isOpen ||
+      isTenantLifecycleModalOpen ||
+      hasPendingFacilitySwitch ||
+      Boolean(sessionLockState?.isLocked)
+    ) {
+      return;
+    }
+    if (guideSnap.mode === 'tour') return;
+    if (!shouldShowDailyReferralModal(accountId)) {
+      hasCheckedReferralModalRef.current = true;
+      return;
+    }
+
+    let cancelled = false;
+    const timerId = window.setTimeout(() => {
+      if (cancelled || hasCheckedReferralModalRef.current || hasAutoOpenedUpgradeRef.current) return;
+      hasCheckedReferralModalRef.current = true;
+      void referralService.fetchSummary().then((res) => {
+        if (cancelled || hasAutoOpenedUpgradeRef.current) return;
+        const maxRewards = res.maxRewards ?? 5;
+        const rewardedCount = res.rewardedCount ?? 0;
+        if (res.visible && res.code && res.shareUrl && rewardedCount < maxRewards) {
+          const latest = getGlobalState();
+          if (!latest.isAuthenticated || latest.isDesktopUpgradeModalOpen || paywallOpenRef.current) return;
+          markReferralModalShownToday(accountId);
+          setReferralModalSummary(res);
+          setIsReferralModalOpen(true);
+        }
+      });
+    }, 900);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+    };
+  }, [
+    isAuthenticated,
+    effectiveRole,
+    subscription?.isLifetime,
+    isSubscriptionHardLocked,
+    shouldAutoOpenUpgradeForPlan,
+    isIntroActive,
+    showPowerOnboarding,
+    isOnboardingOpen,
+    dashboardCurtain,
+    isPostCurtainSettling,
+    verifyParamToken,
+    hasConcurrencyConflicts,
+    isVoucherModalOpen,
+    isMemberModalOpen,
+    isLeadModalOpen,
+    isFastSwitchOpen,
+    isDesktopUpgradeModalOpen,
+    paywallState.isOpen,
+    isTenantLifecycleModalOpen,
+    hasPendingFacilitySwitch,
+    sessionLockState?.isLocked,
+    guideSnap.mode,
+    accountId,
+  ]);
 
   useEffect(() => {
     if (!isAuthenticated || isRouteAllowed) return;
@@ -3483,6 +3588,25 @@ export default function App() {
         </React.Suspense>
       )}
 
+      {/* Daily Startup Business Referral Invite Modal (Owner-only, Non-lifetime) */}
+      {isReferralModalOpen && referralModalSummary && (
+        <React.Suspense fallback={null}>
+          <ReferralInviteModal
+            isOpen={isReferralModalOpen}
+            summary={referralModalSummary}
+            onClose={() => setIsReferralModalOpen(false)}
+            onDontShowAgain={() => {
+              dismissReferralModalForever(accountId);
+              setIsReferralModalOpen(false);
+            }}
+            onOpenSettings={() => {
+              setIsReferralModalOpen(false);
+              openSettingsTabAction('license');
+            }}
+          />
+        </React.Suspense>
+      )}
+
       {/* Full-Screen Paywall (Hard-locked when trial/subscription is expired; otherwise exited via X / Esc) */}
       {(isSubscriptionHardLocked || paywallState.isOpen) && (
         <React.Suspense fallback={<div className="fixed inset-0 z-[9960] bg-[var(--app)]" />}>
@@ -3538,6 +3662,7 @@ export default function App() {
           isLeadModalOpen ||
           isFastSwitchOpen ||
           isDesktopUpgradeModalOpen ||
+          isReferralModalOpen ||
           paywallState.isOpen ||
           isTenantLifecycleModalOpen ||
           hasPendingFacilitySwitch ||

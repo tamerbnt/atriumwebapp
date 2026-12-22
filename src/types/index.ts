@@ -8252,6 +8252,7 @@ export interface SecurityWorkspacePolicy {
   businessId: string;
   owner2faEnabled: boolean;
   owner2faConfigured?: boolean;
+  mfaDecryptionFailed?: boolean;
   owner2faSecretMasked?: string;
   owner2faVerifier?: string;
   owner2faRecoveryHashes: string[];

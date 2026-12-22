@@ -753,6 +753,9 @@ export const authService = {
     ok: boolean;
     unreachable?: boolean;
     requiresSpaceSelection?: boolean;
+    requires2fa?: boolean;
+    challengeToken?: string;
+    matchedUserName?: string;
     error?: string;
     errorCode?: string;
     locked?: boolean;
@@ -796,6 +799,9 @@ export const authService = {
       if (!resp.ok || data.ok !== true) {
         return {
           ok: false,
+          requires2fa: Boolean(data.requires2fa),
+          challengeToken: typeof data.challengeToken === 'string' ? data.challengeToken : undefined,
+          matchedUserName: typeof data.matchedUserName === 'string' ? data.matchedUserName : undefined,
           error: typeof data.error === 'string' ? data.error : 'Unable to sign in.',
           errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
           locked: Boolean(data.locked),
@@ -855,6 +861,9 @@ export const authService = {
     branchId: string;
   }): Promise<{
     ok: boolean;
+    requires2fa?: boolean;
+    challengeToken?: string;
+    matchedUserName?: string;
     error?: string;
     errorCode?: string;
     context?: {
@@ -892,6 +901,9 @@ export const authService = {
       if (!resp.ok || data.ok !== true) {
         return {
           ok: false,
+          requires2fa: Boolean(data.requires2fa),
+          challengeToken: typeof data.challengeToken === 'string' ? data.challengeToken : undefined,
+          matchedUserName: typeof data.matchedUserName === 'string' ? data.matchedUserName : undefined,
           error: typeof data.error === 'string' ? data.error : 'Unable to enter selected space.',
           errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
         };
@@ -941,10 +953,14 @@ export const authService = {
     businessId: string;
     branchId: string;
     expectedAccountId?: string;
+    totpOrRecoveryCode?: string;
     maxAttempts?: number;
     lockoutSeconds?: number;
   }): Promise<{
     ok: boolean;
+    requires2fa?: boolean;
+    challengeToken?: string;
+    matchedUserName?: string;
     error?: string;
     errorCode?: string;
     locked?: boolean;
@@ -976,6 +992,9 @@ export const authService = {
       if (!resp.ok || data.ok !== true) {
         return {
           ok: false,
+          requires2fa: Boolean(data.requires2fa),
+          challengeToken: typeof data.challengeToken === 'string' ? data.challengeToken : undefined,
+          matchedUserName: typeof data.matchedUserName === 'string' ? data.matchedUserName : undefined,
           error: typeof data.error === 'string' ? data.error : 'Unable to verify credentials.',
           errorCode: typeof data.errorCode === 'string' ? data.errorCode : undefined,
           locked: Boolean(data.locked),

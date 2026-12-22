@@ -63,6 +63,7 @@ export function mapSecurityPolicyFromDb(row: any): SecurityWorkspacePolicy {
     businessId: row.business_id,
     owner2faEnabled: rawEnabled && configured,
     owner2faConfigured: configured,
+    mfaDecryptionFailed: Boolean(row.mfaDecryptionFailed),
     owner2faSecretMasked: configured ? row.owner_2fa_secret_masked || undefined : undefined,
     owner2faRecoveryHashes: Array.isArray(row.owner_2fa_recovery_hashes)
       ? (row.owner_2fa_recovery_hashes as string[])
@@ -379,11 +380,14 @@ export const securityService = {
     email?: string;
     password?: string;
     totpOrRecoveryCode?: string;
+    challengeToken?: string;
     staffId?: string;
   }): Promise<{
     ok: boolean;
     fallbackToLocal?: boolean;
     requires2fa?: boolean;
+    challengeToken?: string;
+    errorCode?: string;
     locked?: boolean;
     retryAfterSeconds?: number;
     remainingAttempts?: number;
@@ -406,7 +410,105 @@ export const securityService = {
         headers: await getAuthHeaders(),
         body: JSON.stringify(input),
       });
-      return (await parseJsonSafe<{ ok: boolean; fallbackToLocal?: boolean; requires2fa?: boolean; locked?: boolean; retryAfterSeconds?: number; remainingAttempts?: number; matchedUserName?: string; token?: string; staff?: { id: string; fullName: string; email: string; role: string; roleRank: number; branchId?: string }; policy?: SecurityWorkspacePolicy; error?: string }>(res)).data || { ok: false, error: `HTTP ${res.status}` };
+      return (
+        (
+          await parseJsonSafe<{
+            ok: boolean;
+            fallbackToLocal?: boolean;
+            requires2fa?: boolean;
+            challengeToken?: string;
+            errorCode?: string;
+            locked?: boolean;
+            retryAfterSeconds?: number;
+            remainingAttempts?: number;
+            matchedUserName?: string;
+            token?: string;
+            staff?: {
+              id: string;
+              fullName: string;
+              email: string;
+              role: string;
+              roleRank: number;
+              branchId?: string;
+            };
+            policy?: SecurityWorkspacePolicy;
+            error?: string;
+          }>(res)
+        ).data || { ok: false, error: `HTTP ${res.status}` }
+      );
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+    }
+  },
+
+  async verifyMfaChallenge(input: {
+    challengeToken: string;
+    code: string;
+    terminalId?: string;
+  }): Promise<{
+    ok: boolean;
+    purpose?: 'login' | 'switch' | 'oauth' | 'unlock' | 'pin_unlock';
+    requires2fa?: boolean;
+    errorCode?: string;
+    error?: string;
+    locked?: boolean;
+    retryAfterSeconds?: number;
+    remainingAttempts?: number;
+    matchedUserName?: string;
+    token?: string;
+    claims?: { issuedAt?: number; expiresAt?: number; iat?: number; exp?: number };
+    staff?: {
+      id: string;
+      fullName: string;
+      email: string;
+      role: string;
+      roleRank: number;
+      branchId?: string;
+    };
+    policy?: SecurityWorkspacePolicy;
+    context?: Record<string, any>;
+    sessionTokens?: {
+      accessToken: string;
+      refreshToken: string;
+    };
+  }> {
+    try {
+      const res = await authenticatedFetch('/api/auth/mfa-challenge/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      });
+      return (
+        (
+          await parseJsonSafe<{
+            ok: boolean;
+            purpose?: 'login' | 'switch' | 'oauth' | 'unlock' | 'pin_unlock';
+            requires2fa?: boolean;
+            errorCode?: string;
+            error?: string;
+            locked?: boolean;
+            retryAfterSeconds?: number;
+            remainingAttempts?: number;
+            matchedUserName?: string;
+            token?: string;
+            claims?: { issuedAt?: number; expiresAt?: number; iat?: number; exp?: number };
+            staff?: {
+              id: string;
+              fullName: string;
+              email: string;
+              role: string;
+              roleRank: number;
+              branchId?: string;
+            };
+            policy?: SecurityWorkspacePolicy;
+            context?: Record<string, any>;
+            sessionTokens?: {
+              accessToken: string;
+              refreshToken: string;
+            };
+          }>(res)
+        ).data || { ok: false, error: `HTTP ${res.status}` }
+      );
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
     }

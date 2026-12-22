@@ -14,6 +14,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       devOptions: {
         enabled: process.env.VITE_PWA_DEV === 'true',
       },
@@ -54,6 +55,7 @@ export default defineConfig({
       workbox: {
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+        navigateFallbackDenylist: [/^\/api\//, /^\/s\//, /^\/c\//],
       },
     }),
   ],

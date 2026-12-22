@@ -27,6 +27,8 @@ import { notifyModalValidationError } from '@/atrium/core';
 export interface WorkspaceSwitchAuthResult {
   success: boolean;
   requires2fa?: boolean;
+  challengeToken?: string;
+  errorCode?: string;
   matchedUserName?: string;
   locked?: boolean;
   retryAfterSeconds?: number;
@@ -41,6 +43,7 @@ export interface WorkspaceSwitchConfirmModalProps {
     email: string;
     password: string;
     totpOrRecoveryCode?: string;
+    challengeToken?: string;
   }) => Promise<WorkspaceSwitchAuthResult>;
   language: SupportedLanguage;
   motionTier?: AppMotionTier;
@@ -106,6 +109,8 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
   const [password, setPassword] = useState('');
   const [twoFaCode, setTwoFaCode] = useState('');
   const [pending2faName, setPending2faName] = useState<string | null>(null);
+  const [pendingChallengeToken, setPendingChallengeToken] = useState<string | null>(null);
+  const [mfaRecoveryRequired, setMfaRecoveryRequired] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -115,6 +120,8 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
     setPassword('');
     setTwoFaCode('');
     setPending2faName(null);
+    setPendingChallengeToken(null);
+    setMfaRecoveryRequired(false);
     setError(null);
     setIsSubmitting(false);
   }, [isOpen, targetBusiness?.id, targetBranch?.id]);
@@ -175,40 +182,44 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
     setPassword('');
     setTwoFaCode('');
     setPending2faName(null);
+    setPendingChallengeToken(null);
+    setMfaRecoveryRequired(false);
     setError(null);
     onClose();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || mfaRecoveryRequired) return;
     setError(null);
 
     const cleanEmail = email.trim();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      notifyModalValidationError();
-      setError(
-        mtxt(
-          language,
-          'Please enter a valid work email address.',
-          'Veuillez saisir une adresse e-mail professionnelle valide.',
-          'يرجى إدخال عنوان بريد إلكتروني صحيح.'
-        )
-      );
-      return;
-    }
+    if (!pendingChallengeToken) {
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        notifyModalValidationError();
+        setError(
+          mtxt(
+            language,
+            'Please enter a valid work email address.',
+            'Veuillez saisir une adresse e-mail professionnelle valide.',
+            'يرجى إدخال عنوان بريد إلكتروني صحيح.'
+          )
+        );
+        return;
+      }
 
-    if (!password.trim()) {
-      notifyModalValidationError();
-      setError(
-        mtxt(
-          language,
-          'Please enter your password to continue.',
-          'Veuillez saisir votre mot de passe pour continuer.',
-          'يرجى إدخال كلمة المرور للمتابعة.'
-        )
-      );
-      return;
+      if (!password.trim()) {
+        notifyModalValidationError();
+        setError(
+          mtxt(
+            language,
+            'Please enter your password to continue.',
+            'Veuillez saisir votre mot de passe pour continuer.',
+            'يرجى إدخال كلمة المرور للمتابعة.'
+          )
+        );
+        return;
+      }
     }
 
     if (pending2faName && !twoFaCode.trim()) {
@@ -228,20 +239,60 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
     try {
       const res = await onSubmitCredentials({
         email: cleanEmail,
-        password,
+        password: pendingChallengeToken ? '' : password,
         totpOrRecoveryCode: pending2faName ? twoFaCode.trim() : undefined,
+        challengeToken: pendingChallengeToken || undefined,
       });
 
       if (res.success) {
         setPassword('');
         setTwoFaCode('');
         setPending2faName(null);
+        setPendingChallengeToken(null);
+        setMfaRecoveryRequired(false);
         setError(null);
+        return;
+      }
+
+      if (res.errorCode === 'mfa_decryption_failed') {
+        setPending2faName(res.matchedUserName || cleanEmail);
+        setPendingChallengeToken(null);
+        setMfaRecoveryRequired(true);
+        notifyModalValidationError();
+        setError(
+          mtxt(
+            language,
+            'The stored 2FA secret cannot be decrypted due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or contact support.',
+            'Impossible de déchiffrer le secret 2FA (clé serveur modifiée ou manquante). Restaurez MFA_SECRET_ENCRYPTION_KEY ou contactez le support.',
+            'تعذر فك تشفير سر التحقق بخطوتين بسبب تغيّر مفتاح التشفير على الخادم. أعد ضبط المفتاح أو تواصل مع الدعم.'
+          )
+        );
+        return;
+      }
+
+      if (res.errorCode === 'mfa_challenge_expired') {
+        setPendingChallengeToken(null);
+        setPending2faName(null);
+        setTwoFaCode('');
+        notifyModalValidationError();
+        setError(
+          mtxt(
+            language,
+            'Verification session expired. Please enter your credentials again.',
+            'Session de vérification expirée. Veuillez ressaisir vos identifiants.',
+            'انتهت صلاحية جلسة التحقق. يرجى إدخال بياناتك مرة أخرى.'
+          )
+        );
         return;
       }
 
       if (res.requires2fa) {
         setPending2faName(res.matchedUserName || cleanEmail);
+        if (res.challengeToken) {
+          setPendingChallengeToken(res.challengeToken);
+          setPassword('');
+        }
+        setMfaRecoveryRequired(false);
         setTwoFaCode('');
         if (res.message) {
           notifyModalValidationError();
@@ -410,7 +461,7 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
           )}
 
           {/* Credentials / 2FA Fields */}
-          {pending2faName ? (
+          {pending2faName && mfaRecoveryRequired ? null : pending2faName ? (
             <div className="flex flex-col gap-[var(--s3,12px)]">
               <LabelInput
                 field="Switch2FACode"
@@ -497,6 +548,8 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
               disabled={isSubmitting}
               onClick={() => {
                 setPending2faName(null);
+                setPendingChallengeToken(null);
+                setMfaRecoveryRequired(false);
                 setTwoFaCode('');
                 setError(null);
               }}
@@ -515,16 +568,18 @@ export const WorkspaceSwitchConfirmModal: React.FC<WorkspaceSwitchConfirmModalPr
             </AtriumButton>
           )}
 
-          <AtriumButton
-            type="submit"
-            variant="primary"
-            size="md"
-            loading={isSubmitting}
-            icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
-            iconPosition="left"
-          >
-            {mtxt(language, 'Verify & Switch', 'Vérifier et basculer', 'تحقق وانتقل')}
-          </AtriumButton>
+          {!mfaRecoveryRequired && (
+            <AtriumButton
+              type="submit"
+              variant="primary"
+              size="md"
+              loading={isSubmitting}
+              icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
+              iconPosition="left"
+            >
+              {mtxt(language, 'Verify & Switch', 'Vérifier et basculer', 'تحقق وانتقل')}
+            </AtriumButton>
+          )}
         </div>
       </form>
     </KineticModalShell>

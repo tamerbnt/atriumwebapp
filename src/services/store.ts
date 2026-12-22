@@ -6324,9 +6324,12 @@ export async function confirmFacilitySwitchWithCredentialsAction(input: {
   email: string;
   password: string;
   totpOrRecoveryCode?: string;
+  challengeToken?: string;
 }): Promise<{
   success: boolean;
   requires2fa?: boolean;
+  challengeToken?: string;
+  errorCode?: string;
   matchedUserName?: string;
   locked?: boolean;
   retryAfterSeconds?: number;
@@ -6349,27 +6352,32 @@ export async function confirmFacilitySwitchWithCredentialsAction(input: {
 
   const cleanEmail = (input.email || '').trim().toLowerCase();
   const password = input.password || '';
-  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-    return {
-      success: false,
-      message:
-        lang === 'ar'
-          ? 'يرجى إدخال بريد إلكتروني صحيح.'
-          : lang === 'en'
-          ? 'Please enter a valid work email address.'
-          : 'Veuillez saisir une adresse e-mail professionnelle valide.',
-    };
-  }
-  if (!password.trim()) {
-    return {
-      success: false,
-      message:
-        lang === 'ar'
-          ? 'يرجى إدخال كلمة المرور للمتابعة.'
-          : lang === 'en'
-          ? 'Please enter your password to switch.'
-          : 'Veuillez saisir votre mot de passe pour basculer.',
-    };
+  const challengeToken = input.challengeToken?.trim() || '';
+  const totpOrRecoveryCode = (input.totpOrRecoveryCode || '').trim();
+
+  if (!challengeToken) {
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return {
+        success: false,
+        message:
+          lang === 'ar'
+            ? 'يرجى إدخال بريد إلكتروني صحيح.'
+            : lang === 'en'
+            ? 'Please enter a valid work email address.'
+            : 'Veuillez saisir une adresse e-mail professionnelle valide.',
+      };
+    }
+    if (!password.trim()) {
+      return {
+        success: false,
+        message:
+          lang === 'ar'
+            ? 'يرجى إدخال كلمة المرور للمتابعة.'
+            : lang === 'en'
+            ? 'Please enter your password to switch.'
+            : 'Veuillez saisir votre mot de passe pour basculer.',
+      };
+    }
   }
 
   const activeBizBranches = getActiveBranches(globalState.branches, pending.businessId);
@@ -6388,12 +6396,74 @@ export async function confirmFacilitySwitchWithCredentialsAction(input: {
   // Cloud verification via server route (keeps current session intact on failure or unauthorized branch)
   if (isSupabaseConfigured() && !isDemoModeEnabled()) {
     const policy = selectCurrentSecurityPolicyFromState(globalState);
+
+    if (challengeToken) {
+      const mfaRes = await securityService.verifyMfaChallenge({
+        challengeToken,
+        code: totpOrRecoveryCode,
+      });
+      if (!mfaRes.ok || !mfaRes.context || !mfaRes.sessionTokens) {
+        return {
+          success: false,
+          requires2fa: mfaRes.requires2fa,
+          errorCode: mfaRes.errorCode,
+          matchedUserName: mfaRes.matchedUserName,
+          locked: mfaRes.locked,
+          retryAfterSeconds: mfaRes.retryAfterSeconds,
+          message:
+            mfaRes.error ||
+            (lang === 'ar'
+              ? 'رمز التحقق الثنائي أو رمز الاسترداد غير صحيح.'
+              : lang === 'en'
+              ? 'Invalid 2FA authenticator or recovery code.'
+              : 'Code 2FA ou code de récupération invalide.'),
+        };
+      }
+      const sessionRes = await authService.applyVerifiedSession(
+        mfaRes.sessionTokens.accessToken,
+        mfaRes.sessionTokens.refreshToken
+      );
+      if (sessionRes.error) {
+        return {
+          success: false,
+          message: sessionRes.error.message,
+        };
+      }
+      const ctx = mfaRes.context as {
+        staffId: string;
+        fullName: string;
+        email: string;
+        role: string;
+      };
+      const resolvedRank = resolveRoleRank(targetCategory, ctx.role);
+      const matchingLocalStaff = (globalState.staff || []).find((st) => st.id === ctx.staffId);
+      const nextUser: CurrentUser = {
+        id: ctx.staffId,
+        fullName: ctx.fullName,
+        email: ctx.email,
+        phoneNumber: matchingLocalStaff?.phoneNumber || undefined,
+        role: ctx.role as CurrentUser['role'],
+        roleRank: resolvedRank,
+        avatar: matchingLocalStaff?.avatarUrl,
+        avatarId: matchingLocalStaff?.avatarId,
+        branchId: resolvedBranchId,
+      };
+      applyVerifiedFacilityUserSwitch({
+        businessId: pending.businessId,
+        branchId: resolvedBranchId,
+        screen: pending.screen,
+        user: nextUser,
+      });
+      return { success: true, role: ctx.role };
+    }
+
     const verifyRes = await authService.verifyFacilitySwitchCredentials({
       email: cleanEmail,
       password,
       businessId: pending.businessId,
       branchId: resolvedBranchId,
       expectedAccountId: globalState.account?.id || undefined,
+      totpOrRecoveryCode: totpOrRecoveryCode || undefined,
       maxAttempts: policy.pinLockMaxAttempts,
       lockoutSeconds: policy.pinLockoutSeconds,
     });
@@ -6401,11 +6471,17 @@ export async function confirmFacilitySwitchWithCredentialsAction(input: {
     if (!verifyRes.ok || !verifyRes.context || !verifyRes.sessionTokens) {
       return {
         success: false,
+        requires2fa: verifyRes.requires2fa,
+        challengeToken: verifyRes.challengeToken,
+        errorCode: verifyRes.errorCode,
+        matchedUserName: verifyRes.matchedUserName,
         locked: verifyRes.locked,
         retryAfterSeconds: verifyRes.retryAfterSeconds,
         message:
           verifyRes.error ||
-          (lang === 'ar'
+          (verifyRes.requires2fa
+            ? undefined
+            : lang === 'ar'
             ? 'تعذر التحقق من بيانات الدخول لهذا الفرع.'
             : lang === 'en'
             ? 'Could not verify credentials for this branch.'

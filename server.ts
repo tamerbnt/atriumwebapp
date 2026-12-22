@@ -29,13 +29,16 @@ import {
   clearDbPinLockout,
   clearStepUpFailures,
   confirmOwner2faEnrollmentServer,
+  consumeMfaChallengeSession,
   disableOwner2faServer,
   getDbPinLockStatus,
   getSafeSecurityPolicy,
+  issueMfaChallengeToken,
   issueStepUpToken,
   recordDbFailedPinAttempt,
   recordStepUpFailure,
   saveSecurityPolicySettings,
+  verifyMfaChallengeToken,
   verifyOwner2faChallengeServer,
   verifyStepUpToken,
 } from './src/server/mfaService';
@@ -135,6 +138,16 @@ import {
   getPersistentLockStatus,
   recordPersistentLockFailure,
 } from './src/server/rateLimitStore';
+import {
+  computeReferralShareUrl,
+  hmacReferralSignal,
+  normalizeEmailForReferral,
+  normalizePhoneForReferral,
+  normalizeReferralCode,
+  referralAttributeSchema,
+  referralConfigPatchSchema,
+  referralDecisionSchema,
+} from './src/server/referralHelpers';
 import type { BusinessSiteRecord } from './src/types/index';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -143,7 +156,7 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 const IS_PROD = process.env.NODE_ENV === 'production';
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // Ephemeral fallback avoids committing or leaking any static signing secret.
 const EPHEMERAL_SIGNING_KEY = crypto.randomBytes(32).toString('hex');
@@ -249,7 +262,7 @@ async function resolveSiteBusinessId(
     return cached.businessId;
   }
   const admin = getAdminSupabase();
-  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (admin && UUID_RE.test(cleanSiteId)) {
     const { data: siteRow } = await admin
       .from('sites')
@@ -468,7 +481,7 @@ async function resolveBusinessAuthorization(params: {
   }
 
   const admin = getAdminSupabase();
-  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   let ownerUserId = authedReq.authUserId || '';
   let businessName = 'Atrium';
 
@@ -1320,6 +1333,86 @@ async function createApp() {
     let roleRank = 1; // Never trust client-supplied role or roleRank; always derive server-side.
     const pin = typeof body.pin === 'string' ? body.pin.trim() : '';
     const verifiedPinMatch = Boolean(body.verifiedPinMatch);
+    const challengeToken = typeof body.challengeToken === 'string' ? body.challengeToken.trim() : '';
+    const totpOrRecoveryCode =
+      typeof body.totpOrRecoveryCode === 'string' ? body.totpOrRecoveryCode.trim() : '';
+
+    if (challengeToken) {
+      const vc = verifyMfaChallengeToken(challengeToken, { expectedPurpose: ['pin_unlock', 'unlock'] });
+      if (!vc.valid || !vc.claims) {
+        res.status(401).json({
+          ok: false,
+          errorCode: 'mfa_challenge_expired',
+          error: 'Verification session expired. Please enter your PIN again.',
+        });
+        return;
+      }
+      const c = vc.claims;
+      const effTerminal = c.terminalId || terminalId;
+      const pol = await getSafeSecurityPolicy(c.businessId, c.accountId);
+      const lk = await getDbPinLockStatus(c.businessId, effTerminal, Date.now(), pol.pinLockMaxAttempts);
+      if (lk.locked) {
+        res.status(429).json({
+          ok: false,
+          requires2fa: true,
+          locked: true,
+          retryAfterSeconds: lk.retryAfterSeconds,
+          error: `Terminal locked after ${pol.pinLockMaxAttempts} failed attempts.`,
+        });
+        return;
+      }
+      const mc = await verifyOwner2faChallengeServer({
+        businessId: c.businessId,
+        accountId: c.accountId,
+        code: totpOrRecoveryCode,
+      });
+      if (mc.required && !mc.ok) {
+        if (mc.configError) {
+          res.status(503).json({
+            ok: false,
+            requires2fa: true,
+            errorCode: 'mfa_decryption_failed',
+            error:
+              'Two-factor authentication cannot be verified right now due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or contact platform support to recover access.',
+          });
+          return;
+        }
+        const nextLk = await recordDbFailedPinAttempt({
+          accountId: c.accountId,
+          businessId: c.businessId,
+          terminalId: effTerminal,
+          staffId: c.staffId || null,
+          maxAttempts: pol.pinLockMaxAttempts,
+          lockoutSeconds: pol.pinLockoutSeconds,
+        });
+        res.status(nextLk.locked ? 429 : 401).json({
+          ok: false,
+          requires2fa: true,
+          locked: nextLk.locked,
+          remainingAttempts: nextLk.remainingAttempts,
+          retryAfterSeconds: nextLk.retryAfterSeconds,
+          matchedUserName: c.fullName,
+          errorCode: mc.replayedCode ? 'mfa_code_replayed' : 'invalid_2fa_code',
+          error: nextLk.locked
+            ? `Terminal locked after ${pol.pinLockMaxAttempts} failed attempts.`
+            : mc.replayedCode
+            ? 'This 6-digit code was already used. Wait for the next code.'
+            : 'Invalid authenticator or recovery code.',
+        });
+        return;
+      }
+      await clearDbPinLockout(c.businessId, effTerminal);
+      const issued = issueActingStaffToken({
+        staffId: c.staffId || c.userId,
+        staffName: c.fullName,
+        role: c.role,
+        roleRank: c.roleRank,
+        businessId: c.businessId,
+        branchId: c.branchId || undefined,
+      });
+      res.json({ ok: true, token: issued.token, claims: issued.claims });
+      return;
+    }
 
     if (!businessId) {
       res.status(400).json({ ok: false, error: 'Missing businessId' });
@@ -1358,7 +1451,7 @@ async function createApp() {
     const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
     const authHeader = req.headers.authorization || '';
     const bearerJwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
     if (supabaseUrl && (serviceRoleKey || supabaseAnonKey) && staffId) {
       let rpcHandled = false;
@@ -1557,6 +1650,76 @@ async function createApp() {
       return;
     }
 
+    const isOwnerPinCandidate = isOwnerRoleName(role) || roleRank >= 8;
+    if (isOwnerPinCandidate) {
+      const authzForPin = await resolveBusinessAuthorization({ req, businessId, branchId });
+      const ownerAccountId = authzForPin.ownerUserId || (req as AuthedRequest).authUserId || '';
+      const mfaCheck = await verifyOwner2faChallengeServer({
+        businessId,
+        accountId: ownerAccountId,
+        code: totpOrRecoveryCode || undefined,
+      });
+      if (mfaCheck.required && !mfaCheck.ok) {
+        if (mfaCheck.configError) {
+          res.status(503).json({
+            ok: false,
+            requires2fa: true,
+            errorCode: 'mfa_decryption_failed',
+            error:
+              'Two-factor authentication cannot be verified right now due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or contact platform support to recover access.',
+          });
+          return;
+        }
+        if (totpOrRecoveryCode) {
+          const nextLock = await recordDbFailedPinAttempt({
+            accountId: ownerAccountId || null,
+            businessId,
+            terminalId,
+            staffId: staffId || null,
+            nowMs: Date.now(),
+            maxAttempts: policyMaxAttempts,
+            lockoutSeconds: policyLockoutSeconds,
+          });
+          res.status(nextLock.locked ? 429 : 401).json({
+            ok: false,
+            requires2fa: true,
+            locked: nextLock.locked,
+            remainingAttempts: nextLock.remainingAttempts,
+            retryAfterSeconds: nextLock.retryAfterSeconds,
+            matchedUserName: staffName || staffId,
+            errorCode: mfaCheck.replayedCode ? 'mfa_code_replayed' : 'invalid_2fa_code',
+            error: nextLock.locked
+              ? `Too many failed attempts. Locked for ${nextLock.retryAfterSeconds}s.`
+              : mfaCheck.replayedCode
+              ? 'This 6-digit code was already used. Wait for the next code.'
+              : 'Invalid authenticator or recovery code.',
+          });
+          return;
+        }
+        const issuedChallenge = issueMfaChallengeToken({
+          purpose: 'pin_unlock',
+          userId: staffId,
+          email: '',
+          fullName: staffName || staffId,
+          role,
+          roleRank,
+          staffId,
+          businessId,
+          branchId: branchId || null,
+          accountId: ownerAccountId,
+          authMethod: 'pin',
+          terminalId,
+        });
+        res.json({
+          ok: false,
+          requires2fa: true,
+          challengeToken: issuedChallenge.token,
+          matchedUserName: staffName || staffId,
+        });
+        return;
+      }
+    }
+
     await clearDbPinLockout(businessId, terminalId);
     const issued = issueActingStaffToken({
       staffId,
@@ -1696,7 +1859,7 @@ async function createApp() {
       return;
     }
     const stepUpHeader = typeof req.headers['x-step-up-token'] === 'string' ? req.headers['x-step-up-token'].trim() : '';
-    const stepUpCheck = verifyStepUpToken(stepUpHeader, authedReq.authUserId || '', businessId);
+    const stepUpCheck = verifyStepUpToken(stepUpHeader, businessId, authedReq.authUserId);
     if (!stepUpCheck.valid) {
       res.status(403).json({
         ok: false,
@@ -1743,7 +1906,19 @@ async function createApp() {
       return;
     }
     const authedReq = req as AuthedRequest;
-    const rateKey = `stepup:${businessId}:${authedReq.authUserId || email}`;
+    const acting = extractActingStaffClaims(req);
+    const isOwnerCaller =
+      Boolean(authedReq.authUserId && authedReq.authUserId === authz.ownerUserId) &&
+      (!acting.present || isOwnerRoleName(acting.claims?.role));
+    if (!isOwnerCaller) {
+      res.status(403).json({
+        ok: false,
+        errorCode: 'owner_required',
+        error: 'Only the workspace owner can verify credentials for security settings.',
+      });
+      return;
+    }
+    const rateKey = `${businessId}:${authedReq.authUserId || email}`;
     const rl = await checkStepUpRateLimitPersistent(rateKey);
     if (!rl.allowed) {
       res.status(429).json({
@@ -1761,7 +1936,7 @@ async function createApp() {
         const { data, error } = await verifier.auth.signInWithPassword({ email, password });
         if (!error && data?.user) {
           if (authedReq.authUserId && data.user.id !== authedReq.authUserId) {
-            recordStepUpFailure(rateKey);
+            await recordStepUpFailure(rateKey);
             res.status(403).json({
               ok: false,
               error: 'Credentials do not match the currently signed-in account.',
@@ -1782,12 +1957,12 @@ async function createApp() {
     }
 
     if (!verified) {
-      recordStepUpFailure(rateKey);
+      await recordStepUpFailure(rateKey);
       res.status(401).json({ ok: false, error: 'Invalid email or password.' });
       return;
     }
 
-    clearStepUpFailures(rateKey);
+    await clearStepUpFailures(rateKey);
     const issued = issueStepUpToken({
       userId: authedReq.authUserId || authz.ownerUserId || email,
       email,
@@ -1815,6 +1990,18 @@ async function createApp() {
       return;
     }
     const authedReq = req as AuthedRequest;
+    const acting = extractActingStaffClaims(req);
+    const isOwnerCaller =
+      Boolean(authedReq.authUserId && authedReq.authUserId === authz.ownerUserId) &&
+      (!acting.present || isOwnerRoleName(acting.claims?.role));
+    if (!isOwnerCaller) {
+      res.status(403).json({
+        ok: false,
+        errorCode: 'owner_required',
+        error: 'Only the workspace owner can configure two-factor authentication.',
+      });
+      return;
+    }
     const stepCheck = verifyStepUpToken(stepUpToken, businessId, authedReq.authUserId);
     if (!stepCheck.valid || !stepCheck.claims) {
       res.status(403).json({
@@ -1854,12 +2041,35 @@ async function createApp() {
       return;
     }
     const authedReq = req as AuthedRequest;
+    const acting = extractActingStaffClaims(req);
+    const isOwnerCaller =
+      Boolean(authedReq.authUserId && authedReq.authUserId === authz.ownerUserId) &&
+      (!acting.present || isOwnerRoleName(acting.claims?.role));
+    if (!isOwnerCaller) {
+      res.status(403).json({
+        ok: false,
+        errorCode: 'owner_required',
+        error: 'Only the workspace owner can confirm two-factor authentication.',
+      });
+      return;
+    }
     const stepCheck = verifyStepUpToken(stepUpToken, businessId, authedReq.authUserId);
     if (!stepCheck.valid) {
       res.status(403).json({
         ok: false,
         errorCode: 'step_up_required',
         error: 'Password verification expired. Please confirm your email and password again.',
+      });
+      return;
+    }
+    const rateKey = `2fa_confirm:${businessId}:${authedReq.authUserId}`;
+    const rl = await checkStepUpRateLimitPersistent(rateKey);
+    if (!rl.allowed) {
+      res.status(429).json({
+        ok: false,
+        errorCode: 'rate_limited',
+        retryAfterSeconds: rl.retryAfterSeconds,
+        error: `Too many invalid codes. Try again in ${rl.retryAfterSeconds}s.`,
       });
       return;
     }
@@ -1871,6 +2081,18 @@ async function createApp() {
         updatedByStaffId: authz.staffId,
       });
       if (!result.ok) {
+        if (result.error === 'ENROLLMENT_SECRET_UNREADABLE') {
+          res.status(503).json({
+            ok: false,
+            errorCode: 'ENROLLMENT_SECRET_UNREADABLE',
+            error:
+              'Setup secret could not be decrypted by the server (encryption key may have rotated or restarted). Please restart 2FA setup.',
+          });
+          return;
+        }
+        if (result.error === 'INVALID_TOTP_CODE') {
+          await recordStepUpFailure(rateKey);
+        }
         res.status(400).json({
           ok: false,
           errorCode: result.error,
@@ -1883,6 +2105,7 @@ async function createApp() {
         });
         return;
       }
+      await clearStepUpFailures(rateKey);
       res.json({ ok: true, policy: result.policy });
     } catch (err) {
       res.status(500).json({
@@ -1908,12 +2131,35 @@ async function createApp() {
       return;
     }
     const authedReq = req as AuthedRequest;
+    const acting = extractActingStaffClaims(req);
+    const isOwnerCaller =
+      Boolean(authedReq.authUserId && authedReq.authUserId === authz.ownerUserId) &&
+      (!acting.present || isOwnerRoleName(acting.claims?.role));
+    if (!isOwnerCaller) {
+      res.status(403).json({
+        ok: false,
+        errorCode: 'owner_required',
+        error: 'Only the workspace owner can disable two-factor authentication.',
+      });
+      return;
+    }
     const stepCheck = verifyStepUpToken(stepUpToken, businessId, authedReq.authUserId);
     if (!stepCheck.valid) {
       res.status(403).json({
         ok: false,
         errorCode: 'step_up_required',
         error: 'Please confirm your email and password before disabling 2FA.',
+      });
+      return;
+    }
+    const rateKey = `2fa_disable:${businessId}:${authedReq.authUserId}`;
+    const rl = await checkStepUpRateLimitPersistent(rateKey);
+    if (!rl.allowed) {
+      res.status(429).json({
+        ok: false,
+        errorCode: 'rate_limited',
+        retryAfterSeconds: rl.retryAfterSeconds,
+        error: `Too many invalid codes. Try again in ${rl.retryAfterSeconds}s.`,
       });
       return;
     }
@@ -1925,6 +2171,24 @@ async function createApp() {
         updatedByStaffId: authz.staffId,
       });
       if (!result.ok) {
+        if (result.error === 'MFA_DECRYPTION_FAILED') {
+          res.status(503).json({
+            ok: false,
+            errorCode: 'mfa_decryption_failed',
+            error:
+              'Two-factor secret cannot be decrypted due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or use the admin recovery procedure.',
+          });
+          return;
+        }
+        if (result.error === 'DB_UPDATE_FAILED') {
+          res.status(500).json({
+            ok: false,
+            errorCode: 'DB_UPDATE_FAILED',
+            error: 'Failed to update two-factor settings in database.',
+          });
+          return;
+        }
+        await recordStepUpFailure(rateKey);
         res.status(400).json({
           ok: false,
           errorCode: result.error,
@@ -1932,6 +2196,7 @@ async function createApp() {
         });
         return;
       }
+      await clearStepUpFailures(rateKey);
       res.json({ ok: true, policy: result.policy });
     } catch (err) {
       res.status(500).json({
@@ -1955,7 +2220,99 @@ async function createApp() {
     const password = typeof body.password === 'string' ? body.password : '';
     const totpOrRecoveryCode =
       typeof body.totpOrRecoveryCode === 'string' ? body.totpOrRecoveryCode.trim() : '';
+    const challengeToken = typeof body.challengeToken === 'string' ? body.challengeToken.trim() : '';
     const staffIdHint = typeof body.staffId === 'string' ? body.staffId.trim() : '';
+
+    if (challengeToken) {
+      const vc = verifyMfaChallengeToken(challengeToken, { expectedPurpose: ['unlock', 'pin_unlock'] });
+      if (!vc.valid || !vc.claims) {
+        res.status(401).json({
+          ok: false,
+          errorCode: 'mfa_challenge_expired',
+          error: 'Verification session expired. Please enter your credentials again.',
+        });
+        return;
+      }
+      const c = vc.claims;
+      const effTerminal = c.terminalId || terminalId;
+      const pol = await getSafeSecurityPolicy(c.businessId, c.accountId);
+      const lk = await getDbPinLockStatus(c.businessId, effTerminal, Date.now(), pol.pinLockMaxAttempts);
+      if (lk.locked) {
+        res.status(429).json({
+          ok: false,
+          requires2fa: true,
+          locked: true,
+          retryAfterSeconds: lk.retryAfterSeconds,
+          error: `Too many failed attempts. Retry in ${lk.retryAfterSeconds}s.`,
+        });
+        return;
+      }
+      const mc = await verifyOwner2faChallengeServer({
+        businessId: c.businessId,
+        accountId: c.accountId,
+        code: totpOrRecoveryCode,
+      });
+      if (mc.required && !mc.ok) {
+        if (mc.configError) {
+          res.status(503).json({
+            ok: false,
+            requires2fa: true,
+            errorCode: 'mfa_decryption_failed',
+            error:
+              'Two-factor authentication cannot be verified right now due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or contact platform support to recover access.',
+          });
+          return;
+        }
+        const nextLk = await recordDbFailedPinAttempt({
+          accountId: c.accountId,
+          businessId: c.businessId,
+          terminalId: effTerminal,
+          staffId: c.staffId || null,
+          maxAttempts: pol.pinLockMaxAttempts,
+          lockoutSeconds: pol.pinLockoutSeconds,
+        });
+        res.status(nextLk.locked ? 429 : 401).json({
+          ok: false,
+          requires2fa: true,
+          locked: nextLk.locked,
+          remainingAttempts: nextLk.remainingAttempts,
+          retryAfterSeconds: nextLk.retryAfterSeconds,
+          matchedUserName: c.fullName,
+          errorCode: mc.replayedCode ? 'mfa_code_replayed' : 'invalid_2fa_code',
+          error: nextLk.locked
+            ? `Too many failed attempts. Locked for ${nextLk.retryAfterSeconds}s.`
+            : mc.replayedCode
+            ? 'This 6-digit code was already used. Wait for the next code.'
+            : 'Invalid authenticator or recovery code.',
+        });
+        return;
+      }
+      await clearDbPinLockout(c.businessId, effTerminal);
+      const issued = issueActingStaffToken({
+        staffId: c.staffId || c.userId,
+        staffName: c.fullName,
+        role: c.role,
+        roleRank: c.roleRank,
+        businessId: c.businessId,
+        branchId: c.branchId || undefined,
+      });
+      const updatedPolicy = await getSafeSecurityPolicy(c.businessId, c.accountId);
+      res.json({
+        ok: true,
+        token: issued.token,
+        claims: issued.claims,
+        staff: {
+          id: c.staffId || c.userId,
+          fullName: c.fullName,
+          email: c.email,
+          role: c.role,
+          roleRank: c.roleRank,
+          branchId: c.branchId || undefined,
+        },
+        policy: updatedPolicy,
+      });
+      return;
+    }
 
     if (!businessId) {
       res.status(400).json({ ok: false, error: 'Missing businessId' });
@@ -2201,17 +2558,36 @@ async function createApp() {
             ok: false,
             requires2fa: true,
             locked: nextLock.locked,
+            remainingAttempts: nextLock.remainingAttempts,
             retryAfterSeconds: nextLock.retryAfterSeconds,
             matchedUserName: matchedStaff.fullName,
+            errorCode: mfaCheck.replayedCode ? 'mfa_code_replayed' : 'invalid_2fa_code',
             error: nextLock.locked
               ? `Too many failed attempts. Locked for ${nextLock.retryAfterSeconds}s.`
+              : mfaCheck.replayedCode
+              ? 'This 6-digit code was already used. Wait for the next code.'
               : 'Invalid authenticator or recovery code.',
           });
           return;
         }
+        const issuedChallenge = issueMfaChallengeToken({
+          purpose: 'unlock',
+          userId: matchedStaff.id,
+          email: matchedStaff.email,
+          fullName: matchedStaff.fullName,
+          role: matchedStaff.role,
+          roleRank: matchedStaff.roleRank,
+          staffId: matchedStaff.id,
+          businessId,
+          branchId: matchedStaff.branchId || branchId || null,
+          accountId: authz.ownerUserId,
+          authMethod: mode,
+          terminalId,
+        });
         res.json({
           ok: false,
           requires2fa: true,
+          challengeToken: issuedChallenge.token,
           matchedUserName: matchedStaff.fullName,
         });
         return;
@@ -2233,6 +2609,162 @@ async function createApp() {
       token: issued.token,
       claims: issued.claims,
       staff: matchedStaff,
+      policy: updatedPolicy,
+    });
+  });
+
+  // Unified step-2 MFA challenge verification endpoint (never requires re-sending raw PIN/password)
+  app.post('/api/auth/mfa-challenge/verify', async (req, res) => {
+    const clientIp = getClientIp(req);
+    const ipRl = await checkCardScanRateLimitPersistent(`mfa_verify_ip:${clientIp}`, 30);
+    if (!ipRl.allowed) {
+      res.setHeader('Retry-After', String(ipRl.retryAfterSec));
+      res.status(429).json({
+        ok: false,
+        locked: true,
+        retryAfterSeconds: ipRl.retryAfterSec,
+        errorCode: 'RATE_LIMITED',
+        error: 'Too many verification attempts. Please wait before trying again.',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    const challengeToken = typeof body.challengeToken === 'string' ? body.challengeToken.trim() : '';
+    const code = typeof body.code === 'string' ? body.code.trim() : '';
+    const terminalIdHint =
+      typeof body.terminalId === 'string' && body.terminalId.trim()
+        ? body.terminalId.trim()
+        : undefined;
+
+    if (!challengeToken) {
+      res.status(400).json({ ok: false, errorCode: 'missing_challenge', error: 'Missing verification challenge.' });
+      return;
+    }
+
+    const verifiedChallenge = verifyMfaChallengeToken(challengeToken);
+    if (!verifiedChallenge.valid || !verifiedChallenge.claims) {
+      res.status(401).json({
+        ok: false,
+        errorCode: 'mfa_challenge_expired',
+        error: 'Verification session expired. Please enter your credentials again.',
+      });
+      return;
+    }
+    const claims = verifiedChallenge.claims;
+    const terminalId = claims.terminalId || terminalIdHint || `mfa:${claims.userId}`;
+    const policy = await getSafeSecurityPolicy(claims.businessId, claims.accountId);
+    const lock = await getDbPinLockStatus(claims.businessId, terminalId, Date.now(), policy.pinLockMaxAttempts);
+    if (lock.locked) {
+      res.status(429).json({
+        ok: false,
+        requires2fa: true,
+        locked: true,
+        retryAfterSeconds: lock.retryAfterSeconds,
+        errorCode: 'LOCKED_OUT',
+        error: `Too many failed attempts. Locked for ${lock.retryAfterSeconds}s.`,
+      });
+      return;
+    }
+
+    if (!code) {
+      res.status(400).json({
+        ok: false,
+        requires2fa: true,
+        errorCode: 'missing_2fa_code',
+        error: 'Enter your 6-digit authenticator code or recovery code.',
+      });
+      return;
+    }
+
+    const mfaCheck = await verifyOwner2faChallengeServer({
+      businessId: claims.businessId,
+      accountId: claims.accountId,
+      code,
+    });
+    if (mfaCheck.required && !mfaCheck.ok) {
+      if (mfaCheck.configError) {
+        res.status(503).json({
+          ok: false,
+          requires2fa: true,
+          errorCode: 'mfa_decryption_failed',
+          error:
+            'Two-factor authentication cannot be verified right now due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or contact platform support to recover access.',
+        });
+        return;
+      }
+      const nextLock = await recordDbFailedPinAttempt({
+        accountId: claims.accountId,
+        businessId: claims.businessId,
+        terminalId,
+        staffId: claims.staffId || null,
+        maxAttempts: policy.pinLockMaxAttempts,
+        lockoutSeconds: policy.pinLockoutSeconds,
+      });
+      res.status(nextLock.locked ? 429 : 401).json({
+        ok: false,
+        requires2fa: true,
+        locked: nextLock.locked,
+        remainingAttempts: nextLock.remainingAttempts,
+        retryAfterSeconds: nextLock.retryAfterSeconds,
+        matchedUserName: claims.fullName,
+        errorCode: mfaCheck.replayedCode ? 'mfa_code_replayed' : 'invalid_2fa_code',
+        error: nextLock.locked
+          ? `Too many failed attempts. Locked for ${nextLock.retryAfterSeconds}s.`
+          : mfaCheck.replayedCode
+          ? 'This 6-digit code was already used. Wait for the next code.'
+          : 'Invalid authenticator or recovery code.',
+      });
+      return;
+    }
+
+    await clearDbPinLockout(claims.businessId, terminalId);
+    const updatedPolicy = await getSafeSecurityPolicy(claims.businessId, claims.accountId);
+
+    if (claims.purpose === 'unlock' || claims.purpose === 'pin_unlock') {
+      const issued = issueActingStaffToken({
+        staffId: claims.staffId || claims.userId,
+        staffName: claims.fullName,
+        role: claims.role,
+        roleRank: claims.roleRank,
+        businessId: claims.businessId,
+        branchId: claims.branchId || undefined,
+      });
+      res.json({
+        ok: true,
+        purpose: claims.purpose,
+        token: issued.token,
+        claims: issued.claims,
+        staff: {
+          id: claims.staffId || claims.userId,
+          fullName: claims.fullName,
+          email: claims.email,
+          role: claims.role,
+          roleRank: claims.roleRank,
+          branchId: claims.branchId || undefined,
+        },
+        policy: updatedPolicy,
+      });
+      return;
+    }
+
+    const sessionBundle = consumeMfaChallengeSession(claims.jti);
+    if (!sessionBundle) {
+      res.status(401).json({
+        ok: false,
+        errorCode: 'mfa_challenge_expired',
+        error: 'Verification session expired. Please sign in again.',
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      purpose: claims.purpose,
+      context: sessionBundle.context,
+      sessionTokens: {
+        accessToken: sessionBundle.accessToken,
+        refreshToken: sessionBundle.refreshToken,
+      },
       policy: updatedPolicy,
     });
   });
@@ -3587,7 +4119,7 @@ async function createApp() {
       res.status(400).json({ ok: false, errorCode: 'MISSING_TARGET', error: 'Target business and branch are required.' });
       return;
     }
-    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!UUID_RE.test(businessId) || !UUID_RE.test(branchId)) {
       res.status(400).json({ ok: false, errorCode: 'INVALID_TARGET', error: 'Valid target business and branch identifiers are required.' });
       return;
@@ -3779,25 +4311,102 @@ async function createApp() {
       (targetBranchUuid && branchRoles[targetBranchUuid]) ||
       branchRoles[branchId] ||
       (d.role ? String(d.role) : d.staff_role ? String(d.staff_role) : 'Staff');
+    const switchContext = {
+      state: resolvedState,
+      accountId: resolvedAccountId,
+      staffId: d.staff_id ? String(d.staff_id) : authData.user.id,
+      fullName:
+        (typeof d.full_name === 'string' && d.full_name.trim()) ||
+        (typeof authData.user.user_metadata?.full_name === 'string' &&
+          authData.user.user_metadata.full_name.trim()) ||
+        rawEmail.split('@')[0],
+      email: (typeof d.email === 'string' && d.email.trim()) || authData.user.email || rawEmail,
+      role: mappedRole,
+      branchId: targetBranchUuid || (d.branch_id ? String(d.branch_id) : branchId),
+      allowedBusinessIds,
+      allowedBranchIds,
+      branchRoles,
+    };
+
+    const isOwnerSwitch =
+      resolvedState === 'owner' ||
+      isOwnerRoleName(mappedRole) ||
+      computeServerRoleRank(mappedRole) >= 8;
+    if (isOwnerSwitch) {
+      const targetAccountId = resolvedAccountId || authData.user.id;
+      const totpOrRecoveryCode =
+        typeof body.totpOrRecoveryCode === 'string' ? body.totpOrRecoveryCode.trim() : '';
+      const mfaCheck = await verifyOwner2faChallengeServer({
+        businessId: targetBusinessUuid,
+        accountId: targetAccountId,
+        code: totpOrRecoveryCode || undefined,
+      });
+      if (mfaCheck.required && !mfaCheck.ok) {
+        if (mfaCheck.configError) {
+          await userClient.auth.signOut().catch(() => {});
+          res.status(503).json({
+            ok: false,
+            requires2fa: true,
+            errorCode: 'mfa_decryption_failed',
+            error:
+              'Two-factor authentication cannot be verified right now due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or contact platform support to recover access.',
+          });
+          return;
+        }
+        if (!totpOrRecoveryCode) {
+          const issuedChallenge = issueMfaChallengeToken({
+            purpose: 'switch',
+            userId: authData.user.id,
+            email: switchContext.email,
+            fullName: switchContext.fullName,
+            role: mappedRole,
+            roleRank: computeServerRoleRank(mappedRole),
+            staffId: switchContext.staffId,
+            businessId: targetBusinessUuid,
+            branchId: targetBranchUuid,
+            accountId: targetAccountId,
+            authMethod: 'password',
+            sessionBundle: {
+              accessToken,
+              refreshToken,
+              context: switchContext,
+            },
+          });
+          res.json({
+            ok: false,
+            requires2fa: true,
+            challengeToken: issuedChallenge.token,
+            matchedUserName: switchContext.fullName,
+          });
+          return;
+        }
+        const nextLock = await recordFailedPinAttemptPersistent(
+          lockScope,
+          lockId,
+          Date.now(),
+          maxAttempts,
+          lockoutSeconds
+        );
+        res.status(nextLock.locked ? 429 : 401).json({
+          ok: false,
+          requires2fa: true,
+          locked: nextLock.locked,
+          retryAfterSeconds: nextLock.retryAfterSeconds,
+          matchedUserName: switchContext.fullName,
+          errorCode: mfaCheck.replayedCode ? 'mfa_code_replayed' : 'invalid_2fa_code',
+          error: nextLock.locked
+            ? 'Too many failed verification attempts. Please wait before trying again.'
+            : mfaCheck.replayedCode
+            ? 'This 6-digit code was already used. Wait for the next code.'
+            : 'Invalid authenticator or recovery code.',
+        });
+        return;
+      }
+    }
 
     res.json({
       ok: true,
-      context: {
-        state: resolvedState,
-        accountId: resolvedAccountId,
-        staffId: d.staff_id ? String(d.staff_id) : authData.user.id,
-        fullName:
-          (typeof d.full_name === 'string' && d.full_name.trim()) ||
-          (typeof authData.user.user_metadata?.full_name === 'string' &&
-            authData.user.user_metadata.full_name.trim()) ||
-          rawEmail.split('@')[0],
-        email: (typeof d.email === 'string' && d.email.trim()) || authData.user.email || rawEmail,
-        role: mappedRole,
-        branchId: targetBranchUuid || (d.branch_id ? String(d.branch_id) : branchId),
-        allowedBusinessIds,
-        allowedBranchIds,
-        branchRoles,
-      },
+      context: switchContext,
       sessionTokens: {
         accessToken,
         refreshToken,
@@ -3830,7 +4439,7 @@ async function createApp() {
     const requestedBusinessId = typeof body.requestedBusinessId === 'string' ? body.requestedBusinessId.trim() : '';
     const requestedBranchId = typeof body.requestedBranchId === 'string' ? body.requestedBranchId.trim() : '';
 
-    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     const maxAttempts = 5;
     const lockoutSeconds = 15 * 60;
 
@@ -4597,33 +5206,87 @@ async function createApp() {
     const resolvedRoleKey =
       singleSpace?.roleKey || (typeof d.role_key === 'string' ? d.role_key : resolvedRole);
 
+    const resolvedContext = {
+      state: resolvedState,
+      accountId: resolvedAccountId,
+      staffId: singleSpace?.staffId ?? (d.staff_id ? String(d.staff_id) : null),
+      fullName:
+        (typeof d.full_name === 'string' && d.full_name.trim()) ||
+        (typeof authData.user.user_metadata?.full_name === 'string' &&
+          authData.user.user_metadata.full_name.trim()) ||
+        rawEmail.split('@')[0],
+      email: (typeof d.email === 'string' && d.email.trim()) || authData.user.email || rawEmail,
+      role: resolvedRole,
+      roleKey: resolvedRoleKey,
+      customJobTitle:
+        singleSpace?.customJobTitle ??
+        (typeof d.custom_job_title === 'string' ? d.custom_job_title : null),
+      businessId: singleSpace ? singleSpace.businessId : (availableSpaces.length > 1 ? null : allowedBusinessIds[0] || null),
+      branchId: singleSpace ? singleSpace.branchId : (availableSpaces.length > 1 ? null : (d.branch_id ? String(d.branch_id) : allowedBranchIds[0] || null)),
+      allowedBusinessIds,
+      allowedBranchIds,
+      branchRoles,
+      availableSpaces,
+      hasPassword: typeof d.has_password === 'boolean' ? d.has_password : true,
+      mustChangePassword: Boolean(d.must_change_password),
+    };
+
+    // Enforce owner 2FA on single-space password login before releasing session tokens
+    const targetBizForMfa = resolvedContext.businessId || '';
+    const isOwnerLogin =
+      resolvedState === 'owner' ||
+      isOwnerRoleName(resolvedRole) ||
+      computeServerRoleRank(resolvedRole) >= 8;
+    if (singleSpace && targetBizForMfa && isOwnerLogin) {
+      const targetAccountId = resolvedAccountId || authData.user.id;
+      const mfaCheck = await verifyOwner2faChallengeServer({
+        businessId: targetBizForMfa,
+        accountId: targetAccountId,
+      });
+      if (mfaCheck.required && !mfaCheck.ok) {
+        if (mfaCheck.configError) {
+          await userClient.auth.signOut().catch(() => {});
+          res.status(503).json({
+            ok: false,
+            requires2fa: true,
+            errorCode: 'mfa_decryption_failed',
+            error:
+              'Two-factor authentication cannot be verified right now due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or contact platform support to recover access.',
+          });
+          return;
+        }
+        const issuedChallenge = issueMfaChallengeToken({
+          purpose: 'login',
+          userId: authData.user.id,
+          email: resolvedContext.email,
+          fullName: resolvedContext.fullName,
+          role: resolvedRole,
+          roleRank: computeServerRoleRank(resolvedRole),
+          staffId: resolvedContext.staffId,
+          businessId: targetBizForMfa,
+          branchId: resolvedContext.branchId,
+          accountId: targetAccountId,
+          authMethod: 'password',
+          sessionBundle: {
+            accessToken,
+            refreshToken,
+            context: resolvedContext,
+          },
+        });
+        res.json({
+          ok: false,
+          requires2fa: true,
+          challengeToken: issuedChallenge.token,
+          matchedUserName: resolvedContext.fullName,
+        });
+        return;
+      }
+    }
+
     res.json({
       ok: true,
       requiresSpaceSelection: availableSpaces.length > 1,
-      context: {
-        state: resolvedState,
-        accountId: resolvedAccountId,
-        staffId: singleSpace?.staffId ?? (d.staff_id ? String(d.staff_id) : null),
-        fullName:
-          (typeof d.full_name === 'string' && d.full_name.trim()) ||
-          (typeof authData.user.user_metadata?.full_name === 'string' &&
-            authData.user.user_metadata.full_name.trim()) ||
-          rawEmail.split('@')[0],
-        email: (typeof d.email === 'string' && d.email.trim()) || authData.user.email || rawEmail,
-        role: resolvedRole,
-        roleKey: resolvedRoleKey,
-        customJobTitle:
-          singleSpace?.customJobTitle ??
-          (typeof d.custom_job_title === 'string' ? d.custom_job_title : null),
-        businessId: singleSpace ? singleSpace.businessId : (availableSpaces.length > 1 ? null : allowedBusinessIds[0] || null),
-        branchId: singleSpace ? singleSpace.branchId : (availableSpaces.length > 1 ? null : (d.branch_id ? String(d.branch_id) : allowedBranchIds[0] || null)),
-        allowedBusinessIds,
-        allowedBranchIds,
-        branchRoles,
-        availableSpaces,
-        hasPassword: typeof d.has_password === 'boolean' ? d.has_password : true,
-        mustChangePassword: Boolean(d.must_change_password),
-      },
+      context: resolvedContext,
       sessionTokens: {
         accessToken,
         refreshToken,
@@ -4760,28 +5423,79 @@ async function createApp() {
     const resolvedRoleKey =
       matchedSpace?.roleKey || (typeof d.role_key === 'string' ? d.role_key : resolvedRole);
 
+    const selectedContext = {
+      state: resolvedState,
+      accountId: matchedSpace.accountId || resolvedAccountId,
+      staffId: matchedSpace?.staffId ?? (d.staff_id ? String(d.staff_id) : null),
+      fullName: (typeof d.full_name === 'string' && d.full_name.trim()) || '',
+      email: (typeof d.email === 'string' && d.email.trim()) || '',
+      role: resolvedRole,
+      roleKey: resolvedRoleKey,
+      customJobTitle:
+        matchedSpace?.customJobTitle ??
+        (typeof d.custom_job_title === 'string' ? d.custom_job_title : null),
+      businessId: matchedSpace?.businessId || businessId,
+      branchId: matchedSpace?.branchId || branchId,
+      allowedBusinessIds,
+      allowedBranchIds,
+      branchRoles,
+      availableSpaces,
+      hasPassword: typeof d.has_password === 'boolean' ? d.has_password : true,
+      mustChangePassword: Boolean(d.must_change_password),
+    };
+
+    const isOwnerSelect =
+      resolvedState === 'owner' ||
+      isOwnerRoleName(resolvedRole) ||
+      computeServerRoleRank(resolvedRole) >= 8;
+    if (isOwnerSelect) {
+      const targetAccountId = selectedContext.accountId || resolvedAccountId || '';
+      const mfaCheck = await verifyOwner2faChallengeServer({
+        businessId: selectedContext.businessId,
+        accountId: targetAccountId,
+      });
+      if (mfaCheck.required && !mfaCheck.ok) {
+        if (mfaCheck.configError) {
+          res.status(503).json({
+            ok: false,
+            requires2fa: true,
+            errorCode: 'mfa_decryption_failed',
+            error:
+              'Two-factor authentication cannot be verified right now due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or contact platform support to recover access.',
+          });
+          return;
+        }
+        const issuedChallenge = issueMfaChallengeToken({
+          purpose: 'oauth',
+          userId: selectedContext.staffId || targetAccountId,
+          email: selectedContext.email,
+          fullName: selectedContext.fullName,
+          role: resolvedRole,
+          roleRank: computeServerRoleRank(resolvedRole),
+          staffId: selectedContext.staffId,
+          businessId: selectedContext.businessId,
+          branchId: selectedContext.branchId,
+          accountId: targetAccountId,
+          authMethod: 'oauth',
+          sessionBundle: {
+            accessToken,
+            refreshToken: '',
+            context: selectedContext,
+          },
+        });
+        res.json({
+          ok: false,
+          requires2fa: true,
+          challengeToken: issuedChallenge.token,
+          matchedUserName: selectedContext.fullName,
+        });
+        return;
+      }
+    }
+
     res.json({
       ok: true,
-      context: {
-        state: resolvedState,
-        accountId: matchedSpace.accountId || resolvedAccountId,
-        staffId: matchedSpace?.staffId ?? (d.staff_id ? String(d.staff_id) : null),
-        fullName: (typeof d.full_name === 'string' && d.full_name.trim()) || '',
-        email: (typeof d.email === 'string' && d.email.trim()) || '',
-        role: resolvedRole,
-        roleKey: resolvedRoleKey,
-        customJobTitle:
-          matchedSpace?.customJobTitle ??
-          (typeof d.custom_job_title === 'string' ? d.custom_job_title : null),
-        businessId: matchedSpace?.businessId || businessId,
-        branchId: matchedSpace?.branchId || branchId,
-        allowedBusinessIds,
-        allowedBranchIds,
-        branchRoles,
-        availableSpaces,
-        hasPassword: typeof d.has_password === 'boolean' ? d.has_password : true,
-        mustChangePassword: Boolean(d.must_change_password),
-      },
+      context: selectedContext,
     });
   });
 
@@ -5726,6 +6440,562 @@ async function createApp() {
       }
     });
     void next;
+  });
+
+  // =========================================================================
+  // Business Referral Program (Invite & Earn — Single-sided, Essential, cap 5)
+  // =========================================================================
+  const isReferralCronOrAdmin = (req: Request): boolean => {
+    const expected = (process.env.CRON_WORKER_SECRET || '').trim();
+    if (!expected) return false;
+    const headerSecret =
+      typeof req.headers['x-cron-secret'] === 'string' ? req.headers['x-cron-secret'].trim() : '';
+    const authHdr = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+    const bearerSecret = authHdr.startsWith('Bearer ') ? authHdr.slice(7).trim() : '';
+    const candidate = headerSecret || bearerSecret;
+    return (
+      candidate.length === expected.length &&
+      crypto.timingSafeEqual(Buffer.from(candidate, 'utf8'), Buffer.from(expected, 'utf8'))
+    );
+  };
+
+  const getReferralHashSecret = (): string =>
+    (process.env.REFERRAL_HASH_SECRET || process.env.AUTOID_SIGNING_SECRET || '').trim();
+
+  const isReferralSchemaMissing = (err: { message?: string; code?: string } | null | undefined): boolean => {
+    if (!err) return false;
+    const msg = err.message || '';
+    return (
+      err.code === '42P01' ||
+      err.code === '42883' ||
+      err.code === 'PGRST205' ||
+      /does not exist|schema cache|could not find/i.test(msg)
+    );
+  };
+
+  // Public rate-limited code check — never reveals referrer identity/PII
+  app.get('/api/referrals/validate', async (req, res) => {
+    const clientIp = getClientIp(req);
+    const rl = await checkPersistentRateLimit(`ref_validate_ip:${clientIp}`, 30, 60);
+    if (!rl.allowed) {
+      res.status(429).json({ ok: false, valid: false, error: 'Too many requests' });
+      return;
+    }
+
+    const code = normalizeReferralCode(req.query.code);
+    const admin = getAdminSupabase();
+    if (!admin) {
+      res.json({ ok: true, valid: false, programEnabled: false });
+      return;
+    }
+
+    try {
+      const { data: cfg, error: cfgErr } = await admin
+        .from('referral_program_config')
+        .select('is_enabled, hide_for_lifetime')
+        .eq('id', 1)
+        .maybeSingle();
+
+      if (cfgErr && isReferralSchemaMissing(cfgErr)) {
+        res.json({ ok: true, valid: false, programEnabled: false });
+        return;
+      }
+
+      const programEnabled = Boolean(cfg?.is_enabled);
+      if (!programEnabled || !code) {
+        res.json({ ok: true, valid: false, programEnabled });
+        return;
+      }
+
+      const { data: codeRow } = await admin
+        .from('referral_codes')
+        .select('id, account_id, is_active')
+        .eq('code', code)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (!codeRow) {
+        res.json({ ok: true, valid: false, programEnabled });
+        return;
+      }
+
+      if (cfg?.hide_for_lifetime !== false) {
+        const { data: subRow } = await admin
+          .from('account_subscriptions')
+          .select('is_lifetime')
+          .eq('account_id', codeRow.account_id)
+          .order('updated_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (subRow?.is_lifetime) {
+          res.json({ ok: true, valid: false, programEnabled });
+          return;
+        }
+      }
+
+      res.json({ ok: true, valid: true, programEnabled });
+    } catch {
+      res.json({ ok: true, valid: false, programEnabled: false });
+    }
+  });
+
+  // Owner-only summary with privacy-safe progress list (hidden for lifetime accounts & disabled flag)
+  app.get('/api/referrals/summary', requireOwnerSession, async (req, res) => {
+    const ownerAccountId = (req as AuthedRequest).authUserId || '';
+    const admin = getAdminSupabase();
+    if (!admin || !UUID_RE.test(ownerAccountId)) {
+      res.json({ ok: true, visible: false, reason: 'not_configured' });
+      return;
+    }
+
+    const rl = await checkPersistentRateLimit(`ref_summary:${ownerAccountId}`, 30, 60);
+    if (!rl.allowed) {
+      res.status(429).json({ ok: false, error: 'Too many requests' });
+      return;
+    }
+
+    try {
+      const { data: cfg, error: cfgErr } = await admin
+        .from('referral_program_config')
+        .select(
+          'is_enabled, max_rewards_per_account, reward_days, qualification_window_days, min_active_days, min_records_count, min_transactions_count, hide_for_lifetime'
+        )
+        .eq('id', 1)
+        .maybeSingle();
+
+      if (cfgErr && isReferralSchemaMissing(cfgErr)) {
+        res.json({ ok: true, visible: false, reason: 'not_migrated' });
+        return;
+      }
+      if (!cfg?.is_enabled) {
+        res.json({ ok: true, visible: false, reason: 'program_disabled' });
+        return;
+      }
+
+      const { data: subRow } = await admin
+        .from('account_subscriptions')
+        .select('is_lifetime, status, current_period_end')
+        .eq('account_id', ownerAccountId)
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (cfg.hide_for_lifetime !== false && subRow?.is_lifetime) {
+        res.json({ ok: true, visible: false, reason: 'lifetime' });
+        return;
+      }
+
+      const { data: codeData, error: codeErr } = await admin.rpc('get_or_create_referral_code', {
+        p_account_id: ownerAccountId,
+      });
+      if (codeErr || typeof codeData !== 'string') {
+        res.json({ ok: true, visible: false, reason: 'code_unavailable' });
+        return;
+      }
+
+      // Throttled lazy refresh of the owner's own in-flight referrals (max once per 5 min)
+      const refreshGate = await checkPersistentRateLimit(`ref_lazy_eval:${ownerAccountId}`, 1, 300);
+      if (refreshGate.allowed) {
+        const { data: inflight } = await admin
+          .from('referrals')
+          .select('id')
+          .eq('referrer_account_id', ownerAccountId)
+          .in('status', ['signed_up', 'qualifying'])
+          .limit(10);
+        for (const row of inflight || []) {
+          await admin.rpc('evaluate_and_reward_referral', {
+            p_referral_id: row.id,
+            p_force_admin_approve: false,
+          });
+        }
+      }
+
+      const { data: rows } = await admin
+        .from('referrals')
+        .select(
+          'id, status, source, email_verified, onboarding_completed, active_days_count, records_count, transactions_count, fast_tracked_paid, window_ends_at, rewarded_at, created_at'
+        )
+        .eq('referrer_account_id', ownerAccountId)
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+      const safeRows = (rows || []).map((r, idx) => ({
+        id: r.id,
+        labelIndex: (rows?.length || 0) - idx,
+        status: r.status,
+        emailVerified: Boolean(r.email_verified),
+        activeDaysCount: Number(r.active_days_count ?? 0),
+        recordsCount: Number(r.records_count ?? 0),
+        transactionsCount: Number(r.transactions_count ?? 0),
+        fastTrackedPaid: Boolean(r.fast_tracked_paid),
+        windowEndsAt: r.window_ends_at,
+        rewardedAt: r.rewarded_at,
+        createdAt: r.created_at,
+      }));
+
+      const rewardedCount = safeRows.filter((r) => r.status === 'rewarded').length;
+      const pendingCount = safeRows.filter(
+        (r) => r.status === 'signed_up' || r.status === 'qualifying' || r.status === 'pending_review'
+      ).length;
+      const origin = resolveSafeOrigin(req, IS_PROD) || '';
+
+      res.json({
+        ok: true,
+        visible: true,
+        code: codeData,
+        shareUrl: computeReferralShareUrl(origin, codeData),
+        rewardedCount,
+        maxRewards: Number(cfg.max_rewards_per_account ?? 5),
+        pendingCount,
+        rewardDays: Number(cfg.reward_days ?? 30),
+        thresholds: {
+          windowDays: Number(cfg.qualification_window_days ?? 30),
+          minActiveDays: Number(cfg.min_active_days ?? 3),
+          minRecordsCount: Number(cfg.min_records_count ?? 5),
+          minTransactionsCount: Number(cfg.min_transactions_count ?? 3),
+        },
+        items: safeRows,
+      });
+    } catch (err) {
+      console.error('[Referrals summary] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, error: 'Failed to load referral summary' });
+    }
+  });
+
+  // Fail-open post-onboarding attribution (never blocks signup)
+  app.post('/api/referrals/attribute', requireOwnerSession, async (req, res) => {
+    const ownerAccountId = (req as AuthedRequest).authUserId || '';
+    const clientIp = getClientIp(req);
+    const rl = await checkPersistentRateLimit(`ref_attr:${ownerAccountId}:${clientIp}`, 10, 300);
+    if (!rl.allowed) {
+      res.status(429).json({ ok: false, attributed: false, reason: 'rate_limited' });
+      return;
+    }
+
+    const parsed = referralAttributeSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      res.json({ ok: true, attributed: false, reason: 'invalid_input' });
+      return;
+    }
+
+    const code = normalizeReferralCode(parsed.data.code);
+    const admin = getAdminSupabase();
+    if (!admin || !code || !UUID_RE.test(ownerAccountId)) {
+      res.json({ ok: true, attributed: false, reason: 'not_applicable' });
+      return;
+    }
+
+    try {
+      const { data: acct, error: acctErr } = await admin
+        .from('accounts')
+        .select('id, email, phone_number, is_active, deleted_at')
+        .eq('id', ownerAccountId)
+        .maybeSingle();
+
+      if (acctErr || !acct || acct.is_active === false || acct.deleted_at) {
+        res.json({ ok: true, attributed: false, reason: 'account_ineligible' });
+        return;
+      }
+
+      const normEmail = normalizeEmailForReferral(acct.email);
+      const normPhone = normalizePhoneForReferral(
+        (acct as { phone_number?: string | null; phone?: string | null }).phone_number ??
+          (acct as { phone_number?: string | null; phone?: string | null }).phone
+      );
+
+      // Hard-block self-referrals via normalized email alias (+tag / Gmail dots) or E.164 phone
+      const { data: codeRow, error: codeErr } = await admin
+        .from('referral_codes')
+        .select('account_id, is_active')
+        .eq('code', code)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (codeErr && isReferralSchemaMissing(codeErr)) {
+        res.json({ ok: true, attributed: false, reason: 'not_migrated' });
+        return;
+      }
+      if (!codeRow) {
+        res.json({ ok: true, attributed: false, reason: 'invalid_code' });
+        return;
+      }
+      if (codeRow.account_id === ownerAccountId) {
+        res.json({ ok: true, attributed: false, reason: 'self_referral' });
+        return;
+      }
+
+      const { data: referrerAcct } = await admin
+        .from('accounts')
+        .select('id, email, phone_number, is_active, deleted_at')
+        .eq('id', codeRow.account_id)
+        .maybeSingle();
+
+      if (!referrerAcct || referrerAcct.is_active === false || referrerAcct.deleted_at) {
+        res.json({ ok: true, attributed: false, reason: 'referrer_ineligible' });
+        return;
+      }
+
+      const referrerNormEmail = normalizeEmailForReferral(referrerAcct.email);
+      const referrerNormPhone = normalizePhoneForReferral(
+        (referrerAcct as { phone_number?: string | null; phone?: string | null }).phone_number ??
+          (referrerAcct as { phone_number?: string | null; phone?: string | null }).phone
+      );
+
+      if (normEmail && referrerNormEmail && normEmail === referrerNormEmail) {
+        res.json({ ok: true, attributed: false, reason: 'self_referral_email' });
+        return;
+      }
+      if (normPhone && referrerNormPhone && normPhone === referrerNormPhone) {
+        res.json({ ok: true, attributed: false, reason: 'self_referral_phone' });
+        return;
+      }
+
+      // Verify email confirmation status directly from Supabase Auth (never trust client flag)
+      let emailVerified = false;
+      try {
+        const { data: authUserData } = await admin.auth.admin.getUserById(ownerAccountId);
+        emailVerified = Boolean(authUserData?.user?.email_confirmed_at);
+      } catch {
+        emailVerified = false;
+      }
+
+      const secret = getReferralHashSecret();
+
+      const { data, error } = await admin.rpc('attribute_referral', {
+        p_code: code,
+        p_referred_account_id: ownerAccountId,
+        p_referred_auth_user_id: ownerAccountId,
+        p_source: parsed.data.source,
+        p_email_verified: emailVerified,
+        p_ip_hash: hmacReferralSignal(clientIp, secret),
+        p_device_hash: hmacReferralSignal(parsed.data.deviceFingerprint || null, secret),
+        p_email_norm_hash: hmacReferralSignal(normEmail, secret),
+        p_phone_e164_hash: hmacReferralSignal(normPhone, secret),
+      });
+
+      if (error) {
+        if (isReferralSchemaMissing(error)) {
+          res.json({ ok: true, attributed: false, reason: 'not_migrated' });
+          return;
+        }
+        console.warn('[Referrals attribute] rpc warning:', redactSecrets(error.message));
+        res.json({ ok: true, attributed: false, reason: 'attribution_skipped' });
+        return;
+      }
+
+      const result = (data || {}) as Record<string, unknown>;
+      res.json({
+        ok: true,
+        attributed: Boolean(result.ok),
+        alreadyAttributed: Boolean(result.already_attributed),
+        reason: typeof result.reason === 'string' ? result.reason : undefined,
+      });
+    } catch (err) {
+      console.warn('[Referrals attribute] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.json({ ok: true, attributed: false, reason: 'error_ignored' });
+    }
+  });
+
+  // Owner manual progress refresh (throttled)
+  app.post('/api/referrals/check-progress', requireOwnerSession, async (req, res) => {
+    const ownerAccountId = (req as AuthedRequest).authUserId || '';
+    const admin = getAdminSupabase();
+    if (!admin || !UUID_RE.test(ownerAccountId)) {
+      res.json({ ok: true, evaluated: 0 });
+      return;
+    }
+
+    const rl = await checkPersistentRateLimit(`ref_check:${ownerAccountId}`, 6, 300);
+    if (!rl.allowed) {
+      res.status(429).json({ ok: false, error: 'Please wait a few minutes before refreshing again.' });
+      return;
+    }
+
+    try {
+      const { data: rows, error } = await admin
+        .from('referrals')
+        .select('id')
+        .eq('referrer_account_id', ownerAccountId)
+        .in('status', ['signed_up', 'qualifying'])
+        .limit(20);
+
+      if (error && isReferralSchemaMissing(error)) {
+        res.json({ ok: true, evaluated: 0 });
+        return;
+      }
+
+      let rewarded = 0;
+      for (const row of rows || []) {
+        const { data: evalRes } = await admin.rpc('evaluate_and_reward_referral', {
+          p_referral_id: row.id,
+          p_force_admin_approve: false,
+        });
+        if ((evalRes as { status?: string } | null)?.status === 'rewarded') {
+          rewarded += 1;
+        }
+      }
+
+      res.json({ ok: true, evaluated: (rows || []).length, rewarded });
+    } catch (err) {
+      console.error('[Referrals check-progress] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, error: 'Failed to refresh referral progress' });
+    }
+  });
+
+  // Cron / scheduled sweep of in-flight referrals
+  app.post('/api/referrals/sweep', async (req, res) => {
+    if (!isReferralCronOrAdmin(req)) {
+      res.status(401).json({ ok: false, error: 'Unauthorized' });
+      return;
+    }
+    const admin = getAdminSupabase();
+    if (!admin) {
+      res.status(503).json({ ok: false, error: 'Supabase admin client not configured' });
+      return;
+    }
+    const limitRaw = Number((req.body as { limit?: unknown } | undefined)?.limit ?? 100);
+    const limit = Number.isFinite(limitRaw) ? Math.min(500, Math.max(1, Math.floor(limitRaw))) : 100;
+    const { data, error } = await admin.rpc('sweep_pending_referrals', { p_limit: limit });
+    if (error) {
+      res.status(500).json({ ok: false, error: error.message });
+      return;
+    }
+    res.json({ ok: true, ...(data as Record<string, unknown>) });
+  });
+
+  // Admin review queue (protected by CRON_WORKER_SECRET timing-safe check)
+  app.get('/api/admin/referrals', async (req, res) => {
+    if (!isReferralCronOrAdmin(req)) {
+      res.status(401).json({ ok: false, error: 'Unauthorized' });
+      return;
+    }
+    const admin = getAdminSupabase();
+    if (!admin) {
+      res.status(503).json({ ok: false, error: 'Supabase admin client not configured' });
+      return;
+    }
+    const statusFilter = typeof req.query.status === 'string' ? req.query.status.trim() : '';
+    const allowedStatuses = new Set([
+      'signed_up',
+      'qualifying',
+      'pending_review',
+      'qualified',
+      'rewarded',
+      'capped_no_reward',
+      'expired',
+      'rejected',
+      'voided',
+    ]);
+
+    const { data: cfg } = await admin
+      .from('referral_program_config')
+      .select('*')
+      .eq('id', 1)
+      .maybeSingle();
+
+    let query = admin
+      .from('referrals')
+      .select(
+        'id, referrer_account_id, referred_account_id, status, source, email_verified, active_days_count, records_count, transactions_count, fast_tracked_paid, risk_score, risk_flags, review_note, window_ends_at, rewarded_at, created_at'
+      )
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    if (allowedStatuses.has(statusFilter)) {
+      query = query.eq('status', statusFilter);
+    }
+
+    const { data: items, error } = await query;
+    if (error) {
+      res.status(500).json({ ok: false, error: error.message });
+      return;
+    }
+    res.json({ ok: true, config: cfg || null, items: items || [] });
+  });
+
+  app.post('/api/admin/referrals/:id/decision', async (req, res) => {
+    if (!isReferralCronOrAdmin(req)) {
+      res.status(401).json({ ok: false, error: 'Unauthorized' });
+      return;
+    }
+    const referralId = String(req.params.id || '').trim();
+    if (!UUID_RE.test(referralId)) {
+      res.status(400).json({ ok: false, error: 'Invalid referral id' });
+      return;
+    }
+    const parsed = referralDecisionSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'Invalid decision payload' });
+      return;
+    }
+    const admin = getAdminSupabase();
+    if (!admin) {
+      res.status(503).json({ ok: false, error: 'Supabase admin client not configured' });
+      return;
+    }
+
+    if (parsed.data.decision === 'reject') {
+      const { error } = await admin
+        .from('referrals')
+        .update({
+          status: 'rejected',
+          review_note: parsed.data.note || 'Rejected by admin review',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', referralId)
+        .in('status', ['pending_review', 'signed_up', 'qualifying']);
+      if (error) {
+        res.status(500).json({ ok: false, error: error.message });
+        return;
+      }
+      res.json({ ok: true, status: 'rejected' });
+      return;
+    }
+
+    if (parsed.data.note) {
+      await admin
+        .from('referrals')
+        .update({ review_note: parsed.data.note, updated_at: new Date().toISOString() })
+        .eq('id', referralId);
+    }
+
+    const { data, error } = await admin.rpc('evaluate_and_reward_referral', {
+      p_referral_id: referralId,
+      p_force_admin_approve: true,
+    });
+    if (error) {
+      res.status(500).json({ ok: false, error: error.message });
+      return;
+    }
+    res.json({ ok: true, ...(data as Record<string, unknown>) });
+  });
+
+  app.patch('/api/admin/referrals/config', async (req, res) => {
+    if (!isReferralCronOrAdmin(req)) {
+      res.status(401).json({ ok: false, error: 'Unauthorized' });
+      return;
+    }
+    const parsed = referralConfigPatchSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'Invalid config update' });
+      return;
+    }
+    const admin = getAdminSupabase();
+    if (!admin) {
+      res.status(503).json({ ok: false, error: 'Supabase admin client not configured' });
+      return;
+    }
+    const { data, error } = await admin
+      .from('referral_program_config')
+      .update({ ...parsed.data, updated_at: new Date().toISOString() })
+      .eq('id', 1)
+      .select('*')
+      .single();
+    if (error) {
+      res.status(500).json({ ok: false, error: error.message });
+      return;
+    }
+    res.json({ ok: true, config: data });
   });
 
   app.post('/api/funnel/track', requireValidUserIfConfigured, async (req, res) => {

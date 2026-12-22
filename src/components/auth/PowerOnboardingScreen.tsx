@@ -103,6 +103,7 @@ import {
   setOAuthPopupHandoffActive,
 } from '../../lib/supabase/services/authService';
 import { tenantService } from '../../lib/supabase/services/tenantService';
+import { referralService } from '../../lib/supabase/services/referralService';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
@@ -1750,6 +1751,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             return;
           }
 
+          void referralService.attributePendingReferral(undefined, activeSession?.access_token);
           launchWithTransition(onboardRes);
         } catch (err: any) {
           setIsLaunchingToDashboard(false);

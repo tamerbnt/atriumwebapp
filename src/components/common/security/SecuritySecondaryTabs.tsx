@@ -17,6 +17,7 @@ import {
   useAtriumSelector,
 } from '../../../services/store';
 import { securityService } from '../../../lib/supabase/services/securityService';
+import { isSupabaseConfigured } from '../../../lib/supabase/client';
 import type {
   SupportedLanguage as Language,
   SecurityWorkspacePolicy,
@@ -42,6 +43,7 @@ function getSecurityCopy(language: Language) {
       passwordGateTitle: 'تأكيد الهوية بكلمة المرور',
       passwordGateEnableDesc: 'أدخل بريدك الإلكتروني وكلمة المرور الحالية قبل تفعيل التحقق بخطوتين.',
       passwordGateDisableDesc: 'أدخل بريدك الإلكتروني وكلمة المرور الحالية قبل تعطيل التحقق بخطوتين.',
+      passwordGatePolicyDesc: 'أدخل بريدك الإلكتروني وكلمة المرور الحالية لتأكيد حفظ سياسة الأمان.',
       emailLabel: 'البريد الإلكتروني',
       passwordLabel: 'كلمة المرور الحالية',
       verifyContinue: 'تأكيد والمتابعة',
@@ -59,6 +61,15 @@ function getSecurityCopy(language: Language) {
       genericError: 'تعذر إكمال العملية. حاول مرة أخرى.',
       statusOn: 'مفعّل',
       statusOff: 'غير مفعّل',
+      statusRecovery: 'يحتاج إلى استرداد',
+      recoveryBanner:
+        'تعذر فك تشفير سر التحقق بخطوتين الحالي بسبب تغيّر أو فقدان مفتاح التشفير على الخادم. أعد ضبط MFA_SECRET_ENCRYPTION_KEY أو اطلب إعادة تعيين إدارية.',
+      enrollmentUnreadable:
+        'تعذر قراءة مفتاح التسجيل المؤقت على الخادم. يرجى إلغاء المعالج وبدء التسجيل من جديد.',
+      enrollmentExpired: 'انتهت صلاحية جلسة التسجيل. يرجى البدء من جديد.',
+      replayedCode: 'تم استخدام هذا الرمز بالفعل. انتظر الرمز التالي المكوّن من 6 أرقام.',
+      stepUpRequired: 'مطلوب تأكيد كلمة المرور لحفظ التغييرات الأمنية.',
+      policySaveFailed: 'تعذر حفظ سياسة الأمان على الخادم.',
       disableBtn: 'تعطيل التحقق بخطوتين',
       enableBtn: 'تفعيل التحقق بخطوتين',
       confirmDisableBtn: 'تأكيد التعطيل',
@@ -74,6 +85,8 @@ function getSecurityCopy(language: Language) {
         'Saisissez votre e-mail et votre mot de passe actuel avant d’activer la double authentification.',
       passwordGateDisableDesc:
         'Saisissez votre e-mail et votre mot de passe actuel avant de désactiver la double authentification.',
+      passwordGatePolicyDesc:
+        'Saisissez votre e-mail et votre mot de passe actuel pour enregistrer la politique de sécurité.',
       emailLabel: 'Adresse e-mail',
       passwordLabel: 'Mot de passe actuel',
       verifyContinue: 'Vérifier et continuer',
@@ -93,6 +106,15 @@ function getSecurityCopy(language: Language) {
       genericError: 'Impossible de terminer l’opération. Veuillez réessayer.',
       statusOn: 'Activée',
       statusOff: 'Désactivée',
+      statusRecovery: 'Récupération requise',
+      recoveryBanner:
+        'Impossible de déchiffrer le secret 2FA existant (clé MFA_SECRET_ENCRYPTION_KEY modifiée ou manquante). Restaurez la clé ou effectuez une réinitialisation administrateur.',
+      enrollmentUnreadable:
+        'Impossible de lire le secret d’enrôlement temporaire côté serveur. Recommencez l’activation.',
+      enrollmentExpired: 'La session d’enrôlement a expiré. Veuillez recommencer.',
+      replayedCode: 'Ce code a déjà été utilisé. Attendez le prochain code à 6 chiffres.',
+      stepUpRequired: 'Veuillez confirmer votre mot de passe pour enregistrer cette politique.',
+      policySaveFailed: 'Échec de l’enregistrement de la politique sur le serveur.',
       disableBtn: 'Désactiver la 2FA',
       enableBtn: 'Activer la 2FA',
       confirmDisableBtn: 'Confirmer la désactivation',
@@ -107,6 +129,8 @@ function getSecurityCopy(language: Language) {
       'Enter your email and current password before enabling two-factor authentication.',
     passwordGateDisableDesc:
       'Enter your email and current password before disabling two-factor authentication.',
+    passwordGatePolicyDesc:
+      'Enter your email and current password to save workspace security policy changes.',
     emailLabel: 'Email address',
     passwordLabel: 'Current password',
     verifyContinue: 'Verify & continue',
@@ -126,6 +150,15 @@ function getSecurityCopy(language: Language) {
     genericError: 'Could not complete the request. Please try again.',
     statusOn: 'Enabled',
     statusOff: 'Off',
+    statusRecovery: 'Needs Recovery',
+    recoveryBanner:
+      'The stored 2FA secret cannot be decrypted due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or ask an operator to reset owner 2FA.',
+    enrollmentUnreadable:
+      'The pending enrollment secret could not be read on the server. Cancel and start setup again.',
+    enrollmentExpired: 'The enrollment session expired. Please start setup again.',
+    replayedCode: 'This 6-digit code was already used. Wait for the next code.',
+    stepUpRequired: 'Password confirmation is required to save security policy changes.',
+    policySaveFailed: 'Could not save security policy to the server.',
     disableBtn: 'Disable 2FA',
     enableBtn: 'Enable 2FA',
     confirmDisableBtn: 'Confirm disable',
@@ -165,6 +198,7 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
   );
 
   const is2faConfigured = isOwner2faEffectivelyConfigured(policy);
+  const needsRecovery = Boolean(policy.mfaDecryptionFailed);
   const recoveryCount =
     typeof policy.owner2faRecoveryCount === 'number'
       ? policy.owner2faRecoveryCount
@@ -177,6 +211,14 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
     Boolean(policy.requirePinOnIdle)
   );
   const [savingPolicy, setSavingPolicy] = useState(false);
+  const [policyError, setPolicyError] = useState<string | null>(null);
+  const [pendingPolicyPayload, setPendingPolicyPayload] = useState<{
+    requirePinOnIdle: boolean;
+    sessionTimeoutMinutes: number;
+    pinLockMaxAttempts: number;
+    pinLockoutSeconds: number;
+    logSensitiveReads: boolean;
+  } | null>(null);
 
   useEffect(() => {
     setTimeoutMin(policy.sessionTimeoutMinutes);
@@ -185,8 +227,14 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
     setRequirePinOnIdle(Boolean(policy.requirePinOnIdle));
   }, [policy]);
 
-  // Password-gated 2FA wizard state (stepUpToken stays strictly in memory, never localStorage)
-  type WizardMode = 'idle' | 'step_up_enable' | 'enroll' | 'step_up_disable' | 'confirm_disable';
+  // Password-gated 2FA & policy wizard state (stepUpToken stays strictly in memory, never localStorage)
+  type WizardMode =
+    | 'idle'
+    | 'step_up_enable'
+    | 'enroll'
+    | 'step_up_disable'
+    | 'confirm_disable'
+    | 'step_up_policy';
   const [wizardMode, setWizardMode] = useState<WizardMode>('idle');
   const [stepUpToken, setStepUpToken] = useState<string>('');
   const [stepUpEmail, setStepUpEmail] = useState<string>(accountEmail || currentUserEmail);
@@ -218,6 +266,7 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
     setStepUpPassword('');
     setShowStepUpPassword(false);
     setEnrollment(null);
+    setPendingPolicyPayload(null);
     setTotpVerifyInput('');
     setTwoFaDisableCode('');
     setWizardError(null);
@@ -225,40 +274,77 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
     setCopiedFlag(null);
   };
 
+  const mapServerError = (errorCode?: string, fallback?: string): string => {
+    if (errorCode === 'ENROLLMENT_SECRET_UNREADABLE') return copy.enrollmentUnreadable;
+    if (errorCode === 'ENROLLMENT_EXPIRED' || errorCode === 'NO_PENDING_ENROLLMENT') {
+      return copy.enrollmentExpired;
+    }
+    if (errorCode === 'mfa_decryption_failed' || errorCode === 'MFA_DECRYPTION_FAILED') {
+      return copy.recoveryBanner;
+    }
+    if (errorCode === 'mfa_code_replayed') return copy.replayedCode;
+    if (errorCode === 'step_up_required') return copy.stepUpRequired;
+    return fallback || copy.genericError;
+  };
+
   const handleSaveSecurityPolicy = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isViewOnly || savingPolicy) return;
     setSavingPolicy(true);
+    setPolicyError(null);
     try {
       const clampedTimeout = Math.min(480, Math.max(5, Number(timeoutMin) || 15));
       const clampedMax = Math.min(20, Math.max(3, Number(maxAttempts) || 5));
       const clampedLock = Math.min(3600, Math.max(30, Number(lockSeconds) || 300));
-
-      const serverRes = await securityService.saveServerSecurityPolicy({
-        businessId: currentBusinessId,
+      const payload = {
         requirePinOnIdle,
         sessionTimeoutMinutes: clampedTimeout,
         pinLockMaxAttempts: clampedMax,
         pinLockoutSeconds: clampedLock,
         logSensitiveReads: false,
+      };
+
+      if (!isSupabaseConfigured()) {
+        updateSecurityWorkspacePolicy(payload);
+        showToast({
+          type: 'success',
+          title: t('phase2_sec_policy_tab', language),
+          message: t('phase2_sec_policy_saved', language),
+        });
+        return;
+      }
+
+      const serverRes = await securityService.saveServerSecurityPolicy({
+        businessId: currentBusinessId,
+        ...payload,
+        stepUpToken: stepUpToken || undefined,
       });
 
       if (serverRes.ok && serverRes.policy) {
         setSafeSecurityPolicyAction(serverRes.policy);
-      } else {
-        updateSecurityWorkspacePolicy({
-          sessionTimeoutMinutes: clampedTimeout,
-          pinLockMaxAttempts: clampedMax,
-          pinLockoutSeconds: clampedLock,
-          requirePinOnIdle,
-          logSensitiveReads: false,
+        setPendingPolicyPayload(null);
+        showToast({
+          type: 'success',
+          title: t('phase2_sec_policy_tab', language),
+          message: t('phase2_sec_policy_saved', language),
         });
+        return;
       }
 
+      if (serverRes.errorCode === 'step_up_required') {
+        setPendingPolicyPayload(payload);
+        setStepUpPassword('');
+        setWizardError(copy.stepUpRequired);
+        setWizardMode('step_up_policy');
+        return;
+      }
+
+      const errMsg = mapServerError(serverRes.errorCode, serverRes.error || copy.policySaveFailed);
+      setPolicyError(errMsg);
       showToast({
-        type: 'success',
+        type: 'error',
         title: t('phase2_sec_policy_tab', language),
-        message: t('phase2_sec_policy_saved', language),
+        message: errMsg,
       });
     } finally {
       setSavingPolicy(false);
@@ -287,13 +373,36 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
       setStepUpToken(res.stepUpToken);
       setStepUpPassword('');
 
+      if (wizardMode === 'step_up_policy' && pendingPolicyPayload) {
+        const saveRes = await securityService.saveServerSecurityPolicy({
+          businessId: currentBusinessId,
+          ...pendingPolicyPayload,
+          stepUpToken: res.stepUpToken,
+        });
+        if (saveRes.ok && saveRes.policy) {
+          setSafeSecurityPolicyAction(saveRes.policy);
+          setPolicyError(null);
+          resetWizard();
+          showToast({
+            type: 'success',
+            title: t('phase2_sec_policy_tab', language),
+            message: t('phase2_sec_policy_saved', language),
+          });
+          return;
+        }
+        const errMsg = mapServerError(saveRes.errorCode, saveRes.error || copy.policySaveFailed);
+        setPolicyError(errMsg);
+        setWizardError(errMsg);
+        return;
+      }
+
       if (wizardMode === 'step_up_enable') {
         const enrollRes = await securityService.beginServer2faEnrollment({
           businessId: currentBusinessId,
           stepUpToken: res.stepUpToken,
         });
         if (!enrollRes.ok || !enrollRes.enrollment) {
-          setWizardError(enrollRes.error || copy.serverRequired);
+          setWizardError(mapServerError(enrollRes.errorCode, enrollRes.error || copy.serverRequired));
           return;
         }
         setEnrollment(enrollRes.enrollment);
@@ -328,7 +437,12 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
           message: t('phase2_sec_2fa_enabled_msg', language),
         });
       } else {
-        setWizardError(res.error || t('phase2_sec_2fa_invalid_code', language));
+        setWizardError(
+          mapServerError(
+            res.errorCode,
+            res.error || t('phase2_sec_2fa_invalid_code', language)
+          )
+        );
       }
     } finally {
       setWizardBusy(false);
@@ -355,7 +469,12 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
           message: t('phase2_sec_2fa_disabled_msg', language),
         });
       } else {
-        setWizardError(res.error || t('phase2_sec_2fa_invalid_code', language));
+        setWizardError(
+          mapServerError(
+            res.errorCode,
+            res.error || t('phase2_sec_2fa_invalid_code', language)
+          )
+        );
       }
     } finally {
       setWizardBusy(false);
@@ -470,6 +589,13 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
           </div>
         )}
 
+        {policyError && (
+          <div className="flex items-center gap-2 rounded-[var(--r-ctl,10px)] px-3 py-2 text-xs font-medium bg-[var(--danger-bg)] text-[var(--danger-fg)]">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{policyError}</span>
+          </div>
+        )}
+
         <div className="flex justify-end">
           <button
             type="submit"
@@ -503,14 +629,25 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
           </div>
           <span
             className={`t-cap font-semibold ${
-              is2faConfigured ? 'text-[var(--ok-fg)]' : 'text-[var(--muted)]'
+              needsRecovery
+                ? 'text-[var(--warn-fg,var(--danger-fg))]'
+                : is2faConfigured
+                ? 'text-[var(--ok-fg)]'
+                : 'text-[var(--muted)]'
             }`}
           >
-            {is2faConfigured ? copy.statusOn : copy.statusOff}
+            {needsRecovery ? copy.statusRecovery : is2faConfigured ? copy.statusOn : copy.statusOff}
           </span>
         </div>
 
         <p className="t-cap text-[var(--muted)]">{t('phase2_sec_2fa_desc', language)}</p>
+
+        {needsRecovery && (
+          <div className="flex items-start gap-2 rounded-[var(--r-ctl,10px)] px-3 py-2.5 text-xs font-medium bg-[var(--warn-bg,var(--danger-bg))] text-[var(--warn-fg,var(--danger-fg))]">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{copy.recoveryBanner}</span>
+          </div>
+        )}
 
         {wizardError && (
           <div className="flex items-center gap-2 rounded-[var(--r-ctl,10px)] px-3 py-2 text-xs font-medium bg-[var(--danger-bg)] text-[var(--danger-fg)]">
@@ -519,7 +656,7 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
           </div>
         )}
 
-        {wizardMode === 'idle' && !is2faConfigured && (
+        {wizardMode === 'idle' && !is2faConfigured && !needsRecovery && (
           <div>
             <button
               type="button"
@@ -564,7 +701,9 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
           </div>
         )}
 
-        {(wizardMode === 'step_up_enable' || wizardMode === 'step_up_disable') && (
+        {(wizardMode === 'step_up_enable' ||
+          wizardMode === 'step_up_disable' ||
+          wizardMode === 'step_up_policy') && (
           <form onSubmit={handleStepUpSubmit} className="flex flex-col gap-[var(--s3,12px)]">
             <div className="p-[var(--s3,12px)] rounded-[var(--r-card,12px)] bg-[var(--panel)] flex flex-col gap-3">
               <div>
@@ -574,6 +713,8 @@ export const SecurityAuthPolicyTab: React.FC<{ language: Language; isViewOnly?: 
                 <div className="t-cap text-[var(--muted)] mt-0.5">
                   {wizardMode === 'step_up_enable'
                     ? copy.passwordGateEnableDesc
+                    : wizardMode === 'step_up_policy'
+                    ? copy.passwordGatePolicyDesc
                     : copy.passwordGateDisableDesc}
                 </div>
               </div>

@@ -26,6 +26,12 @@ import {
   setOAuthPopupHandoffActive,
   type LoginSpaceOption,
 } from '../../lib/supabase/services/authService';
+import { securityService } from '../../lib/supabase/services/securityService';
+import {
+  readPendingReferralCode,
+  referralService,
+  savePendingReferralCode,
+} from '../../lib/supabase/services/referralService';
 import { isSupabaseConfigured } from '../../lib/supabase/client';
 import { t } from '../../utils/i18n';
 
@@ -83,11 +89,49 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     }
   };
   const [rememberDevice, setRememberDevice] = useState(true);
+  const [validReferralCode, setValidReferralCode] = useState<string | null>(null);
+  const [showReferralInput, setShowReferralInput] = useState(false);
+  const [manualReferralInput, setManualReferralInput] = useState('');
+  const [manualReferralFeedback, setManualReferralFeedback] = useState<'ok' | 'invalid' | null>(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isGoogleConnected, setIsGoogleConnected] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const pending = readPendingReferralCode();
+    if (!pending) return;
+    void referralService.validateCode(pending.code).then((res) => {
+      if (active && res.programEnabled && res.valid) {
+        setValidReferralCode(pending.code);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleApplyManualReferral = async () => {
+    const trimmed = manualReferralInput.trim();
+    if (!trimmed) return;
+    const check = await referralService.validateCode(trimmed);
+    if (check.programEnabled && check.valid) {
+      const saved = savePendingReferralCode(trimmed, 'manual');
+      if (saved) {
+        setValidReferralCode(saved.code);
+        setManualReferralFeedback('ok');
+        setShowReferralInput(false);
+        return;
+      }
+    }
+    setManualReferralFeedback('invalid');
+  };
   const googleHandoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const googleStuckWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pending2fa, setPending2fa] = useState<{
+    mode?: 'cloud' | 'local';
+    purpose?: 'login' | 'oauth';
+    challengeToken?: string;
+    mfaRecoveryRequired?: boolean;
     identifier: string;
     password: string;
     matchedUserName?: string;
@@ -97,8 +141,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       staffId?: string | null;
       role?: string | null;
     };
+    spaceOption?: LoginSpaceOption;
   } | null>(null);
   const [twoFaCode, setTwoFaCode] = useState('');
+  const [isVerifying2fa, setIsVerifying2fa] = useState(false);
 
   // Multi-branch space selector state (cloud tokens stay strictly in ref memory only)
   const pendingCloudTokensRef = useRef<{ accessToken: string; refreshToken: string } | null>(null);
@@ -345,6 +391,40 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         }
 
         if (!resolveRes.ok || !resolveRes.context || !resolveRes.sessionTokens) {
+          if (resolveRes.errorCode === 'mfa_decryption_failed') {
+            setPending2fa({
+              mode: 'cloud',
+              purpose: 'login',
+              mfaRecoveryRequired: true,
+              identifier: cleanEmail,
+              password: '',
+              matchedUserName: resolveRes.matchedUserName,
+            });
+            setTwoFaCode('');
+            setError(
+              isAr
+                ? 'تعذر فك تشفير سر التحقق بخطوتين بسبب تغيّر مفتاح التشفير على الخادم. أعد ضبط MFA_SECRET_ENCRYPTION_KEY أو اطلب إعادة تعيين إدارية.'
+                : isFr
+                ? 'Impossible de déchiffrer le secret 2FA (clé serveur modifiée ou manquante). Restaurez MFA_SECRET_ENCRYPTION_KEY ou contactez le support administrateur.'
+                : 'The stored 2FA secret cannot be decrypted due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or contact support.',
+              '2fa'
+            );
+            return;
+          }
+          if (resolveRes.requires2fa && resolveRes.challengeToken) {
+            setPending2fa({
+              mode: 'cloud',
+              purpose: 'login',
+              challengeToken: resolveRes.challengeToken,
+              mfaRecoveryRequired: false,
+              identifier: cleanEmail,
+              password: '',
+              matchedUserName: resolveRes.matchedUserName,
+            });
+            setTwoFaCode('');
+            setError(null);
+            return;
+          }
           if (resolveRes.errorCode === 'EMAIL_NOT_CONFIRMED') {
             setShowResendConfirmation(true);
             setError(
@@ -541,6 +621,45 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           branchId: space.branchId,
         });
         if (!selectRes.ok || !selectRes.context) {
+          if (selectRes.errorCode === 'mfa_decryption_failed') {
+            setPendingSpacePick(null);
+            setPending2fa({
+              mode: 'cloud',
+              purpose: 'oauth',
+              mfaRecoveryRequired: true,
+              identifier: pendingSpacePick.email,
+              password: '',
+              matchedUserName: selectRes.matchedUserName || pendingSpacePick.fullName,
+              spaceOption: space,
+            });
+            setTwoFaCode('');
+            setError(
+              isAr
+                ? 'تعذر فك تشفير سر التحقق بخطوتين بسبب تغيّر مفتاح التشفير على الخادم. أعد ضبط MFA_SECRET_ENCRYPTION_KEY أو اطلب إعادة تعيين إدارية.'
+                : isFr
+                ? 'Impossible de déchiffrer le secret 2FA (clé serveur modifiée ou manquante). Restaurez MFA_SECRET_ENCRYPTION_KEY ou contactez le support administrateur.'
+                : 'The stored 2FA secret cannot be decrypted due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or contact support.',
+              '2fa'
+            );
+            return;
+          }
+          if (selectRes.requires2fa && selectRes.challengeToken) {
+            const heldEmail = pendingSpacePick.email;
+            setPendingSpacePick(null);
+            setPending2fa({
+              mode: 'cloud',
+              purpose: 'oauth',
+              challengeToken: selectRes.challengeToken,
+              mfaRecoveryRequired: false,
+              identifier: heldEmail,
+              password: '',
+              matchedUserName: selectRes.matchedUserName || pendingSpacePick.fullName,
+              spaceOption: space,
+            });
+            setTwoFaCode('');
+            setError(null);
+            return;
+          }
           setSpacePickError(
             selectRes.error ||
               (isAr
@@ -676,14 +795,123 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     }
   };
 
-  const handle2faSubmit = (e: React.FormEvent) => {
+  const handle2faSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pending2fa) return;
+    if (!pending2fa || pending2fa.mfaRecoveryRequired || isVerifying2fa) return;
     const cleanCode = twoFaCode.trim();
     if (!cleanCode) {
-      setError(t('phase2_sec_2fa_enter_code', language));
+      setError(t('phase2_sec_2fa_enter_code', language), '2fa');
       return;
     }
+
+    if (pending2fa.mode === 'cloud' && pending2fa.challengeToken) {
+      setIsVerifying2fa(true);
+      setError(null);
+      try {
+        const verifyRes = await securityService.verifyMfaChallenge({
+          challengeToken: pending2fa.challengeToken,
+          code: cleanCode,
+        });
+        if (!verifyRes.ok) {
+          if (verifyRes.errorCode === 'mfa_decryption_failed') {
+            setPending2fa((prev) => (prev ? { ...prev, mfaRecoveryRequired: true, challengeToken: undefined } : null));
+            setError(
+              isAr
+                ? 'تعذر فك تشفير سر التحقق بخطوتين بسبب تغيّر مفتاح التشفير على الخادم. أعد ضبط MFA_SECRET_ENCRYPTION_KEY أو اطلب إعادة تعيين إدارية.'
+                : isFr
+                ? 'Impossible de déchiffrer le secret 2FA (clé serveur modifiée ou manquante). Restaurez MFA_SECRET_ENCRYPTION_KEY ou contactez le support administrateur.'
+                : 'The stored 2FA secret cannot be decrypted due to a server encryption key mismatch. Restore MFA_SECRET_ENCRYPTION_KEY or contact support.',
+              '2fa'
+            );
+            return;
+          }
+          if (verifyRes.errorCode === 'mfa_challenge_expired') {
+            setPending2fa(null);
+            setTwoFaCode('');
+            pendingCloudTokensRef.current = null;
+            setError(
+              isAr
+                ? 'انتهت صلاحية جلسة التحقق. يرجى تسجيل الدخول مرة أخرى.'
+                : isFr
+                ? 'Session de vérification expirée. Veuillez vous reconnecter.'
+                : 'Verification session expired. Please sign in again.'
+            );
+            return;
+          }
+          if (verifyRes.locked) {
+            setPending2fa(null);
+            setTwoFaCode('');
+            pendingCloudTokensRef.current = null;
+            setError(verifyRes.error || t('phase2_sec_2fa_invalid_code', language));
+            return;
+          }
+          if (verifyRes.errorCode === 'mfa_code_replayed') {
+            setError(
+              isAr
+                ? 'تم استخدام هذا الرمز بالفعل. انتظر الرمز التالي المكوّن من 6 أرقام.'
+                : isFr
+                ? 'Ce code a déjà été utilisé. Attendez le prochain code à 6 chiffres.'
+                : 'This 6-digit code was already used. Wait for the next code.',
+              '2fa'
+            );
+            return;
+          }
+          setError(verifyRes.error || t('phase2_sec_2fa_invalid_code', language), '2fa');
+          return;
+        }
+
+        const ctx = verifyRes.context || {};
+        const space = pending2fa.spaceOption || (Array.isArray(ctx.availableSpaces) ? ctx.availableSpaces[0] : null);
+        const accessToken =
+          verifyRes.sessionTokens?.accessToken || pendingCloudTokensRef.current?.accessToken || '';
+        const refreshToken =
+          verifyRes.sessionTokens?.refreshToken || pendingCloudTokensRef.current?.refreshToken || '';
+
+        if (!accessToken || !ctx.businessId || !ctx.branchId) {
+          setError(
+            isAr
+              ? 'تعذر إكمال تسجيل الدخول. يرجى المحاولة مرة أخرى.'
+              : isFr
+              ? 'Impossible de finaliser la connexion. Veuillez réessayer.'
+              : 'Could not finalize sign-in. Please try again.'
+          );
+          return;
+        }
+
+        const finishRes = await completeCloudSpaceLoginAction({
+          businessId: String(ctx.businessId),
+          branchId: String(ctx.branchId),
+          staffId: ctx.staffId ? String(ctx.staffId) : null,
+          role: String(ctx.role || space?.role || 'Owner'),
+          roleKey: ctx.roleKey ? String(ctx.roleKey) : space?.roleKey,
+          customJobTitle: ctx.customJobTitle ? String(ctx.customJobTitle) : space?.customJobTitle,
+          accountId: ctx.accountId ? String(ctx.accountId) : space?.accountId,
+          fullName: typeof ctx.fullName === 'string' ? ctx.fullName : pending2fa.matchedUserName,
+          email: typeof ctx.email === 'string' ? ctx.email : pending2fa.identifier,
+          businessCategory: space?.businessCategory,
+          businessName: space?.businessName,
+          branchName: space?.branchName,
+          accessToken,
+          refreshToken,
+        });
+        if (!finishRes.success) {
+          setError(finishRes.error || 'Unable to complete sign-in.');
+          return;
+        }
+        pendingCloudTokensRef.current = null;
+        setPending2fa(null);
+        setTwoFaCode('');
+        setError(null);
+        markOnboardedSession();
+        if (ctx.hasPassword !== false && !ctx.mustChangePassword) {
+          onSignedInDirectly?.();
+        }
+      } finally {
+        setIsVerifying2fa(false);
+      }
+      return;
+    }
+
     const res = login(
       pending2fa.identifier || email,
       pending2fa.password || password,
@@ -697,7 +925,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       setError(null);
       onSignedInDirectly?.();
     } else {
-      setError(res.message || t('phase2_sec_2fa_invalid_code', language));
+      setError(res.message || t('phase2_sec_2fa_invalid_code', language), '2fa');
       if ('locked' in res && res.locked) {
         setPending2fa(null);
         setTwoFaCode('');
@@ -816,6 +1044,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                         ? 'Accédez à votre espace avec votre e-mail professionnel et votre mot de passe.'
                         : 'Access your workspace with your work email and password.'}
                     </p>
+                    {validReferralCode && (
+                      <div
+                        data-referral-welcome-banner="true"
+                        className="mt-1 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-[var(--ob-text-heading,#FFF5EE)] t-cap"
+                      >
+                        <Sparkles size={13} strokeWidth={2} className="text-[var(--ob-amber,#FF8F63)] shrink-0" aria-hidden="true" />
+                        <span>
+                          {isAr
+                            ? 'تمت دعوتك عبر شريك Atrium — أكمل إنشاء عملك الجديد.'
+                            : isFr
+                            ? 'Invité par un partenaire Atrium — créez votre nouvelle entreprise.'
+                            : 'Invited by an Atrium partner — complete setup for your new business.'}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -971,7 +1214,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                               {pending2fa.matchedUserName || (isAr ? 'المالك' : isFr ? 'Propriétaire' : 'Owner')}
                             </div>
                             <div className="t-cap text-[var(--ob-text-muted,#D9BEB0)]">
-                              {isAr
+                              {pending2fa.mfaRecoveryRequired
+                                ? isAr
+                                  ? 'يلزم استعادة مفتاح التشفير أو إعادة تعيين التحقق الثنائي إدارياً.'
+                                  : isFr
+                                  ? 'Restauration de la clé de chiffrement ou réinitialisation administrateur requise.'
+                                  : 'Server encryption key restoration or admin 2FA reset is required.'
+                                : isAr
                                 ? 'أدخل رمز المصادقة الثنائي (6 أرقام) أو رمز الاسترداد.'
                                 : isFr
                                 ? 'Entrez le code d’authentification à 6 chiffres ou un code de secours.'
@@ -980,44 +1229,53 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                           </div>
                         </div>
 
-                        <LabelInput
-                          field="2FACode"
-                          label={isAr ? 'رمز 2FA / الاسترداد' : isFr ? 'Code 2FA / secours' : '2FA or Recovery Code'}
-                          value={twoFaCode}
-                          onChange={(val) => {
-                            setTwoFaCode(String(val));
-                            if (error) setError(null);
-                          }}
-                          invalid={Boolean(error)}
-                          shakeKey={errorShakeKey}
-                          type="text"
-                          height={42}
-                          corner={12}
-                        />
+                        {!pending2fa.mfaRecoveryRequired && (
+                          <LabelInput
+                            field="2FACode"
+                            label={isAr ? 'رمز 2FA / الاسترداد' : isFr ? 'Code 2FA / secours' : '2FA or Recovery Code'}
+                            value={twoFaCode}
+                            onChange={(val) => {
+                              setTwoFaCode(String(val));
+                              if (error) setError(null);
+                            }}
+                            invalid={Boolean(error)}
+                            shakeKey={errorShakeKey}
+                            type="text"
+                            autoComplete="one-time-code"
+                            disabled={isVerifying2fa}
+                            height={42}
+                            corner={12}
+                          />
+                        )}
 
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
                             data-sq="ctl"
+                            disabled={isVerifying2fa}
                             onClick={() => {
+                              pendingCloudTokensRef.current = null;
                               setPending2fa(null);
                               setTwoFaCode('');
                               setError(null);
                             }}
-                            className="h-[var(--btn-h,40px)] px-4 rounded-[var(--r-ctl,12px)] bg-white/[0.08] text-white t-btn cursor-pointer hover:bg-white/[0.14]"
+                            className="h-[var(--btn-h,40px)] px-4 rounded-[var(--r-ctl,12px)] bg-white/[0.08] text-white t-btn cursor-pointer hover:bg-white/[0.14] disabled:opacity-50"
                           >
                             {isAr ? 'رجوع' : isFr ? 'Retour' : 'Back'}
                           </button>
-                          <AtriumButton
-                            type="submit"
-                            variant="primary"
-                            size="md"
-                            className="flex-1"
-                            icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
-                            iconPosition="right"
-                          >
-                            {isAr ? 'تحقق وسجّل الدخول' : isFr ? 'Vérifier et entrer' : 'Verify & Sign In'}
-                          </AtriumButton>
+                          {!pending2fa.mfaRecoveryRequired && (
+                            <AtriumButton
+                              type="submit"
+                              variant="primary"
+                              size="md"
+                              loading={isVerifying2fa}
+                              className="flex-1"
+                              icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
+                              iconPosition="right"
+                            >
+                              {isAr ? 'تحقق وسجّل الدخول' : isFr ? 'Vérifier et entrer' : 'Verify & Sign In'}
+                            </AtriumButton>
+                          )}
                         </div>
                       </form>
                     ) : (
@@ -1130,6 +1388,69 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                       {isAr ? 'إنشاء مساحة عمل' : isFr ? 'Créer un espace' : 'Create a workspace'}
                     </span>
                   </button>
+
+                  {!validReferralCode && (
+                    <div className="w-full pt-1 flex flex-col gap-2">
+                      {!showReferralInput ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowReferralInput(true);
+                            setManualReferralFeedback(null);
+                          }}
+                          className="self-start t-cap text-[var(--ob-text-muted,#CBB6A8)] hover:text-[var(--ob-text-heading,#FFF5EE)] underline underline-offset-2 cursor-pointer"
+                        >
+                          {isAr
+                            ? 'هل لديك رمز دعوة؟'
+                            : isFr
+                            ? 'Vous avez un code de parrainage ?'
+                            : 'Have a referral code?'}
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={manualReferralInput}
+                            onChange={(e) => {
+                              setManualReferralInput(e.target.value.toUpperCase());
+                              setManualReferralFeedback(null);
+                            }}
+                            placeholder="ATR8K9M2"
+                            maxLength={16}
+                            className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-[var(--ob-text-heading,#FFF5EE)] placeholder:text-white/40 t-cap font-mono focus:outline-none focus:border-[var(--ob-amber,#FF8F63)]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleApplyManualReferral()}
+                            className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-[var(--ob-text-heading,#FFF5EE)] t-cap font-semibold cursor-pointer"
+                          >
+                            {isAr ? 'تطبيق' : isFr ? 'Appliquer' : 'Apply'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowReferralInput(false);
+                              setManualReferralFeedback(null);
+                            }}
+                            className="p-1 text-[var(--ob-text-muted,#CBB6A8)] hover:text-white cursor-pointer"
+                            aria-label="Close"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      )}
+                      {manualReferralFeedback === 'invalid' && (
+                        <span className="t-cap text-[var(--err-fg,#FCA5A5)]">
+                          {isAr
+                            ? 'رمز الدعوة غير صالح أو البرنامج متوقف حالياً.'
+                            : isFr
+                            ? 'Code de parrainage invalide ou programme inactif.'
+                            : 'Invalid referral code or program is not active.'}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

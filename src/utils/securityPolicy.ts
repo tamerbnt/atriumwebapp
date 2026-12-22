@@ -192,13 +192,20 @@ export function generateTotpToken(
   return String(code).padStart(6, '0');
 }
 
+export function normalizeOtpDigits(input: string): string {
+  return (input || '')
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0))
+    .replace(/[\s\u200B-\u200F\u202A-\u202E-]+/g, '');
+}
+
 export function verifyTotpToken(
   secretBase32: string,
   code: string,
   timestampMs = Date.now(),
-  windowSteps = 1
+  windowSteps = 2
 ): boolean {
-  const cleanCode = (code || '').replace(/\s+/g, '');
+  const cleanCode = normalizeOtpDigits(code);
   if (!/^\d{6}$/.test(cleanCode) || !secretBase32) return false;
   const periodMs = 30_000;
   for (let w = -windowSteps; w <= windowSteps; w++) {
