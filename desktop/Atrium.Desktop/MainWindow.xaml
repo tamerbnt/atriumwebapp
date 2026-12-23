@@ -187,8 +187,82 @@
                             Margin="8,0"
                             WindowChrome.IsHitTestVisibleInChrome="True" />
 
-                <!-- Right: Minimal Custom Window Controls -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <!-- Right: Update Status Pill + Minimal Custom Window Controls -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Non-blocking update indicator: hidden when idle/offline, spinner when checking/downloading, clickable Install button when ready -->
+                    <Border x:Name="UpdateStatusPill"
+                            Visibility="Collapsed"
+                            Margin="0,0,8,0"
+                            Padding="9,3"
+                            CornerRadius="999"
+                            Background="#1217130F"
+                            VerticalAlignment="Center"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Grid x:Name="UpdateSpinner"
+                                  Width="11"
+                                  Height="11"
+                                  Margin="0,0,6,0"
+                                  VerticalAlignment="Center"
+                                  RenderTransformOrigin="0.5,0.5">
+                                <Grid.RenderTransform>
+                                    <RotateTransform x:Name="UpdateSpinnerRotate" Angle="0" />
+                                </Grid.RenderTransform>
+                                <Ellipse Width="11"
+                                         Height="11"
+                                         Stroke="#3317130F"
+                                         StrokeThickness="1.8"
+                                         x:Name="UpdateSpinnerTrack" />
+                                <Path Data="M5.5,0.9 A4.6,4.6 0 0 1 10.1,5.5"
+                                      Stroke="#CF5A2E"
+                                      StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round" />
+                            </Grid>
+                            <TextBlock x:Name="UpdateStatusText"
+                                       Text="Checking for updates…"
+                                       FontSize="10.5"
+                                       FontWeight="Medium"
+                                       Foreground="#5A5047"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+
+                    <Button x:Name="UpdateInstallBtn"
+                            Visibility="Collapsed"
+                            Margin="0,0,8,0"
+                            Padding="11,4"
+                            Background="#CF5A2E"
+                            Foreground="White"
+                            FontSize="10.5"
+                            FontWeight="SemiBold"
+                            BorderThickness="0"
+                            Cursor="Hand"
+                            VerticalAlignment="Center"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="Install update and reload Atrium"
+                            Click="UpdateInstallBtn_Click">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd"
+                                        Background="{TemplateBinding Background}"
+                                        CornerRadius="999"
+                                        Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#B94B22" />
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#A3401B" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <TextBlock x:Name="UpdateInstallBtnText" Text="Install" />
+                    </Button>
+
                     <Button x:Name="MinBtn"
                             Style="{StaticResource CaptionBtn}"
                             ToolTip="Minimize"

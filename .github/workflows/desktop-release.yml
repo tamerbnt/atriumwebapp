@@ -1,0 +1,76 @@
+name: Desktop Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 1.0.1)'
+        required: true
+        type: string
+      release_notes:
+        description: 'Short release notes'
+        required: false
+        default: 'Performance and visual improvements.'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $v = "${{ inputs.version }}".Trim().TrimStart('v', 'V')
+            $notes = "${{ inputs.release_notes }}"
+          } else {
+            $v = "${{ github.ref_name }}".Trim().TrimStart('v', 'V')
+            $notes = "Atrium Desktop v$v"
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "tag=v$v" >> $env:GITHUB_OUTPUT
+          "notes=$notes" >> $env:GITHUB_OUTPUT
+
+      - name: Build desktop installer, app-update.zip, and latest.json
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File desktop\scripts\build-desktop.ps1 `
+            -Version "${{ steps.ver.outputs.version }}" `
+            -ReleaseNotes "${{ steps.ver.outputs.notes }}" `
+            -RepoSlug "${{ github.repository }}" `
+            -SkipLint
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Atrium Desktop ${{ steps.ver.outputs.tag }}
+          body: ${{ steps.ver.outputs.notes }}
+          files: |
+            desktop/release/AtriumSetup-win-x64.exe
+            desktop/release/app-update.zip
+            desktop/release/latest.json

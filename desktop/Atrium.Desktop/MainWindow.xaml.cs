@@ -24,6 +24,8 @@ public partial class MainWindow : Window
     private CoreWebView2Environment? _environment;
     private DesktopBridge? _bridge;
     private NetworkStatusService? _networkStatus;
+    private UpdateService? _updateService;
+    private Storyboard? _updateSpinnerSb;
     private bool _isInitializing;
     private bool _splashDismissed;
     private bool _isDarkTheme;
@@ -167,6 +169,9 @@ public partial class MainWindow : Window
             SplashStatusText.Foreground = muted;
             SplashProgress.Background = new SolidColorBrush(Color.FromRgb(0x22, 0x22, 0x22));
             SplashProgress.Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0x64, 0x3F));
+            UpdateStatusPill.Background = new SolidColorBrush(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
+            UpdateStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0xD6, 0xCE, 0xC6));
+            UpdateSpinnerTrack.Stroke = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF));
             WebView.DefaultBackgroundColor = System.Drawing.Color.Black;
         }
         else
@@ -186,6 +191,9 @@ public partial class MainWindow : Window
             SplashStatusText.Foreground = muted;
             SplashProgress.Background = new SolidColorBrush(Color.FromRgb(0xE5, 0xDD, 0xD5));
             SplashProgress.Foreground = new SolidColorBrush(Color.FromRgb(0xC9, 0x46, 0x1F));
+            UpdateStatusPill.Background = new SolidColorBrush(Color.FromArgb(0x12, 0x17, 0x13, 0x0F));
+            UpdateStatusText.Foreground = muted;
+            UpdateSpinnerTrack.Stroke = new SolidColorBrush(Color.FromArgb(0x33, 0x17, 0x13, 0x0F));
             WebView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0xF3, 0xED, 0xE7);
         }
         UpdateNetworkPill(NetworkStatusService.IsCurrentlyOnline());
@@ -272,6 +280,9 @@ public partial class MainWindow : Window
                 UpdateNetworkPill(isOnline);
                 _bridge?.EmitEvent("network:status-changed", new { isOnline });
             });
+
+            _updateService = new UpdateService(OnUpdateStateChanged);
+            _updateService.StartBackgroundCheck(delayMs: 2000);
 
             if (targetUrl.StartsWith(AppOrigin, StringComparison.OrdinalIgnoreCase))
             {
@@ -473,6 +484,82 @@ public partial class MainWindow : Window
                h == VirtualHost;
     }
 
+    private void OnUpdateStateChanged(UpdateStateSnapshot state)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            switch (state.Phase)
+            {
+                case UpdatePhase.Checking:
+                    UpdateInstallBtn.Visibility = Visibility.Collapsed;
+                    UpdateStatusPill.Visibility = Visibility.Visible;
+                    UpdateStatusText.Text = "Checking for updates…";
+                    StartUpdateSpinner();
+                    break;
+
+                case UpdatePhase.Downloading:
+                    UpdateInstallBtn.Visibility = Visibility.Collapsed;
+                    UpdateStatusPill.Visibility = Visibility.Visible;
+                    UpdateStatusText.Text = state.Percent > 0
+                        ? $"Downloading {state.Percent}%…"
+                        : "Downloading update…";
+                    StartUpdateSpinner();
+                    break;
+
+                case UpdatePhase.Ready:
+                    StopUpdateSpinner();
+                    UpdateStatusPill.Visibility = Visibility.Collapsed;
+                    UpdateInstallBtnText.Text = string.IsNullOrWhiteSpace(state.Version)
+                        ? "Install"
+                        : $"Install v{state.Version}";
+                    UpdateInstallBtn.ToolTip = string.IsNullOrWhiteSpace(state.Version)
+                        ? "Install update and reload Atrium"
+                        : $"Install Atrium v{state.Version} and reload";
+                    UpdateInstallBtn.Visibility = Visibility.Visible;
+                    break;
+
+                case UpdatePhase.Idle:
+                default:
+                    StopUpdateSpinner();
+                    UpdateStatusPill.Visibility = Visibility.Collapsed;
+                    UpdateInstallBtn.Visibility = Visibility.Collapsed;
+                    break;
+            }
+        });
+    }
+
+    private void StartUpdateSpinner()
+    {
+        if (_updateSpinnerSb is not null) return;
+        var anim = new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(900))
+        {
+            RepeatBehavior = RepeatBehavior.Forever,
+        };
+        Storyboard.SetTarget(anim, UpdateSpinnerRotate);
+        Storyboard.SetTargetProperty(anim, new PropertyPath(RotateTransform.AngleProperty));
+        _updateSpinnerSb = new Storyboard();
+        _updateSpinnerSb.Children.Add(anim);
+        _updateSpinnerSb.Begin();
+    }
+
+    private void StopUpdateSpinner()
+    {
+        _updateSpinnerSb?.Stop();
+        _updateSpinnerSb = null;
+        UpdateSpinnerRotate.Angle = 0;
+    }
+
+    private void UpdateInstallBtn_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateInstallBtn.IsEnabled = false;
+        UpdateInstallBtnText.Text = "Installing…";
+        if (_updateService?.ApplyAndRestart() != true)
+        {
+            UpdateInstallBtn.IsEnabled = true;
+            UpdateInstallBtnText.Text = "Install";
+        }
+    }
+
     private void MinBtn_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     private void MaxBtn_Click(object sender, RoutedEventArgs e)
@@ -502,6 +589,8 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
+        StopUpdateSpinner();
+        _updateService?.Dispose();
         _networkStatus?.Dispose();
         _bridge?.Dispose();
         WebView.Dispose();

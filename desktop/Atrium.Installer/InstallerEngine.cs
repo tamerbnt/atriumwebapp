@@ -16,7 +16,7 @@ public sealed class InstallOptions
 public static class InstallerEngine
 {
     public const string AppDisplayName = "Atrium Management App";
-    public const string AppVersion = "1.0.0";
+    public static string AppVersion => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
     public const string ExeName = "Atrium.Desktop.exe";
     public const string UninstallRegKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Atrium";
     public const string WebView2DownloadUrl = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
