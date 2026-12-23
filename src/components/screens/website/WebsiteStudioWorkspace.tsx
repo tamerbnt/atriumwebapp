@@ -1,3 +1,4 @@
+import { resolvePublicOrigin } from '../../../lib/supabase/desktopUrls';
 import React, {
   useCallback,
   useDeferredValue,
@@ -672,12 +673,12 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
 
   const publicSiteUrl = useMemo(() => {
     if (!site || typeof window === 'undefined') return '';
-    return `${window.location.origin}/s/${site.slug}`;
+    return `${resolvePublicOrigin()}/s/${site.slug}`;
   }, [site]);
 
   const publicTrackUrl = useMemo(() => {
     if (!site || typeof window === 'undefined') return '';
-    return `${window.location.origin}/s/${site.slug}/track`;
+    return `${resolvePublicOrigin()}/s/${site.slug}/track`;
   }, [site]);
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { getSupabaseClient } from './client';
+import { resolveApiUrl } from './desktopUrls';
 
 export interface AuthenticatedFetchOptions {
   /** Never throw on network/auth errors and never emit error notifications (e.g., funnel telemetry). */
@@ -85,11 +86,13 @@ export async function authenticatedFetch(
 ): Promise<Response> {
   const { nonBlocking = false, skipAuth = false, extraHeaders } = options;
 
+  const resolvedInput = typeof input === 'string' ? resolveApiUrl(input) : input;
+
   try {
     const initialToken = skipAuth ? null : await getCurrentAccessToken();
     const initialHeaders = buildClonedHeaders(init.headers, extraHeaders, initialToken, false);
 
-    const firstResponse = await fetch(input, {
+    const firstResponse = await fetch(resolvedInput, {
       ...init,
       headers: initialHeaders,
     });
@@ -105,7 +108,7 @@ export async function authenticatedFetch(
     }
 
     const retryHeaders = buildClonedHeaders(init.headers, extraHeaders, refreshedToken, true);
-    return await fetch(input, {
+    return await fetch(resolvedInput, {
       ...init,
       headers: retryHeaders,
     });

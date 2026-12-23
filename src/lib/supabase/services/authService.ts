@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../client';
+import { resolveApiUrl, resolvePublicOrigin } from '../desktopUrls';
 import type { User, Session } from '@supabase/supabase-js';
 import { validateStaffPassword } from '../../../utils/passwordSecurity';
 import {
@@ -412,7 +413,7 @@ export const authService = {
       return { error: new Error('Email address is required') };
     }
     try {
-      const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
+      const redirectTo = typeof window !== 'undefined' ? resolvePublicOrigin() : undefined;
       const { error } = await client.auth.resetPasswordForEmail(
         cleanEmail,
         redirectTo ? { redirectTo } : undefined
@@ -784,7 +785,7 @@ export const authService = {
     };
   }> {
     try {
-      const resp = await fetch('/api/auth/login-resolve', {
+      const resp = await fetch(resolveApiUrl('/api/auth/login-resolve'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -886,7 +887,7 @@ export const authService = {
     };
   }> {
     try {
-      const resp = await fetch('/api/auth/select-login-space', {
+      const resp = await fetch(resolveApiUrl('/api/auth/select-login-space'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -983,7 +984,7 @@ export const authService = {
     };
   }> {
     try {
-      const resp = await fetch('/api/auth/verify-facility-switch', {
+      const resp = await fetch(resolveApiUrl('/api/auth/verify-facility-switch'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params),
@@ -1336,7 +1337,7 @@ export const authService = {
     }
 
     try {
-      const resp = await fetch('/api/auth/set-initial-password', {
+      const resp = await fetch(resolveApiUrl('/api/auth/set-initial-password'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1459,7 +1460,7 @@ export const authService = {
       return { ok: false, exists: false, status: 'available', error: 'Invalid email address.' };
     }
     try {
-      const resp = await fetch('/api/auth/check-email', {
+      const resp = await fetch(resolveApiUrl('/api/auth/check-email'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: cleanEmail }),

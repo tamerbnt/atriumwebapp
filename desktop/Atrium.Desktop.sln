@@ -1,0 +1,27 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.12.35527.113
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Atrium.Desktop", "Atrium.Desktop\Atrium.Desktop.csproj", "{B4C6D2F0-8A1E-4C3B-9F7A-2E5D1A0C3E11}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Atrium.Installer", "Atrium.Installer\Atrium.Installer.csproj", "{E7A1F4C2-3B9D-4F6E-8C2A-1D4B7E9F0A22}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B4C6D2F0-8A1E-4C3B-9F7A-2E5D1A0C3E11}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4C6D2F0-8A1E-4C3B-9F7A-2E5D1A0C3E11}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4C6D2F0-8A1E-4C3B-9F7A-2E5D1A0C3E11}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4C6D2F0-8A1E-4C3B-9F7A-2E5D1A0C3E11}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E7A1F4C2-3B9D-4F6E-8C2A-1D4B7E9F0A22}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E7A1F4C2-3B9D-4F6E-8C2A-1D4B7E9F0A22}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E7A1F4C2-3B9D-4F6E-8C2A-1D4B7E9F0A22}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E7A1F4C2-3B9D-4F6E-8C2A-1D4B7E9F0A22}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

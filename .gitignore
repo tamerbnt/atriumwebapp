@@ -15,3 +15,10 @@ public/assets/aistudio/*.pdf
 public/assets/aistudio/*.png
 public/assets/aistudio/*.html
 public/assets/aistudio/*.md
+desktop/**/bin/
+desktop/**/obj/
+desktop/**/publish/
+desktop/.vs/
+desktop/**/*.user
+desktop/release/
+desktop/**/Payload/

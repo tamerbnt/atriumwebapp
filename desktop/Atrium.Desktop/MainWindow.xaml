@@ -1,0 +1,280 @@
+<Window x:Class="Atrium.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="Atrium Management App"
+        Width="1366"
+        Height="860"
+        MinWidth="1024"
+        MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        Background="#F3EDE7"
+        Icon="Assets/atrium.ico"
+        FontFamily="Segoe UI Variable Text, Segoe UI">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="36"
+                      GlassFrameThickness="0"
+                      ResizeBorderThickness="6"
+                      CornerRadius="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <!-- Exact Atrium vector mark from public/favicon.svg -->
+        <DrawingImage x:Key="AtriumLogoMark">
+            <DrawingImage.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="#141414">
+                        <GeometryDrawing.Geometry>
+                            <RectangleGeometry Rect="0,0,625,625" RadiusX="140" RadiusY="140" />
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <DrawingGroup>
+                        <DrawingGroup.Transform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="0.8" ScaleY="0.8" />
+                                <TranslateTransform X="312.5" Y="312.5" />
+                            </TransformGroup>
+                        </DrawingGroup.Transform>
+                        <GeometryDrawing Brush="#FFFFFF" Geometry="M0.26,-167.66L116.97,-284.37A40,40 0 0 1 173.53,-284.37L300.62,-157.28A40,40 0 0 1 300.62,-100.72L227.23,-27.33A26,26 0 0 1 190.46,-27.33L108.89,-108.89A154,154 0 0 0 5.91,-153.89A8,8 0 0 1 0.26,-167.66Z" />
+                        <GeometryDrawing Brush="#FFFFFF" Geometry="M167.66,0.26L284.37,116.97A40,40 0 0 1 284.37,173.53L157.28,300.62A40,40 0 0 1 100.72,300.62L27.33,227.23A26,26 0 0 1 27.33,190.46L108.89,108.89A154,154 0 0 0 153.89,5.91A8,8 0 0 1 167.66,0.26Z" />
+                        <GeometryDrawing Brush="#FFFFFF" Geometry="M-0.26,167.66L-116.97,284.37A40,40 0 0 1 -173.53,284.37L-300.62,157.28A40,40 0 0 1 -300.62,100.72L-227.23,27.33A26,26 0 0 1 -190.46,27.33L-108.89,108.89A154,154 0 0 0 -5.91,153.89A8,8 0 0 1 -0.26,167.66Z" />
+                        <GeometryDrawing Brush="#FFFFFF" Geometry="M-167.66,-0.26L-284.37,-116.97A40,40 0 0 1 -284.37,-173.53L-157.28,-300.62A40,40 0 0 1 -100.72,-300.62L-27.33,-227.23A26,26 0 0 1 -27.33,-190.46L-108.89,-108.89A154,154 0 0 0 -153.89,-5.91A8,8 0 0 1 -167.66,-0.26Z" />
+                        <GeometryDrawing Brush="#CF5A2E" Geometry="M-19.80,-93.34A28,28 0 0 1 19.80,-93.34L93.34,-19.80A28,28 0 0 1 93.34,19.80L19.80,93.34A28,28 0 0 1 -19.80,93.34L-93.34,19.80A28,28 0 0 1 -93.34,-19.80Z" />
+                    </DrawingGroup>
+                </DrawingGroup>
+            </DrawingImage.Drawing>
+        </DrawingImage>
+
+        <Style x:Key="CaptionBtn" TargetType="Button">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="#5A5047" />
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Cursor" Value="Arrow" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#14000000" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#24000000" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CaptionBtnDark" TargetType="Button" BasedOn="{StaticResource CaptionBtn}">
+            <Setter Property="Foreground" Value="#A8A098" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1EFFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#30FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CaptionCloseBtn" TargetType="Button" BasedOn="{StaticResource CaptionBtn}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#C0283D" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#A12031" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="RootGrid" Background="#F3EDE7">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="36" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Seamless Atrium Title Bar: blends directly into app background (zero divider line) -->
+        <Border x:Name="TitleBarBorder"
+                Grid.Row="0"
+                Background="#F3EDE7"
+                BorderThickness="0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left: Real Atrium Vector Logo + Wordmark + Live Status Pill -->
+                <StackPanel Grid.Column="0"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Margin="14,0,10,0">
+                    <Image Source="{StaticResource AtriumLogoMark}"
+                           Width="20"
+                           Height="20"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Margin="0,0,8,0"
+                           VerticalAlignment="Center" />
+                    <TextBlock x:Name="TitleBarAppText"
+                               Text="Atrium"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Foreground="#17130F"
+                               VerticalAlignment="Center" />
+                    <Border x:Name="NetworkPill"
+                            Margin="10,0,0,0"
+                            Padding="7,2"
+                            CornerRadius="999"
+                            Background="#1410B981"
+                            VerticalAlignment="Center"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="NetworkDot"
+                                     Width="6"
+                                     Height="6"
+                                     Fill="#10B981"
+                                     Margin="0,0,5,0"
+                                     VerticalAlignment="Center" />
+                            <TextBlock x:Name="NetworkText"
+                                       Text="Online"
+                                       FontSize="10.5"
+                                       FontWeight="Medium"
+                                       Foreground="#096B40"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Center: Reserved slot for future desktop controls -->
+                <StackPanel x:Name="TitleBarSlot"
+                            Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            HorizontalAlignment="Left"
+                            Margin="8,0"
+                            WindowChrome.IsHitTestVisibleInChrome="True" />
+
+                <!-- Right: Minimal Custom Window Controls -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button x:Name="MinBtn"
+                            Style="{StaticResource CaptionBtn}"
+                            ToolTip="Minimize"
+                            Click="MinBtn_Click">
+                        <Rectangle Width="10" Height="1.2" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                    </Button>
+                    <Button x:Name="MaxBtn"
+                            Style="{StaticResource CaptionBtn}"
+                            ToolTip="Maximize"
+                            Click="MaxBtn_Click">
+                        <Grid Width="10" Height="10">
+                            <Border x:Name="MaxGlyphSingle"
+                                    BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                    BorderThickness="1.2"
+                                    CornerRadius="1.5" />
+                            <Grid x:Name="MaxGlyphRestore" Visibility="Collapsed">
+                                <Border BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                        BorderThickness="1.1"
+                                        CornerRadius="1"
+                                        Margin="2,0,0,2" />
+                                <Border BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                        BorderThickness="1.1"
+                                        CornerRadius="1"
+                                        Background="{Binding Background, ElementName=TitleBarBorder}"
+                                        Margin="0,2,2,0" />
+                            </Grid>
+                        </Grid>
+                    </Button>
+                    <Button x:Name="CloseBtn"
+                            Style="{StaticResource CaptionCloseBtn}"
+                            ToolTip="Close"
+                            Click="CloseBtn_Click">
+                        <Grid Width="10" Height="10">
+                            <Line X1="0.5" Y1="0.5" X2="9.5" Y2="9.5"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.2"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round" />
+                            <Line X1="9.5" Y1="0.5" X2="0.5" Y2="9.5"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.2"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round" />
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Content Area: WebView2 stays visible underneath splash for GPU pre-warming -->
+        <Grid Grid.Row="1">
+            <wv2:WebView2 x:Name="WebView"
+                          DefaultBackgroundColor="#F3EDE7" />
+
+            <!-- Splash stays up until React signals app.ready after first 2 painted frames -->
+            <Grid x:Name="SplashOverlay" Background="#F3EDE7" IsHitTestVisible="True">
+                <StackPanel HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Width="280">
+                    <Image Source="{StaticResource AtriumLogoMark}"
+                           Width="56"
+                           Height="56"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           HorizontalAlignment="Center"
+                           Margin="0,0,0,18" />
+                    <TextBlock x:Name="SplashTitleText"
+                               Text="Atrium Management"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               Foreground="#17130F"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,6" />
+                    <TextBlock x:Name="SplashStatusText"
+                               Text="Starting workspace..."
+                               FontSize="12.5"
+                               Foreground="#5A5047"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,16" />
+                    <ProgressBar x:Name="SplashProgress"
+                                 IsIndeterminate="True"
+                                 Height="3"
+                                 Foreground="#C9461F"
+                                 Background="#E5DDD5"
+                                 BorderThickness="0" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

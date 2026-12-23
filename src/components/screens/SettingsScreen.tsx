@@ -1,4 +1,9 @@
 import React, { useState, useRef, useCallback, useMemo } from 'react';
+import { isDesktopRuntime } from '../../desktop/bridge';
+import {
+  DESKTOP_DOWNLOAD_CONFIG,
+  triggerDesktopInstallerDownload,
+} from '../../config/desktopDownload';
 import {
   Settings,
   Building2,
@@ -1114,17 +1119,31 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </LivePopoverPanel>
           </div>
 
-          {!effectivePreferencesOnly && permissionContext.isExecutive && (
+          {!effectivePreferencesOnly && (
             <div className="sq-elev-card">
-              <button
-                type="button"
-                data-sq="ctl"
-                onClick={() => openDesktopUpgradeModal('general')}
-                className="h-[var(--btn-h,40px)] px-[var(--btn-px,14px)] bg-[var(--badge-bg)] hover:opacity-90 text-[var(--badge-fg)] t-btn flex items-center gap-[var(--btn-icon-gap,8px)] transition-opacity cursor-pointer"
-              >
-                <Laptop size={16} strokeWidth={2} aria-hidden="true" />
-                <span className="hidden md:inline">{t('topbar_desktop_app', language)}</span>
-              </button>
+              {isDesktopRuntime() ? (
+                <div
+                  data-sq="ctl"
+                  className="h-[var(--btn-h,40px)] px-[var(--btn-px,14px)] bg-[var(--chip)] text-[var(--ink)] t-btn flex items-center gap-[var(--btn-icon-gap,8px)] select-none"
+                  title={`${DESKTOP_DOWNLOAD_CONFIG.appName} v${DESKTOP_DOWNLOAD_CONFIG.version}`}
+                >
+                  <Laptop size={16} strokeWidth={2} aria-hidden="true" />
+                  <span className="hidden md:inline">
+                    v{DESKTOP_DOWNLOAD_CONFIG.version}
+                  </span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  data-sq="ctl"
+                  onClick={() => triggerDesktopInstallerDownload()}
+                  title={`${DESKTOP_DOWNLOAD_CONFIG.appName} v${DESKTOP_DOWNLOAD_CONFIG.version} · ${DESKTOP_DOWNLOAD_CONFIG.platform} · ${DESKTOP_DOWNLOAD_CONFIG.sizeLabel}`}
+                  className="h-[var(--btn-h,40px)] px-[var(--btn-px,14px)] bg-[var(--badge-bg)] hover:opacity-90 text-[var(--badge-fg)] t-btn flex items-center gap-[var(--btn-icon-gap,8px)] transition-opacity cursor-pointer"
+                >
+                  <Download size={16} strokeWidth={2} aria-hidden="true" />
+                  <span className="hidden md:inline">{t('topbar_desktop_app', language)}</span>
+                </button>
+              )}
             </div>
           )}
         </div>

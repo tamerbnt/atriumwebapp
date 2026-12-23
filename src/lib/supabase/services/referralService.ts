@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../client';
+import { resolveApiUrl } from '../desktopUrls';
 import { getLocalStorageItem, setLocalStorageItem } from '../../../config/localStorageRegistry';
 
 export const PENDING_REFERRAL_STORAGE_KEY = 'atrium_pending_referral_code_v1';
@@ -249,7 +250,7 @@ export const referralService = {
     const normalized = normalizeCodeClient(code);
     if (!normalized) return { valid: false, programEnabled: false };
     try {
-      const res = await fetch(`/api/referrals/validate?code=${encodeURIComponent(normalized)}`, {
+      const res = await fetch(resolveApiUrl(`/api/referrals/validate?code=${encodeURIComponent(normalized)}`), {
         method: 'GET',
         headers: { Accept: 'application/json' },
       });
@@ -268,7 +269,7 @@ export const referralService = {
     try {
       const token = await getAccessToken();
       if (!token) return { ok: true, visible: false, reason: 'unauthenticated' };
-      const res = await fetch('/api/referrals/summary', {
+      const res = await fetch(resolveApiUrl('/api/referrals/summary'), {
         method: 'GET',
         headers: {
           Accept: 'application/json',
@@ -286,7 +287,7 @@ export const referralService = {
     try {
       const token = await getAccessToken();
       if (!token) return { ok: false, evaluated: 0, rewarded: 0 };
-      const res = await fetch('/api/referrals/check-progress', {
+      const res = await fetch(resolveApiUrl('/api/referrals/check-progress'), {
         method: 'POST',
         headers: {
           Accept: 'application/json',
@@ -325,7 +326,7 @@ export const referralService = {
       if (!token) return;
 
       const deviceId = getLocalStorageItem('atrium_client_device_id_v1') || undefined;
-      const res = await fetch('/api/referrals/attribute', {
+      const res = await fetch(resolveApiUrl('/api/referrals/attribute'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

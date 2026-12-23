@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { resolvePublicOrigin } from '../../lib/supabase/desktopUrls';
 import {
   Phone,
   CheckCircle2,
@@ -300,7 +301,7 @@ export const AppointmentModal: React.FC<AppointmentModalProps> = ({
   const onlineBookingUrl = useMemo(
     () =>
       buildOnlineBookingLink({
-        origin: typeof window !== 'undefined' ? window.location.origin : undefined,
+        origin: typeof window !== 'undefined' ? resolvePublicOrigin() : undefined,
         businessId: currentBranch?.businessId || '',
         branchId: currentBranch?.id || '',
         serviceId: selectedServiceId || undefined,

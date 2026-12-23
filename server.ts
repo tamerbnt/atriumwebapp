@@ -862,8 +862,8 @@ async function createApp() {
   const GLOBAL_CSP_ENFORCED = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' https://maps.googleapis.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' data: https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
     "img-src 'self' data: blob: https:",
     "media-src 'self' data: blob:",
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://maps.googleapis.com https://maps.gstatic.com",
@@ -921,6 +921,40 @@ async function createApp() {
         }
       } catch {
         // Ignore malformed PUBLIC_SITE_ORIGIN env value
+      }
+    }
+    next();
+  });
+
+  // Tightly-scoped CORS for the hybrid Windows desktop app (https://app.local)
+  // and any explicitly configured ALLOWED_PUBLIC_ORIGINS. Never uses '*'.
+  const allowedDesktopCorsOrigins = new Set<string>(['https://app.local']);
+  for (const rawOrigin of (process.env.ALLOWED_PUBLIC_ORIGINS || '').split(',')) {
+    const cleaned = rawOrigin.trim().replace(/\/+$/, '');
+    if (cleaned) {
+      try {
+        const parsed = new URL(cleaned);
+        if (parsed.protocol === 'https:' || (!IS_PROD && parsed.protocol === 'http:')) {
+          allowedDesktopCorsOrigins.add(`${parsed.protocol}//${parsed.host}`);
+        }
+      } catch {
+        // Ignore malformed origin entries
+      }
+    }
+  }
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+    const reqOrigin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+    if (reqOrigin && allowedDesktopCorsOrigins.has(reqOrigin)) {
+      res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Authorization, Content-Type, X-Acting-Staff-Token, X-Cron-Secret'
+      );
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
       }
     }
     next();

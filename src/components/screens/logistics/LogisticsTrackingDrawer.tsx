@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { resolvePublicOrigin } from '../../../lib/supabase/desktopUrls';
 import { createPortal } from 'react-dom';
 import { Copy, CheckCircle2, MessageSquare, Share2, X, MapPin, Clock, Download, FileCode2 } from 'lucide-react';
 import { LogisticsParcelEvent, LogisticsShipment } from '../../../types';
@@ -99,7 +100,7 @@ export const LogisticsTrackingDrawer: React.FC<LogisticsTrackingDrawerProps> = (
     }))
   );
 
-  const shareUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/?track=${encodeURIComponent(shareCode)}`;
+  const shareUrl = `${typeof window !== 'undefined' ? resolvePublicOrigin() : ''}/?track=${encodeURIComponent(shareCode)}`;
   const verifyUrl = buildVerificationUrl(signedToken || `ATRIUM:PKT:${shipment.trackingCode}`);
   const buildCardParams = () => ({
     title: `${shipment.trackingCode} · ${shipment.recipientName}`,

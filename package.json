@@ -7,6 +7,7 @@
     "dev": "tsx server.ts",
     "start": "cross-env NODE_ENV=production node server.js",
     "build": "cross-env NODE_ENV=production vite build && esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=server.js",
+    "build:desktop": "cross-env NODE_ENV=production VITE_DESKTOP_APP=true vite build --mode desktop",
     "preview": "vite preview",
     "test": "tsx --test src/utils/rulesAndPayroll.test.ts src/utils/dynamicLicensingAndAuth.test.ts src/utils/enginesCommerce.test.ts src/utils/governanceAndConfig.test.ts src/utils/verticalDepthAndPresets.test.ts src/utils/persistenceAndFlows.test.ts src/services/scanBus.test.ts src/lib/supabase/services/verticalClientsService.test.ts src/guide/guideSystem.test.ts src/utils/dashboardSelectors/selectors.test.ts",
     "test:atrium": "vitest run src/website/__tests__/atriumTemplates.test.ts --maxWorkers=2",

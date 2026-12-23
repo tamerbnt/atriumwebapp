@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { resolveApiUrl, resolvePublicOrigin } from '../lib/supabase/desktopUrls';
 import { authenticatedFetch, parseJsonSafe } from '../lib/supabase/authenticatedFetch';
 
 export type AutoBarcodeFormat = 'auto' | 'ean13' | 'code128';
@@ -78,7 +79,7 @@ export function buildVerificationUrl(token: string, origin?: string): string {
   const cleanToken = extractAutoIdTokenFromInput(token);
   let base = (origin || '').trim();
   if (!base && typeof window !== 'undefined' && window.location?.origin) {
-    base = window.location.origin;
+    base = resolvePublicOrigin();
   }
   if (!base || !/^https?:\/\//i.test(base)) {
     return `/?verify=${encodeURIComponent(cleanToken)}`;
@@ -617,7 +618,7 @@ export async function verifyAutoIdWithServer(token: string): Promise<{
 }> {
   try {
     const clean = extractAutoIdTokenFromInput(token);
-    const res = await fetch('/api/autoid/verify', {
+    const res = await fetch(resolveApiUrl('/api/autoid/verify'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token: clean }),

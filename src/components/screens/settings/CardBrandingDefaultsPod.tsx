@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { resolvePublicOrigin } from '../../../lib/supabase/desktopUrls';
 import {
   AlertTriangle,
   BookmarkPlus,
@@ -330,7 +331,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                           clientName={isAr ? 'اسم العميل' : isEn ? 'CLIENT NAME' : 'NOM DU CLIENT'}
                           cardNumber="000000000000"
                           kindLabel={tpl.defaultSampleKind}
-                          qrPayload={typeof window !== 'undefined' ? window.location.origin : ''}
+                          qrPayload={typeof window !== 'undefined' ? resolvePublicOrigin() : ''}
                           locale={locale}
                           baseLogoStyle={baseLogoStyle}
                           baseTypography={baseTypography}
@@ -757,7 +758,7 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
                   clientName={rtlPreview ? 'اسم العميل' : isEn ? 'CLIENT NAME' : 'NOM DU CLIENT'}
                   cardNumber="000000000000"
                   kindLabel={activeTemplate.defaultSampleKind}
-                  qrPayload={typeof window !== 'undefined' ? window.location.origin : ''}
+                  qrPayload={typeof window !== 'undefined' ? resolvePublicOrigin() : ''}
                   returnAddress={returnAddress || currentBusiness.address}
                   returnPhone={returnPhone || currentBusiness.phone}
                   nfcFitted={true}

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { resolvePublicOrigin } from '../../../lib/supabase/desktopUrls';
 import {
   AlertTriangle,
   CheckCheck,
@@ -137,7 +138,7 @@ export const SettingsMessagingTab: React.FC<SettingsMessagingTabProps> = ({
     const sampleName = editLang === 'ar' ? 'أمين بن علي' : 'Amine Benali';
     const sampleAmount = formatMoney(6500, businessCurrency);
     const sampleDate = '2026-12-20';
-    const sampleCard = `${typeof window !== 'undefined' ? window.location.origin : 'https://app.example.com'}/c/AbCd1234Ef`;
+    const sampleCard = `${typeof window !== 'undefined' ? resolvePublicOrigin('https://app.example.com') : 'https://app.example.com'}/c/AbCd1234Ef`;
     return (currentBody || '')
       .replace(/\{\{\s*client_name\s*\}\}|\{\s*client_name\s*\}/g, sampleName)
       .replace(/\{\{\s*name\s*\}\}|\{\s*name\s*\}/g, sampleName)

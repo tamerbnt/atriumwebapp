@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { resolvePublicOrigin } from '../../../lib/supabase/desktopUrls';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -160,7 +161,7 @@ export const SendEmailSidePanel: React.FC<SendEmailSidePanelProps> = ({
     if (!cardToken) return '';
     const origin =
       typeof window !== 'undefined' && window.location?.origin
-        ? window.location.origin
+        ? resolvePublicOrigin()
         : '';
     return `${origin}/c/${encodeURIComponent(cardToken)}`;
   }, [cardToken]);

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { resolveApiUrl } from '../../../lib/supabase/desktopUrls';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -89,7 +90,7 @@ export const PublicVerifyScreen: React.FC<PublicVerifyScreenProps> = ({
     setLoading(true);
     if (parsed.format === 'atrium_card_short') {
       const publicToken = encodeURIComponent(parsed.raw.trim());
-      fetch(`/api/cards/public/${publicToken}`, {
+      fetch(resolveApiUrl(`/api/cards/public/${publicToken}`), {
         method: 'GET',
         headers: { Accept: 'application/json' },
       })

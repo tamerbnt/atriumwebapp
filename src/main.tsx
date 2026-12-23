@@ -10,6 +10,7 @@ import { ensureModalTriggerTracking } from './components/ui/kinetic/kineticModal
 import { loadLocale } from './utils/i18n';
 import { getResolvedInitialLanguage } from './services/store';
 import { registerSW } from 'virtual:pwa-register';
+import { isDesktopRuntime, desktopBridge } from './desktop/bridge';
 import { GlobalTitleTooltip } from './components/ui/shortcuts/GlobalTitleTooltip';
 
 initUnifiedMotionFromStorage();
@@ -20,7 +21,7 @@ ensureModalTriggerTracking();
 
 // Case A Google Maps Quota & Billing Defense & PWA Service Worker Registration
 if (typeof window !== 'undefined') {
-  if (import.meta.env.PROD || import.meta.env.VITE_PWA_DEV === 'true') {
+  if (!isDesktopRuntime() && (import.meta.env.PROD || import.meta.env.VITE_PWA_DEV === 'true')) {
     registerSW({
       immediate: true,
       onRegisteredSW(_swUrl, registration) {
@@ -81,6 +82,18 @@ async function bootstrap() {
   ) {
     return;
   }
+  if (isDesktopRuntime()) {
+    const syncDesktopTheme = () => {
+      const t = document.documentElement.getAttribute('data-theme');
+      void desktopBridge.setTheme(t === 'dark' ? 'dark' : 'light');
+    };
+    syncDesktopTheme();
+    const themeObserver = new MutationObserver(syncDesktopTheme);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+  }
   await Promise.all([loadLocale(getResolvedInitialLanguage()), ensureUiFontsReady()]);
   const rootEl = document.getElementById('root');
   if (!rootEl) {
@@ -93,6 +106,13 @@ async function bootstrap() {
       <GlobalTitleTooltip />
     </ErrorBoundary>
   );
+  if (isDesktopRuntime()) {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        void desktopBridge.signalAppReady();
+      });
+    });
+  }
 }
 
 void bootstrap();

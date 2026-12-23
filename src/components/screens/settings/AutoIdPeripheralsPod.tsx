@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { resolveApiUrl } from '../../../lib/supabase/desktopUrls';
 import {
   CheckCircle2,
   Nfc,
@@ -105,7 +106,7 @@ export const AutoIdPeripheralsPod: React.FC<AutoIdPeripheralsPodProps> = ({
     let active = true;
     const bizId = profile ? undefined : undefined;
     void bizId;
-    fetch('/api/crm/providers/status')
+    fetch(resolveApiUrl('/api/crm/providers/status'))
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!active || !d) return;

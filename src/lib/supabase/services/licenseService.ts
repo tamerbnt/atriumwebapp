@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../client';
+import { resolveApiUrl } from '../desktopUrls';
 import { normalizeSubscriptionStatus } from '../../../utils/rules';
 import { canAttemptBackendRequest } from '../backendCircuitBreaker';
 
@@ -764,7 +765,7 @@ export const licenseService = {
     if (accessToken && typeof fetch === 'function') {
       let shouldFallbackToRpc = false;
       try {
-        const res = await fetch('/api/license/redeem', {
+        const res = await fetch(resolveApiUrl('/api/license/redeem'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

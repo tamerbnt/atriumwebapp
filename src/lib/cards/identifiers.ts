@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { resolvePublicOrigin } from '../supabase/desktopUrls';
 
 // ============================================================================
 // Bounded LRU Cache for QR & Barcode SVGs (zero unbounded memory growth)
@@ -173,7 +174,7 @@ export function buildCardShortUrl(token: string, origin?: string): string {
   const cleanToken = (token || '').trim().replace(/^\/+|\/+$/g, '');
   let base = (origin || '').trim();
   if (!base && typeof window !== 'undefined' && window.location?.origin) {
-    base = window.location.origin;
+    base = resolvePublicOrigin();
   }
   if (!base || !/^https?:\/\//i.test(base)) {
     return `/c/${cleanToken}`;

@@ -1,4 +1,5 @@
 import { isPhase2_5RpcQuarantined } from '../../../config/featureFlags';
+import { resolveApiUrl } from '../desktopUrls';
 import { getSupabaseClient, isUuid } from '../client';
 import { fetchAllPages } from '../pagination';
 import { mapBusinessFromDb, mapBranchFromDb } from '../mappers';
@@ -108,7 +109,7 @@ export const tenantService = {
       if (accessToken) {
         let shouldFallback = false;
         try {
-          const res = await fetch('/api/license/onboard', {
+          const res = await fetch(resolveApiUrl('/api/license/onboard'), {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -330,7 +331,7 @@ export const tenantService = {
     retryAfterSeconds?: number;
   }> {
     try {
-      const resp = await fetch('/api/tenant/create-verified', {
+      const resp = await fetch(resolveApiUrl('/api/tenant/create-verified'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(params),

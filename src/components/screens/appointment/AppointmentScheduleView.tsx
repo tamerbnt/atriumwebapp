@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import { resolvePublicOrigin } from '../../../lib/supabase/desktopUrls';
 import {
   Clock,
   Plus,
@@ -255,7 +256,7 @@ export const AppointmentScheduleView: React.FC<AppointmentScheduleViewProps> = R
   const onlineBookingLink = useMemo(
     () =>
       buildOnlineBookingLink({
-        origin: typeof window !== 'undefined' ? window.location.origin : undefined,
+        origin: typeof window !== 'undefined' ? resolvePublicOrigin() : undefined,
         businessId: currentBusinessId || account?.id || 'salon',
         branchId: currentBranch?.id || 'main',
       }),
