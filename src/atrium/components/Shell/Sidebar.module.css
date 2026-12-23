@@ -13,7 +13,8 @@
   --sb-group-pb: 6px;
   --sb-footer-pt: 14px;
   --pill-r: var(--atr-r-shell-inner, 12px);
-  --pill-cap: 22px;
+  /* Half of collapsed inner list width (64 - 2*12 = 40px -> 20px), so left+mid+right caps match 40px collapsed and 212px expanded exactly with zero right-edge clipping */
+  --pill-cap: calc((var(--wr) - 2 * var(--sb-pad, 12px)) / 2);
   position: relative;
   width: 100%;
   height: 100%;
@@ -271,7 +272,7 @@
   will-change: transform, opacity;
 }
 
-/* 3-part GPU pills aligned inside .list (x=0..44 collapsed [12..56 outer], x=0..212 expanded [12..224 outer]) */
+/* 3-part GPU pills aligned inside .list (x=0..40 collapsed [12..52 outer], x=0..212 expanded [12..224 outer]) */
 .magneticHl,
 .activeBlob {
   position: absolute;
