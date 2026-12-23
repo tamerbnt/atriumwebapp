@@ -2918,7 +2918,37 @@ async function createApp() {
     ) as unknown as BusinessSiteRecord;
     const syncRes = await syncPublicSiteSnapshotToServerAsync(safeSiteRecord);
     if (!syncRes.persisted || !syncRes.site) {
-      res.status(500).json({ ok: false, error: syncRes.error || 'Failed to persist site snapshot' });
+      const errMsg = syncRes.error || 'Failed to persist site snapshot';
+      if (errMsg.includes('WEBSITES_LIMIT_REACHED')) {
+        res.status(403).json({
+          ok: false,
+          errorCode: 'limit_reached',
+          error: 'Website quota reached. Upgrade your plan to add more sites.',
+        });
+        return;
+      }
+      if (errMsg.includes('PLAN_FEATURE_LOCKED')) {
+        res.status(403).json({
+          ok: false,
+          errorCode: 'plan_feature_locked',
+          error: 'Your current plan does not include Branch Websites. Upgrade to Essential or higher.',
+        });
+        return;
+      }
+      if (
+        errMsg.includes('NO_SUBSCRIPTION') ||
+        errMsg.includes('SUBSCRIPTION_EXPIRED') ||
+        errMsg.includes('TRIAL_EXPIRED') ||
+        errMsg.includes('SUBSCRIPTION_INACTIVE')
+      ) {
+        res.status(402).json({
+          ok: false,
+          errorCode: 'subscription_read_only',
+          error: 'Your subscription is expired or read-only. Renew to publish website changes.',
+        });
+        return;
+      }
+      res.status(500).json({ ok: false, error: errMsg });
       return;
     }
     const saved = syncRes.site;

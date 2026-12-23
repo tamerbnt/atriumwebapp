@@ -150,33 +150,56 @@ async function persistPublicSiteToSupabaseChecked(
       _catalogSyncMeta: catalogSyncMeta,
     };
 
-    const { error: siteErr } = await admin.from('sites').upsert(
-      {
-        id: site.id,
-        account_id: site.accountId,
-        business_id: site.businessId,
-        branch_id: site.branchId && UUID_RE.test(site.branchId) ? site.branchId : null,
-        context: site.context,
-        slug: site.slug,
-        slug_history: site.slugHistory || [],
-        status: site.status,
-        suspension_reason: site.suspensionReason || null,
-        suspended_at: site.suspendedAt || null,
-        template_key: site.templateKey,
-        trade_variant: site.tradeVariant || null,
-        default_lang: site.defaultLang,
-        published_version_id: site.publishedVersionId && UUID_RE.test(site.publishedVersionId) ? site.publishedVersionId : null,
-        draft_content: enrichedDraftContent,
-        draft_updated_at: site.draftUpdatedAt || site.updatedAt,
-        published_at: site.publishedAt || null,
-        plan_flags: site.planFlags || {},
-        updated_at: site.updatedAt || new Date().toISOString(),
-      },
-      { onConflict: 'id' }
-    );
-    if (siteErr) {
-      console.warn('[publicSiteEngine] supabase sites upsert failed:', siteErr.message);
-      return { ok: false, error: siteErr.message };
+    const sitePayload = {
+      id: site.id,
+      account_id: site.accountId,
+      business_id: site.businessId,
+      branch_id: site.branchId && UUID_RE.test(site.branchId) ? site.branchId : null,
+      context: site.context,
+      slug: site.slug,
+      slug_history: site.slugHistory || [],
+      status: site.status,
+      suspension_reason: site.suspensionReason || null,
+      suspended_at: site.suspendedAt || null,
+      template_key: site.templateKey,
+      trade_variant: site.tradeVariant || null,
+      default_lang: site.defaultLang,
+      published_version_id: site.publishedVersionId && UUID_RE.test(site.publishedVersionId) ? site.publishedVersionId : null,
+      draft_content: enrichedDraftContent,
+      draft_updated_at: site.draftUpdatedAt || site.updatedAt,
+      published_at: site.publishedAt || null,
+      plan_flags: site.planFlags || {},
+      updated_at: site.updatedAt || new Date().toISOString(),
+    };
+    // Update existing rows first so PostgreSQL does not fire BEFORE INSERT quota
+    // triggers (trg_quota_sites) on ON CONFLICT (id) DO UPDATE for an existing site.
+    const { data: updatedSiteRow, error: siteUpdateErr } = await admin
+      .from('sites')
+      .update(sitePayload)
+      .eq('id', site.id)
+      .select('id')
+      .maybeSingle();
+    if (siteUpdateErr) {
+      console.warn('[publicSiteEngine] supabase sites update failed:', siteUpdateErr.message);
+      return { ok: false, error: siteUpdateErr.message };
+    }
+    if (!updatedSiteRow) {
+      const { error: siteInsertErr } = await admin.from('sites').insert(sitePayload);
+      if (siteInsertErr) {
+        if (siteInsertErr.code === '23505') {
+          const { error: retryErr } = await admin
+            .from('sites')
+            .update(sitePayload)
+            .eq('id', site.id);
+          if (retryErr) {
+            console.warn('[publicSiteEngine] supabase sites retry update failed:', retryErr.message);
+            return { ok: false, error: retryErr.message };
+          }
+        } else {
+          console.warn('[publicSiteEngine] supabase sites insert failed:', siteInsertErr.message);
+          return { ok: false, error: siteInsertErr.message };
+        }
+      }
     }
     if (site.settings) {
       const { error: settingsErr } = await admin.from('site_settings').upsert(
