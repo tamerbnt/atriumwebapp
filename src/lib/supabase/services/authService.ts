@@ -444,6 +444,94 @@ export const authService = {
     }
   },
 
+  async verifySignupEmailOtp(
+    email: string,
+    token: string
+  ): Promise<{ user: User | null; session: Session | null; error: Error | null }> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { user: null, session: null, error: new Error('Supabase is not configured') };
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanToken = token.replace(/\s+/g, '').trim();
+    if (!cleanEmail) {
+      return { user: null, session: null, error: new Error('Email address is required') };
+    }
+    if (!/^\d{6,8}$/.test(cleanToken)) {
+      return { user: null, session: null, error: new Error('INVALID_OTP_FORMAT') };
+    }
+    try {
+      const { data, error } = await client.auth.verifyOtp({
+        email: cleanEmail,
+        token: cleanToken,
+        type: 'signup',
+      });
+      if (!error && data.session) {
+        clearAuthContextCache();
+      }
+      return {
+        user: data.user ?? null,
+        session: data.session ?? null,
+        error: error ? new Error(error.message) : null,
+      };
+    } catch (err: any) {
+      return {
+        user: null,
+        session: null,
+        error: new Error(err?.message || 'Failed to verify code'),
+      };
+    }
+  },
+
+  async verifyRecoveryOtp(
+    email: string,
+    token: string
+  ): Promise<{ user: User | null; session: Session | null; error: Error | null }> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { user: null, session: null, error: new Error('Supabase is not configured') };
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanToken = token.replace(/\s+/g, '').trim();
+    if (!cleanEmail) {
+      return { user: null, session: null, error: new Error('Email address is required') };
+    }
+    if (!/^\d{6,8}$/.test(cleanToken)) {
+      return { user: null, session: null, error: new Error('INVALID_OTP_FORMAT') };
+    }
+    try {
+      const { data, error } = await client.auth.verifyOtp({
+        email: cleanEmail,
+        token: cleanToken,
+        type: 'recovery',
+      });
+      if (!error && data.session) {
+        clearAuthContextCache();
+      }
+      return {
+        user: data.user ?? null,
+        session: data.session ?? null,
+        error: error ? new Error(error.message) : null,
+      };
+    } catch (err: any) {
+      return {
+        user: null,
+        session: null,
+        error: new Error(err?.message || 'Failed to verify recovery code'),
+      };
+    }
+  },
+
+  async signOutOtherSessions(): Promise<void> {
+    const client = getSupabaseClient();
+    if (!client) return;
+    try {
+      await client.auth.signOut({ scope: 'others' });
+    } catch {
+      // Non-fatal: current session remains valid with the new password
+    }
+  },
+
   async getSession(): Promise<Session | null> {
     const client = getSupabaseClient();
     if (!client) return null;

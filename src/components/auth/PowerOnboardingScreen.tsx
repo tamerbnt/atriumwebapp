@@ -106,6 +106,7 @@ import { tenantService } from '../../lib/supabase/services/tenantService';
 import { referralService } from '../../lib/supabase/services/referralService';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
+import { EmailOtpVerifyPanel } from './EmailOtpVerifyPanel';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
 import { OnboardingLanguageStep } from './OnboardingLanguageStep';
 import { OnboardingPasswordStep } from './OnboardingPasswordStep';
@@ -947,6 +948,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const [activeDetailsCategory, setActiveDetailsCategory] = useState<BusinessCategory | null>(null);
   const pendingStepAfterCategoryModalRef = useRef<number | null>(null);
   const [flowStepError, setFlowStepError] = useState<string | null>(null);
+  const [pendingSignupOtpEmail, setPendingSignupOtpEmail] = useState<string | null>(null);
 
   // Stage 10 & 11 State: Forfait Selection + 14-day Trial Skip + Paywall Parity + Final Launch Payload
   const [selectedPlanTier, setSelectedPlanTier] = useState<PaidTierKey>('growth');
@@ -1699,12 +1701,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 // ignore storage errors
               }
               setIsLaunchingToDashboard(false);
+              setPendingSignupOtpEmail(params.email.trim().toLowerCase());
               setFlowStepError(
                 isAr
-                  ? 'تم إنشاء حسابك. يرجى تأكيد بريدك الإلكتروني ثم تسجيل الدخول لإكمال الإعداد.'
+                  ? 'تم إنشاء حسابك. أدخل رمز التأكيد المكون من 6 أرقام المرسل إلى بريدك الإلكتروني لإكمال الإعداد.'
                   : isFr
-                  ? 'Compte créé. Veuillez confirmer votre e-mail puis vous connecter pour finaliser la configuration.'
-                  : 'Account created. Please confirm your email address, then sign in to finish setup.'
+                  ? 'Compte créé. Saisissez le code à 6 chiffres envoyé à votre adresse e-mail pour finaliser la configuration.'
+                  : 'Account created. Enter the 6-digit confirmation code sent to your email to finish setup.'
               );
               return;
             }
@@ -3134,6 +3137,44 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                           setShowPasswordStep(false);
                           setShowLanguageStep(false);
                           triggerStageTransition(1);
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  {currentStep >= 1 && pendingSignupOtpEmail && (
+                    <div className="mb-[var(--s3,12px)] w-full shrink-0">
+                      <EmailOtpVerifyPanel
+                        email={pendingSignupOtpEmail}
+                        language={language}
+                        purpose="signup"
+                        theme="dark"
+                        initialSentNotice
+                        testId="onb-signup-otp-panel"
+                        onVerify={async (code) => {
+                          const targetEmail = pendingSignupOtpEmail;
+                          const verifyRes = await authService.verifySignupEmailOtp(targetEmail, code);
+                          if (verifyRes.error || !verifyRes.session) {
+                            return {
+                              ok: false,
+                              error: verifyRes.error?.message || 'INVALID_CODE',
+                            };
+                          }
+                          setPendingSignupOtpEmail(null);
+                          setFlowStepError(null);
+                          // Re-run launch with the verified session now active
+                          handleLaunchWorkspace(selectedPlanLaunch);
+                          return { ok: true };
+                        }}
+                        onResend={async () => {
+                          const resendRes = await authService.resendVerificationEmail(pendingSignupOtpEmail);
+                          if (resendRes.error) {
+                            return { ok: false, error: resendRes.error.message };
+                          }
+                          return { ok: true };
+                        }}
+                        onCancel={() => {
+                          setPendingSignupOtpEmail(null);
                         }}
                       />
                     </div>

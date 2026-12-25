@@ -19,6 +19,7 @@ import { AtriumButton } from '../ui/AtriumButton';
 export interface OnboardingPasswordStepProps {
   language: SupportedLanguage;
   email?: string;
+  mode?: 'initial' | 'recovery';
   onSuccess: () => void | Promise<void>;
   onSignOut?: () => void | Promise<void>;
   submitLabel?: string;
@@ -29,6 +30,7 @@ export interface OnboardingPasswordStepProps {
 export const OnboardingPasswordStep: React.FC<OnboardingPasswordStepProps> = ({
   language,
   email,
+  mode = 'initial',
   onSuccess,
   onSignOut,
   submitLabel,
@@ -108,6 +110,25 @@ export const OnboardingPasswordStep: React.FC<OnboardingPasswordStepProps> = ({
 
     setIsSubmitting(true);
     try {
+      if (mode === 'recovery') {
+        const updRes = await authService.updatePassword(password, {
+          email,
+          language,
+        });
+        if (updRes.error) {
+          triggerError(
+            updRes.error.message ||
+              (isAr
+                ? 'تعذر تحديث كلمة المرور. يرجى المحاولة مجدداً.'
+                : isFr
+                ? 'Impossible de mettre à jour le mot de passe. Veuillez réessayer.'
+                : 'Unable to update your password. Please try again.')
+          );
+          return;
+        }
+        await onSuccess();
+        return;
+      }
       const res = await authService.setInitialPassword({
         password,
         confirmPassword,

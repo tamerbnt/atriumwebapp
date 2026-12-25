@@ -1378,7 +1378,7 @@ export interface AppState {
   authTransitionError: string | null;
   requiresPasswordSetup: boolean;
   pendingPasswordSetupEmail: string | null;
-  passwordSetupReason: 'oauth_initial' | 'must_change_password' | null;
+  passwordSetupReason: 'oauth_initial' | 'must_change_password' | 'password_recovery' | null;
   pendingInvite: {
     inviteId?: string | null;
     email: string;
@@ -4729,6 +4729,62 @@ function hydrateUserPreferencesLocally(prefs: {
   }
 }
 
+const PW_RECOVERY_SESSION_KEY = 'atrium_pw_recovery_pending';
+
+function readPendingPasswordRecoveryUserId(): string | null {
+  try {
+    if (typeof sessionStorage === 'undefined') return null;
+    const val = sessionStorage.getItem(PW_RECOVERY_SESSION_KEY);
+    return val && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function setPendingPasswordRecoveryUserId(userId: string): void {
+  try {
+    if (typeof sessionStorage !== 'undefined' && userId.trim()) {
+      sessionStorage.setItem(PW_RECOVERY_SESSION_KEY, userId.trim());
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearPendingPasswordRecoveryMarker(): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(PW_RECOVERY_SESSION_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function beginPasswordRecoveryFlowAction(userId: string, email: string): void {
+  if (userId) setPendingPasswordRecoveryUserId(userId);
+  setPendingLoginTargetSpace(null);
+  liveLastActivityMs = Date.now();
+  globalState = {
+    ...globalState,
+    requiresPasswordSetup: true,
+    passwordSetupReason: 'password_recovery',
+    pendingPasswordSetupEmail: email || '',
+    pendingLoginSpaceSelection: null,
+    pendingInvite: null,
+    isOnboardingOpen: false,
+    isAuthenticated: false,
+    isFastSwitchOpen: false,
+    actingStaffSession: null,
+    authTransitionError: null,
+    sessionLockState: {
+      isLocked: false,
+      lastActivityAtMs: liveLastActivityMs,
+    },
+  };
+  notify();
+}
+
 export function shouldIgnoreRedundantAuthEvent(params: {
   event?: string;
   isAuthenticated: boolean;
@@ -4739,6 +4795,9 @@ export function shouldIgnoreRedundantAuthEvent(params: {
   hasPendingLoginSpaceSelection: boolean;
   requiresPasswordSetup: boolean;
 }): boolean {
+  if (params.event === 'PASSWORD_RECOVERY') {
+    return false;
+  }
   if (params.event === 'TOKEN_REFRESHED') {
     return true;
   }
@@ -6146,10 +6205,13 @@ export async function cancelPendingLoginSpaceSelectionAction(): Promise<void> {
 }
 
 export async function completeInitialPasswordSetupAction(): Promise<{ ok: boolean; error?: string }> {
+  const wasRecovery = globalState.passwordSetupReason === 'password_recovery';
   if (!isSupabaseConfigured()) {
+    clearPendingPasswordRecoveryMarker();
     globalState = {
       ...globalState,
       requiresPasswordSetup: false,
+      passwordSetupReason: null,
       pendingPasswordSetupEmail: null,
     };
     notify();
@@ -6163,6 +6225,11 @@ export async function completeInitialPasswordSetupAction(): Promise<{ ok: boolea
       ok: false,
       error: 'Password could not be verified yet. Please try again.',
     };
+  }
+
+  clearPendingPasswordRecoveryMarker();
+  if (wasRecovery) {
+    void authService.signOutOtherSessions();
   }
 
   const session = await authService.getSession();
@@ -6241,11 +6308,13 @@ export async function completeInitialPasswordSetupAction(): Promise<{ ok: boolea
 }
 
 export async function cancelPasswordSetupAndSignOutAction(): Promise<void> {
+  clearPendingPasswordRecoveryMarker();
   setPendingLoginTargetSpace(null);
   liveLastActivityMs = Date.now();
   globalState = {
     ...globalState,
     requiresPasswordSetup: false,
+    passwordSetupReason: null,
     pendingPasswordSetupEmail: null,
     pendingLoginSpaceSelection: null,
     isAuthenticated: false,
@@ -6625,6 +6694,7 @@ export function logoutAction(options?: { skipRemoteSignOut?: boolean }) {
     activeSubscribedScopeKey = null;
   }
   setPendingLoginTargetSpace(null);
+  clearPendingPasswordRecoveryMarker();
   clearOAuthOriginMarkers();
   clearAuthContextCache();
   syncCoordinator.clearCursors();
@@ -11679,6 +11749,15 @@ export function useAtriumStoreLifecycle() {
 
           if (session?.user) {
             const userId = session.user.id;
+            const pendingRecoveryUserId = readPendingPasswordRecoveryUserId();
+            if (
+              event === 'PASSWORD_RECOVERY' ||
+              ((event === 'INITIAL_SESSION' || event === 'SIGNED_IN') &&
+                pendingRecoveryUserId === userId)
+            ) {
+              beginPasswordRecoveryFlowAction(userId, session.user.email || '');
+              return;
+            }
             const activeTargetLock =
               pendingLoginTargetSpace && pendingLoginTargetSpace.expiresAt > Date.now()
                 ? pendingLoginTargetSpace

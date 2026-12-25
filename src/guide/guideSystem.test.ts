@@ -930,6 +930,7 @@ test('auth: shouldIgnoreRedundantAuthEvent suppresses tab-return SIGNED_IN while
   assert.equal(shouldIgnoreRedundantAuthEvent(base), true);
   assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, event: 'TOKEN_REFRESHED' }), true);
   assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, event: 'INITIAL_SESSION' }), false);
+  assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, event: 'PASSWORD_RECOVERY' }), false);
   assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, event: 'SIGNED_OUT' }), false);
   assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, isAuthenticated: false }), false);
   assert.equal(shouldIgnoreRedundantAuthEvent({ ...base, lastSyncedAuthUserId: 'user-2' }), false);

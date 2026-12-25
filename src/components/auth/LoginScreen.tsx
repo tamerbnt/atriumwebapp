@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  beginPasswordRecoveryFlowAction,
   cancelPendingLoginSpaceSelectionAction,
   clearAuthTransitionErrorAction,
   completeCloudSpaceLoginAction,
@@ -42,6 +43,7 @@ import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
 import { LoginSpaceSelectorModal } from './LoginSpaceSelectorModal';
+import { EmailOtpVerifyPanel } from './EmailOtpVerifyPanel';
 
 interface LoginScreenProps {
   onStartOnboarding: () => void;
@@ -969,8 +971,26 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     try {
       const { error: resetErr } = await authService.resetPasswordForEmail(cleanEmail);
       if (resetErr) {
-        setResetError(resetErr.message);
+        const raw = String(resetErr.message || '').toLowerCase();
+        if (/rate\s*limit|too\s+many|429|over_email_send_rate_limit/.test(raw)) {
+          setResetError(
+            isAr
+              ? 'محاولات كثيرة جداً. يرجى الانتظار قليلاً قبل طلب رمز جديد.'
+              : isFr
+              ? 'Trop de demandes. Veuillez patienter un instant avant de demander un nouveau code.'
+              : 'Too many requests. Please wait a moment before requesting another code.'
+          );
+        } else {
+          setResetError(
+            isAr
+              ? 'تعذر إرسال رمز الاسترجاع حالياً. يرجى المحاولة لاحقاً.'
+              : isFr
+              ? 'Impossible d’envoyer le code de réinitialisation pour le moment. Veuillez réessayer.'
+              : 'Unable to send a reset code right now. Please try again later.'
+          );
+        }
       } else {
+        setResetEmail(cleanEmail);
         setResetSuccess(true);
       }
     } finally {
@@ -1144,57 +1164,86 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                           <span>{error}</span>
                         </div>
                         {showResendConfirmation && email.trim() && (
-                          <div className="flex flex-wrap items-center gap-[var(--s2,8px)] ps-[24px]">
-                            <button
-                              type="button"
-                              disabled={isResendingConfirmation}
-                              onClick={async () => {
-                                const targetEmail = email.trim();
-                                if (!targetEmail || isResendingConfirmation) return;
-                                setIsResendingConfirmation(true);
-                                setResendFeedback(null);
-                                try {
-                                  const resendRes = await authService.resendVerificationEmail(targetEmail);
-                                  if (resendRes.error) {
-                                    setResendFeedback({
-                                      type: 'err',
-                                      message: isAr
-                                        ? 'تعذر إعادة إرسال رابط التأكيد حالياً. حاول بعد قليل.'
-                                        : isFr
-                                        ? 'Impossible de renvoyer le lien pour le moment. Réessayez dans un instant.'
-                                        : 'Unable to resend confirmation email right now. Please try again shortly.',
-                                    });
-                                  } else {
-                                    setResendFeedback({
-                                      type: 'ok',
-                                      message: isAr
-                                        ? `تم إرسال رابط التأكيد إلى ${targetEmail}.`
-                                        : isFr
-                                        ? `Lien de confirmation envoyé à ${targetEmail}.`
-                                        : `Confirmation link sent to ${targetEmail}.`,
-                                    });
-                                  }
-                                } finally {
-                                  setIsResendingConfirmation(false);
+                          <div className="flex flex-col gap-[var(--s2,8px)] w-full">
+                            <EmailOtpVerifyPanel
+                              email={email.trim()}
+                              language={language}
+                              purpose="signup"
+                              theme="dark"
+                              testId="login-signup-otp-panel"
+                              onVerify={async (code) => {
+                                const verifyRes = await authService.verifySignupEmailOtp(email.trim(), code);
+                                if (verifyRes.error || !verifyRes.session) {
+                                  return {
+                                    ok: false,
+                                    error: verifyRes.error?.message || 'INVALID_CODE',
+                                  };
                                 }
+                                setShowResendConfirmation(false);
+                                setError(null);
+                                markOnboardedSession();
+                                return { ok: true };
                               }}
-                              className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/80 hover:bg-white text-[var(--danger-fg)] t-small font-semibold cursor-pointer disabled:opacity-60"
-                            >
-                              {isResendingConfirmation
-                                ? isAr
-                                  ? 'جارٍ الإرسال…'
+                              onResend={async () => {
+                                const resendRes = await authService.resendVerificationEmail(email.trim());
+                                if (resendRes.error) {
+                                  return { ok: false, error: resendRes.error.message };
+                                }
+                                return { ok: true };
+                              }}
+                            />
+                            <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
+                              <button
+                                type="button"
+                                disabled={isResendingConfirmation}
+                                onClick={async () => {
+                                  const targetEmail = email.trim();
+                                  if (!targetEmail || isResendingConfirmation) return;
+                                  setIsResendingConfirmation(true);
+                                  setResendFeedback(null);
+                                  try {
+                                    const resendRes = await authService.resendVerificationEmail(targetEmail);
+                                    if (resendRes.error) {
+                                      setResendFeedback({
+                                        type: 'err',
+                                        message: isAr
+                                          ? 'تعذر إعادة إرسال الرمز حالياً. حاول بعد قليل.'
+                                          : isFr
+                                          ? 'Impossible de renvoyer le code pour le moment. Réessayez dans un instant.'
+                                          : 'Unable to resend confirmation code right now. Please try again shortly.',
+                                      });
+                                    } else {
+                                      setResendFeedback({
+                                        type: 'ok',
+                                        message: isAr
+                                          ? `تم إرسال رمز التأكيد إلى ${targetEmail}.`
+                                          : isFr
+                                          ? `Code de confirmation envoyé à ${targetEmail}.`
+                                          : `Confirmation code sent to ${targetEmail}.`,
+                                      });
+                                    }
+                                  } finally {
+                                    setIsResendingConfirmation(false);
+                                  }
+                                }}
+                                className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/80 hover:bg-white text-[var(--danger-fg)] t-small font-semibold cursor-pointer disabled:opacity-60"
+                              >
+                                {isResendingConfirmation
+                                  ? isAr
+                                    ? 'جارٍ الإرسال…'
+                                    : isFr
+                                    ? 'Envoi…'
+                                    : 'Sending…'
+                                  : isAr
+                                  ? 'إعادة إرسال رمز التأكيد'
                                   : isFr
-                                  ? 'Envoi…'
-                                  : 'Sending…'
-                                : isAr
-                                ? 'إعادة إرسال رابط التأكيد'
-                                : isFr
-                                ? 'Renvoyer l’e-mail de confirmation'
-                                : 'Resend confirmation email'}
-                            </button>
-                            {resendFeedback && (
-                              <span className="t-cap font-medium">{resendFeedback.message}</span>
-                            )}
+                                  ? 'Renvoyer le code'
+                                  : 'Resend code'}
+                              </button>
+                              {resendFeedback && (
+                                <span className="t-cap font-medium">{resendFeedback.message}</span>
+                              )}
+                            </div>
                           </div>
                         )}
                       </div>
@@ -1490,38 +1539,52 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
           {resetSuccess ? (
             <div className="flex flex-col gap-4">
-              <div
-                data-sq="card"
-                data-sq-border="solid"
-                className="p-4 rounded-[var(--r-card,16px)] bg-[var(--ok-bg)] text-[var(--ok-fg)] [--sq-stroke:var(--ok-bdr)] flex items-start gap-3 t-small"
-              >
-                <CheckCircle2 size={18} strokeWidth={2} className="shrink-0 mt-0.5" aria-hidden="true" />
-                <span>
-                  {isAr
-                    ? `تم إرسال رابط استرجاع كلمة المرور إلى ${resetEmail}. يرجى التحقق من بريدك الوارد.`
-                    : isFr
-                    ? `Un lien de réinitialisation a été envoyé à ${resetEmail}. Consultez votre boîte de réception.`
-                    : `A password reset link has been sent to ${resetEmail}. Please check your inbox.`}
-                </span>
-              </div>
-              <AtriumButton
-                type="button"
-                variant="primary"
-                size="md"
-                className="w-full"
-                onClick={() => setForgotPasswordOpen(false)}
-              >
-                {isAr ? 'العودة لتسجيل الدخول' : isFr ? 'Retour à la connexion' : 'Back to Sign In'}
-              </AtriumButton>
+              <EmailOtpVerifyPanel
+                email={resetEmail.trim()}
+                language={language}
+                purpose="recovery"
+                theme="light"
+                initialSentNotice
+                testId="login-recovery-otp-panel"
+                onVerify={async (code) => {
+                  const targetEmail = resetEmail.trim();
+                  const verifyRes = await authService.verifyRecoveryOtp(targetEmail, code);
+                  if (verifyRes.error || !verifyRes.user) {
+                    return {
+                      ok: false,
+                      error: verifyRes.error?.message || 'INVALID_CODE',
+                    };
+                  }
+                  setForgotPasswordOpen(false);
+                  setResetSuccess(false);
+                  setError(null);
+                  beginPasswordRecoveryFlowAction(
+                    verifyRes.user.id,
+                    verifyRes.user.email || targetEmail
+                  );
+                  return { ok: true };
+                }}
+                onResend={async () => {
+                  const resendRes = await authService.resetPasswordForEmail(resetEmail.trim());
+                  if (resendRes.error) {
+                    return { ok: false, error: resendRes.error.message };
+                  }
+                  return { ok: true };
+                }}
+                onCancel={() => {
+                  setResetSuccess(false);
+                  setForgotPasswordOpen(false);
+                }}
+              />
             </div>
           ) : (
             <form onSubmit={handleForgotPasswordSubmit} className="flex flex-col gap-4">
               <p className="t-body text-[var(--muted)]">
                 {isAr
-                  ? 'أدخل عنوان البريد الإلكتروني المسجل وسنرسل لك رابطاً لإعادة تعيين كلمة المرور.'
+                  ? 'أدخل عنوان البريد الإلكتروني المسجل وسنرسل لك رمزاً مكوناً من 6 أرقام لإعادة تعيين كلمة المرور.'
                   : isFr
-                  ? 'Saisissez votre adresse e-mail enregistrée pour recevoir un lien de réinitialisation.'
-                  : 'Enter your registered email address and we will send you a password reset link.'}
+                  ? 'Saisissez votre adresse e-mail enregistrée pour recevoir un code à 6 chiffres.'
+                  : 'Enter your registered email address and we will send you a 6-digit code to reset your password.'}
               </p>
 
               {resetError && (

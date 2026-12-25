@@ -28,6 +28,7 @@ export const CreatePasswordScreen: React.FC = () => {
       shallowEqualObjects
     );
   const isTempPasswordChange = passwordSetupReason === 'must_change_password';
+  const isRecovery = passwordSetupReason === 'password_recovery';
 
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -162,7 +163,15 @@ export const CreatePasswordScreen: React.FC = () => {
                   {/* Editorial Header matching Onboarding */}
                   <div className="flex flex-col gap-[clamp(8px,1.1dvh,10px)] items-start text-start">
                     <h1 className="onboarding-title text-[var(--ob-text-heading,#FFF5EE)]">
-                      {isTempPasswordChange ? (
+                      {isRecovery ? (
+                        isAr ? (
+                          'إعادة تعيين كلمة المرور'
+                        ) : isFr ? (
+                          'Réinitialiser votre mot de passe'
+                        ) : (
+                          'Reset your password'
+                        )
+                      ) : isTempPasswordChange ? (
                         isAr ? (
                           'تغيير كلمة المرور المؤقتة'
                         ) : isFr ? (
@@ -189,7 +198,19 @@ export const CreatePasswordScreen: React.FC = () => {
                         isTightHeight ? 't-small line-clamp-2' : 't-small sm:text-[15px] leading-relaxed'
                       } max-w-[54ch]`}
                     >
-                      {isTempPasswordChange
+                      {isRecovery
+                        ? displayEmail
+                          ? isAr
+                            ? `أدخل كلمة مرور جديدة لحسابك (${displayEmail}) لاستعادة الوصول.`
+                            : isFr
+                            ? `Saisissez un nouveau mot de passe pour ${displayEmail} afin de retrouver l’accès.`
+                            : `Enter a new password for ${displayEmail} to regain access to your account.`
+                          : isAr
+                          ? 'أدخل كلمة مرور جديدة لاستعادة الوصول إلى حسابك.'
+                          : isFr
+                          ? 'Saisissez un nouveau mot de passe pour retrouver l’accès à votre compte.'
+                          : 'Enter a new password to regain access to your account.'
+                        : isTempPasswordChange
                         ? displayEmail
                           ? isAr
                             ? `لحماية حسابك (${displayEmail})، يرجى استبدال كلمة المرور المؤقتة بأخرى شخصية قبل الدخول.`
@@ -219,6 +240,7 @@ export const CreatePasswordScreen: React.FC = () => {
                 <OnboardingPasswordStep
                   language={language}
                   email={displayEmail}
+                  mode={isRecovery ? 'recovery' : 'initial'}
                   onSuccess={async () => {
                     await completeInitialPasswordSetupAction();
                   }}
