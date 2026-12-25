@@ -354,6 +354,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const [currentStep, setCurrentStep] = useState<number>(0);
   const [showLanguageStep, setShowLanguageStep] = useState<boolean>(false);
   const [showPasswordStep, setShowPasswordStep] = useState<boolean>(false);
+  const [showEmailVerifyStep, setShowEmailVerifyStep] = useState<boolean>(false);
   const [oauthNeedsPasswordSetup, setOauthNeedsPasswordSetup] = useState<boolean>(false);
   const [maxDiscoveryStep, setMaxDiscoveryStep] = useState<number>(1);
   const mainScrollRef = useRef<HTMLElement | null>(null);
@@ -542,8 +543,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
       document.documentElement.getAttribute('data-atr-motion') === 'off');
 
-  const isAuthStage = currentStep === 0 && !showLanguageStep && !showPasswordStep;
-  const isLanguageStage = currentStep === 0 && showLanguageStep && !showPasswordStep;
+  const isAuthStage = currentStep === 0 && !showEmailVerifyStep && !showLanguageStep && !showPasswordStep;
+  const isEmailVerifyStage = currentStep === 0 && showEmailVerifyStep && !showLanguageStep && !showPasswordStep;
+  const isLanguageStage = currentStep === 0 && !showEmailVerifyStep && showLanguageStep && !showPasswordStep;
   const isPasswordStage = currentStep === 0 && showPasswordStep;
   const isReturningPlayStage =
     isAuthStage && authLandingMode === 'returning_play' && isAuthenticated && !forceCreateWorkspace;
@@ -1977,19 +1979,20 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               });
               return;
             }
-            if (isPasswordStage) {
+            if (isPasswordStage || isEmailVerifyStage) {
               return false;
             }
             if (!validateStep0()) return false;
             if (isCheckingStep0Email) return false;
             const cleanEmail = email.trim();
+            const cleanFullName = fullName.trim() || cleanEmail.split('@')[0];
             setIsCheckingStep0Email(true);
             setStep0EmailConflict(null);
             setStep0EmailAuthHint(null);
             setStep0ResendFeedback(null);
             return authService
               .checkEmailAvailability(cleanEmail)
-              .then((res) => {
+              .then(async (res) => {
                 if (res.ok && res.exists) {
                   notifyModalValidationError();
                   setStep0EmailConflict(
@@ -2001,6 +2004,47 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       : null
                   );
                   return false;
+                }
+                if (isSupabaseConfigured()) {
+                  const activeSession = await authService.getSession();
+                  if (!activeSession?.user) {
+                    const signUpRes = await authService.signUp(
+                      cleanEmail,
+                      password,
+                      cleanFullName,
+                      {
+                        language,
+                        theme_mode: themeMode,
+                        palette,
+                        density,
+                        motion_tier: motionTier,
+                        preferences_updated_at: Date.now(),
+                      }
+                    );
+                    if (signUpRes.error) {
+                      const isExistingEmail = /already registered|already exists|user already/i.test(
+                        signUpRes.error.message || ''
+                      );
+                      notifyModalValidationError();
+                      if (isExistingEmail) {
+                        setStep0EmailConflict('exists');
+                        return false;
+                      }
+                      setStep0Error(signUpRes.error.message);
+                      return false;
+                    }
+                    const identities = (signUpRes.user as { identities?: unknown[] } | null)?.identities;
+                    if (!signUpRes.session && Array.isArray(identities) && identities.length === 0) {
+                      notifyModalValidationError();
+                      setStep0EmailConflict('exists');
+                      return false;
+                    }
+                    if (!signUpRes.session) {
+                      setPendingSignupOtpEmail(cleanEmail.toLowerCase());
+                      scheduleAfterContinueSlingshot(() => setShowEmailVerifyStep(true));
+                      return true;
+                    }
+                  }
                 }
                 scheduleAfterContinueSlingshot(() => setShowLanguageStep(true));
                 return true;
@@ -2157,6 +2201,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     const primaryBtnHeight = isStep8 ? 44 : 36;
     const navGroupKey = isPasswordStage
       ? 'nav-password'
+      : isEmailVerifyStage
+      ? 'nav-email-verify'
       : isLanguageStage
       ? 'nav-lang'
       : currentStep <= DISCOVERY_STEP_COUNT
@@ -2198,6 +2244,10 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             data-sq="ctl-sm"
             data-sq-border="solid"
             onClick={() => {
+              if (isEmailVerifyStage) {
+                setShowEmailVerifyStep(false);
+                return;
+              }
               if (isPasswordStage) {
                 setShowPasswordStep(false);
                 setShowLanguageStep(true);
@@ -2434,7 +2484,21 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     showStepEyebrow = true,
     showSubtext = true
   ) => {
-    const meta = isPasswordStage
+    const meta = isEmailVerifyStage
+      ? {
+          eyebrow: isAr ? 'تأكيد البريد الإلكتروني' : isFr ? 'Vérification e-mail' : 'Email Verification',
+          title: isAr
+            ? 'أدخل رمز التأكيد'
+            : isFr
+            ? 'Vérifiez votre e-mail'
+            : 'Verify your email',
+          subtext: isAr
+            ? 'أرسلنا رمز تحقق مكوناً من 6 أرقام إلى بريدك الإلكتروني للمتابعة.'
+            : isFr
+            ? 'Nous avons envoyé un code à 6 chiffres à votre adresse e-mail pour continuer.'
+            : 'We sent a 6-digit verification code to your email address to continue.',
+        }
+      : isPasswordStage
       ? {
           eyebrow: isAr ? 'أمان الحساب' : isFr ? 'Sécurité du compte' : 'Account Security',
           title: isAr
@@ -2466,7 +2530,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     if (!meta) return null;
     return (
       <div
-        key={isPasswordStage ? 'hdr-password' : isLanguageStage ? 'hdr-lang' : `hdr-${currentStep}`}
+        key={isPasswordStage ? 'hdr-password' : isEmailVerifyStage ? 'hdr-email-verify' : isLanguageStage ? 'hdr-lang' : `hdr-${currentStep}`}
         className={`flex flex-col gap-[clamp(8px,1.1dvh,10px)] shrink-0 ${
           centered ? 'items-center text-center mx-auto max-w-[840px]' : 'items-start text-start'
         }`}
@@ -2482,7 +2546,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         <h1
           style={{ '--cascade-idx': 1, '--cascade-step': '52ms' } as React.CSSProperties}
           className={`onb-cascade-item onb-cascade-text text-[var(--ob-text-heading,#FFF5EE)] ${
-            currentStep === 0 && !isLanguageStage && !isPasswordStage ? 'onboarding-auth-title' : 'onboarding-title'
+            currentStep === 0 && !isEmailVerifyStage && !isLanguageStage && !isPasswordStage ? 'onboarding-auth-title' : 'onboarding-title'
           }`}
         >
           {currentStep === 0 && !isLanguageStage && !isPasswordStage ? (
@@ -2908,6 +2972,12 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                                   setStep0ResendFeedback(null);
                                   try {
                                     const resendRes = await authService.resendVerificationEmail(targetEmail);
+                                    if (!resendRes.error) {
+                                      setStep0EmailConflict(null);
+                                      setStep0EmailAuthHint(null);
+                                      setPendingSignupOtpEmail(targetEmail.toLowerCase());
+                                      setShowEmailVerifyStep(true);
+                                    }
                                     setStep0ResendFeedback(
                                       resendRes.error
                                         ? isAr
@@ -3116,9 +3186,47 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               {/* Zone 3: Centered Active Step Body (cards & text drive their own full-contrast cascade) */}
               <div className={`w-full flex-1 min-h-0 flex flex-col ${currentStep === 6 || currentStep === 8 || currentStep === 10 || currentStep === 11 ? 'justify-start' : 'justify-center'} mt-[clamp(10px,1.8dvh,20px)]`}>
                 <div
-                  key={isPasswordStage ? 'step-password' : isLanguageStage ? 'step-language' : currentStep}
+                  key={isPasswordStage ? 'step-password' : isEmailVerifyStage ? 'step-email-verify' : isLanguageStage ? 'step-language' : currentStep}
                   className={`w-full ${currentStep === 6 ? 'h-full flex-1 min-h-0 flex flex-col' : ''}`}
                 >
+
+                  {isEmailVerifyStage && (pendingSignupOtpEmail || email.trim()) && (
+                    <div className="w-full max-w-[520px] mx-auto">
+                      <EmailOtpVerifyPanel
+                        email={(pendingSignupOtpEmail || email.trim()).toLowerCase()}
+                        language={language}
+                        purpose="signup"
+                        theme="dark"
+                        initialSentNotice
+                        testId="onb-step0-signup-otp-panel"
+                        onVerify={async (code) => {
+                          const targetEmail = (pendingSignupOtpEmail || email.trim()).toLowerCase();
+                          const verifyRes = await authService.verifySignupEmailOtp(targetEmail, code);
+                          if (verifyRes.error || !verifyRes.session) {
+                            return {
+                              ok: false,
+                              error: verifyRes.error?.message || 'INVALID_CODE',
+                            };
+                          }
+                          setPendingSignupOtpEmail(null);
+                          setShowEmailVerifyStep(false);
+                          setShowLanguageStep(true);
+                          return { ok: true };
+                        }}
+                        onResend={async () => {
+                          const targetEmail = (pendingSignupOtpEmail || email.trim()).toLowerCase();
+                          const resendRes = await authService.resendVerificationEmail(targetEmail);
+                          if (resendRes.error) {
+                            return { ok: false, error: resendRes.error.message };
+                          }
+                          return { ok: true };
+                        }}
+                        onCancel={() => {
+                          setShowEmailVerifyStep(false);
+                        }}
+                      />
+                    </div>
+                  )}
 
                   {isLanguageStage && (
                     <OnboardingLanguageStep
@@ -5214,7 +5322,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         </main>
 
         {/* Universal Branded Scroll Jump Pill for Onboarding Lists (Step 6 trades, Step 8 categories, Step 10 plans) */}
-        {!isAuthStage && !isLanguageStage && !isPasswordStage && (
+        {!isAuthStage && !isEmailVerifyStage && !isLanguageStage && !isPasswordStage && (
           <ScrollJumpPill
             key={currentStep === 6 ? 'onb-jump-step6' : `onb-jump-step-${currentStep}`}
             containerRef={currentStep === 6 ? step6ListRef : mainScrollRef}
