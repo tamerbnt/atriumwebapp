@@ -1191,6 +1191,56 @@ export interface SetupEvaluationContext {
   language: SupportedLanguage;
 }
 
+export function getSetupStepIdsForSection(
+  category: BusinessCategory,
+  section: 'fiscal_profile' | 'category_rules'
+): string[] {
+  if (section === 'fiscal_profile') {
+    switch (category) {
+      case 'trading_commercial':
+        return ['trd_tva'];
+      default:
+        return [];
+    }
+  }
+  switch (category) {
+    case 'membership_session':
+      return ['club_turnstile'];
+    case 'appointment_service':
+      return ['salon_commissions', 'salon_receipt'];
+    case 'pos_inventory':
+      return ['pos_float'];
+    case 'project_milestone':
+      return ['pm_thresholds'];
+    case 'rental_booking':
+      return ['rent_deposit', 'rent_overtime'];
+    case 'education_cohort':
+      return ['edu_grading', 'edu_regfee'];
+    case 'freelance_solo':
+      return ['frl_tax'];
+    case 'trading_commercial':
+      return ['trd_credit'];
+    case 'medical_clinic':
+      return ['med_ordonnance', 'med_flow'];
+    case 'auto_garage':
+      return ['gar_labor', 'gar_warranty'];
+    case 'real_estate':
+      return ['re_quittance'];
+    case 'manufacturing_production':
+      return ['mfg_overhead', 'mfg_batches'];
+    case 'legal_accounting':
+      return ['leg_cpca'];
+    case 'logistics_delivery':
+      return ['log_cod', 'log_prefix'];
+    case 'construction_contractor':
+      return ['btp_retenue'];
+    case 'agriculture_farming':
+      return ['agr_quotas'];
+    default:
+      return [];
+  }
+}
+
 export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetupProgress {
   const { business, config, language } = ctx;
   const isAr = language === 'ar';
@@ -1314,8 +1364,8 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           description: L('Timbre fiscal & cancellation window', 'Timbre DGI & délai annulation', 'الطابع الجبائي ومهلة الإلغاء'),
           completed: isRuleConfigured('salon_receipt', ['cancellationWindowHours']),
           targetTab: 'business_fiscal',
-          targetSection: 'fiscal_profile',
-          actionLabel: L('Set Tax', 'Fiscalité', 'الضرائب'),
+          targetSection: 'category_rules',
+          actionLabel: L('Set Rules', 'Règles', 'القواعد'),
         },
       ];
       break;

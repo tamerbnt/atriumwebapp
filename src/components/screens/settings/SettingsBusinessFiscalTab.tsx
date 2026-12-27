@@ -30,6 +30,7 @@ import {
 } from '../../../types/index';
 import {
   getDefaultFiscalLicenseLabel,
+  getSetupStepIdsForSection,
   validateFiscalProfile,
 } from '../../../utils/businessConfig';
 import {
@@ -527,6 +528,12 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       return;
     }
     setErrors({});
+    const savedSection: 'fiscal_profile' | 'category_rules' =
+      displaySubTab === 'category_rules' ? 'category_rules' : 'fiscal_profile';
+    const sectionStepIds = getSetupStepIdsForSection(category, savedSection);
+    const mergedCompletedStepIds = Array.from(
+      new Set([...(currentBusinessConfig.setupState?.completedStepIds || []), ...sectionStepIds])
+    );
     updateBusinessConfig({
       currency,
       defaultTvaRate,
@@ -534,6 +541,10 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
       fiscalProfile: fiscal,
       invoiceFooter: invoiceFooter.trim() || undefined,
       categorySettings: catSettings,
+      setupState: {
+        ...currentBusinessConfig.setupState,
+        completedStepIds: mergedCompletedStepIds,
+      },
       negativeVariancePinThresholdCentimes: Math.max(
         0,
         dzdToCentimes(Number.isFinite(negVariancePinThresholdDzd) ? negVariancePinThresholdDzd : 0)

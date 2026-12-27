@@ -596,6 +596,7 @@ import {
 import {
   evictInactiveBranchesFromCategoryMemory,
   getUnifiedCategoryHydrator,
+  getUnifiedSliceSnapshot,
   pruneDeletedIdsAcrossBranchSlices,
   readUnifiedOrLegacyArray,
   reconcileVersionAcrossBranchSlices,
@@ -4557,14 +4558,28 @@ export function selectHomeSetupProgressFromState(
     reProperties:
       overrides?.reProperties ??
       readUnifiedOrLegacyArray(branchId, 'properties', 'atrium_realestate_props_v2'),
-    mfgWorkstations: overrides?.mfgWorkstations ?? [],
+    mfgWorkstations:
+      overrides?.mfgWorkstations ??
+      readUnifiedOrLegacyArray(branchId, 'mfg_machines', 'atrium_mfg_machines_v2'),
     mfgBomRecipes:
       overrides?.mfgBomRecipes ??
       readUnifiedOrLegacyArray(branchId, 'boms', 'atrium_mfg_boms'),
     legalMatters:
       overrides?.legalMatters ??
       readUnifiedOrLegacyArray(branchId, 'matters', 'atrium_legal_matters'),
-    logisticsTariffs: overrides?.logisticsTariffs ?? [],
+    logisticsTariffs:
+      overrides?.logisticsTariffs ??
+      (() => {
+        const tariffs = getUnifiedSliceSnapshot<Record<string, unknown>>(
+          'logistics_wilaya_tariffs',
+          branchId || 'global',
+          {},
+          'atrium_logistics_tariffs_v1'
+        );
+        return tariffs && typeof tariffs === 'object' && !Array.isArray(tariffs)
+          ? Object.keys(tariffs).map((id) => ({ id }))
+          : [];
+      })(),
     btpProjects:
       overrides?.btpProjects ??
       readUnifiedOrLegacyArray(branchId, 'projects', 'atrium_contractor_projects'),
