@@ -138,16 +138,16 @@ export const ScreenLinkRow: React.FC<ScreenLinkRowProps> = ({
         {hint ? (
           typeof hint === 'string' ? (
             <span
-              className={`t-label font-normal tabular-nums leading-[1.3] text-[var(--muted)] border-b border-transparent pb-[1px] group-hover/row:text-[var(--ink)] group-hover/row:border-[var(--ink)]/45 transition-colors duration-150 whitespace-nowrap truncate text-end ${
-                alignHintMinWidth ? 'min-w-[84px]' : ''
+              className={`t-label font-normal tabular-nums leading-[1.3] text-[var(--muted)] border-b border-transparent pb-[1px] group-hover/row:text-[var(--ink)] group-hover/row:border-[var(--ink)]/45 transition-colors duration-150 whitespace-nowrap truncate text-start ${
+                alignHintMinWidth ? 'min-w-[112px] sm:min-w-[120px]' : ''
               }`}
             >
               {hint}
             </span>
           ) : (
             <span
-              className={`inline-flex items-baseline justify-end gap-1 leading-[1.3] border-b border-transparent pb-[1px] group-hover/row:border-[var(--ink)]/45 transition-colors duration-150 whitespace-nowrap text-end ${
-                alignHintMinWidth ? 'min-w-[84px]' : ''
+              className={`inline-flex items-baseline justify-start gap-1 leading-[1.3] border-b border-transparent pb-[1px] group-hover/row:border-[var(--ink)]/45 transition-colors duration-150 whitespace-nowrap text-start ${
+                alignHintMinWidth ? 'min-w-[112px] sm:min-w-[120px]' : ''
               }`}
             >
               <span className="t-label font-medium tabular-nums text-[var(--ink)]/75 group-hover/row:text-[var(--ink)] transition-colors duration-150">
