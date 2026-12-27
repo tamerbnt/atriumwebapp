@@ -70,15 +70,8 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
         className="relative w-full max-h-[92dvh] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-css-pop)] text-[var(--ink)] flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between gap-[var(--s3)] px-[var(--modal-pad)] py-[var(--s4)] border-b border-[var(--atr-divider)]">
+        <div className="shrink-0 flex items-center justify-between gap-[var(--s3)] px-[var(--modal-pad)] py-[var(--s4)]">
           <div className="flex items-center gap-[var(--s3)] min-w-0">
-            <div
-              data-sq="tile"
-              data-sq-border="solid"
-              className="w-[var(--tile)] h-[var(--tile)] bg-[var(--danger-bg)] [--sq-stroke:var(--danger-bdr)] flex items-center justify-center text-[var(--danger-fg)] shrink-0"
-            >
-              <LogOut size={20} strokeWidth={1.8} aria-hidden="true" />
-            </div>
             <div className="flex flex-col gap-[var(--name-sub-gap)] min-w-0">
               <h2 id={titleId} className="t-dialog text-[var(--ink)] truncate">
                 {t('topbar_logout_confirm_title', language)}
@@ -134,7 +127,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
                 </div>
               </div>
               {resolvedRole && (
-                <span className="inline-flex items-center h-[var(--pill-h)] px-[var(--pill-px)] rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] t-cap shrink-0">
+                <span className="inline-flex items-center h-[var(--pill-h)] px-[var(--pill-px)] rounded-full bg-[var(--chip)] text-[var(--ink)] t-cap shrink-0">
                   {resolvedRole}
                 </span>
               )}
@@ -143,7 +136,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 px-[var(--modal-pad)] py-[var(--s3)] border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex items-center justify-end gap-[var(--s2)]">
+        <div className="shrink-0 px-[var(--modal-pad)] py-[var(--s3)] bg-[var(--atr-pop)] flex items-center justify-end gap-[var(--s2)]">
           <AtriumButton
             type="button"
             variant="secondary"

@@ -203,7 +203,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
         className="w-full max-w-[580px] max-h-[90dvh] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] shadow-2xl overflow-hidden flex flex-col"
       >
         {/* Pinned Header */}
-        <div className="shrink-0 flex items-center justify-between gap-3 px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-b border-[var(--atr-divider)]">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-[var(--modal-pad,24px)] py-[var(--s4,16px)]">
           <div className="min-w-0">
             <h2 className="t-dialog text-[var(--ink)] truncate m-0">{title}</h2>
             {subtitle && (
@@ -226,7 +226,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
           <div className={displayQr ? 'grid grid-cols-1 sm:grid-cols-[1fr_132px] gap-[var(--s3,12px)] items-start' : ''}>
             <div data-sq="card" className="bg-[var(--pod)] border border-[var(--atr-line)] p-[var(--s4,16px)] max-h-52 overflow-y-auto">
               <pre
-                className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-[var(--ink)] m-0 break-all"
+                className="whitespace-pre-wrap font-sans t-small leading-relaxed text-[var(--ink)] m-0 break-all"
                 dir={isRtl ? 'rtl' : 'ltr'}
               >
                 {combinedShareText}
@@ -235,17 +235,17 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
             {displayQr && (
               <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--atr-line)] bg-white p-2.5 shrink-0">
                 <IsoQrSvg value={displayQr} className="w-28 h-28" />
-                <span className="text-[10px] font-mono text-stone-600 mt-1">AUTO-ID QR</span>
+                <span className="t-small tabular-nums text-stone-600 mt-1">AUTO-ID QR</span>
               </div>
             )}
           </div>
 
           {shareNote && (
-            <p className="text-xs text-[var(--ok-fg)]">{shareNote}</p>
+            <p className="t-small text-[var(--ok-fg)]">{shareNote}</p>
           )}
 
           {/* Secondary File & Link Utilities */}
-          <div className="pt-[var(--s3,12px)] border-t border-[var(--atr-divider)] flex flex-wrap items-center gap-[var(--s2,8px)]">
+          <div className="pt-[var(--s3,12px)] flex flex-wrap items-center gap-[var(--s2,8px)]">
             <AtriumButton
               variant="secondary"
               size="sm"
@@ -304,7 +304,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
           {waConfirmPending && (
             <div
               aria-live="polite"
-              className="p-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 flex flex-wrap items-center justify-between gap-2 text-xs"
+              className="p-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 flex flex-wrap items-center justify-between gap-2 t-small"
             >
               <span className="font-semibold text-emerald-800 dark:text-emerald-300">
                 {L('Did you send it?', 'L’avez-vous envoyé ?', 'هل قمت بإرسالها؟')}
@@ -350,7 +350,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
         </div>
 
         {/* Pinned Distribution Footer */}
-        <div className="shrink-0 px-[var(--modal-pad,24px)] py-[var(--s4,16px)] border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-[var(--s2,8px)]">
+        <div className="shrink-0 px-[var(--modal-pad,24px)] py-[var(--s4,16px)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-[var(--s2,8px)]">
           <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
             <a
               href={whatsappHref}
@@ -360,7 +360,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
                 setWaConfirmPending(true);
                 void trackFunnelEventClient('first_whatsapp_opened', { source: 'share_modal' });
               }}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white t-small font-semibold transition-colors"
             >
               <MessageSquare size={16} strokeWidth={1.8} aria-hidden="true" />
               <span>
@@ -372,7 +372,7 @@ export const ShareArtifactModal: React.FC<ShareArtifactModalProps> = ({
             <button
               type="button"
               onClick={() => setEmailPanelOpen(true)}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-[var(--chip)] text-[var(--ink)] text-xs font-semibold hover:bg-[var(--hover)] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-[var(--chip)] text-[var(--ink)] t-small font-semibold hover:bg-[var(--hover)] transition-colors cursor-pointer"
             >
               <Mail size={16} strokeWidth={1.8} aria-hidden="true" />
               <span>{L('Send email', 'Envoyer e-mail', 'إرسال بريد')}</span>

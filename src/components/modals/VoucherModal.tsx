@@ -78,7 +78,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
               <div className="t-label font-semibold text-[var(--ink)] tabular-nums">
                 {subscription.plan.name} {language === 'ar' ? `الرتبة #${subscription.plan.tierRank}` : language === 'fr' ? `Niveau #${subscription.plan.tierRank}` : `Tier Rank #${subscription.plan.tierRank}`}
               </div>
-              <span className="t-cap font-semibold text-[var(--brand-text)]">
+              <span className="t-cap font-semibold text-[var(--ink)]">
                 {subscription.plan.tierRank === 0 || subscription.plan.isFreeTier
                   ? language === 'ar'
                     ? 'نسخة الويب المجانية'
@@ -102,7 +102,7 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
                   : 'MONTHLY'}
               </span>
             </div>
-            <div data-sq="tile" data-sq-border="none" className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center shrink-0">
+            <div data-sq="tile" data-sq-border="none" className="w-[var(--tile,40px)] h-[var(--tile,40px)] bg-[var(--chip)] text-[var(--ink)] flex items-center justify-center shrink-0">
               <Shield size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
           </div>
@@ -147,10 +147,10 @@ export const VoucherModal: React.FC<VoucherModalProps> = ({ isOpen, onClose }) =
               '--sq-stroke': resultMessage.success ? 'rgba(16,185,129,0.4)' : 'rgba(244,63,94,0.4)',
             } as React.CSSProperties}
             className={`p-[var(--s4)] t-cap font-semibold flex items-start gap-[var(--s3)] ${
-              resultMessage.success
-                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
-            }`}
+ resultMessage.success
+ ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+ : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+ }`}
           >
             {resultMessage.success ? (
               <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
