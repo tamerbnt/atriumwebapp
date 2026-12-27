@@ -248,6 +248,29 @@ export const BeadTabs = React.memo(
       .map((o) => `${getOptVal(o)}_${String(o.label)}_${o.count ?? ''}_${o.icon ? 1 : 0}`)
       .join('|');
 
+    const syncCalmBar = useCallback((instant: boolean) => {
+      const bar = calmBarRef.current;
+      const row = rowRef.current;
+      const btn = tabRefs.current[indexRef.current];
+      if (!bar || !row || !btn) return;
+      const rowRect = row.getBoundingClientRect();
+      const btnRect = btn.getBoundingClientRect();
+      const x = btnRect.width > 0 ? btnRect.left - rowRect.left : btn.offsetLeft;
+      const w = btnRect.width > 0 ? btnRect.width : btn.offsetWidth;
+      if (instant || Motion.isReduced || Motion.isInstant) {
+        bar.style.transition = 'none';
+      } else {
+        bar.style.transition = '';
+      }
+      bar.style.width = `${w}px`;
+      bar.style.transform = `translate3d(${x}px, 0, 0)`;
+      bar.style.opacity = w > 0 ? '1' : '0';
+      if (instant) {
+        void bar.offsetWidth;
+        bar.style.transition = '';
+      }
+    }, []);
+
     useLayoutEffect(() => {
       if (calm) {
         const bar = calmBarRef.current;
@@ -255,24 +278,6 @@ export const BeadTabs = React.memo(
         const activeBtn = tabRefs.current[indexRef.current];
         if (!bar || !row) return;
         refreshRtl();
-        const syncCalmBar = (instant: boolean) => {
-          const btn = tabRefs.current[indexRef.current];
-          if (!btn || !bar) return;
-          const x = btn.offsetLeft;
-          const w = btn.offsetWidth;
-          if (instant || Motion.isReduced || Motion.isInstant) {
-            bar.style.transition = 'none';
-          } else {
-            bar.style.transition = '';
-          }
-          bar.style.width = `${w}px`;
-          bar.style.transform = `translate3d(${x}px, 0, 0)`;
-          bar.style.opacity = w > 0 ? '1' : '0';
-          if (instant) {
-            void bar.offsetWidth;
-            bar.style.transition = '';
-          }
-        };
         syncCalmBar(true);
         updateOverflowEdges();
         scrollActiveIntoView(indexRef.current, false);
@@ -398,17 +403,12 @@ export const BeadTabs = React.memo(
         controller.dispose();
         ctrlRef.current = null;
       };
-    }, [calm, options.length, variant, refreshRtl, scrollActiveIntoView, updateOverflowEdges]);
+    }, [calm, options.length, variant, refreshRtl, scrollActiveIntoView, syncCalmBar, updateOverflowEdges]);
 
     useLayoutEffect(() => {
       if (calm) {
-        const bar = calmBarRef.current;
-        const btn = tabRefs.current[indexRef.current];
-        if (!bar || !btn) return;
         refreshRtl();
-        bar.style.width = `${btn.offsetWidth}px`;
-        bar.style.transform = `translate3d(${btn.offsetLeft}px, 0, 0)`;
-        bar.style.opacity = btn.offsetWidth > 0 ? '1' : '0';
+        syncCalmBar(true);
         updateOverflowEdges();
         return;
       }
@@ -419,18 +419,11 @@ export const BeadTabs = React.memo(
       ctrl.bindTabs(tabEls);
       ctrl.remeasure();
       updateOverflowEdges();
-    }, [calm, optionsLayoutKey, options.length, refreshRtl, updateOverflowEdges]);
+    }, [calm, optionsLayoutKey, options.length, refreshRtl, syncCalmBar, updateOverflowEdges]);
 
     useEffect(() => {
       if (calm) {
-        const bar = calmBarRef.current;
-        const btn = tabRefs.current[selectedIndex];
-        if (bar && btn) {
-          bar.style.transition = Motion.isReduced || Motion.isInstant ? 'none' : '';
-          bar.style.width = `${btn.offsetWidth}px`;
-          bar.style.transform = `translate3d(${btn.offsetLeft}px, 0, 0)`;
-          bar.style.opacity = btn.offsetWidth > 0 ? '1' : '0';
-        }
+        syncCalmBar(false);
         scrollActiveIntoView(selectedIndex, true);
         return;
       }
@@ -438,7 +431,7 @@ export const BeadTabs = React.memo(
       if (!ctrl) return;
       ctrl.setIndex(selectedIndex, true);
       scrollActiveIntoView(selectedIndex, true);
-    }, [calm, selectedIndex, scrollActiveIntoView]);
+    }, [calm, selectedIndex, scrollActiveIntoView, syncCalmBar]);
 
     // Clean global pointerup/pointercancel teardown for pointer scrubbing
     useEffect(() => {

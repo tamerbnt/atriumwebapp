@@ -145,16 +145,16 @@ export const ScreenLinkRow: React.FC<ScreenLinkRowProps> = ({
               {hint}
             </span>
           ) : (
-            <span className="inline-flex items-baseline gap-1.5 leading-none border-b border-transparent pb-[1px] group-hover/row:border-[var(--ink)]/45 transition-colors duration-150 whitespace-nowrap">
-              <span className="t-label font-medium tabular-nums text-[var(--ink)]/75 group-hover/row:text-[var(--ink)] transition-colors duration-150 text-end">
+            <span
+              className={`inline-flex items-baseline justify-end gap-1.5 leading-none border-b border-transparent pb-[1px] group-hover/row:border-[var(--ink)]/45 transition-colors duration-150 whitespace-nowrap text-end ${
+                alignHintMinWidth ? 'min-w-[72px] sm:min-w-[76px]' : ''
+              }`}
+            >
+              <span className="t-label font-medium tabular-nums text-[var(--ink)]/75 group-hover/row:text-[var(--ink)] transition-colors duration-150">
                 {hint.value}
               </span>
               {hint.label ? (
-                <span
-                  className={`${
-                    alignHintMinWidth ? 'min-w-[72px] sm:min-w-[76px] text-start ' : ''
-                  }t-label font-normal text-[var(--muted)] group-hover/row:text-[var(--ink)] transition-colors duration-150`}
-                >
+                <span className="t-label font-normal text-[var(--muted)] group-hover/row:text-[var(--ink)] transition-colors duration-150">
                   {hint.label}
                 </span>
               ) : null}

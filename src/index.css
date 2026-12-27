@@ -4733,7 +4733,7 @@ html[data-atr-motion='off'] .atrium-toast-card.is-open {
   left: 0;
   bottom: 0;
   height: 2px;
-  border-radius: 999px;
+  border-radius: 1px;
   background: var(--ink);
   pointer-events: none;
   opacity: 0;
@@ -4741,7 +4741,6 @@ html[data-atr-motion='off'] .atrium-toast-card.is-open {
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
     width 220ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 140ms ease;
-  will-change: transform, width;
 }
 
 /* ============================================================

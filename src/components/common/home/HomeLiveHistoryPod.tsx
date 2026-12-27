@@ -136,7 +136,7 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
         </h2>
 
         {(hasFilters || inlineOptions.length > 1 || overflowMenuItems.length > 0) && (
-          <div className="flex items-center gap-2 ms-auto shrink-0 max-w-full">
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-2 ms-auto min-w-0 max-w-full">
             {hasFilters && (
               <button
                 type="button"
@@ -148,7 +148,10 @@ export const HomeLiveHistoryPod: React.FC<HomeLiveHistoryPodProps> = ({
               </button>
             )}
             {inlineOptions.length > 1 && (
-              <div className="max-w-full overflow-x-auto flex items-center shrink-0 py-1.5 -my-1.5 px-1 -mx-1">
+              <div
+                data-no-edge-nav=""
+                className="flex items-center shrink-0 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-1.5 -my-1.5"
+              >
                 <LiveSegmentedControl
                   size="md"
                   variant="neutral"
