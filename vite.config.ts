@@ -84,6 +84,7 @@ export default defineConfig({
     },
   },
   build: {
+    modulePreload: false,
     rolldownOptions: {
       output: {
         codeSplitting: {

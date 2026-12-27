@@ -717,6 +717,12 @@ export const licenseService = {
     if (existing) return existing;
 
     const promise = (async () => {
+      // Avoid unauthenticated 401 calls when no active JWT session exists (e.g. stale/expired refresh token).
+      const { data: sessionData } = await client.auth.getSession();
+      if (!sessionData?.session?.access_token) {
+        return null;
+      }
+
       const rpcFn = client.rpc.bind(client) as unknown as (
         fn: string,
         args: Record<string, unknown>

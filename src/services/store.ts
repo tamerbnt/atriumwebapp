@@ -9850,6 +9850,11 @@ export async function syncWithSupabaseAction(options?: SyncActionOptions) {
 
     const session = await authService.getSession();
     if (!isCurrentSync()) return;
+    if (!session?.access_token) {
+      globalState = { ...globalState, isSyncing: false };
+      notify();
+      return;
+    }
     // Always use the resolved employer account ID (staff sessions differ from employer account_id)
     const accountId =
       globalState.account.id && isUuid(globalState.account.id)

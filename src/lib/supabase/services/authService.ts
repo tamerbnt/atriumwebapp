@@ -224,15 +224,11 @@ export const authService = {
 
       const callback = await new Promise<OAuthPopupCallbackPayload | { cancelled: true }>((resolve) => {
         let settled = false;
-        let closeGraceTimer: ReturnType<typeof setTimeout> | null = null;
-        let pollTimer: ReturnType<typeof setInterval> | null = null;
         let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
 
         const cleanup = () => {
           window.removeEventListener('message', onMessage);
           window.removeEventListener('storage', onStorage);
-          if (pollTimer) clearInterval(pollTimer);
-          if (closeGraceTimer) clearTimeout(closeGraceTimer);
           if (timeoutTimer) clearTimeout(timeoutTimer);
         };
 
@@ -279,20 +275,6 @@ export const authService = {
 
         window.addEventListener('message', onMessage);
         window.addEventListener('storage', onStorage);
-
-        pollTimer = setInterval(() => {
-          if (settled) return;
-          try {
-            if (popup && popup.closed && !closeGraceTimer) {
-              // Give a short grace window for postMessage/storage to arrive
-              closeGraceTimer = setTimeout(() => {
-                finish({ cancelled: true });
-              }, 600);
-            }
-          } catch {
-            // ignore COOP probe errors
-          }
-        }, 250);
 
         timeoutTimer = setTimeout(() => {
           finish({ cancelled: true });

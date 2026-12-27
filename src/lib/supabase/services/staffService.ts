@@ -202,6 +202,10 @@ export const staffService = {
     const client = getSupabaseClient();
     if (!client || !isUuid(accountId)) return [];
 
+    // Avoid unauthenticated 401 RPC/table calls when no active JWT session exists.
+    const { data: sessionData } = await client.auth.getSession();
+    if (!sessionData?.session?.access_token) return [];
+
     try {
       const { data: rpcData, error: rpcError } = await client.rpc('get_staff_for_sync', {
         p_account_id: accountId,
