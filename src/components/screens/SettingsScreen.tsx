@@ -5,7 +5,6 @@ import {
   triggerDesktopInstallerDownload,
 } from '../../config/desktopDownload';
 import {
-  Settings,
   Building2,
   Monitor,
   ShieldCheck,
@@ -94,6 +93,7 @@ import { SkeletonSettingsView } from '../ui/skeleton/StructuralSkeletons';
 import { useTabTransition, preloadTabModule } from '../../hooks/useTabTransition';
 import { TabTransitionPanel } from '../ui/skeleton/TabTransitionPanel';
 import { SettingsTabSkeleton } from '../ui/skeleton/TabSkeletons';
+import { ScreenHeaderBar } from '../ui/kinetic';
 import { SettingsAccordionRow, useSettingsExpandGroup } from './settings/SettingsAccordionRow';
 import { searchSettingsEntries, type SettingsSearchEntry } from './settings/settingsSearchIndex';
 const loadSettingsBusinessFiscalTab = () => import('./settings/SettingsBusinessFiscalTab');
@@ -976,27 +976,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       />
 
       {/* Row 0: Clean Screen Header + Universal Seek Search */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s4,16px)]">
-        <div className="flex items-center gap-[var(--ph-gap,16px)]">
-          <div className="sq-elev-card shrink-0">
-            <div
-              data-sq="tile-lg"
-              data-sq-border="solid"
-              className="w-[var(--ph-tile,48px)] h-[var(--ph-tile,48px)] bg-[var(--tile)] flex items-center justify-center text-[var(--ink)]"
-            >
-              <Settings size={20} strokeWidth={1.8} aria-hidden="true" />
-            </div>
-          </div>
-          <div className="flex flex-col gap-[var(--ph-sub-gap,4px)]">
-            <h1 className="t-page text-[var(--ink)]">
-              {effectivePreferencesOnly
-                ? t('settings_preferences_only_title', language)
-                : t('settings_title', language)}
-            </h1>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
+      <ScreenHeaderBar
+        title={
+          effectivePreferencesOnly
+            ? t('settings_preferences_only_title', language)
+            : t('settings_title', language)
+        }
+        secondaryActions={
+          <>
           {/* Universal Settings Search using Atrium <Seek> */}
           <div className="relative flex items-center shrink-0" data-testid="settings-universal-search">
             <Seek
@@ -1162,8 +1149,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               )}
             </div>
           )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {effectivePreferencesOnly && (
         <div
