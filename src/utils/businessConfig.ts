@@ -1508,8 +1508,8 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Hosts & Access Terminals', 'Régisseurs & Postes', 'الفريق والمحطات'),
           description: L('Staff & check-in terminal ready', 'Personnel & poste d’accueil actifs', 'الموظفون ونقطة الاستقبال'),
           completed: hasTeam,
-          targetTab: 'branches_devices',
-          actionLabel: L('Review', 'Voir', 'عرض'),
+          targetTab: 'roles_access',
+          actionLabel: L('Review Team', 'Équipe', 'الفريق'),
         },
       ];
       break;
@@ -1693,9 +1693,8 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Practitioners & Nurses', 'Praticiens & Infirmiers', 'الأطباء والطاقم المساعد'),
           description: L('Medical staff & reception access', 'Équipe médicale & secrétariat', 'الطاقم الطبي والاستقبال'),
           completed: hasTeam,
-          targetTab: 'business_fiscal',
-          targetSection: 'medical_practitioners',
-          actionLabel: L('Practitioners', 'Praticiens', 'الأطباء'),
+          targetTab: 'roles_access',
+          actionLabel: L('Review Team', 'Équipe', 'الفريق'),
         },
         {
           id: 'med_flow',
@@ -1947,8 +1946,8 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
           title: L('Drivers & Dispatch Desk', 'Livreurs & Dispatch', 'السائقون ومركز الفرز'),
           description: L('Fleet drivers & hub scanner terminals', 'Équipe livraison & terminaux scan', 'طاقم التوصيل وأجهزة المسح'),
           completed: hasTeam,
-          targetTab: 'branches_devices',
-          actionLabel: L('Terminals', 'Postes', 'الأجهزة'),
+          targetTab: 'roles_access',
+          actionLabel: L('Review Team', 'Équipe', 'الفريق'),
         },
       ];
       break;
@@ -2053,9 +2052,20 @@ export function computeHomeSetupProgress(ctx: SetupEvaluationContext): HomeSetup
   if (isPhase2_5Enabled() && activeTradeId && !isTradeComingSoon(activeTradeId)) {
     const preset = getTradePresetById(activeTradeId, business.category);
     if (preset.category === business.category && preset.onboardingChecklist.length === steps.length) {
+      const ruleStepIds = new Set(getSetupStepIdsForSection(business.category, 'category_rules'));
       steps = steps.map((step, idx) => {
         const custom = preset.onboardingChecklist[idx];
-        return custom
+        if (!custom) return step;
+        // Only apply a preset label override when it semantically matches what this step actually checks
+        const isSemanticMatch =
+          (idx === 0 && step.targetSection === 'fiscal_profile') ||
+          (idx === 1 && step.targetTab === 'formules') ||
+          (idx === 2 &&
+            step.targetTab === 'business_fiscal' &&
+            step.targetSection === 'category_rules' &&
+            ruleStepIds.has(step.id)) ||
+          (idx === 4 && step.targetTab === 'roles_access');
+        return isSemanticMatch
           ? {
               ...step,
               title: custom.title[language] || step.title,

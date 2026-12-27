@@ -417,7 +417,7 @@ export const HomeHeroSetupCard: React.FC<HomeHeroSetupCardProps> = ({
             ·
           </span>
           <span className="tabular-nums text-[var(--muted)]">
-            {stepIdx + 1}/{steps.length}
+            {l3(language, 'Étape', 'Step', 'الخطوة')} {stepIdx + 1}/{steps.length}
           </span>
         </div>
 

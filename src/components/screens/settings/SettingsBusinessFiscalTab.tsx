@@ -522,14 +522,21 @@ export const SettingsBusinessFiscalTab: React.FC<SettingsBusinessFiscalTabProps>
   const handleSaveFiscalAndRules = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canEdit) return;
-    const validationErrors = validateFiscalProfile(fiscal, defaultTvaRate, language);
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
-      return;
+    const savedSection: 'fiscal_profile' | 'category_rules' =
+      activeSubTab === 'category_rules' ? 'category_rules' : 'fiscal_profile';
+    if (savedSection === 'fiscal_profile') {
+      const validationErrors = validateFiscalProfile(fiscal, defaultTvaRate, language);
+      if (Object.keys(validationErrors).length > 0) {
+        setErrors(validationErrors);
+        showToast({
+          type: 'error',
+          title: L('Invalid Fiscal Profile', 'Profil fiscal invalide', 'الملف الجبائي غير صالح'),
+          message: Object.values(validationErrors)[0],
+        });
+        return;
+      }
     }
     setErrors({});
-    const savedSection: 'fiscal_profile' | 'category_rules' =
-      displaySubTab === 'category_rules' ? 'category_rules' : 'fiscal_profile';
     const sectionStepIds = getSetupStepIdsForSection(category, savedSection);
     const mergedCompletedStepIds = Array.from(
       new Set([...(currentBusinessConfig.setupState?.completedStepIds || []), ...sectionStepIds])
