@@ -13,7 +13,7 @@
   --sb-group-pb: 4px;
   --sb-footer-pt: 14px;
   --pill-r: var(--atr-r-shell-inner, 12px);
-  --pill-cap: 22px;
+  --pill-cap: calc((var(--wr) - 2 * var(--sb-pad, 12px)) / 2);
   position: relative;
   width: 100%;
   height: 100%;
@@ -413,7 +413,7 @@
   pointer-events: none;
 }
 
-/* 3-part GPU pills aligned inside .list (x=0..44 collapsed [12..56 outer], x=0..212 expanded [12..224 outer]) */
+/* 3-part GPU pills aligned inside .list (x=0..40 collapsed [12..52 outer], x=0..212 expanded [12..224 outer]) */
 .magneticHl,
 .activeBlob {
   position: absolute;

@@ -830,7 +830,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
       joinedToday > 0
         ? { value: `+${joinedToday}`, label: l3(language, 'auj.', 'today', 'اليوم') }
         : joinedThisWeek > 0
-        ? { value: `+${joinedThisWeek}`, label: l3(language, '7 j', '7d', '7 ي') }
+        ? { value: `+${joinedThisWeek}`, label: l3(language, '· 7 j', '· 7d', '· 7 ي') }
         : members.length === 0
         ? { value: '0', label: l3(language, 'inscrit', 'members', 'عضو') }
         : { value: '0', label: l3(language, 'auj.', 'today', 'اليوم') };
