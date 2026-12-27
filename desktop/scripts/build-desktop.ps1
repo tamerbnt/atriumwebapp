@@ -3,7 +3,7 @@ param(
     [switch]$SkipLint,
     [string]$Version = "1.0.0",
     [string]$ReleaseNotes = "Performance and visual improvements.",
-    [string]$RepoSlug = "tamerbnt/atriumwebapp"
+    [string]$RepoSlug = "tamerbnt/atriumdesktopapp"
 )
 
 $ErrorActionPreference = 'Stop'

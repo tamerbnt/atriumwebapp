@@ -55,7 +55,7 @@ public sealed class UpdateService : IDisposable
 {
     public const string RuntimeToken = "net9.0-win-x64";
     public const string ManifestUrl =
-        "https://github.com/tamerbnt/atriumwebapp/releases/latest/download/latest.json";
+        "https://github.com/tamerbnt/atriumdesktopapp/releases/latest/download/latest.json";
 
     private static readonly string[] AllowedHosts =
     [

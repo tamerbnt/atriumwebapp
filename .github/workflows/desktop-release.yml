@@ -61,12 +61,14 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File desktop\scripts\build-desktop.ps1 `
             -Version "${{ steps.ver.outputs.version }}" `
             -ReleaseNotes "${{ steps.ver.outputs.notes }}" `
-            -RepoSlug "${{ github.repository }}" `
+            -RepoSlug "tamerbnt/atriumdesktopapp" `
             -SkipLint
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          repository: tamerbnt/atriumdesktopapp
+          token: ${{ secrets.DESKTOP_RELEASE_TOKEN || github.token }}
           tag_name: ${{ steps.ver.outputs.tag }}
           name: Atrium Desktop ${{ steps.ver.outputs.tag }}
           body: ${{ steps.ver.outputs.notes }}
