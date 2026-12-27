@@ -53,7 +53,7 @@ interface StoredTasksState {
   routineTemplates: TaskRoutineTemplate[];
 }
 
-const ARCHIVE_DAYS_THRESHOLD = 90;
+export const ARCHIVE_DAYS_THRESHOLD = 90;
 
 let cachedTasksState: StoredTasksState | null = null;
 let cachedTasksRaw: string | null = null;
@@ -667,6 +667,214 @@ export const tasksService = {
       savedFilters: bizFilters,
       routineTemplates: bizTemplates,
     };
+  },
+
+  /**
+   * Seeds idempotent sample tasks across teammates and the unassigned pool
+   * so Team Board drag-and-drop and workload indicators can be previewed cleanly.
+   */
+  seedDemoTeamTasks(params: {
+    accountId: string;
+    businessId: string;
+    branchId?: string | null;
+    category: BusinessCategory | string;
+    staff: StaffMember[];
+    language?: 'en' | 'fr' | 'ar';
+  }): number {
+    const cat = normalizeBusinessCategory(params.category) as BusinessCategory;
+    const stored = readAllStored();
+    const lang = params.language || 'en';
+    const L = (en: string, fr: string, ar: string) => (lang === 'ar' ? ar : lang === 'fr' ? fr : en);
+
+    const activeStaff = params.staff.filter(
+      (s) => s.status !== 'frozen' && s.status !== 'terminated'
+    );
+    const assignFor = (slot: number | 'pool'): string[] => {
+      if (slot === 'pool' || activeStaff.length === 0) return [];
+      const member = activeStaff[slot % activeStaff.length];
+      return member ? [member.id] : [];
+    };
+
+    const nowMs = Date.now();
+    const hour = 3600_000;
+    const nowIso = new Date(nowMs).toISOString();
+    const presets = getTaskPresetsForCategory(cat);
+
+    const demoBlueprints: Array<{
+      key: string;
+      title: string;
+      kind: AtriumTask['kind'];
+      priority: TaskPriority;
+      status: AtriumTask['status'];
+      dueOffsetHours: number;
+      slot: number | 'pool';
+    }> = [
+      {
+        key: 'p0',
+        title: presets[0] ? L(presets[0].labelEn, presets[0].labelFr, presets[0].labelAr) : L('Prepare morning opening checklist', "Préparer l'ouverture du matin", 'تحضير قائمة الافتتاح الصباحية'),
+        kind: presets[0]?.kind || 'routine_checklist',
+        priority: 'high',
+        status: 'todo',
+        dueOffsetHours: -4, // overdue
+        slot: 0,
+      },
+      {
+        key: 'p1',
+        title: presets[1] ? L(presets[1].labelEn, presets[1].labelFr, presets[1].labelAr) : L('Follow up with pending clients', 'Relancer les clients en attente', 'متابعة العملاء المنتظرين'),
+        kind: presets[1]?.kind || 'follow_up',
+        priority: 'urgent',
+        status: 'todo',
+        dueOffsetHours: -2, // overdue
+        slot: 0,
+      },
+      {
+        key: 'p2',
+        title: presets[2] ? L(presets[2].labelEn, presets[2].labelFr, presets[2].labelAr) : L('Verify daily stock & supplies', 'Vérifier le stock et fournitures', 'مراجعة المخزون والمستلزمات'),
+        kind: presets[2]?.kind || 'routine_checklist',
+        priority: 'normal',
+        status: 'todo',
+        dueOffsetHours: 3, // today
+        slot: 0,
+      },
+      {
+        key: 'p3',
+        title: L('Confirm tomorrow’s VIP schedule', 'Confirmer le planning VIP de demain', 'تأكيد جدول كبار العملاء لغد'),
+        kind: 'follow_up',
+        priority: 'high',
+        status: 'in_progress',
+        dueOffsetHours: 5, // today
+        slot: 0,
+      },
+      {
+        key: 'p4',
+        title: L('Reconcile yesterday’s cash closing', 'Rapprocher la clôture de caisse d’hier', 'مطابقة إغلاق صندوق الأمس'),
+        kind: 'routine_checklist',
+        priority: 'normal',
+        status: 'todo',
+        dueOffsetHours: 22, // tomorrow
+        slot: 0,
+      },
+      {
+        key: 'p5',
+        title: L('Send weekly summary to management', 'Envoyer le récapitulatif hebdomadaire', 'إرسال الملخص الأسبوعي للإدارة'),
+        kind: 'follow_up',
+        priority: 'low',
+        status: 'todo',
+        dueOffsetHours: 48,
+        slot: 0,
+      },
+      {
+        key: 'p6',
+        title: presets[3] ? L(presets[3].labelEn, presets[3].labelFr, presets[3].labelAr) : L('Call suppliers for restock confirmation', 'Appeler les fournisseurs pour réassort', 'الاتصال بالموردين لتأكيد التوريد'),
+        kind: presets[3]?.kind || 'follow_up',
+        priority: 'high',
+        status: 'todo',
+        dueOffsetHours: 4, // today
+        slot: 1,
+      },
+      {
+        key: 'p7',
+        title: L('Update client contact records', 'Mettre à jour les fiches clients', 'تحديث بيانات تواصل العملاء'),
+        kind: 'follow_up',
+        priority: 'normal',
+        status: 'todo',
+        dueOffsetHours: 26, // tomorrow
+        slot: 1,
+      },
+      {
+        key: 'p8',
+        title: L('Prepare welcome kit & onboarding notes', 'Préparer le kit d’accueil', 'تجهيز ملف الاستقبال'),
+        kind: 'follow_up',
+        priority: 'normal',
+        status: 'in_progress',
+        dueOffsetHours: 6, // today
+        slot: 2,
+      },
+      {
+        key: 'p9',
+        title: L('Review overdue invoices & reminders', 'Vérifier les factures échues', 'مراجعة الفواتير المتأخرة'),
+        kind: 'follow_up',
+        priority: 'urgent',
+        status: 'todo',
+        dueOffsetHours: -1, // overdue
+        slot: 'pool',
+      },
+      {
+        key: 'p10',
+        title: L('Inspect reception & signage readiness', 'Contrôler la signalétique d’accueil', 'تفقد جاهزية الاستقبال واللافتات'),
+        kind: 'routine_checklist',
+        priority: 'normal',
+        status: 'todo',
+        dueOffsetHours: 18,
+        slot: 'pool',
+      },
+      {
+        key: 'p11',
+        title: L('Archive signed agreements for the week', 'Archiver les dossiers signés de la semaine', 'أرشفة العقود الموقعة للأسبوع'),
+        kind: 'routine_checklist',
+        priority: 'low',
+        status: 'todo',
+        dueOffsetHours: 54,
+        slot: 'pool',
+      },
+      {
+        key: 'p12',
+        title: L('Morning brief completed with team', 'Brief du matin effectué avec l’équipe', 'تم إنجاز اجتماع الصباح مع الفريق'),
+        kind: 'routine_checklist',
+        priority: 'normal',
+        status: 'done',
+        dueOffsetHours: -6,
+        slot: 1,
+      },
+    ];
+
+    const existingIds = new Set(stored.tasks.map((t) => t.id));
+    const creatorId = activeStaff[0]?.id || 'staff_owner';
+    let added = 0;
+
+    for (const bp of demoBlueprints) {
+      const taskId = `task_demo_${params.businessId}_${bp.key}`;
+      if (existingIds.has(taskId)) continue;
+      const assignedIds = assignFor(bp.slot);
+      const dueAt = new Date(nowMs + bp.dueOffsetHours * hour).toISOString();
+
+      stored.tasks.unshift({
+        id: taskId,
+        accountId: params.accountId,
+        businessId: params.businessId,
+        branchId: params.branchId || null,
+        context: cat,
+        taskTypeKey: bp.key,
+        title: bp.title,
+        kind: bp.kind,
+        status: bp.status,
+        priority: bp.priority,
+        dueAt,
+        completedAt: bp.status === 'done' ? nowIso : null,
+        shiftAssignmentMode: assignedIds.length === 0 ? 'team_pool' : 'direct',
+        requiresApproval: false,
+        evidenceUrls: [],
+        createdByStaffId: creatorId,
+        assignees: assignedIds.map((staffId, i) => ({
+          id: `ta_${taskId}_${i}`,
+          taskId,
+          staffId,
+          role: 'owner',
+        })),
+        checklist: [],
+        comments: [],
+        activity: [],
+        version: 1,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+      added += 1;
+    }
+
+    if (added > 0) {
+      writeAllStored(stored);
+    }
+    return added;
   },
 
   getTaskById(taskId: string): AtriumTask | null {
@@ -1751,34 +1959,181 @@ export const tasksService = {
     return false;
   },
 
-  archiveOldCompletedTasks(businessId: string, now: Date = new Date()): number {
+  listArchivedTasks(params: {
+    businessId: string;
+    branchId?: string | null;
+  }): AtriumTask[] {
     const stored = readAllStored();
+    return stored.tasks
+      .filter(
+        (t) =>
+          t.businessId === params.businessId &&
+          !t.deletedAt &&
+          Boolean(t.archivedAt) &&
+          (!params.branchId || !t.branchId || t.branchId === params.branchId)
+      )
+      .sort((a, b) => {
+        const aTime = new Date(a.archivedAt || a.completedAt || a.updatedAt).getTime();
+        const bTime = new Date(b.archivedAt || b.completedAt || b.updatedAt).getTime();
+        return bTime - aTime;
+      });
+  },
+
+  countArchivableCompletedTasks(params: {
+    businessId: string;
+    branchId?: string | null;
+    now?: Date;
+  }): number {
+    const stored = readAllStored();
+    const now = params.now ?? new Date();
     const cutoffMs = now.getTime() - ARCHIVE_DAYS_THRESHOLD * 86_400_000;
-    const nowIso = now.toISOString();
-    let archivedCount = 0;
-    const archivedTasks: AtriumTask[] = [];
-    stored.tasks = stored.tasks.map((t) => {
+    let count = 0;
+    for (const t of stored.tasks) {
       if (
-        t.businessId === businessId &&
+        t.businessId === params.businessId &&
+        !t.deletedAt &&
         !t.archivedAt &&
+        (!params.branchId || !t.branchId || t.branchId === params.branchId) &&
         (t.status === 'done' || t.status === 'cancelled') &&
         t.completedAt &&
         new Date(t.completedAt).getTime() <= cutoffMs
       ) {
-        archivedCount += 1;
-        const nextTask: AtriumTask = { ...t, archivedAt: nowIso, updatedAt: nowIso };
-        archivedTasks.push(nextTask);
+        count += 1;
+      }
+    }
+    return count;
+  },
+
+  archiveOldCompletedTasksDetailed(
+    businessId: string,
+    now: Date = new Date(),
+    options?: { branchId?: string | null; actorStaffId?: string | null }
+  ): { count: number; archivedTaskIds: string[] } {
+    const stored = readAllStored();
+    const cutoffMs = now.getTime() - ARCHIVE_DAYS_THRESHOLD * 86_400_000;
+    const nowIso = now.toISOString();
+    const branchId = options?.branchId ?? null;
+    const actorStaffId = options?.actorStaffId ?? null;
+    const archivedEntries: Array<{ task: AtriumTask; activity: TaskActivityEntry }> = [];
+    stored.tasks = stored.tasks.map((t) => {
+      if (
+        t.businessId === businessId &&
+        !t.deletedAt &&
+        !t.archivedAt &&
+        (!branchId || !t.branchId || t.branchId === branchId) &&
+        (t.status === 'done' || t.status === 'cancelled') &&
+        t.completedAt &&
+        new Date(t.completedAt).getTime() <= cutoffMs
+      ) {
+        const activity: TaskActivityEntry = {
+          id: makeId('act'),
+          taskId: t.id,
+          actorStaffId,
+          eventType: 'archived',
+          payload: { thresholdDays: ARCHIVE_DAYS_THRESHOLD, archivedAt: nowIso },
+          createdAt: nowIso,
+        };
+        const nextTask: AtriumTask = {
+          ...t,
+          archivedAt: nowIso,
+          updatedAt: nowIso,
+          activity: [activity, ...(t.activity || [])],
+        };
+        archivedEntries.push({ task: nextTask, activity });
         return nextTask;
       }
       return t;
     });
-    if (archivedCount > 0) {
+    if (archivedEntries.length > 0) {
       writeAllStored(stored);
-      for (const mt of archivedTasks) {
-        void mirrorTaskToSupabase(mt);
+      for (const entry of archivedEntries) {
+        void mirrorTaskToSupabase(entry.task, {
+          newComments: [],
+          newActivity: [entry.activity],
+        });
       }
     }
-    return archivedCount;
+    return {
+      count: archivedEntries.length,
+      archivedTaskIds: archivedEntries.map((e) => e.task.id),
+    };
+  },
+
+  archiveOldCompletedTasks(businessId: string, now: Date = new Date()): number {
+    return this.archiveOldCompletedTasksDetailed(businessId, now).count;
+  },
+
+  unarchiveTask(params: {
+    taskId: string;
+    actorStaffId?: string | null;
+  }): AtriumTask | null {
+    const stored = readAllStored();
+    const idx = stored.tasks.findIndex((t) => t.id === params.taskId && !t.deletedAt);
+    if (idx < 0) return null;
+    const current = stored.tasks[idx];
+    if (!current.archivedAt) return current;
+    const nowIso = new Date().toISOString();
+    const activity: TaskActivityEntry = {
+      id: makeId('act'),
+      taskId: current.id,
+      actorStaffId: params.actorStaffId ?? null,
+      eventType: 'unarchived',
+      payload: { restoredFromArchiveAt: current.archivedAt },
+      createdAt: nowIso,
+    };
+    const restored: AtriumTask = {
+      ...current,
+      archivedAt: null,
+      updatedAt: nowIso,
+      activity: [activity, ...(current.activity || [])],
+    };
+    stored.tasks[idx] = restored;
+    writeAllStored(stored);
+    void mirrorTaskToSupabase(restored, {
+      newComments: [],
+      newActivity: [activity],
+    });
+    return restored;
+  },
+
+  unarchiveTasks(params: {
+    taskIds: string[];
+    actorStaffId?: string | null;
+  }): number {
+    if (!params.taskIds.length) return 0;
+    const idSet = new Set(params.taskIds);
+    const stored = readAllStored();
+    const nowIso = new Date().toISOString();
+    const restoredEntries: Array<{ task: AtriumTask; activity: TaskActivityEntry }> = [];
+    stored.tasks = stored.tasks.map((t) => {
+      if (!idSet.has(t.id) || t.deletedAt || !t.archivedAt) return t;
+      const activity: TaskActivityEntry = {
+        id: makeId('act'),
+        taskId: t.id,
+        actorStaffId: params.actorStaffId ?? null,
+        eventType: 'unarchived',
+        payload: { restoredFromArchiveAt: t.archivedAt },
+        createdAt: nowIso,
+      };
+      const restored: AtriumTask = {
+        ...t,
+        archivedAt: null,
+        updatedAt: nowIso,
+        activity: [activity, ...(t.activity || [])],
+      };
+      restoredEntries.push({ task: restored, activity });
+      return restored;
+    });
+    if (restoredEntries.length > 0) {
+      writeAllStored(stored);
+      for (const entry of restoredEntries) {
+        void mirrorTaskToSupabase(entry.task, {
+          newComments: [],
+          newActivity: [entry.activity],
+        });
+      }
+    }
+    return restoredEntries.length;
   },
 
   saveFilter(filter: Omit<TaskSavedFilter, 'id' | 'createdAt'>): TaskSavedFilter {

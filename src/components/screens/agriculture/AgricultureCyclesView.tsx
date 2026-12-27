@@ -37,7 +37,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -744,10 +746,10 @@ export const AgricultureCyclesView: React.FC = () => {
               <div className="flex items-center gap-2">
                 <span
                   className={`inline-flex items-center px-2 py-1 rounded-full t-small font-semibold ${
-                    safety.isLocked
-                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                      : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                  }`}
+ safety.isLocked
+ ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+ : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ }`}
                 >
                   {t.darDays} jours DAR
                 </span>
@@ -1016,7 +1018,8 @@ export const AgricultureCyclesView: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Sprout size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المحاصيل' : isEn ? 'Crops' : 'Cultures'}
@@ -1050,7 +1053,7 @@ export const AgricultureCyclesView: React.FC = () => {
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={activeTabMode}
         onValueChange={(val) => {
           setSelectedIds(new Set<string>());
@@ -1094,7 +1097,7 @@ export const AgricultureCyclesView: React.FC = () => {
           />
         }
       >
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6 sm:gap-8">
           {activeDarCyclesCount > 0 && displayTabMode !== 'pnl' && (
             <div
               data-sq="card"
@@ -1119,65 +1122,67 @@ export const AgricultureCyclesView: React.FC = () => {
           )}
 
           {displayTabMode === 'cycles' && (
-            <ScreenKpiBanner
-              heading={
-                isAr
-                  ? 'متابعة المواسم الزراعية وفترة الأمان DAR'
-                  : isEn
-                  ? 'Seasonal Rotation & DAR Biosecurity'
-                  : 'Assolement Actif & Conformité Phytosanitaire'
-              }
-              language={language}
-              primaryCard={{
-                label: isAr
-                  ? 'جاهز للحصاد والجني'
-                  : isEn
-                  ? 'Ready for Harvest'
-                  : 'Cultures Prêtes Récolte',
-                badgeText: isAr ? 'حصاد' : 'Prêt Pesée',
-                count: readyHarvestCount,
-                tone: 'emerald',
-                isActive: phaseFilter === 'ready_harvest',
-                onToggle: () => {
-                  setPhaseFilter((prev) => (prev === 'ready_harvest' ? 'All' : 'ready_harvest'));
-                },
-              }}
-              secondaryCard={{
-                label: isAr
-                  ? 'دورات قيد الحظر DAR'
-                  : isEn
-                  ? 'DAR Locked Cycles'
-                  : 'Cycles Verrouillés DAR',
-                badgeText: isAr ? 'حظر' : 'DAR Actifs',
-                count: activeDarCyclesCount,
-                tone: 'terracotta',
-                isActive: phaseFilter === 'treatment_locked',
-                onToggle: () => {
-                  setPhaseFilter((prev) =>
-                    prev === 'treatment_locked' ? 'All' : 'treatment_locked'
-                  );
-                },
-              }}
-              darkCard={{
-                label: isAr
-                  ? 'المساحة الإجمالية للدورات'
-                  : isEn
-                  ? 'Total Allocated Acreage'
-                  : 'Superficie Assolement Actif',
-                badgeCount: totalTreatmentsLogged,
-                badgePrefix: '',
-                badgeSuffix: isAr ? 'معالجة' : 'traitements',
-                valueCount: Math.round(totalAllocatedHa * 10),
-                valuePrefix: '',
-                formatValue: (v) => `${(v / 10).toFixed(1)} ha`,
-                caption: `${cropCycles.length} ${isAr ? 'دورات موسمية' : 'cycles en exploitation'}`,
-              }}
-            />
+            <ScreenHeaderKpisPortal>
+              <ScreenKpisDropdownFromBanner
+                heading={
+                  isAr
+                    ? 'متابعة المواسم الزراعية وفترة الأمان DAR'
+                    : isEn
+                    ? 'Seasonal Rotation & DAR Biosecurity'
+                    : 'Assolement Actif & Conformité Phytosanitaire'
+                }
+                language={language}
+                primaryCard={{
+                  label: isAr
+                    ? 'جاهز للحصاد والجني'
+                    : isEn
+                    ? 'Ready for Harvest'
+                    : 'Cultures Prêtes Récolte',
+                  badgeText: isAr ? 'حصاد' : 'Prêt Pesée',
+                  count: readyHarvestCount,
+                  tone: 'emerald',
+                  isActive: phaseFilter === 'ready_harvest',
+                  onToggle: () => {
+                    setPhaseFilter((prev) => (prev === 'ready_harvest' ? 'All' : 'ready_harvest'));
+                  },
+                }}
+                secondaryCard={{
+                  label: isAr
+                    ? 'دورات قيد الحظر DAR'
+                    : isEn
+                    ? 'DAR Locked Cycles'
+                    : 'Cycles Verrouillés DAR',
+                  badgeText: isAr ? 'حظر' : 'DAR Actifs',
+                  count: activeDarCyclesCount,
+                  tone: 'terracotta',
+                  isActive: phaseFilter === 'treatment_locked',
+                  onToggle: () => {
+                    setPhaseFilter((prev) =>
+                      prev === 'treatment_locked' ? 'All' : 'treatment_locked'
+                    );
+                  },
+                }}
+                darkCard={{
+                  label: isAr
+                    ? 'المساحة الإجمالية للدورات'
+                    : isEn
+                    ? 'Total Allocated Acreage'
+                    : 'Superficie Assolement Actif',
+                  badgeCount: totalTreatmentsLogged,
+                  badgePrefix: '',
+                  badgeSuffix: isAr ? 'معالجة' : 'traitements',
+                  valueCount: Math.round(totalAllocatedHa * 10),
+                  valuePrefix: '',
+                  formatValue: (v) => `${(v / 10).toFixed(1)} ha`,
+                  caption: `${cropCycles.length} ${isAr ? 'دورات موسمية' : 'cycles en exploitation'}`,
+                }}
+              />
+            </ScreenHeaderKpisPortal>
           )}
 
-          <ScreenPod>
+          <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             displayTabMode === 'cycles'
               ? isAr
                 ? 'دورات المحاصيل والمواسم الفلاحية'
@@ -1517,10 +1522,10 @@ export const AgricultureCyclesView: React.FC = () => {
                     </span>
                     <span
                       className={`t-small font-semibold px-2.5 py-1 rounded-full tabular-nums ${
-                        rep.grossMarginDzd >= 0
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          : 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300'
-                      }`}
+ rep.grossMarginDzd >= 0
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ : 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300'
+ }`}
                     >
                       {rep.marginPct}% marge
                     </span>
@@ -1974,5 +1979,6 @@ export const AgricultureCyclesView: React.FC = () => {
         cropCycles={cropCycles}
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

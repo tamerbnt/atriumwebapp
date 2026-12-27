@@ -40,7 +40,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -550,12 +552,12 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
         renderCell: (c) => (
           <span
             className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-semibold ${
-              c.status === 'InWaitingQueue'
-                ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-                : c.status === 'InConsultation'
-                ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-                : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-            }`}
+ c.status === 'InWaitingQueue'
+ ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+ : c.status === 'InConsultation'
+ ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
+ : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+ }`}
           >
             {c.status === 'InConsultation' && (
               <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
@@ -617,7 +619,8 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الانتظار' : language === 'en' ? 'Queue' : 'Attente'}
@@ -658,7 +661,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
       />
 
       {canViewBillingTab && (
-        <BeadTabs
+        <BeadTabs calm
           value={activeMainTab}
           onValueChange={(val) => setActiveMainTab(val as 'queue' | 'billing')}
           onTransitionSettle={mainTabTransition.notifySettled}
@@ -685,46 +688,48 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
         {settledMainTab === 'billing' && canViewBillingTab ? (
           <MedicalBillingView embedded />
         ) : (
-          <div className="space-y-6">
+          <div className="flex flex-col gap-6 sm:gap-8">
 
-      <ScreenKpiBanner
-            heading={
-              isAr
-                ? 'مؤشرات تدفق المرضى وأوقات الانتظار'
-                : "Flux Salle d'Attente & Triage des Urgences"
-            }
-            language={language}
-            primaryCard={{
-              label: isAr ? 'مرضى في الانتظار' : "Patients en Salle d'Attente",
-              badgeText: isAr ? 'الانتظار' : 'Triage',
-              count: queueCounts.waiting,
-              tone: 'terracotta',
-              isActive: statusFilter === 'waiting',
-              onToggle: () =>
-                setStatusFilter((prev) => (prev === 'waiting' ? 'all' : 'waiting')),
-            }}
-            secondaryCard={{
-              label: isAr ? 'حالياً في الفحص' : 'En Examen Médical',
-              badgeText: isAr ? 'نشط' : 'Cabinet',
-              count: queueCounts.in_progress,
-              tone: 'emerald',
-              isActive: statusFilter === 'in_progress',
-              onToggle: () =>
-                setStatusFilter((prev) => (prev === 'in_progress' ? 'all' : 'in_progress')),
-            }}
-            darkCard={{
-              label: isAr ? 'إجمالي الفحوصات المنجزة' : 'Prise en Charge Clinique',
-              badgeCount: consultations.length,
-              badgeSuffix: isAr ? ' إجمالي' : ' total',
-              valueCount: queueCounts.completed,
-              valueSuffix: ` / ${consultations.length}`,
-              caption: isAr ? 'استشارات مكتملة بنجاح' : 'Consultations clôturées avec succès',
-            }}
-          />
+      <ScreenHeaderKpisPortal>
+        <ScreenKpisDropdownFromBanner
+              heading={
+                isAr
+                  ? 'مؤشرات تدفق المرضى وأوقات الانتظار'
+                  : "Flux Salle d'Attente & Triage des Urgences"
+              }
+              language={language}
+              primaryCard={{
+                label: isAr ? 'مرضى في الانتظار' : "Patients en Salle d'Attente",
+                badgeText: isAr ? 'الانتظار' : 'Triage',
+                count: queueCounts.waiting,
+                tone: 'terracotta',
+                isActive: statusFilter === 'waiting',
+                onToggle: () =>
+                  setStatusFilter((prev) => (prev === 'waiting' ? 'all' : 'waiting')),
+              }}
+              secondaryCard={{
+                label: isAr ? 'حالياً في الفحص' : 'En Examen Médical',
+                badgeText: isAr ? 'نشط' : 'Cabinet',
+                count: queueCounts.in_progress,
+                tone: 'emerald',
+                isActive: statusFilter === 'in_progress',
+                onToggle: () =>
+                  setStatusFilter((prev) => (prev === 'in_progress' ? 'all' : 'in_progress')),
+              }}
+              darkCard={{
+                label: isAr ? 'إجمالي الفحوصات المنجزة' : 'Prise en Charge Clinique',
+                badgeCount: consultations.length,
+                badgeSuffix: isAr ? ' إجمالي' : ' total',
+                valueCount: queueCounts.completed,
+                valueSuffix: ` / ${consultations.length}`,
+                caption: isAr ? 'استشارات مكتملة بنجاح' : 'Consultations clôturées avec succès',
+              }}
+            />
+      </ScreenHeaderKpisPortal>
 
-          <ScreenPod>
+          <ScreenPod variant="plain">
             <ScreenCollectionToolbar
-              title={isAr ? 'سجل الاستشارات والفرز' : 'Registre des Consultations & Triage'}
+              ariaLabel={isAr ? 'سجل الاستشارات والفرز' : 'Registre des Consultations & Triage'}
               liveRegionText={`${sortedConsultations.length} ${isAr ? 'استشارة' : 'consultations'}`}
               language={language}
               searchQuery={searchQuery}
@@ -941,12 +946,12 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                           : 1
                       }
                       className={`bg-[var(--card)] p-5 space-y-4 transition-all ${
-                        activeConsultation?.id === cons.id
-                          ? '[--sq-stroke:var(--pri)]'
-                          : cons.status === 'InConsultation'
-                          ? '[--sq-stroke:#60a5fa]'
-                          : ''
-                      }`}
+ activeConsultation?.id === cons.id
+ ? '[--sq-stroke:var(--pri)]'
+ : cons.status === 'InConsultation'
+ ? '[--sq-stroke:#60a5fa]'
+ : ''
+ }`}
                     >
                     <button
                       type="button"
@@ -967,12 +972,12 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                         </div>
                         <span
                           className={`t-small font-semibold px-2 py-1 rounded-full ${
-                            cons.status === 'InWaitingQueue'
-                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                              : cons.status === 'InConsultation'
-                              ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
-                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                          }`}
+ cons.status === 'InWaitingQueue'
+ ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+ : cons.status === 'InConsultation'
+ ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
+ : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+ }`}
                         >
                           {cons.status === 'InWaitingQueue'
                             ? 'Attente'
@@ -1028,7 +1033,7 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
                           if (cons.status === 'InWaitingQueue') handleStartExam(cons);
                           else handleFinishExam(cons);
                         }}
-                        className="px-2.5 py-1 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold hover:bg-[#b0674b] transition-colors cursor-pointer"
+                        className="px-2.5 py-1 bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold hover:bg-[var(--pri-h)] transition-colors cursor-pointer"
                       >
                         {cons.status === 'InWaitingQueue'
                           ? 'Appeler'
@@ -1397,5 +1402,6 @@ export const MedicalQueueView: React.FC<MedicalQueueViewProps> = ({ initialTab }
         }
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

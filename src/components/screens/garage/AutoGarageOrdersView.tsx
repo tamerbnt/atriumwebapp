@@ -1,19 +1,6 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { useLiveEntityState } from '../../../hooks/useLiveEntityState';
-import {
-  Wrench,
-  Plus,
-  ChevronRight,
-  X,
-  ArrowRight,
-  Package,
-  Boxes,
-  QrCode,
-  Printer,
-  Share2,
-  Download,
-  Mail,
-} from 'lucide-react';
+import { Wrench, Plus, ChevronRight, X, ArrowRight, Package, QrCode, Printer, Share2, Download, Mail } from 'lucide-react';
 import { SendEmailSidePanel } from '../../common/messaging/SendEmailSidePanel';
 import { ClickToWhatsAppButton } from '../../common/messaging/ClickToWhatsAppButton';
 import {
@@ -58,7 +45,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -884,7 +873,8 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Wrench size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الإصلاحات' : isEn ? 'Repairs' : 'Réparations'}
@@ -913,7 +903,7 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={displayMode}
         onValueChange={(val) => setDisplayMode(val as 'kanban' | 'collection' | 'billing')}
         onTransitionSettle={displayModeTransition.notifySettled}
@@ -964,51 +954,53 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
       {settledDisplayMode === 'billing' && canViewBillingTab ? (
         <AutoGarageBillingView embedded />
       ) : (
-      <div className="space-y-6">
-      <ScreenKpiBanner
-        heading={isAr ? 'مؤشرات الورشة وجسور الرفع' : isEn ? 'Workshop & Lifts KPIs' : 'Indicateurs Atelier & Ponts'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'أوامر قيد الإنجاز' : isEn ? 'Active in Workshop' : 'En Réparation Active',
-          badgeText: isAr ? 'نشطة' : isEn ? 'Active' : 'Atelier',
-          count: activeCount,
-          isActive: statusFilter === 'active_shop',
-          onToggle: () => setStatusFilter((prev) => (prev === 'active_shop' ? 'all' : 'active_shop')),
-          tone: 'terracotta',
-          filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-        }}
-        secondaryCard={{
-          label: isAr ? 'جاهزة للتسليم' : isEn ? 'Ready for Pickup' : 'Prêts pour Livraison',
-          badgeText: isAr ? 'مكتملة' : isEn ? 'Ready' : 'Prêts',
-          count: readyCount,
-          isActive: statusFilter === 'ReadyForPickup',
-          onToggle: () => setStatusFilter((prev) => (prev === 'ReadyForPickup' ? 'all' : 'ReadyForPickup')),
-          tone: 'emerald',
-          filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-        }}
-        darkCard={
-          isMechanicRole
-            ? {
-                label: isAr ? 'جسور الرفع المشغولة' : isEn ? 'Workshop Lifts Occupied' : 'Ponts Élévateurs Occupés',
-                badgeCount: occupiedBaysCount,
-                badgeSuffix: ` / ${bays.length}`,
-                valueCount: bays.length - occupiedBaysCount,
-                valueSuffix: isAr ? ' متاح' : isEn ? ' free' : ' libres',
-                caption: isAr ? 'حالة الرافعات في الوقت الفعلي' : 'Disponibilité des postes en temps réel',
-              }
-            : {
-                label: isAr ? 'قيمة الأوامر الحالية' : isEn ? 'Active RO Pipeline' : "Volume d'Affaires OR",
-                badgeCount: occupiedBaysCount,
-                badgeSuffix: ` / ${bays.length} ponts`,
-                valueCount: totalBilled,
-                valueSuffix: ` ${businessCurrency}`,
-                caption: isAr ? 'إجمالي أوامر التصليح الجارية' : 'Cumul estimatif & facturé atelier',
-              }
-        }
-      />
+      <div className="flex flex-col gap-6 sm:gap-8">
+      <ScreenHeaderKpisPortal>
+        <ScreenKpisDropdownFromBanner
+          heading={isAr ? 'مؤشرات الورشة وجسور الرفع' : isEn ? 'Workshop & Lifts KPIs' : 'Indicateurs Atelier & Ponts'}
+          language={language}
+          primaryCard={{
+            label: isAr ? 'أوامر قيد الإنجاز' : isEn ? 'Active in Workshop' : 'En Réparation Active',
+            badgeText: isAr ? 'نشطة' : isEn ? 'Active' : 'Atelier',
+            count: activeCount,
+            isActive: statusFilter === 'active_shop',
+            onToggle: () => setStatusFilter((prev) => (prev === 'active_shop' ? 'all' : 'active_shop')),
+            tone: 'terracotta',
+            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+          }}
+          secondaryCard={{
+            label: isAr ? 'جاهزة للتسليم' : isEn ? 'Ready for Pickup' : 'Prêts pour Livraison',
+            badgeText: isAr ? 'مكتملة' : isEn ? 'Ready' : 'Prêts',
+            count: readyCount,
+            isActive: statusFilter === 'ReadyForPickup',
+            onToggle: () => setStatusFilter((prev) => (prev === 'ReadyForPickup' ? 'all' : 'ReadyForPickup')),
+            tone: 'emerald',
+            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+          }}
+          darkCard={
+            isMechanicRole
+              ? {
+                  label: isAr ? 'جسور الرفع المشغولة' : isEn ? 'Workshop Lifts Occupied' : 'Ponts Élévateurs Occupés',
+                  badgeCount: occupiedBaysCount,
+                  badgeSuffix: ` / ${bays.length}`,
+                  valueCount: bays.length - occupiedBaysCount,
+                  valueSuffix: isAr ? ' متاح' : isEn ? ' free' : ' libres',
+                  caption: isAr ? 'حالة الرافعات في الوقت الفعلي' : 'Disponibilité des postes en temps réel',
+                }
+              : {
+                  label: isAr ? 'قيمة الأوامر الحالية' : isEn ? 'Active RO Pipeline' : "Volume d'Affaires OR",
+                  badgeCount: occupiedBaysCount,
+                  badgeSuffix: ` / ${bays.length} ponts`,
+                  valueCount: totalBilled,
+                  valueSuffix: ` ${businessCurrency}`,
+                  caption: isAr ? 'إجمالي أوامر التصليح الجارية' : 'Cumul estimatif & facturé atelier',
+                }
+          }
+        />
+      </ScreenHeaderKpisPortal>
 
       {/* Real-time Bay Strip */}
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-2">
@@ -1041,10 +1033,10 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
                     }
                   }}
                   className={`w-full h-full p-3 text-left rtl:text-right transition-colors t-cap ${
-                    bay.isOccupied
-                      ? 'bg-amber-50/70 dark:bg-amber-950/25 [--sq-stroke:#fcd34d] dark:[--sq-stroke:rgba(217,119,6,0.4)] cursor-pointer hover:bg-amber-100/70 dark:hover:bg-amber-950/40'
-                      : 'bg-[var(--card)] opacity-85 cursor-default'
-                  }`}
+ bay.isOccupied
+ ? 'bg-amber-50/70 dark:bg-amber-950/25 [--sq-stroke:#fcd34d] dark:[--sq-stroke:rgba(217,119,6,0.4)] cursor-pointer hover:bg-amber-100/70 dark:hover:bg-amber-950/40'
+ : 'bg-[var(--card)] opacity-85 cursor-default'
+ }`}
                 >
                   <div className="flex items-center justify-between mb-1">
                     <span className="font-semibold text-[var(--ink)] truncate">P{bay.bayNumber}</span>
@@ -1073,9 +1065,9 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
         </div>
       </ScreenPod>
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             settledDisplayMode === 'kanban'
               ? isAr
                 ? 'لوحة مسار الورشة'
@@ -1146,10 +1138,10 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
                           data-sq="ctl"
                           data-sq-border={activeOrder?.id === order.id ? 'solid' : 'solid'}
                           className={`p-3 transition-colors space-y-2 ${
-                            activeOrder?.id === order.id
-                              ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
-                              : 'bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] hover:bg-[var(--hover)]'
-                          }`}
+ activeOrder?.id === order.id
+ ? 'bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
+ : 'bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] hover:bg-[var(--hover)]'
+ }`}
                         >
                           <button
                             type="button"
@@ -1565,7 +1557,7 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
                   <button
                     type="button"
                     onClick={() => setEmailRoOrder(order)}
-                    className="min-h-[44px] px-3.5 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:bg-[var(--hover)] cursor-pointer"
+                    className="min-h-[44px] px-3.5 rounded-xl bg-[var(--card)] border border-[var(--line)] t-small font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:bg-[var(--hover)] cursor-pointer"
                   >
                     <Mail size={16} aria-hidden="true" className="text-[var(--pri)] shrink-0" />
                     <span>{isAr ? 'إرسال بريد' : isEn ? 'Send email' : 'Envoyer e-mail'}</span>
@@ -1786,7 +1778,6 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
         >
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Boxes size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>{isAr ? 'صرف قطعة غيار لأمر التصليح' : 'Sortie Pièce Magasin (Réquisition)'}</span>
             </h3>
             <button
@@ -1973,5 +1964,6 @@ export const AutoGarageOrdersView: React.FC<AutoGarageOrdersViewProps> = ({ init
         }
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

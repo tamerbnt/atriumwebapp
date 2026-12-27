@@ -84,7 +84,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -418,7 +420,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
     budget: '30d',
     approvals: 'all',
     waterfall: '30d',
-  });
+  }, 'project-dashboard');
 
   const dashPortfolioTf = useMemo(() => getPortfolioTimeframeOptions(language), [language]);
   const dashFullTf = useMemo(() => getFullTimeframeOptions(language), [language]);
@@ -1425,10 +1427,10 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
               {prof && prof.alertLevel !== 'ok' && (
                 <div
                   className={`t-cap font-semibold inline-flex items-center gap-1 ${
-                    prof.alertLevel === 'overrun'
-                      ? 'text-red-600 dark:text-red-400'
-                      : 'text-amber-700 dark:text-amber-300'
-                  }`}
+ prof.alertLevel === 'overrun'
+ ? 'text-red-600 dark:text-red-400'
+ : 'text-amber-700 dark:text-amber-300'
+ }`}
                 >
                   <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
                   <span>{Math.round(prof.budgetUtilizationPct)}%</span>
@@ -1453,12 +1455,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             <div className="flex flex-col items-center gap-0.5">
               <span
                 className={`tabular-nums t-small font-semibold px-2 py-0.5 rounded-[var(--r-check,6px)] ${
-                  realMargin < 0
-                    ? 'text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40'
-                    : isBelowMarginTarget
-                    ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40'
-                    : 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40'
-                }`}
+ realMargin < 0
+ ? 'text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40'
+ : isBelowMarginTarget
+ ? 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40'
+ : 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40'
+ }`}
               >
                 {realMargin.toFixed(1)}%
               </span>
@@ -1668,12 +1670,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             </div>
             <div
               className={`t-cap font-medium ${
-                item.missingReceipt
-                  ? 'text-[var(--danger-fg)]'
-                  : item.hasFiscalInvoice
-                  ? 'text-[var(--ok-fg)]'
-                  : 'text-[var(--muted)]'
-              }`}
+ item.missingReceipt
+ ? 'text-[var(--danger-fg)]'
+ : item.hasFiscalInvoice
+ ? 'text-[var(--ok-fg)]'
+ : 'text-[var(--muted)]'
+ }`}
             >
               {item.kind === 'payroll'
                 ? localizeText(language, 'Pointage vérifié', 'Roll call verified', 'حضور مؤكد')
@@ -1981,12 +1983,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
           return (
             <span
               className={`tabular-nums t-small font-semibold ${
-                profit < 0
-                  ? 'text-[var(--danger-fg)]'
-                  : margin < targetMarginPercent
-                  ? 'text-[var(--warn-fg)]'
-                  : 'text-[var(--ok-fg)]'
-              }`}
+ profit < 0
+ ? 'text-[var(--danger-fg)]'
+ : margin < targetMarginPercent
+ ? 'text-[var(--warn-fg)]'
+ : 'text-[var(--ok-fg)]'
+ }`}
             >
               {formatMoney(profit, businessCurrency)} ({margin.toFixed(1)}%)
             </span>
@@ -2190,7 +2192,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
 
   if (showSkeleton && (pmProjects.length === 0 || networkMode === 'force_skeleton')) {
     return (
-      <div className="space-y-6 animate-in fade-in duration-200">
+      <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
         <OfflineRetryBanner
           isOffline={isOffline}
           isTimedOut={isTimedOut}
@@ -2203,11 +2205,12 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
   }
 
   return (
+    <ScreenHeaderKpisScope>
     <ScreenFocusProvider
       eligible={currentScreen !== 'dashboard'}
       screenKey={`pm_dir:${currentScreen}`}
     >
-      <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <OfflineRetryBanner
         isOffline={isOffline}
         isTimedOut={isTimedOut}
@@ -2276,7 +2279,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       )}
 
       {!isStandaloneScreen && allowedHubTabs.length > 1 && (
-        <BeadTabs
+        <BeadTabs calm
           value={currentScreen}
           onValueChange={setActiveHubTab}
           onTransitionSettle={hubTabTransition.notifySettled}
@@ -2322,7 +2325,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         <DashboardBentoFrame theme={theme} isRtl={isRtl} data-testid="project-dashboard">
           <DashboardHeader onExportReport={handleExportAuditCsv} />
 
-          <DashboardPod title={getDashboardPodTitle('project', 'kpis', language)}>
+          <DashboardPod podId="kpis" title={getDashboardPodTitle('project', 'kpis', language)}>
             <DashboardPodGrid layout="equal">
               <KpiSparkCard
                 className={POD_SPAN.half}
@@ -2384,7 +2387,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             </DashboardPodGrid>
           </DashboardPod>
 
-          <DashboardPod title={getDashboardPodTitle('project', 'sla', language)}>
+          <DashboardPod podId="sla" title={getDashboardPodTitle('project', 'sla', language)}>
             <DashboardPodGrid layout="split84">
               <WaterfallChart
                 className={POD_SPAN.wide8}
@@ -2449,66 +2452,68 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
 
       {displayScreen === 'projects' && (
         <>
-          <ScreenKpiBanner
-            heading={localizeText(
-              language,
-              'Gouvernance du Portefeuille & Engagements Direction',
-              'Portfolio Governance & Direction Commitments',
-              'حوكمة محفظة المشاريع والالتزامات المالية'
-            )}
-            language={language}
-            primaryCard={{
-              label: localizeText(
+          <ScreenHeaderKpisPortal>
+            <ScreenKpisDropdownFromBanner
+              heading={localizeText(
                 language,
-                'Campagnes en Production & Terrain',
-                'Active & Live Campaigns',
-                'الحملات قيد الإنتاج والميدان'
-              ),
-              badgeText: isAr ? 'نشط' : isEn ? 'Active' : 'En cours',
-              count: activeExecutionCount,
-              tone: 'emerald',
-              isActive: projectStatusFilter === 'production',
-              onToggle: () =>
-                setProjectStatusFilter((prev) => (prev === 'production' ? 'all' : 'production')),
-            }}
-            secondaryCard={{
-              label: localizeText(
-                language,
-                'Dossiers en Attente d’Arbitrage DG',
-                'Pending DG Approvals',
-                'ملفات بانتظار موافقة الإدارة'
-              ),
-              badgeText: isAr ? 'ملفات معلقة' : isEn ? 'pending items' : 'dossiers DG',
-              count: totalPendingApprovals,
-              tone: 'terracotta',
-              onToggle: allowedHubTabs.includes('approvals')
-                ? () => setActiveHubTab('approvals')
-                : undefined,
-            }}
-            darkCard={{
-              label: localizeText(
-                language,
-                'Plafond Budgétaire Engagé',
-                'Committed Portfolio Cap',
-                'إجمالي السقف المالي للمشاريع'
-              ),
-              badgeCount: avgMarginPct,
-              badgePrefix: 'Marge ',
-              badgeSuffix: '%',
-              valueCount: totalTurnoverDzd,
-              formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
-              caption: localizeText(
-                language,
-                `${pmProjects.length} comptes · Marge cible ${targetMarginPercent}% · ${pmMilestones.filter((m) => m.isCompleted).length}/${pmMilestones.length} jalons`,
-                `${pmProjects.length} accounts · Target ${targetMarginPercent}% · ${pmMilestones.filter((m) => m.isCompleted).length}/${pmMilestones.length} milestones`,
-                `${pmProjects.length} مشاريع · هامش ${targetMarginPercent}% · ${pmMilestones.filter((m) => m.isCompleted).length}/${pmMilestones.length} مراحل`
-              ),
-            }}
-          />
+                'Gouvernance du Portefeuille & Engagements Direction',
+                'Portfolio Governance & Direction Commitments',
+                'حوكمة محفظة المشاريع والالتزامات المالية'
+              )}
+              language={language}
+              primaryCard={{
+                label: localizeText(
+                  language,
+                  'Campagnes en Production & Terrain',
+                  'Active & Live Campaigns',
+                  'الحملات قيد الإنتاج والميدان'
+                ),
+                badgeText: isAr ? 'نشط' : isEn ? 'Active' : 'En cours',
+                count: activeExecutionCount,
+                tone: 'emerald',
+                isActive: projectStatusFilter === 'production',
+                onToggle: () =>
+                  setProjectStatusFilter((prev) => (prev === 'production' ? 'all' : 'production')),
+              }}
+              secondaryCard={{
+                label: localizeText(
+                  language,
+                  'Dossiers en Attente d’Arbitrage DG',
+                  'Pending DG Approvals',
+                  'ملفات بانتظار موافقة الإدارة'
+                ),
+                badgeText: isAr ? 'ملفات معلقة' : isEn ? 'pending items' : 'dossiers DG',
+                count: totalPendingApprovals,
+                tone: 'terracotta',
+                onToggle: allowedHubTabs.includes('approvals')
+                  ? () => setActiveHubTab('approvals')
+                  : undefined,
+              }}
+              darkCard={{
+                label: localizeText(
+                  language,
+                  'Plafond Budgétaire Engagé',
+                  'Committed Portfolio Cap',
+                  'إجمالي السقف المالي للمشاريع'
+                ),
+                badgeCount: avgMarginPct,
+                badgePrefix: 'Marge ',
+                badgeSuffix: '%',
+                valueCount: totalTurnoverDzd,
+                formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
+                caption: localizeText(
+                  language,
+                  `${pmProjects.length} comptes · Marge cible ${targetMarginPercent}% · ${pmMilestones.filter((m) => m.isCompleted).length}/${pmMilestones.length} jalons`,
+                  `${pmProjects.length} accounts · Target ${targetMarginPercent}% · ${pmMilestones.filter((m) => m.isCompleted).length}/${pmMilestones.length} milestones`,
+                  `${pmProjects.length} مشاريع · هامش ${targetMarginPercent}% · ${pmMilestones.filter((m) => m.isCompleted).length}/${pmMilestones.length} مراحل`
+                ),
+              }}
+            />
+          </ScreenHeaderKpisPortal>
 
-          <ScreenPod>
+          <ScreenPod variant="plain">
             <ScreenCollectionToolbar
-              title={localizeText(
+              ariaLabel={localizeText(
                 language,
                 'Portefeuille Projets & Gouvernance Grands Comptes',
                 'Projects Portfolio & Key Account Governance',
@@ -3024,61 +3029,63 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
 
       {displayScreen === 'approvals' && (
         <>
-          <ScreenKpiBanner
-            heading={t('pm_dir_approvals_title')}
-            language={language}
-            primaryCard={{
-              label: localizeText(
-                language,
-                'Lots de Paie Terrain en Attente',
-                'Pending Field Payroll Batches',
-                'دفعات أجور الميدان المعلقة'
-              ),
-              badgeText: localizeText(language, 'déblocage CCP', 'CCP release', 'صرف CCP'),
-              count: pendingPayrollBatches.length,
-              tone: 'emerald',
-              isActive: approvalKindFilter === 'payroll',
-              onToggle: () =>
-                setApprovalKindFilter((prev) => (prev === 'payroll' ? 'all' : 'payroll')),
-            }}
-            secondaryCard={{
-              label: localizeText(
-                language,
-                'Achats & Notes de Frais Terrain',
-                'Field Expense Claims',
-                'مصاريف ومشتريات الميدان'
-              ),
-              badgeText: localizeText(language, 'arbitrage DG', 'DG sign-off', 'اعتماد الإدارة'),
-              count: pendingExpenses.length,
-              tone: 'terracotta',
-              isActive: approvalKindFilter === 'expenses',
-              onToggle: () =>
-                setApprovalKindFilter((prev) => (prev === 'expenses' ? 'all' : 'expenses')),
-            }}
-            darkCard={{
-              label: localizeText(
-                language,
-                'Enveloppe en Attente de Validation',
-                'Pending Disbursement Total',
-                'إجمالي المبالغ بانتظار الاعتماد'
-              ),
-              badgeCount: totalPendingApprovals,
-              badgePrefix: '',
-              badgeSuffix: isAr ? ' ملف' : isEn ? ' items' : ' dossiers',
-              valueCount: totalPendingAmountDzd,
-              formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
-              caption: localizeText(
-                language,
-                `Seuil arbitrage DG : ${formatMoney(directionApprovalThresholdDzd, businessCurrency)}`,
-                `DG threshold: ${formatMoney(directionApprovalThresholdDzd, businessCurrency)}`,
-                `سقف الإدارة: ${formatMoney(directionApprovalThresholdDzd, businessCurrency)}`
-              ),
-            }}
-          />
+          <ScreenHeaderKpisPortal>
+            <ScreenKpisDropdownFromBanner
+              heading={t('pm_dir_approvals_title')}
+              language={language}
+              primaryCard={{
+                label: localizeText(
+                  language,
+                  'Lots de Paie Terrain en Attente',
+                  'Pending Field Payroll Batches',
+                  'دفعات أجور الميدان المعلقة'
+                ),
+                badgeText: localizeText(language, 'déblocage CCP', 'CCP release', 'صرف CCP'),
+                count: pendingPayrollBatches.length,
+                tone: 'emerald',
+                isActive: approvalKindFilter === 'payroll',
+                onToggle: () =>
+                  setApprovalKindFilter((prev) => (prev === 'payroll' ? 'all' : 'payroll')),
+              }}
+              secondaryCard={{
+                label: localizeText(
+                  language,
+                  'Achats & Notes de Frais Terrain',
+                  'Field Expense Claims',
+                  'مصاريف ومشتريات الميدان'
+                ),
+                badgeText: localizeText(language, 'arbitrage DG', 'DG sign-off', 'اعتماد الإدارة'),
+                count: pendingExpenses.length,
+                tone: 'terracotta',
+                isActive: approvalKindFilter === 'expenses',
+                onToggle: () =>
+                  setApprovalKindFilter((prev) => (prev === 'expenses' ? 'all' : 'expenses')),
+              }}
+              darkCard={{
+                label: localizeText(
+                  language,
+                  'Enveloppe en Attente de Validation',
+                  'Pending Disbursement Total',
+                  'إجمالي المبالغ بانتظار الاعتماد'
+                ),
+                badgeCount: totalPendingApprovals,
+                badgePrefix: '',
+                badgeSuffix: isAr ? ' ملف' : isEn ? ' items' : ' dossiers',
+                valueCount: totalPendingAmountDzd,
+                formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
+                caption: localizeText(
+                  language,
+                  `Seuil arbitrage DG : ${formatMoney(directionApprovalThresholdDzd, businessCurrency)}`,
+                  `DG threshold: ${formatMoney(directionApprovalThresholdDzd, businessCurrency)}`,
+                  `سقف الإدارة: ${formatMoney(directionApprovalThresholdDzd, businessCurrency)}`
+                ),
+              }}
+            />
+          </ScreenHeaderKpisPortal>
 
-          <ScreenPod>
+          <ScreenPod variant="plain">
             <ScreenCollectionToolbar
-              title={localizeText(
+              ariaLabel={localizeText(
                 language,
                 'File de Validation DG & Arbitrage Trésorerie',
                 'Executive Validation & Treasury Queue',
@@ -3418,7 +3425,7 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       )}
 
       {displayScreen === 'reports' && (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6 sm:gap-8">
           <DashboardPod
             title={localizeText(
               language,
@@ -3579,9 +3586,9 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
             </DashboardPodGrid>
           </DashboardPod>
 
-          <ScreenPod>
+          <ScreenPod variant="plain">
             <ScreenCollectionToolbar
-              title={t('pm_depth_pnl_title')}
+              ariaLabel={t('pm_depth_pnl_title')}
               liveRegionText={`${sortedReportProjects.length} ${isAr ? 'مشروع' : isEn ? 'projects' : 'projets'}`}
               language={language}
               searchQuery={reportsSearch}
@@ -3761,7 +3768,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
           >
             <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
               <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2 min-w-0 truncate">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Receipt size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 Justificatif Fiscal de Paiement
               </h3>
               <button
@@ -3821,7 +3827,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         >
           <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
             <h3 className="t-label font-semibold text-red-600 flex items-center gap-2 min-w-0 truncate">
-              <Ban size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               Motif du Rejet de la Dépense
             </h3>
             <button
@@ -3883,7 +3888,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
         >
           <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
             <h3 className="t-label font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2 min-w-0 truncate">
-              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               {t('pm_depth_override_modal_title')}
             </h3>
             <button
@@ -3947,5 +3951,6 @@ export const ProjectDirectionView: React.FC<ProjectDirectionViewProps> = ({
       />
       </div>
     </ScreenFocusProvider>
+    </ScreenHeaderKpisScope>
   );
 };

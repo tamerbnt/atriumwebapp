@@ -79,7 +79,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -931,12 +933,12 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
           return enrollment ? (
             <span
               className={`px-2 py-1 rounded-full t-small font-semibold tracking-wide ${
-                enrollment.paymentStatus === 'Paid'
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                  : enrollment.paymentStatus === 'Overdue'
-                  ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
-                  : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-              }`}
+ enrollment.paymentStatus === 'Paid'
+ ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+ : enrollment.paymentStatus === 'Overdue'
+ ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+ : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+ }`}
             >
               {enrollment.paymentStatus} · {formatMoney(enrollment.paidAmount, businessCurrency)}
             </span>
@@ -999,7 +1001,8 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
         icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('edu_students_title')}
@@ -1016,7 +1019,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
       />
 
       {canViewTuitionTab && (
-        <BeadTabs
+        <BeadTabs calm
           value={activeMainTab}
           onValueChange={(val) => setActiveMainTab(val as 'students' | 'tuition')}
           onTransitionSettle={mainTabTransition.notifySettled}
@@ -1036,57 +1039,59 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
       {canViewTuitionTab && displayMainTab === 'tuition' ? (
         <EducationFinanceView embedded />
       ) : (
-        <div className="space-y-6">
-      <ScreenKpiBanner
-        heading={isAr ? 'مؤشرات الانضباط والتحصيل الدراسي' : isEn ? 'Student Body & Attendance Health' : 'Effectifs & Assiduité Scolaire'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'الطلبة النشطون' : isEn ? 'Active Students' : 'Étudiants Actifs',
-          count: activeCount,
-          badgeText: `${totalStudentsCount} total`,
-          tone: 'emerald',
-          title: isAr ? 'طلبة مسجلون ونشطون' : 'Étudiants régulièrement inscrits',
-          isActive: filterKey === 'active',
-          onToggle: () => setFilterKey((p) => (p === 'active' ? 'all' : 'active')),
-        }}
-        secondaryCard={{
-          label: isAr ? 'معدل الحضور العام' : isEn ? 'Attendance Rate' : "Taux d'assiduité",
-          count: averageAttendance,
-          formatValue: (v) => `${v}%`,
-          badgeText: `${activeMinorsCount} ${isAr ? 'قاصر' : isEn ? 'minors' : 'mineurs'}`,
-          tone: 'terracotta',
-          title: isAr ? 'تصفية الطلبة القصر' : isEn ? 'Filter minor students' : 'Filtrer les étudiants mineurs',
-          isActive: filterKey === 'minors',
-          onToggle: () => setFilterKey((p) => (p === 'minors' ? 'all' : 'minors')),
-        }}
-        darkCard={
-          isStaff
-            ? {
-                label: isAr ? 'الأفواج والبرامج' : isEn ? 'Cohorts & Programs' : 'Promotions & Cohortes',
-                valueCount: eduCohorts.length,
-                valuePrefix: '',
-                valueSuffix: isAr ? ' فوج' : isEn ? ' cohorts' : ' cohortes',
-                badgeCount: activeMinorsCount,
-                badgePrefix: '',
-                badgeSuffix: isAr ? 'قاصر' : isEn ? 'minors' : 'mineurs',
-                caption: isAr ? 'أفواج دراسية تحت الإشراف' : isEn ? 'Active teaching programs' : "Programmes d'enseignement en cours",
-              }
-            : {
-                label: isAr ? 'إجمالي التحصيل الدراسي' : isEn ? 'Collected Tuition' : 'Frais Scolaires Encaissés',
-                valueCount: totalBilledEquiv,
-                valuePrefix: '',
-                formatValue: (v) => formatMoney(v, businessCurrency),
-                badgeCount: eduCohorts.length,
-                badgePrefix: '',
-                badgeSuffix: isAr ? 'فوج' : 'cohortes',
-                caption: isAr ? 'المستحقات الأكاديمية المسواة' : 'Recouvrement scolarité actif',
-              }
-        }
-      />
+        <div className="flex flex-col gap-6 sm:gap-8">
+      <ScreenHeaderKpisPortal>
+        <ScreenKpisDropdownFromBanner
+          heading={isAr ? 'مؤشرات الانضباط والتحصيل الدراسي' : isEn ? 'Student Body & Attendance Health' : 'Effectifs & Assiduité Scolaire'}
+          language={language}
+          primaryCard={{
+            label: isAr ? 'الطلبة النشطون' : isEn ? 'Active Students' : 'Étudiants Actifs',
+            count: activeCount,
+            badgeText: `${totalStudentsCount} total`,
+            tone: 'emerald',
+            title: isAr ? 'طلبة مسجلون ونشطون' : 'Étudiants régulièrement inscrits',
+            isActive: filterKey === 'active',
+            onToggle: () => setFilterKey((p) => (p === 'active' ? 'all' : 'active')),
+          }}
+          secondaryCard={{
+            label: isAr ? 'معدل الحضور العام' : isEn ? 'Attendance Rate' : "Taux d'assiduité",
+            count: averageAttendance,
+            formatValue: (v) => `${v}%`,
+            badgeText: `${activeMinorsCount} ${isAr ? 'قاصر' : isEn ? 'minors' : 'mineurs'}`,
+            tone: 'terracotta',
+            title: isAr ? 'تصفية الطلبة القصر' : isEn ? 'Filter minor students' : 'Filtrer les étudiants mineurs',
+            isActive: filterKey === 'minors',
+            onToggle: () => setFilterKey((p) => (p === 'minors' ? 'all' : 'minors')),
+          }}
+          darkCard={
+            isStaff
+              ? {
+                  label: isAr ? 'الأفواج والبرامج' : isEn ? 'Cohorts & Programs' : 'Promotions & Cohortes',
+                  valueCount: eduCohorts.length,
+                  valuePrefix: '',
+                  valueSuffix: isAr ? ' فوج' : isEn ? ' cohorts' : ' cohortes',
+                  badgeCount: activeMinorsCount,
+                  badgePrefix: '',
+                  badgeSuffix: isAr ? 'قاصر' : isEn ? 'minors' : 'mineurs',
+                  caption: isAr ? 'أفواج دراسية تحت الإشراف' : isEn ? 'Active teaching programs' : "Programmes d'enseignement en cours",
+                }
+              : {
+                  label: isAr ? 'إجمالي التحصيل الدراسي' : isEn ? 'Collected Tuition' : 'Frais Scolaires Encaissés',
+                  valueCount: totalBilledEquiv,
+                  valuePrefix: '',
+                  formatValue: (v) => formatMoney(v, businessCurrency),
+                  badgeCount: eduCohorts.length,
+                  badgePrefix: '',
+                  badgeSuffix: isAr ? 'فوج' : 'cohortes',
+                  caption: isAr ? 'المستحقات الأكاديمية المسواة' : 'Recouvrement scolarité actif',
+                }
+          }
+        />
+      </ScreenHeaderKpisPortal>
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={isAr ? 'دليل الطلبة' : isEn ? 'Students Directory' : 'Répertoire des Étudiants'}
+          ariaLabel={isAr ? 'دليل الطلبة' : isEn ? 'Students Directory' : 'Répertoire des Étudiants'}
           liveRegionText={`${sortedStudents.length} ${isAr ? 'طالب' : 'étudiants'}`}
           language={language}
           searchQuery={searchQuery}
@@ -1287,6 +1292,7 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
       />
 
       <KineticSlideOverInspector<EduStudent>
+        chromeVariant="calm"
         isOpen={Boolean(activeStudent)}
         item={activeStudent}
         allItems={sortedStudents}
@@ -2312,5 +2318,6 @@ export const EducationStudentsView: React.FC<EducationStudentsViewProps> = ({ in
         pages={reportCardPages || []}
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

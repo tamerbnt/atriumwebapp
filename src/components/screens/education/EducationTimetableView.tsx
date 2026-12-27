@@ -66,7 +66,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -1008,10 +1010,10 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
                         setSelectedSession(s);
                       }}
                       className={`w-full text-left rtl:text-right p-3 transition-all cursor-pointer ${
-                        isSelected
-                          ? '[--sq-stroke:var(--pri)] bg-[var(--atr-hl)]'
-                          : 'hover:[--sq-stroke:var(--pri)] bg-[var(--panel)]'
-                      }`}
+ isSelected
+ ? '[--sq-stroke:var(--pri)] bg-[var(--atr-hl)]'
+ : 'hover:[--sq-stroke:var(--pri)] bg-[var(--panel)]'
+ }`}
                     >
                       <div className="flex items-center justify-between gap-1 mb-2">
                         <span className="tabular-nums t-small font-semibold text-[var(--brand-text)] flex items-center gap-1">
@@ -1068,7 +1070,8 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
         icon={<CalendarIcon size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('edu_timetable_title')}
@@ -1118,7 +1121,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={activeMode}
         onValueChange={(val) => setActiveMode(val as 'timetable' | 'driving' | 'k12' | 'attendance')}
         onTransitionSettle={modeTransition.notifySettled}
@@ -1356,7 +1359,7 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
                           </Button>
                           <Button
                             tone={log.examResult === 'failed' ? 'outline' : 'soft'}
-                            className={log.examResult === 'failed' ? 'text-rose-600 border-rose-300 dark:text-rose-400 dark:border-rose-500/40' : ''}
+                            className={log.examResult === 'failed' ? 'text-[var(--danger-fg)] border-[var(--danger-bdr)]' : ''}
                             size={32}
                             onClick={() => updateEduDrivingLog(log.id, { examResult: 'failed' })}
                           >
@@ -1376,19 +1379,19 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4">
               <div className="t-cap text-[var(--muted)]">{isAr ? 'النقل المدرسي' : isEn ? 'Transport Plans' : 'Transport Scolaire'}</div>
-              <div className="text-xl font-bold text-[var(--ink)] tabular-nums">{k12Summary.activeTransportCount}</div>
+              <div className="t-dialog font-bold text-[var(--ink)] tabular-nums">{k12Summary.activeTransportCount}</div>
             </div>
             <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4">
               <div className="t-cap text-[var(--muted)]">{isAr ? 'الإطعام المدرسي' : isEn ? 'Canteen Plans' : 'Cantine & Demi-pension'}</div>
-              <div className="text-xl font-bold text-[var(--ink)] tabular-nums">{k12Summary.activeCanteenCount}</div>
+              <div className="t-dialog font-bold text-[var(--ink)] tabular-nums">{k12Summary.activeCanteenCount}</div>
             </div>
             <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4">
               <div className="t-cap text-[var(--muted)]">{isAr ? 'تسجيل الحضور اليوم' : isEn ? 'Checked In Today' : 'Pointages du Jour'}</div>
-              <div className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">{k12Summary.checkedInTodayCount}</div>
+              <div className="t-dialog font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">{k12Summary.checkedInTodayCount}</div>
             </div>
             <div data-sq="card" data-sq-border="solid" className="bg-[var(--card)] p-4">
               <div className="t-cap text-[var(--muted)]">{isAr ? 'العائد الشهري' : isEn ? 'Monthly Recurring' : 'Mensuel K-12'}</div>
-              <div className="text-xl font-bold text-[var(--brand-text)] tabular-nums">
+              <div className="t-dialog font-bold text-[var(--brand-text)] tabular-nums">
                 {formatMoney(k12Summary.monthlyRecurringDzd, businessCurrency)}
               </div>
             </div>
@@ -1530,37 +1533,39 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
           </div>
         </div>
       ) : (
-      <div className="space-y-6">
-      <ScreenKpiBanner
-        heading={isAr ? 'تخطيط واستخدام القاعات' : isEn ? 'Timetable & Classroom Utilization' : 'Planning & Utilisation des Espaces'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'الحصص المبرمجة' : isEn ? 'Scheduled Sessions' : 'Séances Planifiées',
-          count: filteredSessions.length,
-          badgeText: `${eduSessions.length} total`,
-          tone: 'emerald',
-          isActive: selectedClassroomId === 'all',
-          onToggle: () => setSelectedClassroomId('all'),
-        }}
-        secondaryCard={{
-          label: isAr ? 'القاعات والورشات' : isEn ? 'Classrooms' : 'Salles & Ateliers',
-          count: eduClassrooms.length,
-          badgeText: '100% actives',
-          tone: 'terracotta',
-        }}
-        darkCard={{
-          label: isAr ? 'سلامة الجدول الزمني' : isEn ? 'Schedule Integrity' : 'Intégrité des Horaires',
-          valueCount: conflicts.size,
-          valueSuffix: conflicts.size === 0 ? ' Conflit' : ' Alertes',
-          badgeCount: filteredSessions.length,
-          badgeSuffix: isAr ? ' حصة' : ' séances',
-          caption: conflicts.size === 0 ? 'Zéro conflit salle ou formateur' : 'Ajustement de planning requis',
-        }}
-      />
+      <div className="flex flex-col gap-6 sm:gap-8">
+      <ScreenHeaderKpisPortal>
+        <ScreenKpisDropdownFromBanner
+          heading={isAr ? 'تخطيط واستخدام القاعات' : isEn ? 'Timetable & Classroom Utilization' : 'Planning & Utilisation des Espaces'}
+          language={language}
+          primaryCard={{
+            label: isAr ? 'الحصص المبرمجة' : isEn ? 'Scheduled Sessions' : 'Séances Planifiées',
+            count: filteredSessions.length,
+            badgeText: `${eduSessions.length} total`,
+            tone: 'emerald',
+            isActive: selectedClassroomId === 'all',
+            onToggle: () => setSelectedClassroomId('all'),
+          }}
+          secondaryCard={{
+            label: isAr ? 'القاعات والورشات' : isEn ? 'Classrooms' : 'Salles & Ateliers',
+            count: eduClassrooms.length,
+            badgeText: '100% actives',
+            tone: 'terracotta',
+          }}
+          darkCard={{
+            label: isAr ? 'سلامة الجدول الزمني' : isEn ? 'Schedule Integrity' : 'Intégrité des Horaires',
+            valueCount: conflicts.size,
+            valueSuffix: conflicts.size === 0 ? ' Conflit' : ' Alertes',
+            badgeCount: filteredSessions.length,
+            badgeSuffix: isAr ? ' حصة' : ' séances',
+            caption: conflicts.size === 0 ? 'Zéro conflit salle ou formateur' : 'Ajustement de planning requis',
+          }}
+        />
+      </ScreenHeaderKpisPortal>
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={isAr ? 'جدول الحصص والقاعات التدريبية' : isEn ? 'Master Timetable' : 'Grille Générale des Séances & Horaires'}
+          ariaLabel={isAr ? 'جدول الحصص والقاعات التدريبية' : isEn ? 'Master Timetable' : 'Grille Générale des Séances & Horaires'}
           liveRegionText={`${sortedSessions.length} ${isAr ? 'حصة' : 'séances'}`}
           language={language}
           searchQuery={searchQuery}
@@ -1926,9 +1931,6 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
         >
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]">
-                <CalendarIcon size={20} strokeWidth={1.8} aria-hidden="true" />
-              </span>
               <h3 className="font-semibold t-card text-[var(--ink)] truncate">{t('edu_btn_add_session')}</h3>
             </div>
             <button
@@ -2172,5 +2174,6 @@ export const EducationTimetableView: React.FC<EducationTimetableViewProps> = ({ 
         warningBanner={attendancePrintState?.warning}
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

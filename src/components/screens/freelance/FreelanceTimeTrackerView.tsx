@@ -1,19 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
-import {
-  Clock,
-  Play,
-  Pause,
-  Square,
-  RotateCcw,
-  Plus,
-  FileText,
-  X,
-  Edit2,
-  Trash2,
-  AlertTriangle,
-  Eye,
-  Lock,
-} from 'lucide-react';
+import { Clock, Play, Pause, Square, RotateCcw, Plus, FileText, X, Edit2, Trash2, Eye, Lock } from 'lucide-react';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
@@ -46,6 +32,7 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -877,12 +864,70 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       {!embedded ? (
         <ScreenHeaderBar
           icon={<Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={t('free_time_title', language)}
-          primaryAction={
+          secondaryActions={
+            !isReadOnlyAuditor && canAccessInvoices && unbilledLogs.length > 0 ? (
+              <AtriumButton
+                type="button"
+                variant="outline"
+                size={44}
+                onClick={() => handleBillClientUnbilled(unbilledLogs[0].clientId)}
+                icon={<FileText size={16} strokeWidth={1.8} aria-hidden="true" />}
+                className="whitespace-nowrap shrink-0 min-h-[44px] h-[44px] [--r:12px] rounded-[12px]"
+              >
+                {`${t('free_clients_quick_bill', language)} (${unbilledHours}h)`}
+              </AtriumButton>
+            ) : undefined
+          }
+          kpis={
+          <ScreenKpisDropdownFromBanner
+        heading={
+          isAr
+            ? 'مؤشرات تتبع الوقت والإنتاجية'
+            : isFr
+            ? 'Indicateurs de Temps & Productivité'
+            : 'Time Tracking & Productivity Metrics'
+        }
+        language={language}
+        primaryCard={{
+          label: t('free_time_billable_ratio', language),
+          badgeText: `${(billableSeconds / 3600).toFixed(1)}h ${
+            isAr ? 'قابلة للفوترة' : isFr ? 'facturables' : 'billable'
+          }`,
+          count: billableRatio,
+          formatValue: (n) => `${n}%`,
+          tone: 'emerald',
+          isActive: statusFilter === 'invoiced',
+          onToggle: () =>
+            setStatusFilter((prev) => (prev === 'invoiced' ? 'all' : 'invoiced')),
+        }}
+        secondaryCard={{
+          label: t('free_time_total_hours_logged', language),
+          badgeText: t('free_time_tracked_sessions_unit', language),
+          count: Math.round((totalSecondsAll / 3600) * 10) / 10,
+          formatValue: (n) => `${n}h`,
+          tone: 'terracotta',
+          isActive: statusFilter === 'unbilled',
+          onToggle: () =>
+            setStatusFilter((prev) => (prev === 'unbilled' ? 'all' : 'unbilled')),
+        }}
+        darkCard={{
+          label: t('free_time_unbilled_total', language),
+          badgeCount: unbilledLogs.length,
+          badgePrefix: '',
+          badgeSuffix: isAr ? 'جلسات' : 'logs',
+          valueCount: unbilledHours,
+          valuePrefix: '',
+          valueSuffix: 'h',
+          caption: t('free_time_awaiting_invoice', language),
+        }}
+      />
+        }
+        primaryAction={
             isReadOnlyAuditor
               ? undefined
               : {
@@ -896,6 +941,17 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
       ) : (
         !isReadOnlyAuditor && (
           <div className="flex flex-wrap items-center justify-end gap-2">
+            {canAccessInvoices && unbilledLogs.length > 0 && (
+              <AtriumButton
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleBillClientUnbilled(unbilledLogs[0].clientId)}
+                icon={<FileText size={16} strokeWidth={1.8} aria-hidden="true" />}
+              >
+                {`${t('free_clients_quick_bill', language)} (${unbilledHours}h)`}
+              </AtriumButton>
+            )}
             <AtriumButton
               type="button"
               variant="primary"
@@ -911,23 +967,23 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
       )}
 
       {/* Live Focus Timer Hero Widget */}
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <div className="sq-elev-pop">
           <div
             data-sq="card"
             data-sq-border="solid"
             className="p-6 sm:p-8 bg-[var(--hero)] text-[var(--hero-t)] [--sq-stroke:var(--sq-stroke-obsidian)] relative overflow-hidden"
           >
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[var(--pri)]/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 right-0 w-96 h-96 bg-[var(--chip)] rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8">
           <div className="space-y-3 text-center lg:text-left">
             <div className="flex items-center justify-center lg:justify-start gap-2 t-small font-semibold text-white/75">
               <span
                 className={`w-2 h-2 rounded-full ${
-                  activeTimer.isRunning && !activeTimer.isPaused
-                    ? 'bg-emerald-500 animate-pulse'
-                    : 'bg-neutral-600'
-                }`}
+ activeTimer.isRunning && !activeTimer.isPaused
+ ? 'bg-emerald-500 animate-pulse'
+ : 'bg-neutral-600'
+ }`}
               />
               <span>
                 {activeTimer.isRunning
@@ -984,7 +1040,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
                 data-sq="ctl"
                 data-sq-border="none"
                 onClick={handleStartFocusTimer}
-                className="h-14 px-8 bg-[var(--pri)] text-[var(--on-pri)] t-label font-semibold flex items-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
+                className="h-14 px-8 bg-[var(--card)] text-[var(--ink)] border border-[color-mix(in_srgb,var(--ink)_18%,transparent)] hover:bg-[var(--hover)] dark:bg-white dark:text-[#0F0F0F] dark:border-transparent dark:hover:bg-white/90 t-label font-semibold flex items-center gap-2 transition-opacity cursor-pointer"
               >
                 <Play size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{t('free_time_timer_start', language)}</span>
@@ -998,7 +1054,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
                     data-sq="ctl"
                     data-sq-border="none"
                     onClick={resumeTimer}
-                    className="h-12 px-6 bg-emerald-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-emerald-700 transition-colors cursor-pointer"
+                    className="h-12 px-6 bg-[var(--card)] text-[var(--ok-fg)] border border-[color-mix(in_srgb,var(--ok-fg)_22%,transparent)] t-small font-semibold flex items-center gap-2 hover:bg-[var(--hover)] transition-colors cursor-pointer"
                   >
                     <Play size={16} strokeWidth={2} aria-hidden="true" />
                     <span>{t('free_time_timer_resume', language)}</span>
@@ -1010,7 +1066,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
                     data-sq="ctl"
                     data-sq-border="none"
                     onClick={pauseTimer}
-                    className="h-12 px-6 bg-amber-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-amber-700 transition-colors cursor-pointer"
+                    className="h-12 px-6 bg-[var(--card)] text-[var(--warn-fg)] border border-[var(--warn-bdr)] t-small font-semibold flex items-center gap-2 hover:bg-[var(--hover)] transition-colors cursor-pointer"
                   >
                     <Pause size={16} strokeWidth={2} aria-hidden="true" />
                     <span>{t('free_time_timer_pause', language)}</span>
@@ -1022,7 +1078,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
                   data-sq="ctl"
                   data-sq-border="none"
                   onClick={stopTimer}
-                  className="h-12 px-6 bg-rose-600 text-white t-small font-semibold flex items-center gap-2 hover:bg-rose-700 transition-colors cursor-pointer"
+                  className="h-12 px-6 bg-[var(--card)] text-[var(--danger-fg)] border border-[var(--danger-bdr)] t-small font-semibold flex items-center gap-2 hover:bg-[var(--danger-bg)] transition-colors cursor-pointer"
                   title={t('free_time_stop_save_tt', language)}
                 >
                   <Square size={16} strokeWidth={2} aria-hidden="true" />
@@ -1112,52 +1168,10 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
         </div>
       </ScreenPod>
 
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'مؤشرات تتبع الوقت والإنتاجية'
-            : isFr
-            ? 'Indicateurs de Temps & Productivité'
-            : 'Time Tracking & Productivity Metrics'
-        }
-        language={language}
-        primaryCard={{
-          label: t('free_time_billable_ratio', language),
-          badgeText: `${(billableSeconds / 3600).toFixed(1)}h ${
-            isAr ? 'قابلة للفوترة' : isFr ? 'facturables' : 'billable'
-          }`,
-          count: billableRatio,
-          formatValue: (n) => `${n}%`,
-          tone: 'emerald',
-          isActive: statusFilter === 'invoiced',
-          onToggle: () =>
-            setStatusFilter((prev) => (prev === 'invoiced' ? 'all' : 'invoiced')),
-        }}
-        secondaryCard={{
-          label: t('free_time_total_hours_logged', language),
-          badgeText: t('free_time_tracked_sessions_unit', language),
-          count: Math.round((totalSecondsAll / 3600) * 10) / 10,
-          formatValue: (n) => `${n}h`,
-          tone: 'terracotta',
-          isActive: statusFilter === 'unbilled',
-          onToggle: () =>
-            setStatusFilter((prev) => (prev === 'unbilled' ? 'all' : 'unbilled')),
-        }}
-        darkCard={{
-          label: t('free_time_unbilled_total', language),
-          badgeCount: unbilledLogs.length,
-          badgePrefix: '',
-          badgeSuffix: isAr ? 'جلسات' : 'logs',
-          valueCount: unbilledHours,
-          valuePrefix: '',
-          valueSuffix: 'h',
-          caption: t('free_time_awaiting_invoice', language),
-        }}
-      />
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={t('free_time_recent_logs', language)}
+          ariaLabel={t('free_time_recent_logs', language)}
           liveRegionText={`${sortedLogs.length} ${t('free_time_tracked_sessions_unit', language)}`}
           language={language}
           searchQuery={searchQuery}
@@ -1174,33 +1188,6 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
           viewMode={viewMode}
           onViewModeChange={(m) => setViewMode(m === 'grid' ? 'grid' : 'list')}
           onViewTransitionSettle={viewTransition.notifySettled}
-          extraTrailingControls={
-            !isReadOnlyAuditor && canAccessInvoices && unbilledLogs.length > 0 ? (() => {
-              const billLabel = `${t('free_clients_quick_bill', language)} (${unbilledHours}h)`;
-              return (
-                <div className="relative shrink-0">
-                  <button
-                    type="button"
-                    data-no-liquid="true"
-                    data-sq="ctl"
-                    data-sq-border="none"
-                    onClick={() => handleBillClientUnbilled(unbilledLogs[0].clientId)}
-                    className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--pri)] text-[var(--on-pri)] flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shrink-0"
-                    title={billLabel}
-                    aria-label={billLabel}
-                  >
-                    <FileText size={16} strokeWidth={2} aria-hidden="true" />
-                  </button>
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -top-1 -end-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold leading-[18px] text-center flex items-center justify-center bg-[var(--card)] text-[var(--brand-text)] border border-[var(--atr-divider)] tabular-nums"
-                  >
-                    {unbilledHours}h
-                  </span>
-                </div>
-              );
-            })() : undefined
-          }
           onExport={handleExportCSV}
           activeChips={activeChips}
           onResetAllFilters={() => {
@@ -1219,7 +1206,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
               className="flex items-center justify-between p-3 px-4 bg-[var(--hero)] text-[var(--hero-t)]"
             >
               <div className="flex items-center gap-3 t-small font-semibold">
-                <span className="px-2 py-1 rounded-full bg-[var(--pri)] text-[var(--on-pri)] font-semibold t-small">
+                <span className="px-2 py-1 rounded-full bg-[var(--card)] text-[var(--ink)] border border-[color-mix(in_srgb,var(--ink)_18%,transparent)] hover:bg-[var(--hover)] dark:bg-white dark:text-[#0F0F0F] dark:border-transparent dark:hover:bg-white/90 font-semibold t-small">
                   {selectedLogIds.size}
                 </span>
                 <span>
@@ -1241,7 +1228,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
                 <button
                   type="button"
                   onClick={handleBatchBillSelected}
-                  className="h-8 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer shadow-xs"
+                  className="h-8 px-3 rounded-full bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ok-fg)] border border-[color-mix(in_srgb,var(--ok-fg)_22%,transparent)] t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer shadow-xs"
                 >
                   <FileText size={16} strokeWidth={2} aria-hidden="true" />
                   <span>
@@ -1251,7 +1238,7 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
                 <button
                   type="button"
                   onClick={handleBatchDeleteLogs}
-                  className="h-8 px-3 rounded-full bg-rose-600/80 hover:bg-rose-700 text-white t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer"
+                  className="h-8 px-3 rounded-full bg-[var(--card)] hover:bg-[var(--danger-bg)] text-[var(--danger-fg)] border border-[var(--danger-bdr)] t-small font-semibold flex items-center gap-2 transition-colors cursor-pointer"
                 >
                   <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
                   <span>{isAr ? 'حذف' : isFr ? 'Supprimer' : 'Batch Delete'}</span>
@@ -1847,13 +1834,6 @@ export const FreelanceTimeTrackerView: React.FC<FreelanceTimeTrackerViewProps> =
           >
             <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)] bg-[var(--atr-pop)]">
               <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
-                <div
-                  data-sq="tile"
-                  data-sq-border="none"
-                  className="w-9 h-9 bg-rose-50 dark:bg-rose-950/60 flex items-center justify-center shrink-0"
-                >
-                  <AlertTriangle size={18} strokeWidth={1.8} aria-hidden="true" />
-                </div>
                 <h3 className="t-card font-semibold text-[var(--ink)] text-start">
                   {t('free_time_delete_modal_title', language)}
                 </h3>

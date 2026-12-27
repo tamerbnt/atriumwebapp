@@ -5,7 +5,6 @@ import {
   BellRing,
   Check,
   CheckCircle2,
-  ClipboardCheck,
   Clock,
   Edit3,
   FileSpreadsheet,
@@ -18,10 +17,10 @@ import {
   Send,
   ShieldCheck,
   Sliders,
-  Target,
   Trash2,
   X,
 } from 'lucide-react';
+import { ScreenLinkRow } from '../ScreenLink';
 import type {
   AtriumTask,
   BiKpiDefinition,
@@ -54,7 +53,6 @@ import {
 import { centimesToDzd } from '../../../utils/money';
 import { tasksService } from '../../../lib/supabase/services/tasksService';
 import {
-  computeInitialsColor,
   extractInitials,
   InspectorBigStat,
   InspectorCard,
@@ -223,7 +221,6 @@ export interface WorkspaceSlideOverInspectorProps {
     contextTitle?: string
   ) => void;
   onOpenLifecycleModal: (opts: Partial<TenantLifecycleModalState> & { isOpen?: boolean }) => void;
-  onLogVisitTab: () => void;
   onTransitionTransfer: (transferId: string, action: 'dispatch' | 'receive') => void;
   onUpsertAlert: (input: {
     businessId: string;
@@ -285,7 +282,6 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
   onSelectItem,
   onRequestSwitch,
   onOpenLifecycleModal,
-  onLogVisitTab,
   onTransitionTransfer,
   onUpsertAlert,
   onUpdateAlertStatus,
@@ -332,6 +328,12 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
       };
     }
 
+    const okText = 'bg-transparent text-[var(--text-3)] px-0 font-normal';
+    const dangerText = 'bg-transparent text-[var(--ink)] px-0 font-semibold';
+    const neutralText = 'bg-transparent text-[var(--text-2)] px-0 font-medium';
+    const calmAvatar = 'var(--ink)';
+    const sentenceCase = (s?: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
+
     switch (item.kind) {
       case 'scorecard': {
         const sc = item.scorecard;
@@ -339,17 +341,14 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: sc.businessName,
           subtitle: `${sc.branchCount} ${dtxt(language, 'branches', 'succursales', 'فرع')} · ${sc.currency}`,
           avatarText: extractInitials(sc.businessName),
-          avatarColor: computeInitialsColor(sc.businessName),
+          avatarColor: calmAvatar,
           branchName: sc.category.replace(/_/g, ' '),
           categoryLabel: dtxt(language, 'Business Scorecard', 'Tableau de bord', 'بطاقة أداء'),
           statusLabel:
             sc.openAlertsCount > 0
               ? `${sc.openAlertsCount} ${dtxt(language, 'Alerts', 'Alertes', 'تنبيهات')}`
               : dtxt(language, 'Healthy', 'Sain', 'مستقر'),
-          statusClassName:
-            sc.openAlertsCount > 0
-              ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
-              : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
+          statusClassName: sc.openAlertsCount > 0 ? dangerText : okText,
         };
       }
       case 'branch': {
@@ -358,7 +357,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: br.branchName,
           subtitle: `${br.businessName} · ${br.branchCode || 'BR'}`,
           avatarText: extractInitials(br.branchName),
-          avatarColor: computeInitialsColor(br.branchName),
+          avatarColor: calmAvatar,
           branchName: br.businessName,
           categoryLabel: getCategoryCapacityMeta(br.category, language).label,
           statusLabel:
@@ -369,10 +368,10 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
               : dtxt(language, 'Active', 'Actif', 'نشط'),
           statusClassName:
             br.operationalStatus === 'paused'
-              ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
+              ? dangerText
               : br.operationalStatus === 'ramping'
-              ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
-              : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
+              ? neutralText
+              : okText,
         };
       }
       case 'alert': {
@@ -381,16 +380,16 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: al.title,
           subtitle: `${item.businessName} · ${al.ruleCode}`,
           avatarText: 'AL',
-          avatarColor: al.severity === 'critical' ? 'var(--danger-solid)' : 'var(--pri)',
+          avatarColor: calmAvatar,
           branchName: item.branchName,
-          categoryLabel: al.severity.toUpperCase(),
-          statusLabel: al.status,
+          categoryLabel: sentenceCase(al.severity),
+          statusLabel: sentenceCase(al.status),
           statusClassName:
             al.status === 'resolved'
-              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+              ? okText
               : al.status === 'snoozed'
-              ? 'bg-[var(--info-bg)] text-[var(--info-fg)]'
-              : 'bg-[var(--danger-bg)] text-[var(--danger-fg)]',
+              ? neutralText
+              : dangerText,
         };
       }
       case 'live_anomaly': {
@@ -399,14 +398,11 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: an.title,
           subtitle: `${item.businessName} · ${an.ruleCode}`,
           avatarText: 'SG',
-          avatarColor: an.severity === 'critical' ? 'var(--danger-solid)' : 'var(--pri)',
+          avatarColor: calmAvatar,
           branchName: item.branchName,
           categoryLabel: dtxt(language, 'Live Signal', 'Signal en direct', 'إشارة فورية'),
-          statusLabel: an.severity.toUpperCase(),
-          statusClassName:
-            an.severity === 'critical'
-              ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
-              : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
+          statusLabel: sentenceCase(an.severity),
+          statusClassName: an.severity === 'critical' ? dangerText : neutralText,
         };
       }
       case 'task': {
@@ -415,16 +411,16 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: tk.title,
           subtitle: `${item.businessName} · ${tk.dueAt ? tk.dueAt.slice(0, 10) : dtxt(language, 'No due date', 'Sans échéance', 'بدون موعد')}`,
           avatarText: extractInitials(tk.title),
-          avatarColor: computeInitialsColor(tk.title),
+          avatarColor: calmAvatar,
           branchName: item.branchName,
-          categoryLabel: tk.priority.toUpperCase(),
-          statusLabel: tk.status,
+          categoryLabel: sentenceCase(tk.priority),
+          statusLabel: sentenceCase(tk.status),
           statusClassName:
             tk.status === 'done'
-              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+              ? okText
               : tk.status === 'blocked'
-              ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
-              : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
+              ? dangerText
+              : neutralText,
         };
       }
       case 'customer': {
@@ -435,17 +431,14 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
             ? dtxt(language, 'Strict secrecy contact masked', 'Contact protégé', 'بيانات محمية')
             : c.phone || '—',
           avatarText: extractInitials(c.fullName),
-          avatarColor: computeInitialsColor(c.fullName),
+          avatarColor: calmAvatar,
           branchName: c.homeBranchName,
           categoryLabel: c.segment,
           statusLabel:
             c.balanceCentimes > 0
               ? fmtDzd(c.balanceCentimes, item.currency)
               : dtxt(language, 'Settled', 'À jour', 'مسدد'),
-          statusClassName:
-            c.balanceCentimes > 0
-              ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
-              : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
+          statusClassName: c.balanceCentimes > 0 ? neutralText : okText,
         };
       }
       case 'lead': {
@@ -454,16 +447,16 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: ld.fullName,
           subtitle: `${item.businessName} · ${ld.phoneNumber || '—'}`,
           avatarText: extractInitials(ld.fullName),
-          avatarColor: computeInitialsColor(ld.fullName),
+          avatarColor: calmAvatar,
           branchName: item.branchName,
           categoryLabel: ld.source || 'Direct',
           statusLabel: ld.status,
           statusClassName:
             ld.status === 'Approved'
-              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+              ? okText
               : ld.status === 'Declined'
-              ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
-              : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
+              ? dangerText
+              : neutralText,
         };
       }
       case 'sale': {
@@ -472,13 +465,13 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: s.partyName,
           subtitle: `${s.number} · ${s.date}`,
           avatarText: extractInitials(s.partyName),
-          avatarColor: computeInitialsColor(s.partyName),
+          avatarColor: calmAvatar,
           branchName: s.branchName,
           categoryLabel: s.businessName,
           statusLabel: s.status,
           statusClassName: /paid|completed|settled|payé|encais|مكتمل|مدفوع/i.test(s.status)
-            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-            : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
+            ? okText
+            : neutralText,
         };
       }
       case 'cashflow': {
@@ -487,17 +480,14 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: cf.name,
           subtitle: `${cf.branchCount} ${dtxt(language, 'branches', 'sites', 'فرع')}`,
           avatarText: extractInitials(cf.name),
-          avatarColor: computeInitialsColor(cf.name),
+          avatarColor: calmAvatar,
           branchName: cf.category.replace(/_/g, ' '),
           categoryLabel: dtxt(language, 'Treasury', 'Trésorerie', 'الخزينة'),
           statusLabel:
             cf.receivableCentimes > 0
               ? dtxt(language, 'Open AR', 'Créances ouvertes', 'ذمم مفتوحة')
               : dtxt(language, 'Balanced', 'Équilibré', 'متوازن'),
-          statusClassName:
-            cf.receivableCentimes > 0
-              ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
-              : 'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
+          statusClassName: cf.receivableCentimes > 0 ? neutralText : okText,
         };
       }
       case 'transfer': {
@@ -506,14 +496,11 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: t.transferNumber,
           subtitle: `${t.fromWarehouseName || t.branchId} → ${t.toWarehouseName || t.toBranchId}`,
           avatarText: 'TR',
-          avatarColor: computeInitialsColor(t.transferNumber),
+          avatarColor: calmAvatar,
           branchName: t.toWarehouseName || t.toBranchId,
           categoryLabel: `${t.items.length} SKU`,
-          statusLabel: t.status,
-          statusClassName:
-            t.status === 'received'
-              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-              : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
+          statusLabel: sentenceCase(t.status),
+          statusClassName: t.status === 'received' ? okText : neutralText,
         };
       }
       case 'staff': {
@@ -522,14 +509,11 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: m.fullName,
           subtitle: `${item.businessName} · ${m.phoneNumber || m.email || '—'}`,
           avatarText: extractInitials(m.fullName),
-          avatarColor: computeInitialsColor(m.fullName),
+          avatarColor: calmAvatar,
           branchName: item.branchName,
           categoryLabel: m.role,
-          statusLabel: m.status || 'active',
-          statusClassName:
-            m.status === 'active'
-              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-              : 'bg-[var(--chip)] text-[var(--ink)]',
+          statusLabel: sentenceCase(m.status || 'active'),
+          statusClassName: m.status === 'active' ? okText : neutralText,
         };
       }
       case 'marketing': {
@@ -539,17 +523,14 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: bName,
           subtitle: `${mk.total} ${dtxt(language, 'leads', 'prospects', 'عملاء محتملون')}`,
           avatarText: extractInitials(bName),
-          avatarColor: computeInitialsColor(bName),
+          avatarColor: calmAvatar,
           branchName: mk.branch?.name || '—',
           categoryLabel: dtxt(language, 'Storefront + CRM', 'Vitrine + CRM', 'الموقع والعملاء'),
           statusLabel:
             mk.wonCount > 0
               ? `${mk.wonCount} ${dtxt(language, 'Approved', 'Approuvés', 'مقبول')}`
               : dtxt(language, 'Pipeline', 'Pipeline', 'قيد المتابعة'),
-          statusClassName:
-            mk.wonCount > 0
-              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-              : 'bg-[var(--info-bg)] text-[var(--info-fg)]',
+          statusClassName: mk.wonCount > 0 ? okText : neutralText,
         };
       }
       case 'goal': {
@@ -559,12 +540,11 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: g.title,
           subtitle: `${item.businessName}${item.branchName ? ` · ${item.branchName}` : ''} · ${g.periodLabel}`,
           avatarText: `${pct}%`,
-          avatarColor: pct >= 60 ? 'var(--pri)' : 'var(--av-r1)',
+          avatarColor: calmAvatar,
           branchName: item.branchName || dtxt(language, 'Group', 'Groupe', 'المجموعة'),
           categoryLabel: g.periodLabel,
           statusLabel: pct >= 60 ? dtxt(language, 'On Track', 'En voie', 'على المسار') : dtxt(language, 'Needs Boost', 'À relancer', 'يحتاج متابعة'),
-          statusClassName:
-            pct >= 60 ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]' : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
+          statusClassName: pct >= 60 ? okText : neutralText,
         };
       }
       case 'report': {
@@ -573,11 +553,11 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: rep.title,
           subtitle: `${rep.reportType} · ${rep.dateRangePreset}`,
           avatarText: 'RP',
-          avatarColor: computeInitialsColor(rep.title),
+          avatarColor: calmAvatar,
           branchName: rep.scheduleCron || 'Manual',
           categoryLabel: dtxt(language, 'Scheduled Report', 'Rapport planifié', 'تقرير مجدول'),
           statusLabel: dtxt(language, 'Ready', 'Prêt', 'جاهز'),
-          statusClassName: 'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
+          statusClassName: okText,
         };
       }
       case 'snapshot': {
@@ -586,11 +566,11 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: snap.title,
           subtitle: `${snap.periodStart} → ${snap.periodEnd}`,
           avatarText: 'A4',
-          avatarColor: computeInitialsColor(snap.title),
+          avatarColor: calmAvatar,
           branchName: snap.periodEnd,
           categoryLabel: dtxt(language, 'A4 Snapshot', 'Capture A4', 'لقطة A4'),
           statusLabel: dtxt(language, 'Archived', 'Archivé', 'محفوظ'),
-          statusClassName: 'bg-[var(--info-bg)] text-[var(--info-fg)]',
+          statusClassName: neutralText,
         };
       }
       case 'kpi': {
@@ -600,14 +580,14 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: lbl,
           subtitle: def.kpiCode,
           avatarText: 'KPI',
-          avatarColor: computeInitialsColor(def.kpiCode),
+          avatarColor: calmAvatar,
           branchName: def.unitType || 'count',
           categoryLabel: dtxt(language, 'BI Metric', 'Indicateur BI', 'مؤشر أداء'),
           statusLabel:
             def.targetValue != null
               ? `${dtxt(language, 'Target', 'Cible', 'الهدف')}: ${def.targetValue}`
               : dtxt(language, 'No target', 'Sans cible', 'بلا هدف'),
-          statusClassName: 'bg-[var(--atr-hl)] text-[var(--brand-text)]',
+          statusClassName: neutralText,
         };
       }
       case 'regional_assignment': {
@@ -616,11 +596,11 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: item.staffName,
           subtitle: `${item.businessName} · ${ra.scopeLabel || item.staffRole}`,
           avatarText: extractInitials(item.staffName),
-          avatarColor: computeInitialsColor(item.staffName),
+          avatarColor: calmAvatar,
           branchName: item.branchName,
           categoryLabel: item.staffRole,
           statusLabel: dtxt(language, 'Scoped', 'Autorisé', 'مفعل'),
-          statusClassName: 'bg-[var(--ok-bg)] text-[var(--ok-fg)]',
+          statusClassName: okText,
         };
       }
       case 'approval': {
@@ -629,16 +609,16 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: ap.entityLabel || ap.actionScope,
           subtitle: ap.reason,
           avatarText: 'AP',
-          avatarColor: 'var(--pri)',
+          avatarColor: calmAvatar,
           branchName: ap.actionScope,
           categoryLabel: dtxt(language, 'Approval', 'Approbation', 'موافقة'),
-          statusLabel: ap.status,
+          statusLabel: sentenceCase(ap.status),
           statusClassName:
             ap.status === 'approved'
-              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+              ? okText
               : ap.status === 'rejected'
-              ? 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
-              : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
+              ? dangerText
+              : neutralText,
         };
       }
       case 'branch_visit': {
@@ -647,14 +627,11 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           title: `${item.branchName} · ${v.visitDate}`,
           subtitle: item.businessName,
           avatarText: v.auditScore != null ? String(v.auditScore) : 'VS',
-          avatarColor: computeInitialsColor(item.branchName),
+          avatarColor: calmAvatar,
           branchName: item.branchName,
           categoryLabel: dtxt(language, 'Branch Audit', 'Audit terrain', 'زيارة تفتيش'),
           statusLabel: v.auditScore != null ? `${v.auditScore}/100` : dtxt(language, 'Logged', 'Enregistré', 'مسجل'),
-          statusClassName:
-            (v.auditScore ?? 100) >= 75
-              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-              : 'bg-[var(--warn-bg)] text-[var(--warn-fg)]',
+          statusClassName: (v.auditScore ?? 100) >= 75 ? okText : neutralText,
         };
       }
     }
@@ -761,15 +738,6 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                 primary: true,
                 onClick: () =>
                   onRequestSwitch(br.businessId, br.branchId, 'home', `${br.businessName} · ${br.branchName}`),
-              },
-              {
-                id: 'log_visit',
-                label: dtxt(language, 'Log Visit', 'Visite audit', 'تسجيل زيارة'),
-                icon: <ClipboardCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-                onClick: () => {
-                  onClose();
-                  onLogVisitTab();
-                },
               },
             ];
             if (isOwnerOrExecutive) {
@@ -965,7 +933,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                   caption={`${dtxt(language, 'Open balance', 'Solde dû', 'الرصيد المفتوح')}: ${fmtDzd(
                     c.balanceCentimes,
                     activeItem.currency
-                  )} · ${c.branchIds.length} ${dtxt(language, 'site(s)', 'site(s)', 'فروع')}`}
+                  )}${c.branchIds.length > 1 ? ` · ${c.branchIds.length} ${dtxt(language, 'sites', 'sites', 'فروع')}` : ''}`}
                   action={{
                     label: dtxt(language, 'Switch & Open Customer', 'Ouvrir dans l’établissement', 'الفتح في المنشأة'),
                     onClick: () => onRequestSwitch(c.businessId, c.homeBranchId, screen, c.fullName),
@@ -1533,11 +1501,12 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           const sc = activeItem.scorecard;
           return (
             <InspectorSection index={0} title={dtxt(language, 'Workspace Switch & Management', 'Basculer & gérer', 'الانتقال والإدارة')}>
-              <InspectorWideButton
-                label={dtxt(language, 'Switch & Open Business', 'Basculer vers cette activité', 'الانتقال إلى المنشأة')}
-                icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => onRequestSwitch(sc.businessId, undefined, 'home', sc.businessName)}
-              />
+              <div className="rounded-[16px] bg-[var(--card)] border border-[var(--line)] overflow-hidden">
+                <ScreenLinkRow
+                  title={dtxt(language, 'Switch & Open Business', 'Basculer vers cette activité', 'الانتقال إلى المنشأة')}
+                  onClick={() => onRequestSwitch(sc.businessId, undefined, 'home', sc.businessName)}
+                />
+              </div>
               {isOwnerOrExecutive && (
                 <InspectorWideButton
                   label={dtxt(language, 'Create New Branch', 'Ajouter une succursale', 'إضافة فرع جديد')}
@@ -1555,13 +1524,14 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           const br = activeItem.branchRow;
           return (
             <InspectorSection index={0} title={dtxt(language, 'Branch Operations', 'Actions succursale', 'عمليات الفرع')}>
-              <InspectorWideButton
-                label={dtxt(language, 'Switch & Open Branch', 'Basculer vers cette succursale', 'الانتقال لهذا الفرع')}
-                icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() =>
-                  onRequestSwitch(br.businessId, br.branchId, 'home', `${br.businessName} · ${br.branchName}`)
-                }
-              />
+              <div className="rounded-[16px] bg-[var(--card)] border border-[var(--line)] overflow-hidden">
+                <ScreenLinkRow
+                  title={dtxt(language, 'Switch & Open Branch', 'Basculer vers cette succursale', 'الانتقال لهذا الفرع')}
+                  onClick={() =>
+                    onRequestSwitch(br.businessId, br.branchId, 'home', `${br.businessName} · ${br.branchName}`)
+                  }
+                />
+              </div>
               {isOwnerOrExecutive && (
                 <>
                   <InspectorWideButton
@@ -1614,12 +1584,12 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
                   }
                 />
               )}
-              <InspectorWideButton
-                label={dtxt(language, 'Open Facility Context', 'Ouvrir la succursale', 'الانتقال إلى الفرع')}
-                icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
-                tone="neutral"
-                onClick={() => onRequestSwitch(al.businessId, al.branchId, 'home', al.title)}
-              />
+              <div className="rounded-[16px] bg-[var(--card)] border border-[var(--line)] overflow-hidden">
+                <ScreenLinkRow
+                  title={dtxt(language, 'Open Facility Context', 'Ouvrir la succursale', 'الانتقال إلى الفرع')}
+                  onClick={() => onRequestSwitch(al.businessId, al.branchId, 'home', al.title)}
+                />
+              </div>
             </InspectorSection>
           );
         }
@@ -1750,18 +1720,19 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
           return (
             <InspectorSection index={0} title={dtxt(language, 'Quick Navigation', 'Navigation rapide', 'تنقل سريع')}>
               {switchTarget ? (
-                <InspectorWideButton
-                  label={dtxt(language, 'Switch & Open Facility', 'Basculer vers le site', 'الانتقال إلى الفرع')}
-                  icon={<ArrowUpRight size={16} strokeWidth={2} aria-hidden="true" />}
-                  onClick={() =>
-                    onRequestSwitch(
-                      switchTarget!.businessId,
-                      switchTarget!.branchId,
-                      switchTarget!.screen,
-                      headerMeta.title
-                    )
-                  }
-                />
+                <div className="rounded-[16px] bg-[var(--card)] border border-[var(--line)] overflow-hidden">
+                  <ScreenLinkRow
+                    title={dtxt(language, 'Switch & Open Facility', 'Basculer vers le site', 'الانتقال إلى الفرع')}
+                    onClick={() =>
+                      onRequestSwitch(
+                        switchTarget!.businessId,
+                        switchTarget!.branchId,
+                        switchTarget!.screen,
+                        headerMeta.title
+                      )
+                    }
+                  />
+                </div>
               ) : (
                 <InspectorWideButton
                   label={dtxt(language, 'Close Inspector', 'Fermer la fiche', 'إغلاق اللوحة')}
@@ -1782,7 +1753,6 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
       onRequestSwitch,
       onOpenLifecycleModal,
       onClose,
-      onLogVisitTab,
       onUpdateAlertStatus,
       alertNoteDraft,
       onUpsertAlert,
@@ -1825,6 +1795,7 @@ export const WorkspaceSlideOverInspector: React.FC<WorkspaceSlideOverInspectorPr
       onSelectItem={onSelectItem}
       onDelete={handleDeleteCurrent}
       holdToDelete={true}
+      chromeVariant="calm"
       renderBody={renderBody}
     />
   );

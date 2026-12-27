@@ -245,21 +245,12 @@ export const WmsWorkspace: React.FC<{ onOpenCatalog?: () => void }> = ({ onOpenC
 
   return (
     <div data-testid="wms-workspace" className="space-y-5" dir={isRtl ? 'rtl' : 'ltr'}>
-      {/* WMS Header Bar + Negative Stock Policy */}
-      <ScreenPod>
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--atr-divider)]">
-          <div className="flex items-center gap-2.5">
-            <div
-              data-sq="ctl-sm"
-              data-sq-border="none"
-              className="w-9 h-9 bg-[var(--atr-hl)] flex items-center justify-center text-[var(--brand-text)]"
-            >
-              <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />
-            </div>
-            <h3 className="t-small font-bold text-[var(--ink)]">
-              {t('phase2_wms_title', L('Shared Warehouse & FEFO Inventory (WMS)', 'Entrepôt Partagé & Traçabilité FEFO (WMS)', 'المستودع المشترك وتتبع الصلاحية FEFO'))}
-            </h3>
-          </div>
+      {/* WMS Header Bar + Negative Stock Policy (open canvas, calm underline tabs) */}
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h3 className="t-pod font-semibold tracking-[-0.02em] text-[var(--ink)]">
+            {t('phase2_wms_title', L('Shared Warehouse & FEFO Inventory (WMS)', 'Entrepôt Partagé & Traçabilité FEFO (WMS)', 'المستودع المشترك وتتبع الصلاحية FEFO'))}
+          </h3>
 
           <div className="flex items-center gap-2 flex-wrap">
             <span className="t-cap font-semibold text-[var(--muted)]">
@@ -282,17 +273,16 @@ export const WmsWorkspace: React.FC<{ onOpenCatalog?: () => void }> = ({ onOpenC
           </div>
         </div>
 
-        <div className="pt-4">
-          <BeadTabs
-            value={activeTab}
-            onValueChange={handleTabChange}
-            onTabHover={handleTabHover}
-            onTransitionSettle={tabTransition.notifySettled}
-            options={beadTabOptions}
-            aria-label="WMS Sub-navigation"
-          />
-        </div>
-      </ScreenPod>
+        <BeadTabs
+          calm
+          value={activeTab}
+          onValueChange={handleTabChange}
+          onTabHover={handleTabHover}
+          onTransitionSettle={tabTransition.notifySettled}
+          options={beadTabOptions}
+          aria-label="WMS Sub-navigation"
+        />
+      </div>
 
       <TabTransitionPanel
         isSwitching={tabTransition.isSwitching}
@@ -303,7 +293,7 @@ export const WmsWorkspace: React.FC<{ onOpenCatalog?: () => void }> = ({ onOpenC
       {displayTab === 'lots' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-5 space-y-4">
-            <ScreenPod>
+            <ScreenPod variant="plain" className="bg-[var(--card)] border border-[var(--line)] rounded-[16px] p-4 sm:p-5">
               <form onSubmit={handleCreateLot} className="space-y-3">
                 <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
                   <Plus size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -375,7 +365,7 @@ export const WmsWorkspace: React.FC<{ onOpenCatalog?: () => void }> = ({ onOpenC
               </form>
             </ScreenPod>
 
-            <ScreenPod>
+            <ScreenPod variant="plain">
               <form onSubmit={handleFefoConsume} className="space-y-3">
                 <div className="font-semibold t-small text-[var(--ink)] flex items-center gap-2">
                   <PackageCheck size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -417,7 +407,7 @@ export const WmsWorkspace: React.FC<{ onOpenCatalog?: () => void }> = ({ onOpenC
                   {L('Consume FEFO', 'Déduire selon FEFO', 'خصم وفق FEFO')}
                 </AtriumButton>
                 {lastConsumeMsg && (
-                  <div className="p-2.5 text-xs font-mono bg-[var(--panel)] border border-[var(--atr-divider)] rounded-[var(--r-card,8px)] text-[var(--ink)]">
+                  <div className="p-2.5 t-small tabular-nums bg-[var(--panel)] border border-[var(--atr-divider)] rounded-[var(--r-card,8px)] text-[var(--ink)]">
                     {lastConsumeMsg}
                   </div>
                 )}
@@ -426,13 +416,13 @@ export const WmsWorkspace: React.FC<{ onOpenCatalog?: () => void }> = ({ onOpenC
           </div>
 
           <div className="lg:col-span-7 space-y-4">
-            <ScreenPod>
+            <ScreenPod variant="plain">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--atr-divider)]">
                 <span className="t-small font-bold text-[var(--ink)]">
                   {L('Active FEFO Pick Queue (Earliest Expiry First)', 'File FEFO Active (Date Proche en Premier)', 'قائمة السحب FEFO (الأقرب انتهاءً أولاً)')}
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="t-cap font-mono text-[var(--muted)]">
+                  <span className="t-cap tabular-nums text-[var(--muted)]">
                     {fefoSortedLots.length} {L('sellable lots', 'lots disponibles', 'دفعة متاحة')}
                   </span>
                   {fefoSortedLots.length > 0 && (
@@ -480,9 +470,9 @@ export const WmsWorkspace: React.FC<{ onOpenCatalog?: () => void }> = ({ onOpenC
                     <div key={lot.id} className="atr-cv-auto py-3 flex flex-wrap items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="font-semibold t-small text-[var(--ink)] truncate">
-                          {lot.productName} · <span className="font-mono">{lot.lotNumber}</span>
+                          {lot.productName} · <span className="tabular-nums">{lot.lotNumber}</span>
                         </div>
-                        <div className="t-cap text-[var(--muted)] font-mono">
+                        <div className="t-cap text-[var(--muted)] tabular-nums">
                           {L('Qty', 'Qté', 'الكمية')}: {lot.qtyOnHand} · {L('Cost', 'Coût', 'التكلفة')}: {formatCentimesDzd(lot.unitCostCentimes)}
                           {lot.expiryDate ? ` · EXP ${lot.expiryDate}` : ''}
                         </div>
@@ -535,7 +525,7 @@ export const WmsWorkspace: React.FC<{ onOpenCatalog?: () => void }> = ({ onOpenC
                   <div className="space-y-2">
                     {nonSellableLots.map((lot) => (
                       <div key={lot.id} className="p-2.5 bg-rose-500/12 border border-rose-500/20 rounded-[var(--r-card,8px)] flex items-center justify-between gap-2">
-                        <div className="t-cap font-mono text-[var(--ink)]">
+                        <div className="t-cap tabular-nums text-[var(--ink)]">
                           {lot.lotNumber} ({lot.productName}) · <strong>{lot.recallStatus}</strong>
                           {lot.expiryDate ? ` · EXP ${lot.expiryDate}` : ''}
                         </div>

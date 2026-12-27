@@ -51,6 +51,10 @@ import {
 import { formatDuration } from '../../utils/rules';
 import { isTasksModuleEnabled } from '../../config/featureFlags';
 import { useTranslation } from '../../utils/useTranslation';
+import {
+  NOTIFICATION_POPOVER_ATTR,
+  NOTIFICATION_TRIGGER_ATTR,
+} from '../../utils/notificationCenter';
 import { NotificationDropdown } from './NotificationDropdown';
 import { TaskDropdown, resolveUserCurrentTasks } from './TaskDropdown';
 import { tasksService } from '../../lib/supabase/services/tasksService';
@@ -470,7 +474,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
       }
 
       if (notificationsOpen && notificationMenuRef.current && !notificationMenuRef.current.contains(target)) {
-        const notifPortal = document.querySelector('[role="dialog"][aria-label="Notifications"]');
+        const notifPortal = document.querySelector(`[${NOTIFICATION_POPOVER_ATTR}="true"]`);
         if (!notifPortal || !notifPortal.contains(target)) {
           setNotificationsOpen(false);
         }
@@ -566,10 +570,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
             data-atr-liquid=""
             onClick={() => topBarSearchInputRef.current?.focus()}
             className={`group t-clear relative w-full h-[var(--top-ctl-h,40px)] rounded-[var(--atr-r-shell-inner,12px)] flex items-center gap-[var(--s2,8px)] px-[var(--s3,12px)] cursor-text transition-colors duration-150 [--q:color-mix(in_srgb,var(--ink)_7%,transparent)] bg-[var(--atr-elev,var(--atr-card))] dark:bg-[var(--card)] ${
-              searchOpen
-                ? '[--sq-stroke:var(--focus-ring,var(--pri))]'
-                : '[--sq-stroke:transparent] dark:[--sq-stroke:var(--sq-css-ctl,var(--sq-stroke-ctl))] dark:hover:[--sq-stroke:var(--sq-css-ctl-hover,var(--sq-stroke-ctl-hover))]'
-            }`}
+ searchOpen
+ ? '[--sq-stroke:var(--focus-ring,var(--pri))]'
+ : '[--sq-stroke:transparent] dark:[--sq-stroke:var(--sq-css-ctl,var(--sq-stroke-ctl))] dark:hover:[--sq-stroke:var(--sq-css-ctl-hover,var(--sq-stroke-ctl-hover))]'
+ }`}
           >
             <span className="t" data-atr-lq="" aria-hidden="true" />
             <Search
@@ -577,10 +581,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
               strokeWidth={2}
               aria-hidden="true"
               className={`shrink-0 transition-colors ${
-                searchOpen
-                  ? 'text-[var(--brand-text)]'
-                  : 'text-[var(--text-3)] dark:text-[var(--text-dark-2)] group-hover:text-[var(--ink)]'
-              }`}
+ searchOpen
+ ? 'text-[var(--brand-text)]'
+ : 'text-[var(--text-3)] dark:text-[var(--text-dark-2)] group-hover:text-[var(--ink)]'
+ }`}
             />
             <div className="t-clear-slot">
               <input
@@ -763,7 +767,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
             ref={taskButtonRef}
             icon={<CheckSquare size={16} strokeWidth={2} aria-hidden="true" />}
             badge={openUserTasksCount > 0 ? (openUserTasksCount > 9 ? '9+' : openUserTasksCount) : null}
-            tone={tasksOpen ? 'accent' : 'ghost'}
+            tone={tasksOpen ? 'soft' : 'ghost'}
             shape="squircle"
             data-sq="bar-ctl"
             onClick={toggleTasksMenu}
@@ -783,22 +787,28 @@ const TopBarInner: React.FC<TopBarProps> = ({
         </div>
 
         {/* TopBar Notification Bell & Center Trigger */}
-        <div ref={notificationMenuRef} className="relative">
+        <div
+          ref={notificationMenuRef}
+          className="relative"
+          {...{ [NOTIFICATION_TRIGGER_ATTR]: 'true' }}
+        >
           <LiveIconButton
             icon={<Bell size={16} strokeWidth={2} aria-hidden="true" />}
             badge={unreadNotificationCount > 0 ? (unreadNotificationCount > 9 ? '9+' : unreadNotificationCount) : null}
-            tone={notificationsOpen ? 'accent' : 'ghost'}
+            tone={notificationsOpen ? 'soft' : 'ghost'}
             shape="squircle"
             data-sq="bar-ctl"
             onClick={toggleNotifications}
-            title={language === 'ar' ? 'الإشعارات' : language === 'fr' ? 'Notifications' : 'Notifications'}
-            aria-label="Open notifications menu"
+            title={t('notif_title')}
+            aria-label={t('notif_open_menu')}
+            aria-expanded={notificationsOpen}
             className="!w-[var(--top-ctl-h,40px)] !h-[var(--top-ctl-h,40px)] !rounded-[var(--atr-r-shell-inner,12px)]"
           />
 
           <NotificationDropdown
             isOpen={notificationsOpen}
             onClose={() => setNotificationsOpen(false)}
+            anchorRef={notificationMenuRef}
           />
         </div>
 
@@ -944,10 +954,10 @@ const TopBarInner: React.FC<TopBarProps> = ({
                 data-sq="bar-ctl"
                 tone={open ? 'soft' : 'ghost'}
                 className={`!rounded-[var(--atr-r-shell-inner,12px)] !ps-[var(--s1,4px)] !pe-[var(--s2,8px)] !py-[var(--s1,4px)] !h-[var(--top-ctl-h,40px)] !max-h-[var(--top-ctl-h,40px)] gap-[var(--top-gap,8px)] cursor-pointer select-none transition-shadow ${
-                  open
-                    ? 'shadow-[0_2px_10px_rgba(23,19,15,0.09)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
-                    : ''
-                }`}
+ open
+ ? 'shadow-[0_2px_10px_rgba(23,19,15,0.09)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+ : ''
+ }`}
                 aria-label={`Operator: ${currentUser.fullName} (${currentUser.role})`}
               >
                 {(() => {
@@ -973,8 +983,8 @@ const TopBarInner: React.FC<TopBarProps> = ({
                   return (
                     <div
                       className={`w-[var(--av-list,32px)] h-[var(--av-list,32px)] rounded-full ${getProfileAvatarBgClass(
-                        displayName
-                      )} text-white flex items-center justify-center t-small font-semibold shadow-2xs shrink-0`}
+ displayName
+ )} text-white flex items-center justify-center t-small font-semibold shadow-2xs shrink-0`}
                     >
                       {displayName.charAt(0).toUpperCase()}
                     </div>

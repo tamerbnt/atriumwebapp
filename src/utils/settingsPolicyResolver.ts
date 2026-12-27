@@ -125,7 +125,12 @@ export function isSettingsTabVisibleForContext(params: {
   } = params;
 
   if (preferencesOnly) {
-    return tab === 'profile' || tab === 'preferences' || tab === 'guide';
+    return (
+      tab === 'profile' ||
+      tab === 'preferences' ||
+      tab === 'notification_history' ||
+      tab === 'guide'
+    );
   }
 
   switch (tab) {
@@ -135,6 +140,7 @@ export function isSettingsTabVisibleForContext(params: {
       return isRolesAccessRelevant(category, businessSize);
     case 'profile':
     case 'preferences':
+    case 'notification_history':
     case 'business_fiscal':
     case 'formules':
     case 'modules':

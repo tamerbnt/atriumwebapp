@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
 import { useSpringCountRef } from './kineticMotion';
 import { useScreenFocus } from './ScreenFocusContext';
 import {
@@ -281,11 +280,11 @@ const WhiteKpiCard: React.FC<{
     : '[--sq-stroke:var(--pri)]';
 
   const inactiveStrokeVars =
-    '[--sq-stroke:var(--sq-stroke-card,transparent)] dark:[--sq-stroke:var(--sq-stroke-card)] dark:group-hover:[--sq-stroke:var(--sq-stroke-ctl-hover,url(#sq-spec-dark-ctl-hover))]';
+    '[--sq-stroke:var(--line)] dark:[--sq-stroke:var(--sq-stroke-card)] dark:group-hover:[--sq-stroke:var(--sq-stroke-ctl-hover,url(#sq-spec-dark-ctl-hover))]';
 
-  const chipClass = isEmerald
-    ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-    : 'text-[var(--brand-text)] bg-[var(--atr-hl)]';
+  const metaToneClass = isEmerald
+    ? 'text-[var(--ok-fg)]'
+    : 'text-[var(--brand-text)]';
 
   const filterHint = card.onToggle
     ? t(card.isActive ? 'kpi_banner_click_to_clear' : 'kpi_banner_click_to_filter', language)
@@ -295,7 +294,7 @@ const WhiteKpiCard: React.FC<{
   const tabIdx = drawerOpen && isInteractive ? 0 : -1;
 
   return (
-    <div className="group kpi-acc-card-elev sq-elev-card-hover h-full rounded-[var(--r-card,16px)]">
+    <div className="group h-full rounded-[var(--r-card,16px)]">
       <div
         data-sq="card"
         data-sq-border="solid"
@@ -303,9 +302,9 @@ const WhiteKpiCard: React.FC<{
         data-tone={isEmerald ? 'emerald' : 'terracotta'}
         data-active={card.isActive ? 'true' : 'false'}
         onPointerMove={applySpotlightCoords}
-        className={`kpi-acc-spot relative overflow-hidden p-[var(--card-pad,20px)] card-opt rounded-[var(--r-card,16px)] bg-[var(--card)] hover:bg-[var(--hover)] transition-colors duration-200 text-start flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)] h-full w-full select-none ${
-          card.isActive ? activeStrokeVars : inactiveStrokeVars
-        }`}
+        className={`kpi-acc-spot relative overflow-hidden p-[var(--card-pad,20px)] card-opt rounded-[var(--r-card,16px)] bg-[var(--pod)] hover:bg-[var(--hover)] transition-colors duration-200 text-start flex flex-col justify-between gap-3 min-h-[156px] h-full w-full select-none ${
+ card.isActive ? activeStrokeVars : inactiveStrokeVars
+ }`}
       >
         {isInteractive ? (
           <button
@@ -315,72 +314,71 @@ const WhiteKpiCard: React.FC<{
             onClick={card.onToggle}
             aria-pressed={Boolean(card.isActive)}
             title={card.title || card.label}
-            className="relative z-10 w-full h-full flex flex-col justify-between gap-[var(--s3,12px)] text-start cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pri)] rounded-[8px]"
+            className="relative z-10 w-full h-full flex flex-col justify-between gap-3 text-start cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pri)] rounded-[8px]"
           >
-            <div className="w-full flex flex-col gap-[var(--s2,8px)]">
-              <div className="flex items-center justify-between gap-[var(--s2,8px)]">
-                <span className="t-small text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate">
+            <div className="w-full flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="t-label font-medium leading-[1.35] text-[var(--muted)] truncate">
                   {card.label}
                 </span>
                 {card.isActive && (
-                  <span className="inline-flex items-center gap-1 t-cap font-semibold text-[var(--ink)] whitespace-nowrap shrink-0">
-                    <Check size={12} strokeWidth={2.6} aria-hidden="true" />
-                    <span>{filteredText}</span>
+                  <span className="t-label font-semibold leading-[1.3] text-[var(--ink)] whitespace-nowrap shrink-0">
+                    {filteredText}
                   </span>
                 )}
               </div>
-              <span className="inline-flex self-start">
-                <span
-                  className={`inline-flex items-center gap-[var(--s1,4px)] h-[var(--badge-h,22px)] t-small px-[var(--s2,8px)] rounded-full tabular-nums transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5 ${chipClass}`}
-                >
-                  {isEmerald ? (
-                    card.badgeText
-                  ) : (
-                    <>
-                      <span ref={chipCountRef}>
-                        {formatMetricValue(card.count, card.formatValue)}
-                      </span>
-                      <span>{card.badgeText}</span>
-                    </>
-                  )}
-                </span>
+              <span className={`t-label font-medium leading-[1.35] tabular-nums truncate ${metaToneClass}`}>
+                {isEmerald ? (
+                  card.badgeText
+                ) : (
+                  <>
+                    <span ref={chipCountRef}>
+                      {formatMetricValue(card.count, card.formatValue)}
+                    </span>{' '}
+                    <span>{card.badgeText}</span>
+                  </>
+                )}
               </span>
             </div>
 
-            <div className="mt-auto flex flex-col gap-0.5">
-              <div className="t-kpi-m text-[var(--ink)] tabular-nums" ref={countRef}>
+            <div className="mt-auto flex flex-col gap-1">
+              <div
+                className="t-kpi text-[var(--ink)] tabular-nums"
+                ref={countRef}
+              >
                 {formatMetricValue(card.count, card.formatValue)}
               </div>
               {filterHint && (
-                <span className="t-cap text-[var(--text-3)] truncate">{filterHint}</span>
+                <span className="t-label leading-[1.35] text-[var(--muted)] truncate">
+                  {filterHint}
+                </span>
               )}
             </div>
           </button>
         ) : (
-          <div className="relative z-10 w-full h-full flex flex-col justify-between gap-[var(--s3,12px)] text-start">
-            <div className="w-full flex flex-col gap-[var(--s2,8px)]">
-              <span className="t-small text-[var(--text-2)] dark:text-[var(--text-dark-2)] truncate" title={card.title || card.label}>
+          <div className="relative z-10 w-full h-full flex flex-col justify-between gap-3 text-start">
+            <div className="w-full flex flex-col gap-1">
+              <span className="t-label font-medium leading-[1.35] text-[var(--muted)] truncate" title={card.title || card.label}>
                 {card.label}
               </span>
-              <span className="inline-flex self-start">
-                <span
-                  className={`inline-flex items-center gap-[var(--s1,4px)] h-[var(--badge-h,22px)] t-small px-[var(--s2,8px)] rounded-full tabular-nums ${chipClass}`}
-                >
-                  {isEmerald ? (
-                    card.badgeText
-                  ) : (
-                    <>
-                      <span ref={chipCountRef}>
-                        {formatMetricValue(card.count, card.formatValue)}
-                      </span>
-                      <span>{card.badgeText}</span>
-                    </>
-                  )}
-                </span>
+              <span className={`t-label font-medium leading-[1.35] tabular-nums truncate ${metaToneClass}`}>
+                {isEmerald ? (
+                  card.badgeText
+                ) : (
+                  <>
+                    <span ref={chipCountRef}>
+                      {formatMetricValue(card.count, card.formatValue)}
+                    </span>{' '}
+                    <span>{card.badgeText}</span>
+                  </>
+                )}
               </span>
             </div>
 
-            <div className="mt-auto t-kpi-m text-[var(--ink)] tabular-nums" ref={countRef}>
+            <div
+              className="mt-auto t-kpi text-[var(--ink)] tabular-nums"
+              ref={countRef}
+            >
               {formatMetricValue(card.count, card.formatValue)}
             </div>
           </div>
@@ -546,11 +544,11 @@ export const ScreenKpiBanner: React.FC<ScreenKpiBannerProps> = React.memo(({
       data-sq-border="solid"
       data-kpi-accordion="true"
       data-open={drawerOpen ? 'true' : 'false'}
-      className={`bg-[var(--pod)] rounded-[var(--r-panel,28px)] px-[var(--s4,16px)] py-[var(--s3,12px)] flex flex-col ${className}`}
+      className={`bg-[var(--card)] sq-elev-card [--sq-stroke:var(--sq-stroke-card)] rounded-[var(--r-panel,24px)] p-4 sm:p-5 flex flex-col ${className}`}
     >
-      {/* Simplified header row: heading + Details/Collapse toggle only */}
-      <div className="flex items-center justify-between gap-[var(--s3,12px)] min-h-[36px]">
-        <h2 className="t-pod text-[var(--ink)] truncate min-w-0">
+      {/* Borderless header row matching HomeHealthCard */}
+      <div className="flex items-center justify-between gap-3 min-h-[32px]">
+        <h2 className="t-pod font-semibold tracking-[-0.02em] leading-[1.25] normal-case text-[var(--ink)] truncate min-w-0">
           {heading}
         </h2>
 
@@ -560,18 +558,14 @@ export const ScreenKpiBanner: React.FC<ScreenKpiBannerProps> = React.memo(({
           onClick={toggleExpanded}
           aria-expanded={drawerOpen}
           title={detailsLabel}
-          className={`h-9 px-3 rounded-[10px] inline-flex items-center gap-1.5 t-small font-semibold cursor-pointer transition-colors duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pri)] ${
-            drawerOpen
-              ? 'bg-[var(--atr-hl)] text-[var(--brand-text)]'
-              : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--atr-ghost-hover,var(--hover))]'
-          }`}
+          className="atr-setup-ghost rounded-full font-medium whitespace-nowrap flex items-center justify-center gap-1.5 cursor-pointer shrink-0 h-[32px] px-3 t-label focus-visible:outline-2 focus-visible:outline-[var(--ink)] focus-visible:outline-offset-2"
         >
           <span>{detailsLabel}</span>
-          <ChevronDown
-            size={15}
-            strokeWidth={2}
-            className={`kpi-acc-chevron shrink-0 ${drawerOpen ? 'rotate-180' : ''}`}
+          <span
             aria-hidden="true"
+            className={`inline-block w-1.5 h-1.5 border-e border-b border-current transition-transform duration-150 ${
+ drawerOpen ? '-rotate-[135deg] translate-y-[1px]' : 'rotate-45 -translate-y-[1px]'
+ }`}
           />
         </button>
       </div>
@@ -584,7 +578,7 @@ export const ScreenKpiBanner: React.FC<ScreenKpiBannerProps> = React.memo(({
         aria-hidden={!drawerOpen}
       >
         <div className="kpi-acc-drawer-inner">
-          <div className="mt-3 pt-3 border-t border-[var(--line)] grid grid-cols-1 sm:grid-cols-3 gap-[var(--card-gap,12px)]">
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
             <WhiteKpiCard
               card={primaryCard}
               defaultTone="emerald"
@@ -599,33 +593,36 @@ export const ScreenKpiBanner: React.FC<ScreenKpiBannerProps> = React.memo(({
             />
 
             {/* 3rd Dark Hero Card */}
-            <div className="group kpi-acc-card-elev sq-elev-card-hover h-full rounded-[var(--r-card,16px)]">
+            <div className="group h-full rounded-[var(--r-card,16px)]">
               <div
                 data-surface="dark"
                 data-sq="card"
                 data-sq-border="solid"
                 data-tone="dark"
                 onPointerMove={applySpotlightCoords}
-                className="kpi-acc-spot relative overflow-hidden p-[var(--card-pad,20px)] card-opt rounded-[var(--r-card,16px)] bg-[var(--hero)] [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)] h-full"
+                className="kpi-acc-spot relative overflow-hidden p-[var(--card-pad,20px)] card-opt rounded-[var(--r-card,16px)] bg-[var(--hero)] [--sq-stroke:var(--hero-line)] text-[var(--hero-t)] flex flex-col justify-between gap-3 min-h-[156px] h-full"
               >
-                <div className="relative z-10 flex flex-col gap-[var(--s2,8px)]">
-                  <span className="t-small text-[var(--hero-m)] truncate">
+                <div className="relative z-10 flex flex-col gap-1">
+                  <span className="t-label font-medium leading-[1.35] text-[var(--hero-m)] truncate">
                     {darkCard.label}
                   </span>
-                  <span className="inline-flex self-start items-center gap-[var(--s1,4px)] h-[var(--badge-h,22px)] px-[var(--s2,8px)] rounded-full t-small bg-[var(--hero-line)] text-[var(--brand-on-dark,var(--logo))] tabular-nums shrink-0">
+                  <span className="t-label font-medium leading-[1.35] text-[var(--brand-on-dark,var(--logo))] tabular-nums truncate">
                     <span ref={darkChipCountRef}>
                       {darkCard.formatBadgeValue
                         ? darkCard.formatBadgeValue(darkCard.badgeCount)
                         : `${darkCard.badgePrefix ?? '+'}${darkCard.badgeCount}`}
                     </span>
-                    {darkCard.badgeSuffix ? <span>{darkCard.badgeSuffix.trim()}</span> : null}
+                    {darkCard.badgeSuffix ? <> <span>{darkCard.badgeSuffix.trim()}</span></> : null}
                   </span>
                 </div>
                 <div className="relative z-10 mt-auto flex flex-col gap-1">
-                  <div className="t-kpi-m text-[var(--brand-on-dark,var(--logo))] tabular-nums" ref={darkBigCountRef}>
+                  <div
+                    className="t-kpi text-[var(--brand-on-dark,var(--logo))] tabular-nums"
+                    ref={darkBigCountRef}
+                  >
                     {formatDarkValue(darkCard)}
                   </div>
-                  <p className="t-cap text-[var(--hero-m)] truncate" title={formatDarkBadge(darkCard)}>
+                  <p className="t-label leading-[1.35] text-[var(--hero-m)] truncate" title={formatDarkBadge(darkCard)}>
                     {darkCard.caption}
                   </p>
                 </div>

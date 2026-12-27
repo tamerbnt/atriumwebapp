@@ -41,6 +41,7 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -661,10 +662,10 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
           return (
             <span
               className={`px-2.5 py-1 rounded-full t-small font-semibold inline-flex items-center gap-1 ${
-                isSettled
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-              }`}
+ isSettled
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+ }`}
             >
               {isSettled ? <CheckCircle2 size={16} strokeWidth={2.2} data-icon-role="status-check" aria-hidden="true" /> : <Clock size={20} strokeWidth={1.8} aria-hidden="true" />}
               {isSettled
@@ -824,33 +825,13 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       {!embedded ? (
         <ScreenHeaderBar
           icon={<Wallet size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={isAr ? 'الجملة' : isEn ? 'Wholesale' : 'Ventes Gros'}
-          primaryAction={{
-            label: isAr ? 'طباعة وصل الميزان والتسليم' : isEn ? 'Weighbridge & BL' : 'Bon de Pesée & BL',
-            icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-            onClick: handleOpenPrintPrimary,
-            dataAction: 'print-wholesale',
-          }}
-        />
-      ) : (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <AtriumButton
-            variant="primary"
-            size="sm"
-            icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
-            onClick={handleOpenPrintPrimary}
-            data-action="print-wholesale"
-          >
-            {isAr ? 'طباعة وصل الميزان والتسليم' : isEn ? 'Weighbridge & BL' : 'Bon de Pesée & BL'}
-          </AtriumButton>
-        </div>
-      )}
-
-      <ScreenKpiBanner
+          kpis={
+          <ScreenKpisDropdownFromBanner
         heading={
           isAr
             ? 'حسابات الوكلاء والمبيعات الإجمالية'
@@ -888,6 +869,28 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
             : `CA Brut: ${formatMoney(totalGrossSales, businessCurrency)} · Trésorerie Gros`,
         }}
       />
+        }
+        primaryAction={{
+            label: isAr ? 'طباعة وصل الميزان والتسليم' : isEn ? 'Weighbridge & BL' : 'Bon de Pesée & BL',
+            icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+            onClick: handleOpenPrintPrimary,
+            dataAction: 'print-wholesale',
+          }}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <AtriumButton
+            variant="primary"
+            size="sm"
+            icon={<Printer size={16} strokeWidth={2} aria-hidden="true" />}
+            onClick={handleOpenPrintPrimary}
+            data-action="print-wholesale"
+          >
+            {isAr ? 'طباعة وصل الميزان والتسليم' : isEn ? 'Weighbridge & BL' : 'Bon de Pesée & BL'}
+          </AtriumButton>
+        </div>
+      )}
+
 
       <div
         data-sq="card"
@@ -908,10 +911,10 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
           </span>
           <span
             className={`t-label font-semibold tabular-nums ${
-              totalNetFarm - totalDomainCosts >= 0
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-red-600 dark:text-red-400'
-            }`}
+ totalNetFarm - totalDomainCosts >= 0
+ ? 'text-emerald-600 dark:text-emerald-400'
+ : 'text-red-600 dark:text-red-400'
+ }`}
           >
             {formatMoney(totalNetFarm - totalDomainCosts, businessCurrency)}
           </span>
@@ -927,9 +930,9 @@ export const AgricultureWholesaleView: React.FC<AgricultureWholesaleViewProps> =
         </div>
       </div>
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             isAr
               ? 'وصولات البيع وتسويات أسواق الجملة'
               : isEn

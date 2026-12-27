@@ -28,6 +28,7 @@ export interface LiveSegmentedControlProps {
   style?: React.CSSProperties;
   'aria-label'?: string;
   fullWidth?: boolean;
+  variant?: 'default' | 'neutral';
 }
 
 const classes = {
@@ -95,6 +96,7 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
       style,
       'aria-label': ariaLabel,
       fullWidth = false,
+      variant = 'neutral',
     },
     ref
   ) {
@@ -248,13 +250,14 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
           const nextOpt = options[next];
           handleSelect(getOptVal(nextOpt), next);
           playSelectionSound();
-          itemRefs.current[next]?.focus();
+          itemRefs.current[next]?.focus({ preventScroll: true });
         }
       }
     };
 
     const sizeProps = getSizeProps(size, style);
     const isCompact = size === 'sm' || (typeof size === 'number' && size <= 34);
+    const isNeutral = variant === 'neutral';
 
     return (
       <div
@@ -263,11 +266,17 @@ export const LiveSegmentedControl = React.memo(forwardRef<HTMLDivElement, LiveSe
         aria-label={ariaLabel}
         data-sq={isCompact ? 'ctl-sm' : 'ctl'}
         data-sq-border="solid"
-        className={[classes.root, fullWidth ? 'w-full flex' : '', className].filter(Boolean).join(' ')}
+        className={[classes.root, isNeutral ? 'seg-neutral' : '', fullWidth ? 'w-full flex' : '', className].filter(Boolean).join(' ')}
         onKeyDown={handleKeyDown}
         {...sizeProps}
       >
-        <div ref={blobRef} className={classes.blob} aria-hidden="true" />
+        {isNeutral ? (
+          <div className="seg-blob-shadow" aria-hidden="true">
+            <div ref={blobRef} className={classes.blob} aria-hidden="true" />
+          </div>
+        ) : (
+          <div ref={blobRef} className={classes.blob} aria-hidden="true" />
+        )}
         {options.map((opt, idx) => {
           const val = getOptVal(opt);
           const isChecked = val === currentValue;

@@ -1,5 +1,4 @@
-import React, { useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import React, { useMemo } from 'react';
 import {
   AreaTrendChart,
   BulletChart,
@@ -16,11 +15,10 @@ import { useAgricultureData } from './agricultureData';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { useCardFilters } from '../../../hooks/useCardFilters';
 import { SkeletonDashboardAgriculture } from '../../ui/skeleton/StructuralSkeletons';
-import { AtriumButton } from '../../ui/AtriumButton';
-import { AgricultureParcelModal } from './AgricultureParcelModal';
 import {
   DashboardBentoFrame,
   DashboardHeader,
+  DashboardMetricsCard,
   DashboardPod,
   DashboardPodGrid,
   POD_SPAN,
@@ -74,8 +72,6 @@ export const AgricultureDashboardView: React.FC = () => {
     parcelProfitabilities,
     stockItems,
     coldStorageChambers,
-    addParcel,
-    resetToSeed,
   } = useAgricultureData();
 
   const totalNetMargin = useMemo(
@@ -104,8 +100,7 @@ export const AgricultureDashboardView: React.FC = () => {
     treemap: 'surface',
     radar: '30d',
     dumbbell: 'all',
-  });
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  }, 'agriculture-dashboard');
 
   const locale = toChartLocale(language);
   const featuredSurface = getSurfaceProps(theme, true);
@@ -211,22 +206,9 @@ export const AgricultureDashboardView: React.FC = () => {
       onRetry={retryCloudSync}
       data-testid="agriculture-dashboard"
     >
-      <DashboardHeader
-        extraActions={
-          !isReadOnlyAuditor ? (
-            <AtriumButton
-              variant="primary"
-              size="sm"
-              icon={<Plus size={16} strokeWidth={2} aria-hidden="true" />}
-              onClick={() => setIsModalOpen(true)}
-            >
-              {localizeText(language, 'Nouvelle Parcelle', 'New Parcel', 'قطعة جديدة')}
-            </AtriumButton>
-          ) : undefined
-        }
-      />
+      <DashboardHeader />
 
-      <DashboardPod title={getDashboardPodTitle('agriculture', 'kpis', language)}>
+      <DashboardPod podId="kpis" title={getDashboardPodTitle('agriculture', 'kpis', language)}>
         <DashboardPodGrid layout="equal">
           <KpiSparkCard
             className={POD_SPAN.half}
@@ -292,7 +274,7 @@ export const AgricultureDashboardView: React.FC = () => {
         </DashboardPodGrid>
       </DashboardPod>
 
-      <DashboardPod title={getDashboardPodTitle('agriculture', 'production', language)}>
+      <DashboardPod podId="production" title={getDashboardPodTitle('agriculture', 'production', language)}>
         <DashboardPodGrid layout="split75">
           <AreaTrendChart
             className={POD_SPAN.wide7}
@@ -348,7 +330,7 @@ export const AgricultureDashboardView: React.FC = () => {
         </DashboardPodGrid>
       </DashboardPod>
 
-      <DashboardPod title={getDashboardPodTitle('agriculture', 'resources', language)}>
+      <DashboardPod podId="resources" title={getDashboardPodTitle('agriculture', 'resources', language)}>
         <DashboardPodGrid layout="equal">
           <DumbbellChart
             className={POD_SPAN.full}
@@ -439,6 +421,7 @@ export const AgricultureDashboardView: React.FC = () => {
       </DashboardPod>
 
       <DashboardPod
+        podId="farm_pnl"
         title={localizeText(
           language,
           'P&L Exploitation, Intrants & Chaîne du Froid',
@@ -446,51 +429,48 @@ export const AgricultureDashboardView: React.FC = () => {
           'الربحية الصافية، المدخلات وسلسلة التبريد'
         )}
       >
-        <div className={`grid grid-cols-1 ${showColdStorageCard ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-3`}>
-          <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)]">
-            <div className="t-cap text-[var(--muted)]">
-              {localizeText(language, 'Marge Nette Parcellaire (P&L)', 'Parcel Net Margin (P&L)', 'صافي هامش القطع الفلاحية')}
-            </div>
-            <div
-              className={`t-pod font-semibold tabular-nums mt-1 ${
-                totalNetMargin >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
-              }`}
-            >
-              {formatMoney(Math.round(totalNetMargin), businessCurrency)}
-            </div>
-          </div>
-          <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)]">
-            <div className="t-cap text-[var(--muted)]">
-              {localizeText(language, 'Stock Intrants & Carburant', 'Inputs & Fuel Stock', 'مخزون المدخلات والوقود')}
-            </div>
-            <div className="t-pod font-semibold tabular-nums mt-1 text-[var(--ink)]">
-              {stockItems.length} {localizeText(language, 'références', 'items', 'أصناف')}{' '}
-              <span className={lowStockCount > 0 ? 'text-amber-600' : 'text-emerald-600'}>
-                ({lowStockCount} {localizeText(language, 'seuil bas', 'low alert', 'تحت الحد')})
-              </span>
-            </div>
-          </div>
-          {showColdStorageCard && (
-            <div data-sq="card" data-sq-border="solid" className="p-4 bg-[var(--card)]">
-              <div className="t-cap text-[var(--muted)]">
-                {localizeText(language, 'Chambres Froides Stockage', 'Cold Storage Chambers', 'غرف التبريد والتخزين')}
-              </div>
-              <div className="t-pod font-semibold tabular-nums mt-1 text-[var(--ink)]">
-                {coldStorageChambers.length} {localizeText(language, 'actives', 'active', 'نشطة')}{' '}
-                <span className={coldDeviationCount > 0 ? 'text-red-600' : 'text-emerald-600'}>
-                  ({coldDeviationCount} {localizeText(language, 'dérive temp.', 'temp alert', 'تنبيه حرارة')})
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
+        <DashboardMetricsCard
+          data-testid="agriculture-pnl-pod"
+          items={[
+            {
+              id: 'net-margin',
+              label: localizeText(
+                language,
+                'Marge Nette Parcellaire (P&L)',
+                'Parcel Net Margin (P&L)',
+                'صافي هامش القطع الفلاحية'
+              ),
+              value: formatMoney(Math.round(totalNetMargin), businessCurrency),
+            },
+            {
+              id: 'inputs-stock',
+              label: localizeText(
+                language,
+                'Stock Intrants & Carburant',
+                'Inputs & Fuel Stock',
+                'مخزون المدخلات والوقود'
+              ),
+              value: `${stockItems.length} ${localizeText(language, 'références', 'items', 'أصناف')}`,
+              meta: `${lowStockCount} ${localizeText(language, 'seuil bas', 'low alert', 'تحت الحد')}`,
+            },
+            ...(showColdStorageCard
+              ? [
+                  {
+                    id: 'cold-storage',
+                    label: localizeText(
+                      language,
+                      'Chambres Froides Stockage',
+                      'Cold Storage Chambers',
+                      'غرف التبريد والتخزين'
+                    ),
+                    value: `${coldStorageChambers.length} ${localizeText(language, 'actives', 'active', 'نشطة')}`,
+                    meta: `${coldDeviationCount} ${localizeText(language, 'dérive temp.', 'temp alert', 'تنبيه حرارة')}`,
+                  },
+                ]
+              : []),
+          ]}
+        />
       </DashboardPod>
-
-      <AgricultureParcelModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSave={addParcel}
-      />
     </DashboardBentoFrame>
   );
 };

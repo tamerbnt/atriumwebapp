@@ -1,19 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import {
-  X,
-  Database,
-  Cloud,
-  CheckCircle2,
-  AlertCircle,
-  Copy,
-  Check,
-  RefreshCw,
-  ExternalLink,
-  ShieldCheck,
-  Calendar,
-  Layers,
-  Send,
-} from 'lucide-react';
+import { X, Database, Cloud, CheckCircle2, AlertCircle, Copy, Check, RefreshCw, Layers, Send } from 'lucide-react';
 import {
   showToast,
   useAtriumSelector,
@@ -364,15 +350,8 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
         className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="px-6 py-5 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
+        <div className="px-6 py-5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div
-              data-sq="tile"
-              data-sq-border="none"
-              className="w-10 h-10 bg-purple-50 dark:bg-purple-950/50 flex items-center justify-center text-purple-600 dark:text-purple-400"
-            >
-              <Cloud size={20} strokeWidth={1.8} aria-hidden="true" />
-            </div>
             <div>
               <h2 className="t-pod font-semibold text-[var(--ink)]">
                 Supabase Live Cloud Verification
@@ -550,12 +529,11 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
           <div
             data-sq="card"
             data-sq-border="none"
-            className="p-4 bg-purple-50/60 dark:bg-purple-950/25"
+            className="p-4 bg-[var(--chip)]"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h4 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)] dark:text-[var(--info-fg)]"><Send size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   Live Cloud Verification Test
                 </h4>
                 <p className="t-cap text-[var(--atr-ink-2)] mt-0.5">
@@ -568,7 +546,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
                 disabled={isLoading}
                 data-sq="ctl"
                 data-sq-border="none"
-                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white t-small font-semibold transition-colors shrink-0 flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-[var(--ink)] hover:opacity-85 text-[var(--atr-pop)] t-small font-semibold transition-opacity shrink-0 flex items-center gap-2 cursor-pointer"
               >
                 {isLoading ? (
                   <>
@@ -590,10 +568,10 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
                 data-sq="ctl"
                 data-sq-border="none"
                 className={`mt-4 p-4 t-cap flex items-start gap-2 ${
-                  testResult.success
-                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'
-                    : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200'
-                }`}
+ testResult.success
+ ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'
+ : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200'
+ }`}
               >
                 {testResult.success ? (
                   <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--ok-fg)] dark:text-[var(--ok-fg)]"><CheckCircle2 size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" /></span>
@@ -618,7 +596,6 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
           >
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--muted)]"><Database size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h4 className="t-small font-semibold text-[var(--ink)]">
                   Supabase 10-Second SQL Fix (If no rows appear)
                 </h4>
@@ -658,7 +635,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0 bg-[var(--atr-pop)]">
+        <div className="px-6 py-4 flex items-center justify-between gap-3 shrink-0 bg-[var(--atr-pop)]">
           <span className="t-cap text-[var(--muted)]">
             All app reservations are saved both locally in browser storage & synced to Supabase
           </span>
@@ -667,7 +644,7 @@ WHERE account_id = '${accountId || '<account_uuid>'}'
             onClick={onClose}
             data-sq="ctl"
             data-sq-border="none"
-            className="px-4 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold transition-colors cursor-pointer shrink-0"
+            className="px-4 py-2 bg-[var(--card)] text-[var(--ink)] border border-[color-mix(in_srgb,var(--ink)_18%,transparent)] hover:bg-[var(--hover)] dark:bg-white dark:text-[#0F0F0F] dark:border-transparent dark:hover:bg-white/90 t-small font-semibold transition-colors cursor-pointer shrink-0"
           >
             Close
           </button>

@@ -82,7 +82,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -1001,12 +1003,12 @@ export const VenueInventoryView: React.FC = () => {
           return (
             <span
               className={`inline-block px-2.5 py-1 rounded-full t-small font-semibold tracking-wide ${
-                u.status === 'Available'
-                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                  : u.status === 'Occupied'
-                  ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300'
-                  : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
-              }`}
+ u.status === 'Available'
+ ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+ : u.status === 'Occupied'
+ ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300'
+ : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+ }`}
             >
               {localizedStatus}
             </span>
@@ -1045,7 +1047,8 @@ export const VenueInventoryView: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8">
       <ScreenHeaderBar
         icon={<DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('venue_inv_title')}
@@ -1098,7 +1101,7 @@ export const VenueInventoryView: React.FC = () => {
       />
 
       {/* 7.5 Vertical Modes & Configuration Switcher */}
-      <BeadTabs
+      <BeadTabs calm
         value={activeWorkspaceTab}
         onValueChange={(v) => setActiveWorkspaceTab(v as typeof activeWorkspaceTab)}
         onTransitionSettle={tabTransition.notifySettled}
@@ -1159,65 +1162,67 @@ export const VenueInventoryView: React.FC = () => {
       )}
 
       {displayTab === 'catalog' && (
-        <div className="space-y-6">
-          <ScreenKpiBanner
-            heading={
-              isAr
-                ? 'سعة المرافق & أداء الحظيرة'
-                : isFr
-                ? 'Capacité des Espaces & Performance'
-                : 'Venue Capacity & Portfolio Performance'
-            }
-            language={language}
-            primaryCard={{
-              label: isAr
-                ? 'القاعات الجاهزة للاستغلال'
-                : isFr
-                ? 'Espaces Disponibles'
-                : 'Available Spaces',
-              badgeText: `${availableSpaces} / ${totalSpaces} ${isAr ? 'جاهزة' : isFr ? 'prêtes' : 'ready'}`,
-              count: availableSpaces,
-              tone: 'emerald',
-              isActive: statusFilter === 'Available',
-              onToggle: () =>
-                setStatusFilter((prev) => (prev === 'Available' ? 'All' : 'Available')),
-            }}
-            secondaryCard={{
-              label: isAr
-                ? 'طاقة الاستقبال الإجمالية'
-                : isFr
-                ? "Capacité d'Accueil Totale"
-                : 'Total Guest Capacity',
-              badgeText: isAr ? 'مقعد / ضيف' : isFr ? 'places' : 'seats',
-              count: totalCapacity,
-              tone: 'terracotta',
-              isActive: selectedTypeFilter === 'Hall',
-              onToggle: () => setSelectedTypeFilter((prev) => (prev === 'Hall' ? 'All' : 'Hall')),
-            }}
-            darkCard={{
-              label: isAr
-                ? 'متوسط السعر الساعي'
-                : isFr
-                ? 'Tarif Horaire Moyen'
-                : 'Average Hourly Rate',
-              badgeCount: totalSpaces,
-              badgePrefix: '',
-              badgeSuffix: isAr ? 'مرافق' : isFr ? 'espaces' : 'spaces',
-              valueCount: averageHourlyRate,
-              valuePrefix: '',
-              formatValue: (v) => formatCurrencyAmount(v, businessCurrency),
-              caption: isFr ? 'Tarification de base' : 'Baseline Facility Index',
-            }}
-          />
-          <ScreenPod>
+        <div className="flex flex-col gap-6 sm:gap-8">
+          <ScreenHeaderKpisPortal>
+            <ScreenKpisDropdownFromBanner
+              heading={
+                isAr
+                  ? 'سعة المرافق & أداء الحظيرة'
+                  : isFr
+                  ? 'Capacité des Espaces & Performance'
+                  : 'Venue Capacity & Portfolio Performance'
+              }
+              language={language}
+              primaryCard={{
+                label: isAr
+                  ? 'القاعات الجاهزة للاستغلال'
+                  : isFr
+                  ? 'Espaces Disponibles'
+                  : 'Available Spaces',
+                badgeText: `${availableSpaces} / ${totalSpaces} ${isAr ? 'جاهزة' : isFr ? 'prêtes' : 'ready'}`,
+                count: availableSpaces,
+                tone: 'emerald',
+                isActive: statusFilter === 'Available',
+                onToggle: () =>
+                  setStatusFilter((prev) => (prev === 'Available' ? 'All' : 'Available')),
+              }}
+              secondaryCard={{
+                label: isAr
+                  ? 'طاقة الاستقبال الإجمالية'
+                  : isFr
+                  ? "Capacité d'Accueil Totale"
+                  : 'Total Guest Capacity',
+                badgeText: isAr ? 'مقعد / ضيف' : isFr ? 'places' : 'seats',
+                count: totalCapacity,
+                tone: 'terracotta',
+                isActive: selectedTypeFilter === 'Hall',
+                onToggle: () => setSelectedTypeFilter((prev) => (prev === 'Hall' ? 'All' : 'Hall')),
+              }}
+              darkCard={{
+                label: isAr
+                  ? 'متوسط السعر الساعي'
+                  : isFr
+                  ? 'Tarif Horaire Moyen'
+                  : 'Average Hourly Rate',
+                badgeCount: totalSpaces,
+                badgePrefix: '',
+                badgeSuffix: isAr ? 'مرافق' : isFr ? 'espaces' : 'spaces',
+                valueCount: averageHourlyRate,
+                valuePrefix: '',
+                formatValue: (v) => formatCurrencyAmount(v, businessCurrency),
+                caption: isFr ? 'Tarification de base' : 'Baseline Facility Index',
+              }}
+            />
+          </ScreenHeaderKpisPortal>
+          <ScreenPod variant="plain">
         {!perms.canManageCatalogue && (
-          <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
+          <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 t-cap font-medium text-[var(--text-2)]">
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span>{boutiqueStrings.readOnlyBanner}</span>
           </div>
         )}
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             isAr
               ? 'دليل القاعات والمرافق'
               : isFr
@@ -1507,8 +1512,8 @@ export const VenueInventoryView: React.FC = () => {
         const vehicleUnits = rentableUnits.filter((u) => resolveUnitRentalMode(u) === 'vehicle');
         const alerts = evaluateVehicleFleetAlerts(rentableUnits);
         return (
-          <ScreenPod>
-            <div className="p-6 space-y-6 pb-16">
+          <ScreenPod variant="plain">
+            <div className="p-6 flex flex-col gap-6 sm:gap-8 pb-16">
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <h3 className="t-pod font-semibold text-[var(--ink)]">
                   {t('venue_depth_tab_fleet')} ({vehicleUnits.length})
@@ -1587,23 +1592,23 @@ export const VenueInventoryView: React.FC = () => {
                         <div className="text-[var(--muted)] tabular-nums">
                           {v.makeModel || v.code} · {v.odometerKm ?? 0} km · Fuel {v.fuelLevelPct ?? 100}%
                         </div>
-                        <div className="flex flex-wrap gap-2 text-[11px]">
+                        <div className="flex flex-wrap gap-2 t-small">
                           <span className={`px-2 py-0.5 rounded ${
-                            al?.insuranceState === 'expired' || al?.insuranceState === 'expiring_soon'
-                              ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
-                              : al?.insuranceState === 'ok'
-                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                              : 'bg-black/[0.06] text-black/65 dark:bg-white/[0.08] dark:text-white/65'
-                          }`}>
+ al?.insuranceState === 'expired' || al?.insuranceState === 'expiring_soon'
+ ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
+ : al?.insuranceState === 'ok'
+ ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+ : 'bg-black/[0.06] text-black/65 dark:bg-white/[0.08] dark:text-white/65'
+ }`}>
                             Insurance: {v.insuranceExpiry || '--'} ({al?.insuranceState || 'unset'})
                           </span>
                           <span className={`px-2 py-0.5 rounded ${
-                            al?.techControlState === 'expired' || al?.techControlState === 'expiring_soon'
-                              ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
-                              : al?.techControlState === 'ok'
-                              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                              : 'bg-black/[0.06] text-black/65 dark:bg-white/[0.08] dark:text-white/65'
-                          }`}>
+ al?.techControlState === 'expired' || al?.techControlState === 'expiring_soon'
+ ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
+ : al?.techControlState === 'ok'
+ ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+ : 'bg-black/[0.06] text-black/65 dark:bg-white/[0.08] dark:text-white/65'
+ }`}>
                             Tech Control: {v.techControlExpiry || '--'} ({al?.techControlState || 'unset'})
                           </span>
                         </div>
@@ -1687,7 +1692,7 @@ export const VenueInventoryView: React.FC = () => {
       {displayTab === 'gear' && canShowGearTab && (() => {
         const gearUnits = rentableUnits.filter((u) => resolveUnitRentalMode(u) === 'gear');
         return (
-          <ScreenPod>
+          <ScreenPod variant="plain">
             <div className="p-6 space-y-5 pb-16">
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <h3 className="t-pod font-semibold text-[var(--ink)]">
@@ -1793,8 +1798,8 @@ export const VenueInventoryView: React.FC = () => {
       })()}
 
       {displayTab === 'coworking' && canShowCoworkingTab && (
-        <ScreenPod>
-          <div className="p-6 space-y-6 pb-16">
+        <ScreenPod variant="plain">
+          <div className="p-6 flex flex-col gap-6 sm:gap-8 pb-16">
             <h3 className="t-pod font-semibold text-[var(--ink)]">
               {t('venue_depth_tab_coworking')} ({rentalCoworkingSubscriptions.length})
             </h3>
@@ -1885,7 +1890,7 @@ export const VenueInventoryView: React.FC = () => {
       )}
 
       {displayTab === 'rules' && perms.canManageCatalogue && !perms.isReadOnlyAuditor && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 pb-16">
             <div className="space-y-4">
               <h3 className="t-pod font-semibold text-[var(--ink)]">
@@ -2426,5 +2431,6 @@ export const VenueInventoryView: React.FC = () => {
         initialUnitId={selectedUnitForBooking}
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

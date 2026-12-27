@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MapPin, X, Save, RotateCcw } from 'lucide-react';
+import { X, Save, RotateCcw } from 'lucide-react';
 import { showToast, useAtriumSelector, selectCurrentBusinessConfigFromState } from '../../../services/store';
 import { DEFAULT_TARIFF_RULES, TariffRule, WilayaZone } from '../../../utils/logisticsRules';
 import { useBusinessCurrency, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
@@ -255,15 +255,8 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
         className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] overflow-hidden flex flex-col"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 shrink-0">
           <div className="flex items-center gap-2.5">
-            <div
-              data-sq="tile"
-              data-sq-border="none"
-              className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold"
-            >
-              <MapPin size={20} strokeWidth={1.8} aria-hidden="true" />
-            </div>
             <div>
               <h3 className="font-semibold t-card text-[var(--ink)]">
                 {isAr ? 'شبكة تسعير التوصيل عبر الولايات' : 'Grille Tarifaire des Wilayas & Zones'}
@@ -300,7 +293,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
                       {z.wilayasExample}
                     </span>
                   </div>
-                  <span data-sq="ctl-sm" className="t-small tabular-nums font-semibold px-2.5 py-1 bg-[var(--pri)]/15 text-[var(--brand-text)]">
+                  <span data-sq="ctl-sm" className="t-small tabular-nums font-semibold px-2.5 py-1 bg-[var(--pri)]/15 text-[var(--ink)]">
                     Franchise: {baseWeightThresholdKg} kg
                   </span>
                 </div>
@@ -348,7 +341,7 @@ export const WilayaTariffModal: React.FC<WilayaTariffModalProps> = ({ isOpen, on
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 bg-[var(--atr-pop)] shrink-0">
           {!isReadOnlyAuditor ? (
             <AtriumButton variant="ghost" size="sm" onClick={handleReset} icon={<RotateCcw size={16} strokeWidth={2} aria-hidden="true" />}>
               {isAr ? 'إعادة ضبط افتراضي' : 'Réinitialiser'}

@@ -77,7 +77,9 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { OfflineRetryBanner } from '../../common/OfflineRetryBanner';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -692,10 +694,10 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   handleTogglePinSlip(slip);
                 }}
                 className={`p-1 transition-colors cursor-pointer ${
-                  isPinned
-                    ? 'text-[var(--brand-text)] bg-[var(--pri)]/10'
-                    : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                }`}
+ isPinned
+ ? 'text-[var(--brand-text)] bg-[var(--pri)]/10'
+ : 'text-[var(--muted)] hover:text-[var(--ink)]'
+ }`}
                 data-sq="ctl-sm"
               >
                 <Pin size={16} strokeWidth={2} aria-hidden="true" />
@@ -750,10 +752,10 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         renderCell: (slip) => (
           <span
             className={`inline-flex px-2.5 py-1 rounded-full t-small font-semibold ${
-              slip.isPrinted
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-            }`}
+ slip.isPrinted
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+ }`}
           >
             {slip.isPrinted ? 'Bordereau Imprimé' : 'À Imprimer (SFP 01)'}
           </span>
@@ -773,7 +775,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
               setSelectedSlip(slip);
             }}
             data-sq="ctl-sm"
-            className="px-2.5 py-1 t-small font-semibold text-white bg-[#DC2626] hover:bg-red-700 flex items-center gap-2 cursor-pointer ml-auto"
+            className="px-2.5 py-1 t-small font-semibold text-[var(--danger-fg)] border border-[var(--danger-bdr)] bg-[var(--card)] hover:bg-[var(--danger-bg)] flex items-center gap-2 cursor-pointer ml-auto"
           >
             <Printer size={16} strokeWidth={2} aria-hidden="true" />
             <span>Mandat</span>
@@ -838,12 +840,12 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           return (
             <span
               className={`t-small font-semibold ${
-                comp.missingReceiptFlagged
-                  ? 'text-red-600 dark:text-red-400'
-                  : exp.hasFiscalInvoice
-                  ? 'text-emerald-600'
-                  : 'text-[var(--muted)]'
-              }`}
+ comp.missingReceiptFlagged
+ ? 'text-red-600 dark:text-red-400'
+ : exp.hasFiscalInvoice
+ ? 'text-emerald-600'
+ : 'text-[var(--muted)]'
+ }`}
             >
               {comp.missingReceiptFlagged
                 ? t('pm_depth_missing_receipt_short')
@@ -941,7 +943,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
     ((pmPayrollBatches.length === 0 && pmCcpSlips.length === 0) || networkMode === 'force_skeleton')
   ) {
     return (
-      <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
         <OfflineRetryBanner
           isOffline={isOffline}
           isTimedOut={isTimedOut || isSyncTimeout}
@@ -964,7 +966,8 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
   ).length;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <OfflineRetryBanner
         isOffline={isOffline}
         isTimedOut={isTimedOut || isSyncTimeout}
@@ -1078,60 +1081,62 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         />
       )}
 
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6 sm:gap-8">
         {(displayTab === 'ccp' || displayTab === 'expenses') && (
-          <ScreenKpiBanner
-            heading={
-              isAr
-                ? 'خزينة الوكالة والمدفوعات البريدية CCP SFP 01'
-                : isEn
-                ? 'Agency Treasury & Algérie Poste Disbursements'
-                : 'Trésorerie Agence & Décaissements Postaux'
-            }
-            language={language}
-            primaryCard={{
-              label: isAr ? 'حوالات CCP المُصدرة' : isEn ? 'Issued CCP Slips' : 'Bordereaux CCP Émis',
-              count: pmCcpSlips.length,
-              badgeText: `${pmCcpSlips.filter((s) => s.isPrinted).length} ${
-                isAr ? 'مطبوع' : isEn ? 'printed' : 'imprimés'
-              }`,
-              tone: 'emerald',
-              isActive: activeTab === 'ccp',
-              onToggle: () => setActiveTab('ccp'),
-            }}
-            secondaryCard={{
-              label: isAr
-                ? 'استرداد المشتريات المصادق عليها'
-                : isEn
-                ? 'Approved Expense Claims'
-                : 'Remboursements DG Validés',
-              count: approvedExpensesCount,
-              badgeText: `/ ${pmExpenses.length} ${isAr ? 'وصل' : isEn ? 'claims' : 'reçus'}`,
-              tone: 'terracotta',
-              isActive: activeTab === 'expenses',
-              onToggle: () => setActiveTab('expenses'),
-            }}
-            darkCard={{
-              label: isAr
-                ? 'إجمالي حوالات CCP SFP 01'
-                : isEn
-                ? 'Total CCP SFP 01 Volume'
-                : 'Volume Mandats CCP SFP 01',
-              valueCount: totalCcpVolume,
-              formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
-              badgeCount: pmPayrollBatches.filter((b) => b.status === 'approved_by_direction').length,
-              badgePrefix: 'POSTE ALGÉRIE · ',
-              badgeSuffix: isAr ? ' دفعات' : ' lots',
-              caption: isAr
-                ? 'السيولة البريدية للصرف الفعلي'
-                : isEn
-                ? 'Postal disbursement liquidity ready'
-                : 'Liquidité postale décaissement effectif',
-            }}
-          />
+          <ScreenHeaderKpisPortal>
+            <ScreenKpisDropdownFromBanner
+              heading={
+                isAr
+                  ? 'خزينة الوكالة والمدفوعات البريدية CCP SFP 01'
+                  : isEn
+                  ? 'Agency Treasury & Algérie Poste Disbursements'
+                  : 'Trésorerie Agence & Décaissements Postaux'
+              }
+              language={language}
+              primaryCard={{
+                label: isAr ? 'حوالات CCP المُصدرة' : isEn ? 'Issued CCP Slips' : 'Bordereaux CCP Émis',
+                count: pmCcpSlips.length,
+                badgeText: `${pmCcpSlips.filter((s) => s.isPrinted).length} ${
+                  isAr ? 'مطبوع' : isEn ? 'printed' : 'imprimés'
+                }`,
+                tone: 'emerald',
+                isActive: activeTab === 'ccp',
+                onToggle: () => setActiveTab('ccp'),
+              }}
+              secondaryCard={{
+                label: isAr
+                  ? 'استرداد المشتريات المصادق عليها'
+                  : isEn
+                  ? 'Approved Expense Claims'
+                  : 'Remboursements DG Validés',
+                count: approvedExpensesCount,
+                badgeText: `/ ${pmExpenses.length} ${isAr ? 'وصل' : isEn ? 'claims' : 'reçus'}`,
+                tone: 'terracotta',
+                isActive: activeTab === 'expenses',
+                onToggle: () => setActiveTab('expenses'),
+              }}
+              darkCard={{
+                label: isAr
+                  ? 'إجمالي حوالات CCP SFP 01'
+                  : isEn
+                  ? 'Total CCP SFP 01 Volume'
+                  : 'Volume Mandats CCP SFP 01',
+                valueCount: totalCcpVolume,
+                formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
+                badgeCount: pmPayrollBatches.filter((b) => b.status === 'approved_by_direction').length,
+                badgePrefix: 'POSTE ALGÉRIE · ',
+                badgeSuffix: isAr ? ' دفعات' : ' lots',
+                caption: isAr
+                  ? 'السيولة البريدية للصرف الفعلي'
+                  : isEn
+                  ? 'Postal disbursement liquidity ready'
+                  : 'Liquidité postale décaissement effectif',
+              }}
+            />
+          </ScreenHeaderKpisPortal>
         )}
 
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="space-y-5">
             {displayTab === 'payroll' && (
               <div className="flex items-center justify-between gap-3">
@@ -1170,7 +1175,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                       type="button"
                       onClick={handleGenerateAllCcpBatch}
                       data-sq="ctl"
-                      className="px-4 py-2 t-small font-semibold text-white bg-[#DC2626] hover:bg-red-700 transition-colors flex items-center gap-2 cursor-pointer shrink-0"
+                      className="px-4 py-2 t-small font-semibold text-[var(--danger-fg)] border border-[var(--danger-bdr)] bg-[var(--card)] hover:bg-[var(--danger-bg)] transition-colors flex items-center gap-2 cursor-pointer shrink-0"
                     >
                       <Printer size={16} strokeWidth={2} aria-hidden="true" />
                       {isAr
@@ -1202,10 +1207,10 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                           </span>
                           <span
                             className={`px-2 py-1 rounded-full t-small font-semibold ${
-                              batch.status === 'ccp_generated'
-                                ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                                : 'bg-[var(--info-bg)] text-[var(--info-fg)]'
-                            }`}
+ batch.status === 'ccp_generated'
+ ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+ : 'bg-[var(--info-bg)] text-[var(--info-fg)]'
+ }`}
                           >
                             {batch.status === 'ccp_generated'
                               ? 'Bordereaux CCP Prêts'
@@ -1231,7 +1236,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                             type="button"
                             onClick={() => generatePmCcpSlipsForBatch(batch.id)}
                             data-sq="ctl"
-                            className="px-4 py-2 t-small font-semibold text-white bg-[#DC2626] hover:bg-red-700 transition-colors flex items-center gap-2 cursor-pointer"
+                            className="px-4 py-2 t-small font-semibold text-[var(--danger-fg)] border border-[var(--danger-bdr)] bg-[var(--card)] hover:bg-[var(--danger-bg)] transition-colors flex items-center gap-2 cursor-pointer"
                           >
                             <Printer size={16} strokeWidth={2} aria-hidden="true" />
                             <span>Générer CCP</span>
@@ -1248,7 +1253,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           {displayTab === 'ccp' && (
             <div className="space-y-4">
               <ScreenCollectionToolbar
-                title={isAr ? 'حوالات CCP SFP 01' : isEn ? 'CCP Slips Registry' : 'Registre Bordereaux CCP'}
+                ariaLabel={isAr ? 'حوالات CCP SFP 01' : isEn ? 'CCP Slips Registry' : 'Registre Bordereaux CCP'}
                 liveRegionText={`${sortedSlips.length} bordereaux`}
                 language={language}
                 searchQuery={ccpSearch}
@@ -1385,7 +1390,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                           setSelectedSlip(slip);
                         }}
                         data-sq="ctl-sm"
-                        className="px-2.5 py-1 t-small font-semibold text-white bg-[#DC2626] hover:bg-red-700 flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1 t-small font-semibold text-[var(--danger-fg)] border border-[var(--danger-bdr)] bg-[var(--card)] hover:bg-[var(--danger-bg)] flex items-center gap-1 cursor-pointer"
                       >
                         <Printer size={16} strokeWidth={2} aria-hidden="true" />
                         Mandat
@@ -1401,7 +1406,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           {displayTab === 'expenses' && (
             <div className="space-y-4">
               <ScreenCollectionToolbar
-                title={isAr ? 'مصاريف وفواتير الميدان' : isEn ? 'Expense Reimbursements' : 'Remboursements & Factures Terrain'}
+                ariaLabel={isAr ? 'مصاريف وفواتير الميدان' : isEn ? 'Expense Reimbursements' : 'Remboursements & Factures Terrain'}
                 liveRegionText={`${filteredExpenses.length} justificatifs`}
                 language={language}
                 searchQuery={expenseSearch}
@@ -1619,12 +1624,12 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                         </span>
                         <span
                           className={`px-2 py-1 rounded-full t-small font-semibold ${
-                            exp.status === 'approved_by_direction'
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : exp.status === 'rejected'
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-amber-100 text-amber-700'
-                          }`}
+ exp.status === 'approved_by_direction'
+ ? 'bg-emerald-100 text-emerald-700'
+ : exp.status === 'rejected'
+ ? 'bg-red-100 text-red-700'
+ : 'bg-amber-100 text-amber-700'
+ }`}
                         >
                           {exp.status.replace(/_/g, ' ')}
                         </span>
@@ -1640,7 +1645,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           {displayTab === 'stock' && (
             <div className="space-y-4">
               <ScreenCollectionToolbar
-                title={isAr ? 'جرد العتاد والأصول' : isEn ? 'Agency Equipment Stock' : 'Inventaire Stock & Immobilisations'}
+                ariaLabel={isAr ? 'جرد العتاد والأصول' : isEn ? 'Agency Equipment Stock' : 'Inventaire Stock & Immobilisations'}
                 liveRegionText={`${filteredStock.length} actifs`}
                 language={language}
                 searchQuery={stockSearch}
@@ -1790,8 +1795,8 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                       </span>
                       <span
                         className={`px-2 py-1 rounded-full t-small font-semibold ${
-                          getEquipmentStatusBadge(eq.currentStatus, language).pillClass
-                        }`}
+ getEquipmentStatusBadge(eq.currentStatus, language).pillClass
+ }`}
                       >
                         {getEquipmentStatusBadge(eq.currentStatus, language).label}
                       </span>
@@ -1854,10 +1859,10 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                             <span>{t('pm_depth_real_profit')}</span>
                             <span
                               className={`font-semibold ${
-                                prof.realProfitDzd < 0
-                                  ? 'text-red-600 dark:text-red-400'
-                                  : 'text-emerald-600 dark:text-emerald-400'
-                              }`}
+ prof.realProfitDzd < 0
+ ? 'text-red-600 dark:text-red-400'
+ : 'text-emerald-600 dark:text-emerald-400'
+ }`}
                             >
                               {formatMoney(prof.realProfitDzd, businessCurrency)} ({prof.realMarginPct.toFixed(1)}%)
                             </span>
@@ -1876,7 +1881,6 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                   className="p-5 bg-[var(--card)] space-y-3"
                 >
                   <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2">
-                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                     <span>{t('pm_depth_unified_docs_title')}</span>
                   </h3>
                   {unifiedDocuments.filter((d) => d.sourceVertical === 'project_milestone').length === 0 ? (
@@ -1928,7 +1932,7 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
                                       type="button"
                                       onClick={() => setPaymentDoc(doc)}
                                       data-sq="ctl-sm"
-                                      className="px-3 py-1.5 t-cap font-semibold bg-emerald-600 text-white cursor-pointer"
+                                      className="px-3 py-1.5 t-cap font-semibold bg-[var(--card)] text-[var(--ok-fg)] border border-[color-mix(in_srgb,var(--ok-fg)_22%,transparent)] cursor-pointer"
                                     >
                                       {isAr ? 'تحصيل' : isEn ? 'Collect (6.2)' : 'Encaisser (6.2)'}
                                     </button>
@@ -2488,7 +2492,6 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
           >
             <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
               <h3 className="t-label font-semibold text-[var(--ink)] flex items-center gap-2 min-w-0 truncate">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Receipt size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 {isAr ? 'وصل الشراء الممسوح' : "Justificatif Fiscal d'Achat"}
               </h3>
               <button
@@ -2544,7 +2547,6 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         >
           <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
             <h3 className="t-label font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-2 min-w-0 truncate">
-              <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
               {t('pm_depth_override_modal_title')}
             </h3>
             <button
@@ -2668,5 +2670,6 @@ export const ProjectComptaView: React.FC<ProjectComptaViewProps> = ({ initialTab
         />
       )}
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

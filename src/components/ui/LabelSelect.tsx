@@ -12,6 +12,7 @@ import { enqueueLabelWrite, enqueueLabelReadWrite, cancelLabelGeometryTask } fro
 import { squircleNotchedRingPaths, squirclePath } from '@/atrium/motion/shapes';
 import { LivePopoverPanel, popoverClasses } from './live/LivePopoverPanel';
 import { useDissolveClear } from '../../hooks/useDissolveClear';
+import { ScreenLinkInline } from '../common/ScreenLink';
 
 export interface SelectOption {
   value: string | number;
@@ -495,10 +496,10 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
             )}
             <span
               className={`t-label truncate ${
-                selectedOption
-                  ? 'text-[var(--ink)]'
-                  : 'text-[var(--muted)]'
-              }`}
+ selectedOption
+ ? 'text-[var(--ink)]'
+ : 'text-[var(--muted)]'
+ }`}
             >
               {selectedOption
                 ? selectedOption.label
@@ -525,7 +526,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
           onRequestClose={handleClose}
         >
           {showSearch && (
-            <div className="pb-[var(--s2,8px)] mb-[var(--s1,4px)] border-b border-[var(--atr-line)]">
+            <div className="pb-[var(--s2,8px)] mb-[var(--s1,4px)]">
               <div
                 ref={searchWrapRef}
                 className="t-clear relative flex items-center rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] focus-within:bg-[var(--card)] border border-[var(--line)] transition-colors"
@@ -591,26 +592,35 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
             <div className="px-3 py-3 text-center t-small text-[var(--text-2)] dark:text-[var(--text-dark-2)] space-y-2">
               <div>{noOptionsText}</div>
               {(onCreateNew || onEmptyAction) && (
-                <button
-                  type="button"
-                  data-atr-item=""
-                  data-no-liquid="true"
-                  tabIndex={-1}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] t-small font-semibold cursor-pointer transition-colors"
-                  onClick={() => {
-                    const typed = searchQuery.trim();
-                    handleClose();
-                    if (onCreateNew) onCreateNew(typed);
-                    else if (onEmptyAction) onEmptyAction();
-                  }}
-                >
-                  <Plus size={15} strokeWidth={2.2} aria-hidden="true" />
-                  <span>
-                    {onCreateNew
-                      ? typedQueryLabel(createLabel || emptyActionLabel || defaultCreateText, searchQuery.trim())
-                      : emptyActionLabel || createLabel || defaultCreateText}
-                  </span>
-                </button>
+                onCreateNew ? (
+                  <button
+                    type="button"
+                    data-atr-item=""
+                    data-no-liquid="true"
+                    tabIndex={-1}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[var(--r-ctl-sm,10px)] bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-small font-semibold cursor-pointer transition-colors"
+                    onClick={() => {
+                      const typed = searchQuery.trim();
+                      handleClose();
+                      onCreateNew(typed);
+                    }}
+                  >
+                    <Plus size={15} strokeWidth={2.2} aria-hidden="true" />
+                    <span>
+                      {typedQueryLabel(createLabel || emptyActionLabel || defaultCreateText, searchQuery.trim())}
+                    </span>
+                  </button>
+                ) : (
+                  <ScreenLinkInline
+                    dataAtrItem
+                    tabIndex={-1}
+                    label={emptyActionLabel || createLabel || defaultCreateText}
+                    onClick={() => {
+                      handleClose();
+                      onEmptyAction?.();
+                    }}
+                  />
+                )
               )}
             </div>
           ) : (
@@ -642,11 +652,11 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
                       onCreateNew(typed);
                     }}
                   >
-                    <span className="shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
+                    <span className="shrink-0 text-[var(--ink)]">
                       <Plus size={16} strokeWidth={2} aria-hidden="true" />
                     </span>
                     <span className={popoverClasses.text}>
-                      <b className="text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
+                      <b className="text-[var(--ink)]">
                         {typedQueryLabel(createLabel || defaultCreateText, searchQuery.trim())}
                       </b>
                     </span>
@@ -672,7 +682,7 @@ export const LabelSelect: React.FC<LabelSelectProps> = ({
                   setAdvancedExpanded((prev) => !prev);
                 }}
               >
-                <span className="shrink-0 text-[var(--brand-text)] dark:text-[var(--brand-on-dark)]">
+                <span className="shrink-0 text-[var(--ink)]">
                   {advancedExpanded ? <ChevronUp size={16} strokeWidth={2} aria-hidden="true" /> : <Plus size={16} strokeWidth={2} aria-hidden="true" />}
                 </span>
                 <span className={popoverClasses.text}>

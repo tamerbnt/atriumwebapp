@@ -2,15 +2,16 @@ import React, { useMemo, useState } from 'react';
 import { ChartCard } from '../primitives/ChartCard';
 import { RollingDigits } from '../primitives/RollingDigits';
 import { computeSquarifiedTreemap, formatChartValue } from '../math';
+import { buildPreviewTreemap, resolvePreviewEffectiveState, useChartPreview } from '../preview';
 import { SquarifiedTreemapProps } from '../types';
 
 const TREEMAP_PALETTE = [
   { bg: 'var(--ax-c1)', fg: 'var(--ax-tc1)' },
   { bg: 'var(--ax-on)', fg: 'var(--ax-slab)' },
-  { bg: 'var(--ax-c6)', fg: '#ffffff' },
-  { bg: 'var(--ax-c3)', fg: '#0a0a0a' },
-  { bg: 'var(--ax-c5)', fg: '#0a0a0a' },
-  { bg: 'var(--ax-c4)', fg: '#0a0a0a' },
+  { bg: 'var(--ax-c6)', fg: 'var(--ax-on-c6)' },
+  { bg: 'var(--ax-c3)', fg: 'var(--ax-on-c3)' },
+  { bg: 'var(--ax-c5)', fg: 'var(--ax-on-c5)' },
+  { bg: 'var(--ax-c4)', fg: 'var(--ax-on-c4)' },
 ];
 
 export const SquarifiedTreemap: React.FC<SquarifiedTreemapProps> = React.memo(
@@ -36,11 +37,25 @@ export const SquarifiedTreemap: React.FC<SquarifiedTreemapProps> = React.memo(
     unit,
     showLegend = true,
   }) => {
+    const previewEnabled = useChartPreview();
     const [activeId, setActiveId] = useState<string | null>(null);
+
+    const effectiveItems = useMemo(() => {
+      const hasData = (items || []).some((i) => Number.isFinite(i.value) && i.value > 0);
+      if (hasData || !previewEnabled || state === 'loading' || state === 'error') {
+        return items || [];
+      }
+      return buildPreviewTreemap({
+        seedKey: `${testId || title}:${filter?.value || ''}`,
+        existing: items || [],
+        locale,
+        format,
+      });
+    }, [items, previewEnabled, state, testId, title, filter?.value, locale, format]);
 
     const rects = useMemo(() => {
       if (variant === 'split') {
-        const clean = (items || [])
+        const clean = effectiveItems
           .filter((i) => Number.isFinite(i.value) && i.value > 0)
           .sort((a, b) => b.value - a.value);
         const total = clean.reduce((s, i) => s + i.value, 0);
@@ -99,11 +114,14 @@ export const SquarifiedTreemap: React.FC<SquarifiedTreemapProps> = React.memo(
           }),
         ];
       }
-      return computeSquarifiedTreemap(items || [], 100, 100, ratio);
-    }, [items, ratio, variant]);
+      return computeSquarifiedTreemap(effectiveItems, 100, 100, ratio);
+    }, [effectiveItems, ratio, variant]);
 
-    const isEmpty = state === 'ready' && rects.length === 0;
-    const effectiveState = isEmpty ? 'empty' : state;
+    const effectiveState = resolvePreviewEffectiveState(
+      state,
+      previewEnabled,
+      rects.length > 0
+    );
 
     const activeRect = rects.find((r) => r.id === activeId) || null;
     const ariaSummary = `${title}: ${rects
@@ -168,8 +186,8 @@ export const SquarifiedTreemap: React.FC<SquarifiedTreemapProps> = React.memo(
                       setActiveId((prev) => (prev === rect.id ? null : rect.id))
                     }
                     className={`inline-flex items-center gap-[var(--chart-swatch-gap,6px)] t-small cursor-pointer transition-opacity ${
-                      isDim ? 'opacity-40' : 'opacity-95'
-                    }`}
+ isDim ? 'opacity-40' : 'opacity-95'
+ }`}
                   >
                     <span
                       className="w-2.5 h-2.5 rounded-[3px] shrink-0"
@@ -223,8 +241,8 @@ export const SquarifiedTreemap: React.FC<SquarifiedTreemapProps> = React.memo(
                   { locale, format, currency, unit }
                 )})`}
                 className={`ax-tm-tile ax-plot-focus ax-pop-item absolute flex flex-col justify-between ${
-                  rect.w < 18 || rect.h < 28 ? 'p-[var(--s2,8px)]' : 'p-[var(--s3,12px)]'
-                } rounded-[var(--r-ctl,12px)] border-2 border-[var(--ax-slab)] text-left rtl:text-right overflow-hidden cursor-pointer`}
+ rect.w < 18 || rect.h < 28 ? 'p-[var(--s2,8px)]' : 'p-[var(--s3,12px)]'
+ } rounded-[var(--r-ctl,12px)] border-2 border-[var(--ax-slab)] text-left rtl:text-right overflow-hidden cursor-pointer`}
                 style={{
                   insetInlineStart: `${rect.x}%`,
                   top: `${rect.y}%`,
@@ -242,8 +260,8 @@ export const SquarifiedTreemap: React.FC<SquarifiedTreemapProps> = React.memo(
                 {showLabel && (
                   <span
                     className={`t-small font-semibold w-full ${
-                      isNarrow || rect.h < 28 ? 'truncate' : 'line-clamp-2'
-                    }`}
+ isNarrow || rect.h < 28 ? 'truncate' : 'line-clamp-2'
+ }`}
                   >
                     {rect.label}
                   </span>
@@ -252,8 +270,8 @@ export const SquarifiedTreemap: React.FC<SquarifiedTreemapProps> = React.memo(
                   <span className="flex items-baseline justify-between gap-[var(--s2,8px)] mt-auto w-full">
                     <span
                       className={`tabular-nums ${
-                        isLarge ? 't-unit font-semibold' : 't-card'
-                      }`}
+ isLarge ? 't-unit font-semibold' : 't-card'
+ }`}
                       dir="ltr"
                     >
                       {Math.round(rect.share)}%

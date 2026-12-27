@@ -794,6 +794,8 @@ export interface OnboardingParams {
     | 'enterprise';
   billingCycle?: 'monthly' | 'yearly' | 'lifetime';
   isTrial?: boolean;
+  enabledModules?: string[];
+  disabledModules?: string[];
   onboardingContext?: OnboardingContext;
   preferences?: {
     language?: SupportedLanguage;
@@ -1788,15 +1790,52 @@ export interface UndoHistoryEntry {
 
 export type NotificationCategory = 'alert' | 'activity' | 'system';
 
+export interface NotificationNavTarget {
+  linkType?: TaskLinkType;
+  targetScreen?: string;
+  linkUrl?: string;
+  entityId?: string;
+  entityLabel?: string;
+  labelKey?: string;
+}
+
+export interface NotificationOccurrence {
+  id: string;
+  timestamp: number;
+  message?: string;
+  entityLabel?: string;
+  navTarget?: NotificationNavTarget;
+}
+
 export interface AppNotification {
   id: string;
+  serverId?: string;
+  accountId?: string;
+  businessId?: string;
+  branchId?: string;
+  staffId?: string;
+  businessCategory?: BusinessCategory | string;
+  groupKey?: string;
+  count?: number;
+  firstOccurredAt?: number;
+  lastOccurredAt?: number;
+  occurrences?: NotificationOccurrence[];
+  kind?: string;
+  sourceLabelKey?: string;
+  entityLabel?: string;
+  table?: string;
+  syncStatus?: ToastSyncStatus;
   title: string;
   message: string;
   type: ToastType;
   category: NotificationCategory;
   read: boolean;
+  readAt?: number | null;
+  archivedAt?: number | null;
   createdAt: number;
   targetScreen?: string;
+  navTarget?: NotificationNavTarget;
+  /** Transient runtime-only callback (never relied upon after reload) */
   action?: {
     label: string;
     onClick?: () => void;
@@ -6704,6 +6743,7 @@ export type SettingsTabId =
   | 'modules'
   | 'roles_access'
   | 'reminders'
+  | 'notification_history'
   | 'security_rbac'
   | 'branches_devices'
   | 'license'
@@ -6817,6 +6857,17 @@ export interface OnboardingContext {
   palette?: AppPalette;
   referralSource?: string;
   wilayaCode?: string;
+  workspaceTailoring?: {
+    version: number;
+    origin: 'onboarding' | 'settings' | 'auto_unlock';
+    locations: 'single' | 'multi';
+    hasTeam: boolean;
+    websiteMode: 'build' | 'have_one' | 'not_needed';
+    useTasks: boolean;
+    categoryAnswers?: Record<string, boolean>;
+    moduleOverrides?: Record<string, boolean>;
+    answeredAt?: string;
+  };
   capturedAt?: string;
 }
 

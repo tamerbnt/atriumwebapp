@@ -1,15 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  CalendarClock,
-  Check,
-  ListChecks,
-  Plus,
-  Repeat,
-  Settings2,
-  Trash2,
-  Users,
-  X,
-} from 'lucide-react';
+import { CalendarClock, Check, ListChecks, Plus, Repeat, Trash2, Users, X } from 'lucide-react';
 import { Button, Segmented, Toggle } from '@/atrium/core';
 import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion, KineticModalShell } from '../../ui/kinetic';
@@ -184,15 +174,8 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
         className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-6 py-4 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div
-              data-sq="tile"
-              data-sq-border="none"
-              className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] grid place-items-center shrink-0"
-            >
-              <Settings2 size={20} strokeWidth={1.8} aria-hidden="true" />
-            </div>
             <h2 className="t-card font-semibold text-[var(--ink)] truncate min-w-0">
               {L(
                 'Configure Daily Routines & Templates',
@@ -256,21 +239,21 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                       data-sq-border="solid"
                       onClick={() => hydrateFromTemplate(tpl)}
                       className={`p-3 text-start flex flex-col gap-1 cursor-pointer transition-colors ${
-                        active
-                          ? 'bg-[var(--card)] [--sq-stroke:var(--pri)]'
-                          : 'bg-[var(--card)]/70 [--sq-stroke:transparent] hover:bg-[var(--card)]'
-                      }`}
+ active
+ ? 'bg-[var(--card)] [--sq-stroke:var(--pri)]'
+ : 'bg-[var(--card)]/70 [--sq-stroke:transparent] hover:bg-[var(--card)]'
+ }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="t-small font-semibold text-[var(--ink)] truncate">
                           {tpl.title}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${
-                            tpl.isActive
-                              ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                              : 'bg-[var(--hover)] text-[var(--muted)]'
-                          }`}
+                          className={`px-2 py-0.5 rounded-full t-small font-semibold shrink-0 ${
+ tpl.isActive
+ ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+ : 'bg-[var(--hover)] text-[var(--muted)]'
+ }`}
                         >
                           {tpl.isActive
                             ? L('Active', 'Active', 'مفعل')
@@ -340,9 +323,9 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             />
 
             {/* Schedule & Recurrence */}
-            <div className="pt-4 border-t border-[var(--atr-divider)] flex flex-col gap-3">
+            <div className="pt-4 flex flex-col gap-3">
               <div className="flex items-center gap-2 t-small font-semibold text-[var(--ink)]">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><CalendarClock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                <span className="inline-flex items-center justify-center shrink-0 text-[var(--ink)]"><CalendarClock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>{L('Recurrence & Schedule', 'Planification & Récurrence', 'الجدول والتكرار')}</span>
               </div>
 
@@ -396,10 +379,10 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             </div>
 
             {/* Steps Builder */}
-            <div className="pt-4 border-t border-[var(--atr-divider)] flex flex-col gap-2.5">
+            <div className="pt-4 flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
                 <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-1.5">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ListChecks size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--ink)]"><ListChecks size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>{L('Checklist Steps *', 'Étapes de contrôle *', 'خطوات الروتين *')}</span>
                 </span>
                 <span className="t-cap text-[var(--muted)] tabular-nums">{steps.length}</span>
@@ -458,10 +441,10 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
             </div>
 
             {/* Default Assigned Staff (Multi-Staff) */}
-            <div className="pt-4 border-t border-[var(--atr-divider)] flex flex-col gap-2.5">
+            <div className="pt-4 flex flex-col gap-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-1.5">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--ink)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <span>{L('Default Staff Assignment', 'Équipe par défaut', 'الفريق الافتراضي')}</span>
                 </span>
                 <Segmented
@@ -497,10 +480,10 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                           data-sq-border="solid"
                           onClick={() => handleToggleStaff(member.id)}
                           className={`px-3 py-2 flex items-center justify-between gap-2 text-start cursor-pointer transition-colors ${
-                            checked
-                              ? 'bg-[var(--card)] [--sq-stroke:var(--pri)] text-[var(--ink)]'
-                              : 'bg-[var(--card)]/70 [--sq-stroke:transparent] text-[var(--muted)]'
-                          }`}
+ checked
+ ? 'bg-[var(--card)] [--sq-stroke:var(--pri)] text-[var(--ink)]'
+ : 'bg-[var(--card)]/70 [--sq-stroke:transparent] text-[var(--muted)]'
+ }`}
                         >
                           <div className="min-w-0">
                             <div className="t-small font-semibold truncate">{member.fullName}</div>
@@ -508,10 +491,10 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
                           </div>
                           <span
                             className={`w-5 h-5 rounded-md grid place-items-center shrink-0 border ${
-                              checked
-                                ? 'bg-[var(--pri)] border-[var(--pri)] text-[var(--on-pri)]'
-                                : 'border-[var(--atr-divider)] text-transparent'
-                            }`}
+ checked
+ ? 'bg-[var(--pri)] border-[var(--ink)] text-[var(--on-pri)]'
+ : 'border-[var(--atr-divider)] text-transparent'
+ }`}
                           >
                             <Check size={16} strokeWidth={2} aria-hidden="true" />
                           </span>
@@ -527,7 +510,7 @@ export const RoutineConfigModal: React.FC<RoutineConfigModalProps> = ({
         </div>
 
         {/* Pinned Footer */}
-        <div className="px-6 py-3.5 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-6 py-3.5 bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div>
             {selectedId !== 'new' && !isReadOnly && (
               <Button

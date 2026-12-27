@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, Scale, AlertTriangle, Shield, Globe, ChevronDown } from 'lucide-react';
+import { X, AlertTriangle, Shield, Globe, ChevronDown } from 'lucide-react';
 import {
   resolveInitialDisclosureState,
   formatDisclosureSummary,
@@ -338,15 +338,8 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
         data-sq-border="solid"
         className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] overflow-hidden flex flex-col"
       >
-        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+        <div className="shrink-0 flex items-center justify-between px-6 py-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              data-sq="tile"
-              data-sq-border="none"
-              className="w-9 h-9 shrink-0 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"
-            >
-              <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
-            </div>
             <h2 className="t-card font-semibold text-[var(--ink)] truncate">
               {matterToEdit
                 ? isAr
@@ -404,7 +397,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
             />
           </div>
 
-          <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+          <div className="pt-3 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <LabelInput
                 label={isAr ? 'اسم الموكل (فرنسية) *' : 'Nom du Client (Français) *'}
@@ -428,7 +421,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
             />
           </div>
 
-          <div className="pt-3 border-t border-[var(--atr-divider)] space-y-3">
+          <div className="pt-3 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <LabelInput
                 label={isAr ? 'الطرف الخصم' : 'Partie Adverse'}
@@ -458,7 +451,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[var(--atr-divider)]">
+          <div className="pt-3">
             <button
               type="button"
               aria-expanded={showAdvancedMatter}
@@ -467,7 +460,7 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
             >
               <div className="min-w-0">
                 <span className="t-small font-semibold text-[var(--ink)] flex items-center gap-1.5">
-                  <Shield size={16} strokeWidth={1.8} aria-hidden="true" className="text-[var(--brand-text)] shrink-0" />
+                  <Shield size={16} strokeWidth={1.8} aria-hidden="true" className="text-[var(--ink)] shrink-0" />
                   <span>
                     {isAr
                       ? 'العناوين بالعربية، السرية وبوابة الموكل'
@@ -538,22 +531,22 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
                   />
 
                   <div className="flex flex-col gap-2 pb-1">
-                    <label className="inline-flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
+                    <label className="inline-flex items-center gap-2 t-small text-[var(--ink)] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={isArbitration}
                         onChange={(e) => setIsArbitration(e.target.checked)}
-                        className="rounded border-stone-300 accent-[var(--pri)] text-[var(--pri)]"
+                        className="rounded border-stone-300 accent-[var(--ink)] text-[var(--ink)]"
                       />
                       <span>{isAr ? 'ملف تحكيم تجاري / دولي' : 'Procédure Arbitrale (CCI / CACI)'}</span>
                     </label>
 
-                    <label className="inline-flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
+                    <label className="inline-flex items-center gap-2 t-small text-[var(--ink)] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={portalEnabled}
                         onChange={(e) => setPortalEnabled(e.target.checked)}
-                        className="rounded border-stone-300 accent-[var(--pri)] text-[var(--pri)]"
+                        className="rounded border-stone-300 accent-[var(--ink)] text-[var(--ink)]"
                       />
                       <span className="inline-flex items-center gap-1">
                         <Globe size={16} strokeWidth={1.8} aria-hidden="true" />
@@ -565,14 +558,14 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
 
                 {(confidentialityLevel === 'Restricted' || confidentialityLevel === 'SecretDefense') && (
                   <div className="space-y-1.5 pt-1">
-                    <div className="text-[11px] font-medium text-[var(--muted)]">
+                    <div className="t-small font-medium text-[var(--muted)]">
                       {isAr ? 'الأدوار المخولة بالاطلاع :' : 'Rôles autorisés à consulter ce dossier :'}
                     </div>
                     <div className="flex flex-wrap gap-3">
                       {CABINET_ROLE_OPTIONS.map((roleOpt) => (
                         <label
                           key={roleOpt.id}
-                          className="inline-flex items-center gap-1.5 text-xs text-[var(--ink)] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 t-small text-[var(--ink)] cursor-pointer"
                         >
                           <input
                             type="checkbox"
@@ -599,12 +592,12 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
               <div className="flex items-start gap-2">
                 <span className="inline-flex items-center justify-center shrink-0 mt-0.5 text-[var(--danger-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <div className="space-y-1">
-                  <div className="font-semibold text-xs">
+                  <div className="font-semibold t-small">
                     {isAr
                       ? 'تنبيه تضارب المصالح المهنية'
                       : 'Alerte Conflit d’Intérêts Déontologique'}
                   </div>
-                  <ul className="text-[11px] space-y-0.5 list-disc list-inside">
+                  <ul className="t-small space-y-0.5 list-disc list-inside">
                     {conflictResult.matches.map((match, idx) => (
                       <li key={`${match.reference}_${idx}`}>
                         {match.reference} · {match.reason} ({match.matchedField})
@@ -637,14 +630,14 @@ export const LegalMatterModal: React.FC<LegalMatterModalProps> = ({
           />
         </form>
 
-        <div className="shrink-0 px-6 py-4 border-t border-[var(--atr-divider)] bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-3">
+        <div className="shrink-0 px-6 py-4 bg-[var(--atr-pop)] flex flex-wrap items-center justify-between gap-3">
           <div className="t-small tabular-nums">
             {hasValidRetainer ? (
               <span className="text-[var(--muted)]">
                 {isAr
                   ? `التسبيق الافتراضي (${defaultRetainerPercent}%): `
                   : `Provision (${defaultRetainerPercent}%): `}
-                <strong className="text-[var(--brand-text)]">
+                <strong className="text-[var(--ink)]">
                   {formatMoney(Math.round(parsedRetainerNum * (defaultRetainerPercent / 100)), businessCurrency)}
                 </strong>
               </span>

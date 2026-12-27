@@ -77,7 +77,9 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -1412,7 +1414,8 @@ export const AgricultureLivestockView: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المواشي' : isEn ? 'Livestock' : 'Cheptel'}
@@ -1492,7 +1495,7 @@ export const AgricultureLivestockView: React.FC = () => {
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={activeTabMode}
         onValueChange={(val) => {
           setSelectedIds(new Set<string>());
@@ -1560,7 +1563,7 @@ export const AgricultureLivestockView: React.FC = () => {
           />
         }
       >
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6 sm:gap-8">
           {treatmentCount > 0 && (displayTabMode === 'cheptel' || displayTabMode === 'milking' || displayTabMode === 'health') && (
             <div
               data-sq="card"
@@ -1583,67 +1586,69 @@ export const AgricultureLivestockView: React.FC = () => {
           )}
 
           {(displayTabMode === 'cheptel' || displayTabMode === 'milking') && (
-            <ScreenKpiBanner
-              heading={
-                isAr
-                  ? 'إنتاج الحليب والرقابة الصحية للقطيع'
-                  : isEn
-                  ? 'Dairy Yield & ONIL Subsidy Compliance'
-                  : 'Production Laitière & Conformité Prime ONIL'
-              }
-              language={language}
-              primaryCard={{
-                label: isAr
-                  ? 'القطيع السليم المطابق'
-                  : isEn
-                  ? 'Healthy Conforming Herd'
-                  : 'Cheptel Sain & Conforme',
-                badgeText: isAr ? 'رأس' : 'Têtes',
-                count: Math.max(0, livestock.length - treatmentCount),
-                tone: 'emerald',
-                isActive: healthFilter === 'Healthy',
-                onToggle: () => {
-                  setActiveTabMode('cheptel');
-                  setHealthFilter((prev) => (prev === 'Healthy' ? 'All' : 'Healthy'));
-                },
-              }}
-              secondaryCard={{
-                label: isAr
-                  ? 'أبقار قيد السحب الدوائي'
-                  : isEn
-                  ? 'Antibiotic Withholding'
-                  : 'En Retrait Antibiotique',
-                badgeText: isAr ? 'مستبعد' : 'Exclus ONIL',
-                count: treatmentCount,
-                tone: 'terracotta',
-                isActive: healthFilter === 'Withholding',
-                onToggle: () => {
-                  setActiveTabMode('cheptel');
-                  setHealthFilter((prev) => (prev === 'Withholding' ? 'All' : 'Withholding'));
-                },
-              }}
-              darkCard={{
-                label: isAr
-                  ? 'إجمالي مستحقات دعم ONIL'
-                  : isEn
-                  ? `ONIL State Subsidy (${onilSubsidyRate} ${businessCurrency}/L)`
-                  : `Total Prime État ONIL (${onilSubsidyRate} ${businessCurrency}/L)`,
-                badgeCount: totalMonthlyDeliveredLiters,
-                badgePrefix: '',
-                badgeSuffix: 'L',
-                valueCount: Math.round(totalMonthlyOnilSubsidyDzd),
-                valuePrefix: '',
-                formatValue: (v) => formatMoney(v, businessCurrency),
-                caption: `${milkingRecords.length} ${
-                  isAr ? 'وصولات تسليم مسجلة' : 'bons de livraison enregistrés'
-                }`,
-              }}
-            />
+            <ScreenHeaderKpisPortal>
+              <ScreenKpisDropdownFromBanner
+                heading={
+                  isAr
+                    ? 'إنتاج الحليب والرقابة الصحية للقطيع'
+                    : isEn
+                    ? 'Dairy Yield & ONIL Subsidy Compliance'
+                    : 'Production Laitière & Conformité Prime ONIL'
+                }
+                language={language}
+                primaryCard={{
+                  label: isAr
+                    ? 'القطيع السليم المطابق'
+                    : isEn
+                    ? 'Healthy Conforming Herd'
+                    : 'Cheptel Sain & Conforme',
+                  badgeText: isAr ? 'رأس' : 'Têtes',
+                  count: Math.max(0, livestock.length - treatmentCount),
+                  tone: 'emerald',
+                  isActive: healthFilter === 'Healthy',
+                  onToggle: () => {
+                    setActiveTabMode('cheptel');
+                    setHealthFilter((prev) => (prev === 'Healthy' ? 'All' : 'Healthy'));
+                  },
+                }}
+                secondaryCard={{
+                  label: isAr
+                    ? 'أبقار قيد السحب الدوائي'
+                    : isEn
+                    ? 'Antibiotic Withholding'
+                    : 'En Retrait Antibiotique',
+                  badgeText: isAr ? 'مستبعد' : 'Exclus ONIL',
+                  count: treatmentCount,
+                  tone: 'terracotta',
+                  isActive: healthFilter === 'Withholding',
+                  onToggle: () => {
+                    setActiveTabMode('cheptel');
+                    setHealthFilter((prev) => (prev === 'Withholding' ? 'All' : 'Withholding'));
+                  },
+                }}
+                darkCard={{
+                  label: isAr
+                    ? 'إجمالي مستحقات دعم ONIL'
+                    : isEn
+                    ? `ONIL State Subsidy (${onilSubsidyRate} ${businessCurrency}/L)`
+                    : `Total Prime État ONIL (${onilSubsidyRate} ${businessCurrency}/L)`,
+                  badgeCount: totalMonthlyDeliveredLiters,
+                  badgePrefix: '',
+                  badgeSuffix: 'L',
+                  valueCount: Math.round(totalMonthlyOnilSubsidyDzd),
+                  valuePrefix: '',
+                  formatValue: (v) => formatMoney(v, businessCurrency),
+                  caption: `${milkingRecords.length} ${
+                    isAr ? 'وصولات تسليم مسجلة' : 'bons de livraison enregistrés'
+                  }`,
+                }}
+              />
+            </ScreenHeaderKpisPortal>
           )}
 
-          <ScreenPod>
+          <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             displayTabMode === 'cheptel'
               ? isAr
                 ? 'سجل القطيع والترقيم (DZ-16)'
@@ -2021,14 +2026,14 @@ export const AgricultureLivestockView: React.FC = () => {
                     </div>
                     <span
                       className={`t-small font-semibold px-2.5 py-1 rounded-full ${
-                        ev.computedUrgency === 'overdue'
-                          ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                          : ev.computedUrgency === 'due_soon'
-                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                          : ev.computedUrgency === 'completed'
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          : 'bg-neutral-100 text-black/75 dark:bg-neutral-800 dark:text-white/75'
-                      }`}
+ ev.computedUrgency === 'overdue'
+ ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+ : ev.computedUrgency === 'due_soon'
+ ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+ : ev.computedUrgency === 'completed'
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ : 'bg-neutral-100 text-black/75 dark:bg-neutral-800 dark:text-white/75'
+ }`}
                     >
                       {ev.computedUrgency === 'overdue'
                         ? isAr
@@ -2203,12 +2208,12 @@ export const AgricultureLivestockView: React.FC = () => {
                       </div>
                       <span
                         className={`t-small font-semibold px-2.5 py-1 rounded-full ${
-                          evalRes.alertStatus === 'critical'
-                            ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                            : evalRes.alertStatus === 'warning'
-                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                        }`}
+ evalRes.alertStatus === 'critical'
+ ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+ : evalRes.alertStatus === 'warning'
+ ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+ : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ }`}
                       >
                         {ch.currentTempC}°C / {ch.targetTempC}°C
                       </span>
@@ -2223,8 +2228,8 @@ export const AgricultureLivestockView: React.FC = () => {
                       <div className="w-full h-2 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
                         <div
                           className={`h-full rounded-full ${
-                            evalRes.isOverCapacity ? 'bg-red-500' : 'bg-[var(--pri)]'
-                          }`}
+ evalRes.isOverCapacity ? 'bg-red-500' : 'bg-[var(--pri)]'
+ }`}
                           style={{ width: `${Math.min(100, evalRes.occupancyPct)}%` }}
                         />
                       </div>
@@ -2278,7 +2283,7 @@ export const AgricultureLivestockView: React.FC = () => {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <BeadTabs
+                <BeadTabs calm
                   variant="compact"
                   value={activeTradeMode}
                   onValueChange={(v) => setActiveTradeMode(v as typeof activeTradeMode)}
@@ -3111,5 +3116,6 @@ export const AgricultureLivestockView: React.FC = () => {
         />
       )}
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

@@ -1,21 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
-import {
-  Users,
-  Plus,
-  Play,
-  FileText,
-  Briefcase,
-  Mail,
-  Phone,
-  Globe,
-  Edit2,
-  CheckCircle,
-  Trash2,
-  AlertTriangle,
-  X,
-  Eye,
-  QrCode,
-} from 'lucide-react';
+import { Users, Plus, Play, FileText, Briefcase, Mail, Phone, Globe, Edit2, CheckCircle, Trash2, X, Eye, QrCode } from 'lucide-react';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -56,6 +40,7 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -627,12 +612,12 @@ export const FreelanceClientsView: React.FC = () => {
         renderCell: (client) => (
           <span
             className={`inline-flex items-center px-2.5 py-1 rounded-full t-small font-semibold ${
-              client.status === 'ActiveRetainer'
-                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                : client.status === 'ProjectBased'
-                ? 'bg-[var(--atr-hl)] text-[var(--brand-text)]'
-                : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
-            }`}
+ client.status === 'ActiveRetainer'
+ ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+ : client.status === 'ProjectBased'
+ ? 'bg-[var(--atr-hl)] text-[var(--brand-text)]'
+ : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
+ }`}
           >
             {client.status === 'ActiveRetainer'
               ? t('free_clients_status_active_retainer', language)
@@ -920,10 +905,51 @@ export const FreelanceClientsView: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('free_clients_crm_title', language)}
+        kpis={
+          <ScreenKpisDropdownFromBanner
+        heading={
+          isAr
+            ? 'سعة ومؤشرات شبكة العملاء'
+            : isFr
+            ? 'Capacité & Santé du Portefeuille Clients'
+            : 'Client Roster & Capacity'
+        }
+        language={language}
+        primaryCard={{
+          label: t('free_kpi_active_clients', language),
+          badgeText: `${activeRetainersCount} ${isAr ? 'عقد شهري' : isFr ? 'forfaits' : 'retainers'}`,
+          count: activeRetainersCount,
+          tone: 'emerald',
+          isActive: selectedStatus === 'activeretainer',
+          onToggle: () =>
+            setSelectedStatus((prev) => (prev === 'activeretainer' ? 'all' : 'activeretainer')),
+        }}
+        secondaryCard={{
+          label: t('free_clients_status_project_based', language),
+          badgeText: isAr ? 'بالـمشروع' : isFr ? 'au projet' : 'project-based',
+          count: projectBasedCount,
+          tone: 'terracotta',
+          isActive: selectedStatus === 'projectbased',
+          onToggle: () =>
+            setSelectedStatus((prev) => (prev === 'projectbased' ? 'all' : 'projectbased')),
+        }}
+        darkCard={{
+          label: t('free_kpi_invoiced_ytd', language),
+          badgeCount: totalClientsCount,
+          badgePrefix: '',
+          badgeSuffix: isAr ? 'عميل' : 'clients',
+          valueCount: totalBilledEquiv,
+          valuePrefix: '',
+          valueSuffix: ` ${businessCurrency}`,
+          formatValue: (n) => formatCurrencyAmount(n, businessCurrency),
+          caption: isAr ? 'إجمالي المقبوضات المسواة' : isFr ? 'Volume cumulé réglé' : 'Total paid revenue',
+        }}
+      />
+        }
         primaryAction={
           isReadOnlyAuditor
             ? undefined
@@ -963,7 +989,7 @@ export const FreelanceClientsView: React.FC = () => {
               data-sq="ctl-sm"
               data-sq-border="none"
               onClick={handleBatchSetRetainer}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2 bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ok-fg)] border border-[color-mix(in_srgb,var(--ok-fg)_22%,transparent)] t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
               <CheckCircle size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'تحويل لعقد شهري' : isFr ? 'Passer en Retainer' : 'Set Active Retainer'}</span>
@@ -974,7 +1000,7 @@ export const FreelanceClientsView: React.FC = () => {
               data-sq="ctl-sm"
               data-sq-border="none"
               onClick={handleBatchSetProject}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2 bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] border border-[color-mix(in_srgb,var(--ink)_18%,transparent)] t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
               <Briefcase size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'تحويل لمشروع' : isFr ? 'Passer au Projet' : 'Set Project Based'}</span>
@@ -989,7 +1015,7 @@ export const FreelanceClientsView: React.FC = () => {
                   const chosen = freelanceClients.filter((c) => selectedClientIds.has(c.id));
                   if (chosen.length > 0) setBulkSmartPassClients(chosen);
                 }}
-                className="px-4 py-2 bg-[var(--pri)] hover:bg-[var(--pri-h)] text-[var(--on-pri)] t-small font-semibold flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2 bg-[var(--card)] text-[var(--ink)] border border-[color-mix(in_srgb,var(--ink)_18%,transparent)] hover:bg-[var(--hover)] dark:bg-white dark:text-[#0F0F0F] dark:border-transparent dark:hover:bg-white/90 t-small font-semibold flex items-center gap-2 cursor-pointer"
               >
                 <QrCode size={16} strokeWidth={2} aria-hidden="true" />
                 <span>{isAr ? 'بطاقات CR80' : isFr ? 'Badges CR80' : 'CR80 Badges'}</span>
@@ -1001,7 +1027,7 @@ export const FreelanceClientsView: React.FC = () => {
               data-sq="ctl-sm"
               data-sq-border="none"
               onClick={handleBatchDelete}
-              className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white t-small font-semibold flex items-center gap-2 cursor-pointer"
+              className="px-4 py-2 bg-[var(--card)] hover:bg-[var(--danger-bg)] text-[var(--danger-fg)] border border-[var(--danger-bdr)] t-small font-semibold flex items-center gap-2 cursor-pointer"
             >
               <Trash2 size={16} strokeWidth={2} aria-hidden="true" />
               <span>{isAr ? 'حذف المحدد' : isFr ? 'Supprimer' : 'Delete'}</span>
@@ -1010,49 +1036,10 @@ export const FreelanceClientsView: React.FC = () => {
         </div>
       )}
 
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'سعة ومؤشرات شبكة العملاء'
-            : isFr
-            ? 'Capacité & Santé du Portefeuille Clients'
-            : 'Client Roster & Capacity'
-        }
-        language={language}
-        primaryCard={{
-          label: t('free_kpi_active_clients', language),
-          badgeText: `${activeRetainersCount} ${isAr ? 'عقد شهري' : isFr ? 'forfaits' : 'retainers'}`,
-          count: activeRetainersCount,
-          tone: 'emerald',
-          isActive: selectedStatus === 'activeretainer',
-          onToggle: () =>
-            setSelectedStatus((prev) => (prev === 'activeretainer' ? 'all' : 'activeretainer')),
-        }}
-        secondaryCard={{
-          label: t('free_clients_status_project_based', language),
-          badgeText: isAr ? 'بالـمشروع' : isFr ? 'au projet' : 'project-based',
-          count: projectBasedCount,
-          tone: 'terracotta',
-          isActive: selectedStatus === 'projectbased',
-          onToggle: () =>
-            setSelectedStatus((prev) => (prev === 'projectbased' ? 'all' : 'projectbased')),
-        }}
-        darkCard={{
-          label: t('free_kpi_invoiced_ytd', language),
-          badgeCount: totalClientsCount,
-          badgePrefix: '',
-          badgeSuffix: isAr ? 'عميل' : 'clients',
-          valueCount: totalBilledEquiv,
-          valuePrefix: '',
-          valueSuffix: ` ${businessCurrency}`,
-          formatValue: (n) => formatCurrencyAmount(n, businessCurrency),
-          caption: isAr ? 'إجمالي المقبوضات المسواة' : isFr ? 'Volume cumulé réglé' : 'Total paid revenue',
-        }}
-      />
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={t('free_clients_crm_title', language)}
+          ariaLabel={t('free_clients_crm_title', language)}
           liveRegionText={`${sortedClients.length} ${isAr ? 'عملاء' : 'clients'}`}
           language={language}
           searchQuery={searchQuery}
@@ -1201,6 +1188,7 @@ export const FreelanceClientsView: React.FC = () => {
       />
 
       <KineticSlideOverInspector<FreelanceClient>
+        chromeVariant="calm"
         isOpen={Boolean(activeClient)}
         item={activeClient}
         allItems={sortedClients}
@@ -1728,13 +1716,6 @@ export const FreelanceClientsView: React.FC = () => {
             className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full max-h-[90dvh] flex flex-col overflow-hidden"
           >
             <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center gap-3 text-rose-600 dark:text-rose-400 shrink-0">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-10 h-10 bg-rose-50 dark:bg-rose-950/60 flex items-center justify-center shrink-0"
-              >
-                <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
               <h3 className="t-card font-semibold text-[var(--ink)] truncate">
                 {t('free_clients_delete', language)}
               </h3>

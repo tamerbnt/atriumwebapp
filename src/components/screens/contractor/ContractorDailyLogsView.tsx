@@ -1,30 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
-import {
-  Calendar,
-  Plus,
-  Sun,
-  Users,
-  Truck,
-  AlertTriangle,
-  ShieldCheck,
-  CheckCircle2,
-  X,
-  Printer,
-  Copy,
-  Check,
-  Fuel,
-  Layers,
-  AlertOctagon,
-  Minus,
-  MapPin,
-  Pin,
-  Eye,
-  PackageCheck,
-  HardHat,
-  QrCode,
-  ChevronDown,
-  ChevronUp,
-} from 'lucide-react';
+import { Calendar, Plus, Sun, Users, ShieldCheck, CheckCircle2, X, Printer, Copy, Fuel, Layers, AlertOctagon, Minus, MapPin, Pin, Eye, PackageCheck, HardHat, QrCode, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatDisclosureSummary, resolveInitialDisclosureState } from '../../../utils/modalDisclosure';
 import {
   useAtriumSelector,
@@ -71,7 +46,9 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import { useGuideEnsureTab } from '../../../guide/useGuideEnsureTab';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -1370,7 +1347,8 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Calendar size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'اليومية' : isEn ? 'Site Log' : 'Journal'}
@@ -1434,7 +1412,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={activeSection}
         onValueChange={(v) => setActiveSection(v as typeof activeSection)}
         onTransitionSettle={sectionTransition.notifySettled}
@@ -1504,48 +1482,50 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
           />
         }
       >
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6 sm:gap-8">
           {(displaySection === 'logs' || displaySection === 'concrete' || displaySection === 'equipment') && (
-            <ScreenKpiBanner
-              heading={
-                isAr
-                  ? 'مؤشرات التواجد الميداني والأمان الفني'
-                  : 'Pointages Météo, Béton & Effectifs Chantier'
-              }
-              language={language}
-              primaryCard={{
-                label: isAr ? 'التقارير اليومية الموقعة' : 'Rapports Journaliers Signés',
-                badgeText: isAr ? 'محضر' : 'Journaux',
-                count: projectLogs.length,
-                tone: 'terracotta',
-                isActive: displaySection === 'logs',
-                onToggle: () => setActiveSection('logs'),
-              }}
-              secondaryCard={{
-                label: isAr ? 'صبات الخرسانة المقبولة CTC' : 'Coulées Béton & CTC (CBA 93)',
-                badgeText: isAr ? 'خرسانة' : 'Béton',
-                count: projectConcretePours.length,
-                tone: 'emerald',
-                isActive: displaySection === 'concrete',
-                onToggle: () => setActiveSection('concrete'),
-              }}
-              darkCard={{
-                label: isAr ? 'العتاد والعمالة المتوسطة' : 'Engins & Effectif Moyen',
-                badgeCount: avgHeadcount,
-                badgeSuffix: ' ouvriers/j',
-                valueCount: projectEquipmentLogs.length,
-                valueSuffix: ' engins',
-                caption:
-                  projectEquipmentLogs.filter((eq) => eq.hasOverconsumptionAlert).length > 0
-                    ? `${projectEquipmentLogs.filter((eq) => eq.hasOverconsumptionAlert).length} alerte(s) surconsommation gasoil`
-                    : 'Ratios consommation conformes',
-              }}
-            />
+            <ScreenHeaderKpisPortal>
+              <ScreenKpisDropdownFromBanner
+                heading={
+                  isAr
+                    ? 'مؤشرات التواجد الميداني والأمان الفني'
+                    : 'Pointages Météo, Béton & Effectifs Chantier'
+                }
+                language={language}
+                primaryCard={{
+                  label: isAr ? 'التقارير اليومية الموقعة' : 'Rapports Journaliers Signés',
+                  badgeText: isAr ? 'محضر' : 'Journaux',
+                  count: projectLogs.length,
+                  tone: 'terracotta',
+                  isActive: displaySection === 'logs',
+                  onToggle: () => setActiveSection('logs'),
+                }}
+                secondaryCard={{
+                  label: isAr ? 'صبات الخرسانة المقبولة CTC' : 'Coulées Béton & CTC (CBA 93)',
+                  badgeText: isAr ? 'خرسانة' : 'Béton',
+                  count: projectConcretePours.length,
+                  tone: 'emerald',
+                  isActive: displaySection === 'concrete',
+                  onToggle: () => setActiveSection('concrete'),
+                }}
+                darkCard={{
+                  label: isAr ? 'العتاد والعمالة المتوسطة' : 'Engins & Effectif Moyen',
+                  badgeCount: avgHeadcount,
+                  badgeSuffix: ' ouvriers/j',
+                  valueCount: projectEquipmentLogs.length,
+                  valueSuffix: ' engins',
+                  caption:
+                    projectEquipmentLogs.filter((eq) => eq.hasOverconsumptionAlert).length > 0
+                      ? `${projectEquipmentLogs.filter((eq) => eq.hasOverconsumptionAlert).length} alerte(s) surconsommation gasoil`
+                      : 'Ratios consommation conformes',
+                }}
+              />
+            </ScreenHeaderKpisPortal>
           )}
       {displaySection === 'logs' && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <ScreenCollectionToolbar
-            title={
+            ariaLabel={
               isAr ? 'محاضر الورشة اليومية' : 'Journaux & Attachements de Chantier'
             }
             liveRegionText={`${sortedLogs.length} ${isAr ? 'محضر' : 'rapports'}`}
@@ -1798,7 +1778,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                           placeholder="MPa 28j"
                           value={draft28}
                           onChange={(e) => setStrength28Inputs((prev) => ({ ...prev, [pour.id]: e.target.value }))}
-                          className="w-24 px-2 py-1 text-xs rounded-lg border border-black/15 dark:border-white/15 bg-transparent text-[var(--ink)] tabular-nums"
+                          className="w-24 px-2 py-1 t-small rounded-lg border border-black/15 dark:border-white/15 bg-transparent text-[var(--ink)] tabular-nums"
                         />
                         <Button
                           size={28}
@@ -1877,7 +1857,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       )}
 
       {hasHseModule && displaySection === 'hse' && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="p-4 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="t-label font-semibold text-[var(--ink)]">
@@ -1917,7 +1897,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       )}
 
       {displaySection === 'materials' && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="p-4 space-y-4">
             <h2 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'مخزون الورشة وطلبات التموين BSM' : 'Stock Matériaux Chantier & Bons de Réquisition'}
@@ -1981,7 +1961,7 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       )}
 
       {hasCacobatphModule && displaySection === 'payroll' && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="p-4 space-y-4">
             <h2 className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'نقاط الحضور وأجور العمال اليوميين' : 'Pointage & Paie des Ouvriers Journaliers (Chantier)'}
@@ -2024,9 +2004,9 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
       )}
 
       {displaySection === 'equipment' && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <ScreenCollectionToolbar
-            title={
+            ariaLabel={
               isAr
                 ? 'مراقبة العتاد الثقيل واستهلاك الوقود'
                 : 'Gestion du Parc Engins & Rapprochement Gasoil'
@@ -2138,17 +2118,17 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                     <div className="flex items-center gap-2">
                       <span
                         className={`tabular-nums font-semibold t-small ${
-                          anomaly.isAnomaly ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--ink)]'
-                        }`}
+ anomaly.isAnomaly ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--ink)]'
+ }`}
                       >
                         {anomaly.actualRateLph} / {log.theoreticalHourlyBurnRate} L/h
                       </span>
                       <span
                         className={`px-2 py-1 rounded-full t-small font-semibold ${
-                          anomaly.isAnomaly
-                            ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
-                            : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                        }`}
+ anomaly.isAnomaly
+ ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+ : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+ }`}
                       >
                         {anomaly.isAnomaly ? `+${anomaly.variancePercent}%` : 'Conforme'}
                       </span>
@@ -2442,7 +2422,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         >
           <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Calendar size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <h3 className="font-semibold t-card text-[var(--ink)]">
                 {isAr ? 'محضر ورشة يومي وتعداد المهن' : 'Nouveau Rapport Journalier & Pointage'}
               </h3>
@@ -2650,7 +2629,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         >
           <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Layers size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <h3 className="font-semibold t-card text-[var(--ink)]">
                 {isAr
                   ? 'تسجيل صبة خرسانة وعينات مخبرية CTC'
@@ -2854,7 +2832,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         >
           <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Fuel size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <h3 className="font-semibold t-card text-[var(--ink)]">
                 {isAr ? 'تسجيل ساعات عمل الآلية والوقود' : 'Relevé Compteur Horaire & Plein Gasoil'}
               </h3>
@@ -3063,7 +3040,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
             >
               <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-2.5">
-                  <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Fuel size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                   <h3 className="font-semibold t-label text-[var(--ink)]">
                     {isAr ? 'تدقيق استهلاك الوقود' : 'Contrôle Ratio Gasoil'}
                   </h3>
@@ -3109,10 +3085,10 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
                   data-sq="card"
                   data-sq-border="none"
                   className={`p-3.5 t-small font-semibold ${
-                    audit.isAnomaly
-                      ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
-                      : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                  }`}
+ audit.isAnomaly
+ ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+ : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+ }`}
                 >
                   {audit.isAnomaly
                     ? isAr
@@ -3148,7 +3124,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         >
           <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <h3 className="font-semibold t-label text-[var(--ink)]">
                 {isAr ? 'تسجيل حادث / مراقبة السلامة HSE' : 'Audit & Déclaration Incident HSE'}
               </h3>
@@ -3240,5 +3215,6 @@ export const ContractorDailyLogsView: React.FC<any> = () => {
         }}
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

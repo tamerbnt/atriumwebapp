@@ -9,6 +9,7 @@ import {
   getDefaultChartStrings,
   niceScale,
 } from '../math';
+import { buildPreviewHistogram, resolvePreviewEffectiveState, useChartPreview } from '../preview';
 import { HistogramChartProps } from '../types';
 
 export const HistogramChart: React.FC<HistogramChartProps> = React.memo(
@@ -38,20 +39,27 @@ export const HistogramChart: React.FC<HistogramChartProps> = React.memo(
   }) => {
     const isRtl = useIsRtl(locale);
     const strings = getDefaultChartStrings(locale);
+    const previewEnabled = useChartPreview();
     const plotRef = useRef<HTMLDivElement>(null);
     const [activeIdx, setActiveIdx] = useState<number | null>(null);
     const activeIdxRef = useRef<number | null>(null);
     activeIdxRef.current = activeIdx;
 
-    const safeBins = useMemo(
-      () =>
-        (bins || []).map((b, idx) => ({
-          id: b.id || `bin-${idx}`,
-          label: b.label,
-          value: Math.max(0, Number.isFinite(b.value) ? b.value : 0),
-        })),
-      [bins]
-    );
+    const safeBins = useMemo(() => {
+      const cleaned = (bins || []).map((b, idx) => ({
+        id: b.id || `bin-${idx}`,
+        label: b.label,
+        value: Math.max(0, Number.isFinite(b.value) ? b.value : 0),
+      }));
+      const hasData = cleaned.some((b) => b.value > 0);
+      if (hasData || !previewEnabled || state === 'loading' || state === 'error') {
+        return cleaned;
+      }
+      return buildPreviewHistogram({
+        seedKey: `${testId || title}:${filter?.value || ''}`,
+        existing: cleaned,
+      });
+    }, [bins, previewEnabled, state, testId, title, filter?.value]);
 
     const metrics = useMemo(() => {
       const total = safeBins.reduce((s, b) => s + b.value, 0);
@@ -79,9 +87,11 @@ export const HistogramChart: React.FC<HistogramChartProps> = React.memo(
       setActiveIdx(idx);
     }, []);
 
-    const isEmpty =
-      state === 'ready' && (safeBins.length === 0 || metrics.total <= 0);
-    const effectiveState = isEmpty ? 'empty' : state;
+    const effectiveState = resolvePreviewEffectiveState(
+      state,
+      previewEnabled,
+      safeBins.length > 0 && metrics.total > 0
+    );
 
     const onKeyDown = useChartKeyboardScrub(
       safeBins.length,
@@ -216,10 +226,10 @@ export const HistogramChart: React.FC<HistogramChartProps> = React.memo(
                   <div
                     key={idx}
                     className={`absolute inset-x-0 pointer-events-none ${
-                      idx === 0
-                        ? 'border-t border-[var(--ax-on)]/25'
-                        : 'border-t border-dashed border-[var(--ax-bdr)]'
-                    }`}
+ idx === 0
+ ? 'border-t border-[var(--ax-on)]/25'
+ : 'border-t border-dashed border-[var(--ax-bdr)]'
+ }`}
                     style={{ bottom: `${pct}%` }}
                   />
                 );
@@ -267,8 +277,8 @@ export const HistogramChart: React.FC<HistogramChartProps> = React.memo(
                         <span
                           dir="ltr"
                           className={`ax-nv absolute font-semibold whitespace-nowrap pointer-events-none z-20 ${
-                            isMedian || isActive ? 'text-[var(--ax-on)]' : 'text-[var(--ax-sub)]'
-                          }`}
+ isMedian || isActive ? 'text-[var(--ax-on)]' : 'text-[var(--ax-sub)]'
+ }`}
                           style={{
                             bottom: `calc(${Math.max(4, heightPct)}% + 4px)`,
                           }}
@@ -316,8 +326,8 @@ export const HistogramChart: React.FC<HistogramChartProps> = React.memo(
                   <div key={bin.id} className="flex flex-col items-center min-w-0">
                     <span
                       className={`ax-tk truncate w-full ${
-                        isEmph ? 'text-[var(--ax-on)] font-semibold' : ''
-                      }`}
+ isEmph ? 'text-[var(--ax-on)] font-semibold' : ''
+ }`}
                     >
                       {bin.label}
                     </span>

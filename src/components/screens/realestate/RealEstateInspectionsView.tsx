@@ -50,6 +50,7 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -683,10 +684,10 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
           return (
             <span
               className={`t-small font-semibold px-2.5 py-1 rounded-full ${
-                isEntry
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-              }`}
+ isEntry
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+ }`}
             >
               {isEntry ? (isAr ? 'معاينة دخول' : 'Entrée') : isAr ? 'معاينة خروج' : 'Sortie'}
             </span>
@@ -855,7 +856,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
   const activeVisitBranch = selectedVisit ? resolveRecordBranch(selectedVisit, branchesById, currentBranch, language) : null;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الزيارات' : isEn ? 'Visits' : 'Visites'}
@@ -881,51 +882,8 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
             {isAr ? 'طباعة محضر معاينة' : 'Imprimer Constat'}
           </AtriumButton>
         }
-        primaryAction={
-          !isReadOnlyAuditor
-            ? mainTab === 'inspections'
-              ? {
-                  label: isAr
-                    ? 'محضر معاينة جديد'
-                    : isEn
-                    ? 'New Inspection'
-                    : 'Nouveau Constat',
-                  onClick: () => openCreateInspectionModal(),
-                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                  dataAction: 're-new-inspection',
-                }
-              : {
-                  label: isAr
-                    ? 'وصل معاينة جديد'
-                    : isEn
-                    ? 'New Visit Receipt'
-                    : 'Nouveau Bon de Visite',
-                  onClick: () => setIsBonDeVisiteModalOpen(true),
-                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                  dataAction: 're-new-visit',
-                }
-            : undefined
-        }
-      />
-
-      <BeadTabs
-        value={mainTab}
-        onValueChange={(v) => setMainTab(v as 'inspections' | 'visits')}
-        onTransitionSettle={tabTransition.notifySettled}
-        aria-label="Mode Mémorial"
-        options={[
-          { value: 'inspections', label: isAr ? 'محاضر تسليم الأماكن' : 'États des Lieux', count: inspections.length },
-          { value: 'visits', label: isAr ? 'وصولات المعاينة GPS' : 'Bons de Visite', count: visits.length },
-        ]}
-      />
-
-      <TabTransitionPanel
-        isSwitching={tabTransition.isSwitching}
-        revealKey={tabTransition.revealKey}
-        className="space-y-6"
-        skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
-      >
-      <ScreenKpiBanner
+        kpis={
+          <ScreenKpisDropdownFromBanner
         heading={
           displayMainTab === 'inspections'
             ? isAr ? 'إحصائيات محاضر المعاينة' : 'Registre des États des Lieux'
@@ -994,10 +952,55 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
               }
         }
       />
+        }
+        primaryAction={
+          !isReadOnlyAuditor
+            ? mainTab === 'inspections'
+              ? {
+                  label: isAr
+                    ? 'محضر معاينة جديد'
+                    : isEn
+                    ? 'New Inspection'
+                    : 'Nouveau Constat',
+                  onClick: () => openCreateInspectionModal(),
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  dataAction: 're-new-inspection',
+                }
+              : {
+                  label: isAr
+                    ? 'وصل معاينة جديد'
+                    : isEn
+                    ? 'New Visit Receipt'
+                    : 'Nouveau Bon de Visite',
+                  onClick: () => setIsBonDeVisiteModalOpen(true),
+                  icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                  dataAction: 're-new-visit',
+                }
+            : undefined
+        }
+      />
 
-      <ScreenPod>
+      <BeadTabs calm
+        value={mainTab}
+        onValueChange={(v) => setMainTab(v as 'inspections' | 'visits')}
+        onTransitionSettle={tabTransition.notifySettled}
+        aria-label="Mode Mémorial"
+        options={[
+          { value: 'inspections', label: isAr ? 'محاضر تسليم الأماكن' : 'États des Lieux', count: inspections.length },
+          { value: 'visits', label: isAr ? 'وصولات المعاينة GPS' : 'Bons de Visite', count: visits.length },
+        ]}
+      />
+
+      <TabTransitionPanel
+        isSwitching={tabTransition.isSwitching}
+        revealKey={tabTransition.revealKey}
+        className="flex flex-col gap-6 sm:gap-8"
+        skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
+      >
+
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             displayMainTab === 'inspections'
               ? isAr ? 'محاضر تسليم واستلام الأماكن' : "Registre des États des Lieux d'Entrée & Sortie"
               : isAr ? 'وصولات المعاينة الرقمية' : 'Bons de Visite Numériques & GPS'
@@ -1618,7 +1621,7 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
           dir={isAr ? 'rtl' : 'ltr'}
         >
           <div className="flex items-center justify-between gap-3">
-            <h2 className="t-h3 font-semibold text-[var(--ink)]">
+            <h2 className="t-pod font-semibold text-[var(--ink)]">
               {editingInspection
                 ? isAr
                   ? 'تعديل محضر المعاينة'
@@ -1798,12 +1801,9 @@ export const RealEstateInspectionsView: React.FC<any> = () => {
           className="bg-[var(--card)] text-[var(--ink)] p-6 space-y-4 w-full"
           dir={isAr ? 'rtl' : 'ltr'}
         >
-          <div className="flex items-center gap-2 text-[var(--warn-fg)]">
-            <Lock size={20} strokeWidth={2} aria-hidden="true" />
-            <h3 className="t-h3 font-semibold text-[var(--ink)]">
-              {isAr ? 'تأكيد الاعتماد والقفل النهائي' : isEn ? 'Confirm Permanent Lock' : 'Confirmer la validation définitive'}
-            </h3>
-          </div>
+          <h3 className="t-dialog font-semibold text-[var(--ink)]">
+            {isAr ? 'تأكيد الاعتماد والقفل النهائي' : isEn ? 'Confirm Permanent Lock' : 'Confirmer la validation définitive'}
+          </h3>
           <p className="t-small text-[var(--atr-ink-2)]">
             {isAr
               ? `بعد مصادقة محضر "${lockConfirmTarget?.propertyTitle || ''}" وقفله، يصبح غير قابل للتعديل أو الحذف نهائياً.`

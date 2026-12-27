@@ -39,9 +39,18 @@ import {
   useUndoToolbarController,
 } from '../../ui/EmbeddedUndoHistoryPanel';
 import { BeadTabs } from '../../ui/live/BeadTabs';
+import { ArchivedTasksHistoryPanel, useArchivedTasksCount } from '../../common/history/ArchivedTasksHistoryPanel';
+import { useHistoryTabRequest, useNotificationHistoryCount } from '../../common/history/historyNavigation';
+
+const NotificationHistoryTab = React.lazy(() =>
+  import('../settings/NotificationHistoryTab').then((m) => ({
+    default: m.NotificationHistoryTab,
+  }))
+);
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -65,10 +74,8 @@ import {
 
 type SalonHistorySourceTab =
   | 'all'
-  | 'appointments'
-  | 'chairs_hammam'
-  | 'boutique'
-  | 'packages_cards'
+  | 'notifications'
+  | 'archived_tasks'
   | 'undo';
 type SalonHistoryKind = 'appointment' | 'sale' | 'package' | 'gift_card';
 type SalonHistoryChannel = 'appointment' | 'chair' | 'hammam' | 'package' | 'gift_card' | 'boutique';
@@ -166,7 +173,16 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
   >('All');
   const [branchFilter, setBranchFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const archivedTasksCount = useArchivedTasksCount(currentBusinessId, currentBranchId);
+  const notificationsCount = useNotificationHistoryCount(currentBusinessId, currentBranchId);
+  const handleRequestedHistoryTab = useCallback(
+    (tab: 'archived_tasks' | 'notifications') => setSourceTab(tab),
+    []
+  );
+  useHistoryTabRequest(handleRequestedHistoryTab);
   const isUndoTab = sourceTab === 'undo';
+  const isArchivedTasksTab = sourceTab === 'archived_tasks';
+  const isNotificationsTab = sourceTab === 'notifications';
   const viewTransition = useTabTransition(viewMode, {
     kind: 'segmented',
     enabled: !isUndoTab,
@@ -388,11 +404,6 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
   const filteredEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return historyEntries.filter((e) => {
-      if (sourceTab === 'appointments' && e.channel !== 'appointment') return false;
-      if (sourceTab === 'chairs_hammam' && e.channel !== 'chair' && e.channel !== 'hammam') return false;
-      if (sourceTab === 'boutique' && e.channel !== 'boutique') return false;
-      if (sourceTab === 'packages_cards' && e.channel !== 'package' && e.channel !== 'gift_card') return false;
-
       if (statusFilter === 'Completed') {
         if (ACTIVE_APT_STATUSES.has(e.status) || NEGATIVE_STATUSES.has(e.status)) return false;
       }
@@ -425,7 +436,6 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
     });
   }, [
     historyEntries,
-    sourceTab,
     statusFilter,
     selectedMethodFilter,
     selectedChannelFilter,
@@ -520,13 +530,11 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
   const sourceTabItems = useMemo(
     () => [
       { value: 'all' as const, label: L('All', 'Tout', 'الكل'), count: historyStats.totalCount },
-      { value: 'appointments' as const, label: L('Appointments', 'Rendez-vous', 'المواعيد'), count: historyStats.appointmentsCount },
-      { value: 'chairs_hammam' as const, label: L('Chairs & Hammam', 'Fauteuils & Hammam', 'الكراسي والحمام'), count: historyStats.chairsHammamCount },
-      { value: 'boutique' as const, label: L('Boutique POS', 'Boutique POS', 'المتجر'), count: historyStats.boutiqueCount },
-      { value: 'packages_cards' as const, label: L('Packages & Gift Cards', 'Forfaits & Cartes', 'الباقات والبطاقات'), count: historyStats.packagesCardsCount },
-      { value: 'undo' as const, label: L('Undo Log', 'Annulations', 'سجل التراجع'), count: appointmentUndoCount },
+      { value: 'notifications' as const, label: L('Notifications', 'Notifications', 'الإشعارات'), count: notificationsCount },
+      { value: 'archived_tasks' as const, label: L('Task Archive', 'Archive tâches', 'أرشيف المهام'), count: archivedTasksCount },
+      { value: 'undo' as const, label: L('Undos', 'Annulations', 'الإلغاءات'), count: appointmentUndoCount },
     ],
-    [L, historyStats, appointmentUndoCount]
+    [L, historyStats.totalCount, notificationsCount, archivedTasksCount, appointmentUndoCount]
   );
 
   const filterSections = useMemo<KineticFilterSection[]>(
@@ -653,25 +661,25 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
           return (
             <span
               className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-semibold ${
-                isNegative
-                  ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-                  : isCompleted
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                  : isInChair
-                  ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
-                  : 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
-              }`}
+ isNegative
+ ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+ : isCompleted
+ ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+ : isInChair
+ ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+ : 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300'
+ }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  isNegative
-                    ? 'bg-rose-500'
-                    : isCompleted
-                    ? 'bg-emerald-500'
-                    : isInChair
-                    ? 'bg-amber-500'
-                    : 'bg-blue-500'
-                }`}
+ isNegative
+ ? 'bg-rose-500'
+ : isCompleted
+ ? 'bg-emerald-500'
+ : isInChair
+ ? 'bg-amber-500'
+ : 'bg-blue-500'
+ }`}
               />
               {localizeStatus(entry.status, language)}
             </span>
@@ -833,18 +841,12 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
   }
 
   return (
-    <div className="w-full space-y-6 animate-in fade-in duration-200 relative">
+    <div className="w-full flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200 relative">
       <ScreenHeaderBar
         icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'السجل' : isEn ? 'History' : 'Historique'}
-        primaryAction={{
-          label: isAr ? 'طباعة السجل' : isEn ? 'Print Ledger' : 'Imprimer Journal',
-          icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
-          onClick: () => setPrintSheetState({ mode: 'ledger' }),
-        }}
-      />
-
-      <ScreenKpiBanner
+        kpis={
+          <ScreenKpisDropdownFromBanner
         heading={isAr ? 'سجل التدقيق والأداء' : isEn ? 'Audit & History Ledger' : 'Registre d’Audit & Prestations'}
         language={language}
         primaryCard={{
@@ -853,7 +855,10 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
           count: historyStats.completedCount,
           tone: 'emerald',
           isActive: statusFilter === 'Completed',
-          onToggle: () => setStatusFilter((p) => (p === 'Completed' ? 'All' : 'Completed')),
+          onToggle: () => {
+            if (sourceTab !== 'all') setSourceTab('all');
+            setStatusFilter((p) => (p === 'Completed' ? 'All' : 'Completed'));
+          },
         }}
         secondaryCard={{
           label: isAr ? 'في الكرسي الآن' : isEn ? 'In Chair Now' : 'Au Fauteuil',
@@ -862,7 +867,7 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
           tone: 'terracotta',
           isActive: statusFilter === 'InChair',
           onToggle: () => {
-            if (isUndoTab) setSourceTab('all');
+            if (sourceTab !== 'all') setSourceTab('all');
             setStatusFilter((p) => (p === 'InChair' ? 'All' : 'InChair'));
           },
         }}
@@ -877,17 +882,39 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
           caption: `${currentBranch?.name || 'Salon'} · ${isAr ? 'وصولات 80mm' : 'Tickets 80mm Certifiés'}`,
         }}
       />
+        }
+        primaryAction={{
+          label: isAr ? 'طباعة السجل' : isEn ? 'Print Ledger' : 'Imprimer Journal',
+          icon: <Printer size={16} strokeWidth={2} aria-hidden="true" />,
+          onClick: () => setPrintSheetState({ mode: 'ledger' }),
+        }}
+      />
 
-      <BeadTabs
+
+      <BeadTabs calm
         value={sourceTab}
         onChange={(v) => setSourceTab(v as SalonHistorySourceTab)}
         options={sourceTabItems}
         className="w-fit max-w-full"
       />
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
+        {isArchivedTasksTab ? (
+          <ArchivedTasksHistoryPanel
+            businessId={currentBusinessId}
+            branchId={currentBranchId}
+            language={language}
+          />
+        ) : isNotificationsTab ? (
+          <React.Suspense
+            fallback={<VerticalTabSkeleton preset="collection_table" rowCount={5} />}
+          >
+            <NotificationHistoryTab embedded />
+          </React.Suspense>
+        ) : (
+        <>
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             isUndoTab
               ? undoController.title
               : isAr
@@ -1031,6 +1058,8 @@ export const AppointmentHistoryView: React.FC = React.memo(() => {
               hasActiveFilters={hasActiveAdvancedFilters || statusFilter !== 'All' || searchQuery.trim().length > 0}
             />
           </TabTransitionPanel>
+        )}
+        </>
         )}
       </ScreenPod>
 

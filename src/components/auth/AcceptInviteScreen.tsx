@@ -10,7 +10,6 @@ import {
 } from '../../services/store';
 import { t } from '../../utils/i18n';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
-import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
 import { LabelInput } from '../ui/LabelInput';
 import { AtriumButton } from '../ui/AtriumButton';
 import { LivePopoverPanel, popoverClasses } from '../ui/live/LivePopoverPanel';
@@ -106,32 +105,35 @@ export const AcceptInviteScreen: React.FC<{ onAccepted?: () => void }> = ({ onAc
 
   return (
     <OnboardingBackdrop
-      variant="dark"
+      variant="light"
       stageMode="auth"
       ribPitch={14}
       blur={3}
       dir={isAr ? 'rtl' : 'ltr'}
-      className="dark selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
+      className="selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
     >
+      {/* True Viewport-Center Atrium Logo matching Onboarding */}
+      <div
+        aria-hidden="false"
+        className="pointer-events-none fixed top-[clamp(18px,2.8dvh,30px)] left-1/2 -translate-x-1/2 z-30 hidden lg:flex items-center justify-center"
+      >
+        <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 38 : 46} />
+      </div>
+
       <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col">
         <main
-          className={`relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] pt-[clamp(8px,1.5dvh,20px)] ${
-            !isTightHeight
-              ? 'pb-[clamp(8px,1.5dvh,20px)] overflow-visible'
-              : 'pb-[32px] overflow-y-auto'
+          className={`relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] pt-[clamp(16px,2.5dvh,28px)] lg:pt-[clamp(76px,10dvh,96px)] ${
+            !isTightHeight ? 'pb-[clamp(8px,1.5dvh,20px)] overflow-visible' : 'pb-[32px] overflow-y-auto'
           } flex-1 min-h-0 flex flex-col items-center`}
         >
           <div className="relative w-full min-h-0 flex-1 flex flex-col max-h-[860px] my-auto">
-            <div className="w-full min-h-full flex-1 flex flex-col justify-center lg:flex-row lg:items-stretch lg:justify-between lg:gap-[clamp(48px,5vw,96px)]">
-              <div className="hidden lg:flex shrink-0 h-full min-h-0 flex-col items-center justify-center">
-                <OnboardingShowcaseCard isAr={isAr} />
-              </div>
-
-              <div className="w-full max-w-[560px] lg:flex-1 lg:min-w-[420px] lg:max-w-[560px] mx-auto lg:mx-0 h-full min-h-0 flex flex-col justify-center gap-[clamp(20px,3dvh,28px)] py-[clamp(8px,1.5dvh,16px)]">
+            <div className="w-full min-h-full flex-1 flex flex-col justify-center items-center">
+              <div className="w-full max-w-[460px] mx-auto min-h-0 flex flex-col justify-center gap-[clamp(20px,2.8dvh,28px)] py-[clamp(8px,1.5dvh,16px)] overflow-visible">
                 <div className="flex flex-col gap-[clamp(16px,2.2dvh,22px)] shrink-0">
-                  <div className="flex items-center justify-between gap-3">
-                    <AtriumLogo variant="horizontal" tone="on-black" height={isCompactHeight ? 32 : 40} />
-
+                  <div className="flex lg:hidden items-center justify-center">
+                    <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 34 : 40} />
+                  </div>
+                  <div className="flex items-center justify-end gap-3">
                     <div className="relative z-30">
                       <button
                         ref={setLangAnchorEl}
@@ -143,7 +145,7 @@ export const AcceptInviteScreen: React.FC<{ onAccepted?: () => void }> = ({ onAc
                         onClick={() => setLangMenuOpen((v) => !v)}
                         className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/[0.06] hover:bg-white/[0.12] [--sq-stroke:rgba(255,255,255,0.14)] text-white t-small font-medium flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                       >
-                        <Globe size={15} strokeWidth={2} className="text-[var(--brand-on-dark)] shrink-0" aria-hidden="true" />
+                        <Globe size={15} strokeWidth={2} className="text-[var(--ob-text-muted)] shrink-0" aria-hidden="true" />
                         <span>{language === 'ar' ? 'العربية' : language === 'fr' ? 'Français' : 'English'}</span>
                       </button>
 
@@ -151,7 +153,7 @@ export const AcceptInviteScreen: React.FC<{ onAccepted?: () => void }> = ({ onAc
                         anchor={langAnchorEl}
                         open={langMenuOpen}
                         role="menu"
-                        theme="dark"
+                        theme="light"
                         placement="bottom-end"
                         width={192}
                         focus="first"
@@ -207,26 +209,14 @@ export const AcceptInviteScreen: React.FC<{ onAccepted?: () => void }> = ({ onAc
                         ? 'Accepter votre invitation'
                         : 'Accept your invitation'}
                     </h1>
-                    <p className="text-[var(--ob-text-muted,#D9BEB0)] t-small sm:text-[15px] leading-relaxed max-w-[54ch]">
-                      {pendingInvite?.accountName
-                        ? isAr
-                          ? `لديك دعوة معلقة للانضمام إلى ${pendingInvite.accountName}${pendingInvite.role ? ` بدور ${pendingInvite.role}` : ''}. أدخل رمز الدعوة للمتابعة.`
-                          : isFr
-                          ? `Vous êtes invité à rejoindre ${pendingInvite.accountName}${pendingInvite.role ? ` en tant que ${pendingInvite.role}` : ''}. Saisissez votre code d’invitation pour continuer.`
-                          : `You are invited to join ${pendingInvite.accountName}${pendingInvite.role ? ` as ${pendingInvite.role}` : ''}. Enter your invitation code to continue.`
-                        : isAr
-                        ? 'لديك دعوة فريق معلقة مرتبطة ببريدك الإلكتروني. أدخل رمز الدعوة لإكمال الانضمام.'
-                        : isFr
-                        ? 'Une invitation d’équipe est liée à votre e-mail. Saisissez votre code pour rejoindre l’espace.'
-                        : 'A team invitation is linked to your email. Enter your invitation code to finish joining.'}
-                    </p>
-                    {pendingInvite?.email && (
-                      <div className="t-small text-[#D9BEB0] flex items-center gap-2">
-                        <span>{pendingInvite.email}</span>
+                    {(pendingInvite?.accountName || pendingInvite?.email) && (
+                      <div className="t-small text-[var(--ob-text-muted)] flex flex-wrap items-center gap-2">
+                        {pendingInvite.accountName && <span className="font-semibold text-[var(--ob-text-heading)]">{pendingInvite.accountName}</span>}
+                        {pendingInvite.email && <span>{pendingInvite.email}</span>}
                         {pendingInvite.role && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="text-[var(--ob-amber,#FF8F63)]">{pendingInvite.role}</span>
+                            <span className="font-semibold text-[var(--ob-accent-fg)]">{pendingInvite.role}</span>
                           </>
                         )}
                       </div>
@@ -263,7 +253,7 @@ export const AcceptInviteScreen: React.FC<{ onAccepted?: () => void }> = ({ onAc
                       if (error) setError(null);
                     }}
                     prefix={
-                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]">
+                      <span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-text-muted,#4A3E38)]">
                         <KeyRound size={20} strokeWidth={1.8} aria-hidden="true" />
                       </span>
                     }
@@ -299,9 +289,10 @@ export const AcceptInviteScreen: React.FC<{ onAccepted?: () => void }> = ({ onAc
 
                     <button
                       type="button"
+                      data-ob-btn="surface"
                       disabled={isSubmitting}
                       onClick={() => void cancelPendingInviteAndSignOutAction()}
-                      className="min-h-[46px] px-4 rounded-[12px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.14] text-white/90 t-small font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                      className="min-h-[46px] px-4 rounded-[12px] t-small font-semibold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
                     >
                       <LogOut size={16} strokeWidth={1.9} aria-hidden="true" />
                       <span>{isAr ? 'تسجيل الخروج' : isFr ? 'Déconnexion' : 'Sign out'}</span>

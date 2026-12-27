@@ -278,8 +278,8 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
   };
 
   return (
-    <div data-testid="membership-courts-panel" className="space-y-6">
-      <ScreenPod>
+    <div data-testid="membership-courts-panel" className="flex flex-col gap-6 sm:gap-8">
+      <ScreenPod variant="plain">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--atr-divider)]">
           <h2 className="t-card font-semibold text-[var(--ink)]">
             {L('Courts, Lanes & Sports Resources', 'Terrains, Couloirs & Ressources', 'الملاعب والممرات والمرافق')}
@@ -383,7 +383,7 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
       </ScreenPod>
 
       {courtBookings.length > 0 && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <h3 className="t-card font-semibold text-[var(--ink)] mb-3">
             {L('Court & Resource Reservations', 'Réservations Terrains & Zones', 'سجل حجوزات الملاعب')}
           </h3>
@@ -408,14 +408,14 @@ export const MembershipCourtsPanel: React.FC<{ language: string }> = ({ language
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span
                       className={`px-2.5 py-0.5 rounded-full t-small font-semibold ${
-                        bk.status === 'Cancelled'
-                          ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
-                          : bk.status === 'Completed'
-                          ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                          : bk.status === 'CheckedIn'
-                          ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300'
-                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
-                      }`}
+ bk.status === 'Cancelled'
+ ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+ : bk.status === 'Completed'
+ ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+ : bk.status === 'CheckedIn'
+ ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300'
+ : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+ }`}
                     >
                       {bk.status}
                     </span>

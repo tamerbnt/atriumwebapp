@@ -55,6 +55,7 @@ interface SkeletonTableProps {
   columns?: SkeletonColumnDef[];
   rowCount?: number;
   showHeaderControls?: boolean;
+  calm?: boolean;
 }
 
 export const SkeletonTable: React.FC<SkeletonTableProps> = ({
@@ -67,6 +68,7 @@ export const SkeletonTable: React.FC<SkeletonTableProps> = ({
   ],
   rowCount = 6,
   showHeaderControls = true,
+  calm = false,
 }) => {
   return (
     <div
@@ -96,12 +98,16 @@ export const SkeletonTable: React.FC<SkeletonTableProps> = ({
 
       {/* Table Surface */}
       <div
-        data-sq="table"
-        data-sq-border="solid"
-        className="w-full p-[var(--table-pad,8px)] bg-[var(--card)]"
+        data-sq={calm ? undefined : 'table'}
+        data-sq-border={calm ? undefined : 'solid'}
+        className={calm ? 'w-full' : 'w-full p-[var(--table-pad,8px)] bg-[var(--card)]'}
       >
         {/* Table Header Row */}
-        <div className="h-[var(--head-h,36px)] flex items-center px-[var(--row-inset,12px)] border-b border-[var(--atr-divider)] bg-[var(--pod)]/80 gap-[var(--col-gap,16px)]">
+        <div
+          className={`h-[var(--head-h,36px)] flex items-center px-[var(--row-inset,12px)] border-b border-[var(--atr-divider)] gap-[var(--col-gap,16px)] ${
+ calm ? 'bg-transparent' : 'bg-[var(--pod)]/80'
+ }`}
+        >
           <SkeletonBox width={20} height={20} rounded="rounded-[var(--r-check,6px)]" className="shrink-0" />
           {columns.map((col, idx) => (
             <div
@@ -323,16 +329,20 @@ export const SkeletonChart: React.FC<{ height?: number }> = ({ height = 280 }) =
 // ==========================================
 export interface SkeletonPageHeaderProps {
   hasIcon?: boolean;
+  hasSubtitle?: boolean;
   hasViewToggle?: boolean;
   hasFacility?: boolean;
+  hasKpisBtn?: boolean;
   hasActionBtn?: boolean;
   actionBtnWidth?: number;
 }
 
 export const SkeletonPageHeader: React.FC<SkeletonPageHeaderProps> = ({
-  hasIcon = true,
+  hasIcon = false,
+  hasSubtitle = false,
   hasViewToggle = false,
-  hasFacility = false,
+  hasFacility: _hasFacility = false,
+  hasKpisBtn = false,
   hasActionBtn = true,
   actionBtnWidth = 160,
 }) => {
@@ -340,27 +350,30 @@ export const SkeletonPageHeader: React.FC<SkeletonPageHeaderProps> = ({
     <div
       role="status"
       aria-label="Loading page navigation"
-      className="flex flex-col md:flex-row md:items-center justify-between gap-[var(--s4,16px)]"
+      className="flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s4,16px)]"
     >
       <div className="flex items-center gap-[var(--ph-gap,16px)]">
         {hasIcon && (
           <SkeletonBox width={48} height={48} sq="tile-lg" className="shrink-0" />
         )}
-        <div className="flex flex-col gap-[var(--ph-sub-gap,4px)]">
-          <SkeletonText size="xl" width="180px" />
-          <SkeletonText size="xs" width="280px" />
+        <div className="flex flex-col gap-1.5">
+          <SkeletonText size="xl" width="180px" className="h-[30px]" />
+          {hasSubtitle && <SkeletonText size="xs" width="240px" />}
         </div>
       </div>
 
-      <div className="flex items-center gap-[var(--s2,8px)] flex-wrap">
+      <div className="flex items-center gap-[10px] sm:gap-[12px] flex-wrap">
         {hasViewToggle && (
           <SkeletonBox width={190} height={40} sq="ctl" />
+        )}
+        {hasKpisBtn && (
+          <SkeletonBox width={88} height={44} rounded="rounded-[12px]" />
         )}
         {hasActionBtn && (
           <SkeletonBox
             width={actionBtnWidth}
-            height={40}
-            sq="ctl"
+            height={44}
+            rounded="rounded-[12px]"
             className="!bg-[var(--pri)]/25"
           />
         )}
@@ -393,7 +406,7 @@ export const SkeletonSchedulerView: React.FC<SkeletonSchedulerViewProps> = ({
   actionBtnWidth = 175,
 }) => {
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)] animate-in fade-in duration-200" role="status" aria-label="Loading schedule roster">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" role="status" aria-label="Loading schedule roster">
       <OfflineRetryBanner
         isOffline={isOffline}
         isTimedOut={isTimedOut}
@@ -531,7 +544,6 @@ const SkeletonPodHeader: React.FC<{ extraActionsCount?: 0 | 1 | 2 }> = ({
           width={142}
           height={40}
           sq="ctl"
-          className="!bg-[var(--pri)]/25"
         />
       )}
       <SkeletonBox width={108} height={40} sq="ctl" />
@@ -546,16 +558,14 @@ const SkeletonPodSection: React.FC<{
 }> = ({ layout = 'equal', titleWidth = '210px', children }) => {
   const gridClass =
     layout === 'equal'
-      ? 'grid-cols-1 md:grid-cols-2 gap-[var(--card-gap,12px)]'
-      : 'grid-cols-1 lg:grid-cols-12 gap-[var(--card-gap,12px)]';
+      ? 'grid-cols-1 md:grid-cols-2 gap-[var(--s4,16px)] lg:gap-[var(--pod-gap,24px)]'
+      : 'grid-cols-1 lg:grid-cols-12 gap-[var(--s4,16px)] lg:gap-[var(--pod-gap,24px)]';
 
   return (
     <section
-      data-sq="panel"
-      data-sq-border="solid"
-      className="bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--s3,12px)]"
+      className="bg-transparent p-0 flex flex-col gap-[var(--s4,16px)]"
     >
-      <div className="flex items-center justify-between gap-[var(--s3,12px)] px-[var(--s3,12px)] pt-[var(--s1,4px)]">
+      <div className="flex items-center justify-between gap-[var(--s3,12px)]">
         <SkeletonText size="base" width={titleWidth} />
       </div>
       <div className={`grid ${gridClass} items-stretch`}>{children}</div>
@@ -568,21 +578,18 @@ const SkeletonPodCard: React.FC<{
   spanClass: string;
   featured?: boolean;
   hasFilter?: boolean;
-}> = ({ kind, spanClass, featured = false, hasFilter = true }) => {
+}> = ({ kind, spanClass, hasFilter = true }) => {
   const isKpi = kind === 'kpi-spark' || kind === 'kpi-inverse';
-  const surfaceClass = featured
-    ? 'bg-[var(--hero)] [--sq-stroke:var(--hero-line)]'
-    : 'bg-[var(--card)]';
-  const mutedBoxClass = featured ? '!bg-white/10' : '';
-  const accentBoxClass = featured ? '!bg-[var(--logo)]/35' : '!bg-[var(--pri)]/25';
+  const mutedBoxClass = '';
+  const accentBoxClass = 'opacity-70';
 
   return (
     <div
       data-sq="card"
       data-sq-border="solid"
-      className={`${spanClass} ${surfaceClass} p-[var(--card-pad,20px)] flex flex-col justify-between gap-[var(--card-body-gap,20px)] ${
-        isKpi ? 'min-h-[var(--kpi-min-h,168px)]' : 'min-h-[248px]'
-      }`}
+      className={`${spanClass} sq-elev-card bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] p-[var(--card-pad,20px)] flex flex-col justify-between gap-[var(--card-body-gap,20px)] ${
+ isKpi ? 'min-h-[var(--kpi-min-h,168px)]' : 'min-h-[248px]'
+ }`}
     >
       {/* Card Header */}
       <div className="flex items-start justify-between gap-[var(--card-head-gap,12px)]">
@@ -690,7 +697,7 @@ const SkeletonPodCard: React.FC<{
           </div>
         </div>
       ) : kind === 'bubble' ? (
-        <div className="relative h-[var(--chart-h,160px)] border-b border-l border-[var(--atr-divider)] flex items-center justify-around px-[var(--s4,16px)]">
+        <div className="relative h-[var(--chart-h,160px)] flex items-center justify-around px-[var(--s4,16px)]">
           <SkeletonCircle size={28} className={mutedBoxClass} />
           <SkeletonCircle size={40} className={accentBoxClass} />
           <SkeletonCircle size={24} className={mutedBoxClass} />
@@ -719,7 +726,7 @@ const SkeletonPodCard: React.FC<{
           ))}
         </div>
       ) : (
-        <div className="flex items-end justify-between gap-[var(--s3,12px)] h-[var(--chart-h,160px)] pt-[var(--s2,8px)] px-[var(--s1,4px)] border-b border-[var(--atr-divider)]">
+        <div className="flex items-end justify-between gap-[var(--s3,12px)] h-[var(--chart-h,160px)] pt-[var(--s2,8px)] px-[var(--s1,4px)]">
           {[48, 76, 62, 92, 56, 82, 68, 86].map((h, i) => (
             <SkeletonBox
               key={`vb_${i}`}
@@ -751,7 +758,7 @@ const SkeletonDashboardShell: React.FC<SkeletonDashboardShellProps> = ({
   children,
 }) => (
   <div
-    className="flex flex-col gap-[var(--pod-gap,16px)] animate-in fade-in duration-200"
+    className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200"
     role="status"
     aria-label={ariaLabel}
   >
@@ -803,7 +810,7 @@ export const SkeletonPosRegister: React.FC<SkeletonPosRegisterProps> = ({
   onRetry,
 }) => {
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)] animate-in fade-in duration-200" role="status" aria-label="Loading POS register">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" role="status" aria-label="Loading POS register">
       <OfflineRetryBanner
         isOffline={isOffline}
         isTimedOut={isTimedOut}
@@ -933,7 +940,7 @@ export const SkeletonCalendarTimeline: React.FC<SkeletonCalendarTimelineProps> =
   onRetry,
 }) => {
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)] animate-in fade-in duration-200" role="status" aria-label="Loading calendar timetable">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" role="status" aria-label="Loading calendar timetable">
       <OfflineRetryBanner isOffline={isOffline} isTimedOut={isTimedOut} onRetry={onRetry} />
       <SkeletonPageHeader hasViewToggle hasFacility hasActionBtn />
 
@@ -1023,7 +1030,7 @@ export const SkeletonKanbanPipeline: React.FC<SkeletonKanbanPipelineProps> = ({
   onRetry,
 }) => {
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)] animate-in fade-in duration-200" role="status" aria-label="Loading kanban pipeline">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" role="status" aria-label="Loading kanban pipeline">
       <OfflineRetryBanner isOffline={isOffline} isTimedOut={isTimedOut} lastSyncedAt={lastSyncedAt} onRetry={onRetry} />
       <SkeletonPageHeader hasActionBtn />
 
@@ -1088,7 +1095,7 @@ export const SkeletonFinanceAudit: React.FC<SkeletonFinanceAuditProps> = ({
   onRetry,
 }) => {
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)] animate-in fade-in duration-200" role="status" aria-label="Loading finance overview">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" role="status" aria-label="Loading finance overview">
       <OfflineRetryBanner isOffline={isOffline} isTimedOut={isTimedOut} lastSyncedAt={lastSyncedAt} onRetry={onRetry} />
       <SkeletonPageHeader hasFacility hasActionBtn actionBtnWidth={170} />
 
@@ -1130,6 +1137,7 @@ export interface SkeletonCollectionScreenProps {
   hasFacility?: boolean;
   hasActionBtn?: boolean;
   actionBtnWidth?: number;
+  calm?: boolean;
   isOffline?: boolean;
   isTimedOut?: boolean;
   lastSyncedAt?: string | null;
@@ -1148,98 +1156,91 @@ export const SkeletonCollectionScreen: React.FC<SkeletonCollectionScreenProps> =
     { width: '100px' },
   ],
   viewMode = 'list',
-  hasIcon = true,
+  hasIcon = false,
   hasViewToggle = true,
   hasFacility = false,
   hasActionBtn = true,
   actionBtnWidth = 156,
+  calm = true,
   isOffline,
   isTimedOut,
   lastSyncedAt,
   onRetry,
 }) => {
-  const gridColsClass = kpiLayout || (kpiCount === 4 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3');
-
   return (
-    <div data-skeleton="true" aria-busy="true" className="flex flex-col gap-[var(--pod-gap,16px)] animate-in fade-in duration-200" role="status" aria-label="Loading collection view">
+    <div
+      data-skeleton="true"
+      aria-busy="true"
+      className={
+        calm
+          ? 'flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200'
+          : 'flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200'
+      }
+      role="status"
+      aria-label="Loading collection view"
+    >
       <OfflineRetryBanner isOffline={isOffline} isTimedOut={isTimedOut} lastSyncedAt={lastSyncedAt} onRetry={onRetry} />
-      
-      {/* 1. Member-style Header Bar */}
-      <div className="pb-[var(--s2,8px)]">
-        <SkeletonPageHeader
-          hasIcon={hasIcon}
-          hasViewToggle={false}
-          hasFacility={hasFacility}
-          hasActionBtn={hasActionBtn}
-          actionBtnWidth={actionBtnWidth}
-        />
-      </div>
 
-      {/* 2. Top Metric Pod Tray (#F3EDE7, CornerRadius 28px) with 2 White + 1 Dark #1F1D1B Cards */}
-      {kpiCount > 0 && (
+      {/* 1. Text-only Header Bar matching ScreenHeaderBar (with compact KPI dropdown slot in calm mode) */}
+      <SkeletonPageHeader
+        hasIcon={hasIcon}
+        hasSubtitle={false}
+        hasViewToggle={false}
+        hasFacility={hasFacility}
+        hasKpisBtn={calm && kpiCount > 0}
+        hasActionBtn={hasActionBtn}
+        actionBtnWidth={actionBtnWidth}
+      />
+
+      {/* 2. Legacy Collapsed KPI Banner (non-calm only) */}
+      {!calm && kpiCount > 0 && (
         <div
           data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--s3,12px)]"
+          className="bg-[var(--card)] sq-elev-card [--sq-stroke:var(--sq-stroke-card)] rounded-[var(--r-panel,24px)] p-4 sm:p-5 flex items-center justify-between gap-3 min-h-[72px]"
         >
-          <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)]">
-            <SkeletonText size="sm" width="220px" />
-          </div>
-          <div className={`grid ${gridColsClass} gap-[var(--card-gap,12px)]`}>
-            {Array.from({ length: kpiCount }).map((_, i) => {
-              const isDarkCard = kpiCount >= 3 && i === kpiCount - 1;
-              return (
-                <div
-                  key={`coll_kpi_${i}`}
-                  data-sq="card"
-                  data-sq-border="solid"
-                  className={`p-[var(--card-pad,20px)] flex flex-col justify-between gap-[var(--s3,12px)] min-h-[var(--kpi-min-h,168px)] ${
-                    isDarkCard
-                      ? 'bg-[var(--hero)] [--sq-stroke:var(--hero-line)]'
-                      : 'bg-[var(--card)]'
-                  }`}
-                >
-                  <div className="flex flex-col gap-[var(--s2,8px)]">
-                    <div className="flex items-center justify-between gap-[var(--s2,8px)]">
-                      <SkeletonText size="xs" width="128px" className={isDarkCard ? '!bg-white/15' : ''} />
-                      {isDarkCard && <SkeletonBox width={72} height={24} rounded="rounded-full" className="!bg-[var(--hero-line)]" />}
-                    </div>
-                    {!isDarkCard && <SkeletonBox width={88} height={24} rounded="rounded-full" />}
-                  </div>
-                  <div className="flex flex-col gap-[var(--s2,8px)] mt-auto">
-                    <SkeletonText
-                      size="2xl"
-                      width="72px"
-                      className={isDarkCard ? '!bg-[var(--logo)]/40' : ''}
-                    />
-                    {isDarkCard && <SkeletonText size="xs" width="160px" className="!bg-white/10" />}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <SkeletonText size="sm" width="220px" className="h-[18px]" />
+          <SkeletonBox width={88} height={32} rounded="rounded-full" />
         </div>
       )}
 
-      {/* 3. Collection Pod (#F3EDE7): 5 Toolbar Controls + Table / Grid */}
+      {/* 3. Open-canvas collection (calm) or legacy pod */}
       <div
-        data-sq="panel"
-        data-sq-border="solid"
-        className="bg-[var(--pod)] p-[var(--pod-pad,12px)] flex flex-col gap-[var(--s3,12px)]"
+        data-sq={calm ? undefined : 'panel'}
+        data-sq-border={calm ? undefined : 'solid'}
+        className={
+          calm
+            ? 'flex flex-col gap-3 sm:gap-4'
+            : 'bg-[var(--pod)] rounded-[var(--r-panel,24px)] p-4 flex flex-col gap-[var(--s4,16px)]'
+        }
       >
-        <div className="flex flex-wrap items-center justify-between gap-[var(--s3,12px)] px-[var(--s3,12px)] pt-[var(--s1,4px)]">
-          <SkeletonText size="sm" width="180px" />
-          <div className="flex flex-wrap items-center gap-[var(--s2,8px)] ms-auto">
-            <SkeletonBox width={40} height={40} sq="ctl" />
-            <SkeletonBox width={210} height={40} sq="ctl" />
-            <SkeletonBox width={96} height={40} sq="ctl" />
-            {hasViewToggle && <SkeletonBox width={84} height={40} sq="ctl" />}
-            <SkeletonBox width={148} height={40} sq="ctl" className="!bg-[var(--pri)]/25" />
+        {calm ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <SkeletonBox width={180} height={36} rounded="rounded-[10px]" />
+              <SkeletonBox width={36} height={36} rounded="rounded-[10px]" />
+              <SkeletonBox width={36} height={36} rounded="rounded-[10px]" />
+            </div>
+            <div className="flex items-center gap-2 ms-auto">
+              {hasViewToggle && <SkeletonBox width={76} height={36} rounded="rounded-[10px]" />}
+              <SkeletonBox width={36} height={36} rounded="rounded-[10px]" />
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-1">
+            <SkeletonText size="sm" width="160px" className="h-[18px]" />
+            <div className="flex flex-wrap items-center gap-2 ms-auto">
+              <SkeletonBox width={36} height={36} rounded="rounded-[10px]" />
+              <SkeletonBox width={210} height={36} rounded="rounded-[10px]" />
+              <SkeletonBox width={36} height={36} rounded="rounded-[10px]" />
+              {hasViewToggle && <SkeletonBox width={76} height={36} rounded="rounded-[10px]" />}
+              <SkeletonBox width={36} height={36} rounded="rounded-[10px]" />
+            </div>
+          </div>
+        )}
 
         {viewMode === 'list' ? (
-          <SkeletonTable columns={columns} rowCount={6} showHeaderControls={false} />
+          <SkeletonTable columns={columns} rowCount={6} showHeaderControls={false} calm={calm} />
         ) : (
           <SkeletonCardGrid count={6} />
         )}
@@ -1569,7 +1570,7 @@ export const SkeletonAnalytics: React.FC<{
   onRetry?: () => Promise<void> | void;
 }> = ({ isOffline, isTimedOut, lastSyncedAt, onRetry }) => {
   return (
-    <div className="flex flex-col gap-[var(--pod-gap,16px)] animate-in fade-in duration-200" role="status" aria-label="Loading analytics">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" role="status" aria-label="Loading analytics">
       <OfflineRetryBanner isOffline={isOffline} isTimedOut={isTimedOut} lastSyncedAt={lastSyncedAt} onRetry={onRetry} />
       <SkeletonPageHeader hasFacility hasActionBtn actionBtnWidth={140} />
 
@@ -1605,63 +1606,22 @@ export const SkeletonAnalytics: React.FC<{
 };
 
 // ==========================================
-// 31. 4-Row Multi-Pod Home Reception Skeleton
+// 31. Unified Bento Home Screen Skeleton (All 16 Categories)
 // ==========================================
-const HOME_RATIO_CLASS_MAP: Record<string, string> = {
-  membership_session: 'lg:grid-cols-[38fr_62fr]',
-  membership_fitness: 'lg:grid-cols-[38fr_62fr]',
-  appointment_service: 'lg:grid-cols-[42fr_58fr]',
-  pos_inventory: 'lg:grid-cols-[40fr_60fr]',
-  project_milestone: 'lg:grid-cols-[42fr_58fr]',
-  rental_booking: 'lg:grid-cols-[40fr_60fr]',
-  education_cohort: 'lg:grid-cols-[40fr_60fr]',
-  freelance_solo: 'lg:grid-cols-[40fr_60fr]',
-  trading_commercial: 'lg:grid-cols-[45fr_55fr]',
-  medical_clinic: 'lg:grid-cols-[38fr_62fr]',
-  auto_garage: 'lg:grid-cols-[40fr_60fr]',
-  real_estate: 'lg:grid-cols-[42fr_58fr]',
-  manufacturing_production: 'lg:grid-cols-[36fr_64fr]',
-  legal_accounting: 'lg:grid-cols-[42fr_58fr]',
-  logistics_delivery: 'lg:grid-cols-[44fr_56fr]',
-  construction_contractor: 'lg:grid-cols-[44fr_56fr]',
-  agriculture_farming: 'lg:grid-cols-[42fr_58fr]',
-};
+const SKELETON_WORKSPACE_ROWS = [
+  { titleWidth: '52%', labelWidth: '52px' },
+  { titleWidth: '64%', labelWidth: '58px' },
+  { titleWidth: '56%', labelWidth: '62px' },
+  { titleWidth: '46%', labelWidth: '50px' },
+  { titleWidth: '58%', labelWidth: '56px' },
+] as const;
 
-const SkeletonHomePreviewBlock: React.FC<{ rows?: number }> = ({ rows = 3 }) => (
-  <div
-    data-sq="card"
-    data-sq-border="solid"
-    className="bg-[var(--card)] p-[var(--card-pad,20px)] gap-[var(--card-gap,12px)] h-full flex flex-col justify-between"
-  >
-    <div className="flex flex-col gap-[var(--card-gap,12px)]">
-      <div className="flex items-start justify-between gap-[var(--card-head-gap,12px)]">
-        <div className="flex items-center gap-[var(--card-head-gap,12px)] min-w-0 flex-1">
-          <SkeletonBox width={40} height={40} sq="tile" className="shrink-0" />
-          <div className="flex flex-col gap-[var(--s1,4px)] flex-1">
-            <SkeletonText size="sm" width="56%" />
-            <SkeletonText size="xs" width="40%" />
-          </div>
-        </div>
-        <SkeletonCircle size={32} />
-      </div>
-      <div className="divide-y divide-[var(--atr-divider)]">
-        {Array.from({ length: rows }).map((_, i) => (
-          <div key={`hrow_${i}`} className="py-[var(--s2,8px)] flex items-center justify-between gap-[var(--s3,12px)]">
-            <div className="flex flex-col gap-[var(--s1,4px)] flex-1">
-              <SkeletonText size="sm" width="68%" />
-              <SkeletonText size="xs" width="46%" />
-            </div>
-            <SkeletonText size="xs" width="52px" />
-          </div>
-        ))}
-      </div>
-    </div>
-    <div className="pt-[var(--s2,8px)] border-t border-[var(--atr-divider)] flex justify-between">
-      <SkeletonText size="xs" width="56px" />
-      <SkeletonText size="xs" width="64px" />
-    </div>
-  </div>
-);
+const SKELETON_HISTORY_ROWS = [
+  { titleWidth: '44%', subtitleWidth: '30%', pillWidth: '72px', metricWidth: '68px' },
+  { titleWidth: '38%', subtitleWidth: '26%', pillWidth: '84px', metricWidth: '58px' },
+  { titleWidth: '48%', subtitleWidth: '34%', pillWidth: '76px', metricWidth: '74px' },
+  { titleWidth: '41%', subtitleWidth: '28%', pillWidth: '80px', metricWidth: '64px' },
+] as const;
 
 export const SkeletonHomeView: React.FC<{
   category?: string;
@@ -1669,145 +1629,192 @@ export const SkeletonHomeView: React.FC<{
   isTimedOut?: boolean;
   lastSyncedAt?: string | null;
   onRetry?: () => Promise<void> | void;
-}> = ({ category = 'membership_session', isOffline, isTimedOut, lastSyncedAt, onRetry }) => {
-  const ratioClass = HOME_RATIO_CLASS_MAP[category] || 'lg:grid-cols-[40fr_60fr]';
-
+}> = ({ isOffline, isTimedOut, lastSyncedAt, onRetry }) => {
   return (
     <div
       role="status"
-      aria-label="Loading reception hall"
-      className="min-h-full flex flex-col gap-[var(--pod-gap,16px)] animate-in fade-in duration-200"
+      data-skeleton="true"
+      aria-busy="true"
+      aria-label="Loading home screen"
+      className="ax-scope min-h-full flex flex-col gap-6 sm:gap-8 min-w-0 animate-in fade-in duration-200"
     >
       <span className="sr-only">Loading home screen...</span>
-      <OfflineRetryBanner isOffline={isOffline} isTimedOut={isTimedOut} lastSyncedAt={lastSyncedAt} onRetry={onRetry} />
+      <OfflineRetryBanner
+        isOffline={isOffline}
+        isTimedOut={isTimedOut}
+        lastSyncedAt={lastSyncedAt}
+        onRetry={onRetry}
+      />
 
-      {/* Welcome Greeting Header Skeleton */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-[var(--s4,16px)] shrink-0">
-        <div className="flex items-center gap-[var(--ph-gap,16px)] flex-1">
-          <SkeletonBox width={48} height={48} sq="tile-lg" className="shrink-0" />
-          <div className="flex flex-col gap-[var(--ph-sub-gap,4px)] flex-1 max-w-md">
-            <SkeletonText size="xl" width="76%" />
-            <SkeletonText size="xs" width="58%" />
-          </div>
+      {/* Welcome Greeting Header — text-only title + dual 44px rounded-[12px] buttons */}
+      <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-[var(--s4,16px)] min-w-0 max-w-full shrink-0">
+        <div className="min-w-0 flex-1 flex items-center">
+          <SkeletonBox
+            width={248}
+            height={32}
+            rounded="rounded-[8px]"
+            className="max-w-[70%]"
+          />
         </div>
-        <div className="flex items-center gap-[var(--s2,8px)] shrink-0">
-          <SkeletonButton width={140} height={40} />
-          <SkeletonButton width={160} height={40} />
-        </div>
-      </div>
 
-      {/* Row 1: Hero Anchor Pod + Obsidian Setup Showcase */}
-      <div className={`grid grid-cols-1 ${ratioClass} gap-[var(--pod-gap,16px)] items-stretch`}>
+        <div className="flex items-center flex-wrap lg:flex-nowrap shrink-0 gap-[10px] sm:gap-[12px]">
+          <SkeletonBox width={144} height={44} rounded="rounded-[12px]" className="shrink-0" />
+          <SkeletonBox width={166} height={44} rounded="rounded-[12px]" className="shrink-0" />
+        </div>
+      </header>
+
+      <div className="flex flex-col gap-6 sm:gap-8 min-w-0">
+        {/* Top Bento Row: Equal 50/50 split (Health Card | Grouped Workspaces) */}
         <div
-          data-sq="panel"
-          data-sq-border="solid"
-          className="bg-[var(--pod)] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
+          data-testid="skeleton-bento-grid"
+          className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--pod-gap,24px)] items-stretch min-w-0"
         >
-          <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)]">
-            <SkeletonText size="base" width="150px" />
-          </div>
+          {/* Top Left: HomeHealthCard Skeleton */}
           <div
-            data-sq="card"
+            data-sq="panel"
             data-sq-border="solid"
-            className="bg-[var(--hero)] [--sq-stroke:var(--hero-line)] p-[var(--card-pad,20px)] min-h-[118px] flex flex-col justify-between shrink-0"
+            data-testid="skeleton-row-hero"
+            className="relative h-full min-h-[220px] rounded-[var(--r-panel,24px)] sq-elev-card bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] p-4 sm:p-5 flex flex-col justify-between gap-3"
           >
-            <SkeletonText size="xs" width="45%" />
-            <SkeletonText size="xl" width="60%" />
-          </div>
-          <div
-            data-sq="card"
-            data-sq-border="solid"
-            className="bg-[var(--card)] p-[var(--s3,12px)] flex items-center justify-between gap-3"
-          >
-            <div className="flex items-center gap-3 flex-1">
-              <SkeletonBox width={36} height={36} sq="tile" className="shrink-0" />
-              <div className="flex flex-col gap-1.5 flex-1">
-                <SkeletonText size="sm" width="52%" />
-                <SkeletonText size="xs" width="70%" />
+            {/* Top metadata row: status dot + inline metadata + Checks pill button */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <SkeletonCircle size={8} />
+                <SkeletonBox width={42} height={13} rounded="rounded-[5px]" />
+                <SkeletonBox width={74} height={13} rounded="rounded-[5px]" />
+                <SkeletonBox width={28} height={13} rounded="rounded-[5px]" />
               </div>
+              <SkeletonBox
+                width={102}
+                height={32}
+                rounded="rounded-full"
+                className="shrink-0"
+              />
             </div>
-            <SkeletonText size="xs" width="54px" />
-          </div>
-        </div>
 
-        <div
-          data-surface="dark"
-          data-sq="panel"
-          data-sq-border="solid"
-          style={{
-            background: 'var(--hero, #100D0B)',
-            '--sq-stroke': 'var(--hero-line, rgba(251, 248, 245, 0.14))',
-          } as React.CSSProperties}
-          className="bg-[var(--hero,#100D0B)] min-h-[300px] sm:min-h-[310px] p-6 gap-[var(--s3,12px)] flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="h-3.5 w-20 rounded bg-white/10" />
-            <div className="flex items-center gap-1.5">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={`hseg_${i}`} className="h-1 w-5 rounded-full bg-white/15" />
+            {/* Main Verdict Stage: Headline + 2-line Summary + Rounded-full CTA */}
+            <div className="flex flex-col items-start justify-center w-full gap-2 my-auto py-1">
+              <SkeletonBox width="46%" height={26} rounded="rounded-[8px]" />
+              <div className="flex flex-col gap-1.5 w-full max-w-[44ch]">
+                <SkeletonBox width="92%" height={14} rounded="rounded-[6px]" />
+                <SkeletonBox width="66%" height={14} rounded="rounded-[6px]" />
+              </div>
+              <SkeletonBox
+                width={156}
+                height={38}
+                rounded="rounded-full"
+                className="mt-1.5 !bg-[var(--pri)]/22"
+              />
+            </div>
+
+            {/* Bottom Hairline Divider + 3-Stat Bar */}
+            <div className="pt-2.5 border-t border-[var(--line)] grid grid-cols-3 gap-2">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={`hs_stat_${i}`} className="py-1.5 flex flex-col items-start gap-1.5 min-w-0">
+                  <SkeletonBox width={44} height={24} rounded="rounded-[6px]" />
+                  <SkeletonBox width="72%" height={13} rounded="rounded-[5px]" />
+                </div>
               ))}
             </div>
-            <div className="w-9 h-9 rounded-full bg-white/10" />
           </div>
-          <div className="my-auto flex flex-col items-center gap-3">
-            <div className="h-7 w-48 rounded bg-white/12" />
-            <div className="h-3.5 w-64 rounded bg-white/8" />
-            <div className="mt-2 h-11 w-40 rounded-full bg-white/16" />
-          </div>
-          <div className="h-2" />
-        </div>
-      </div>
 
-      {/* Row 2: Full-Width Live Daily Historique Feed Skeleton */}
-      <div
-        data-sq="panel"
-        data-sq-border="solid"
-        data-testid="skeleton-row-historique"
-        className="bg-[var(--pod)] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
-      >
-        <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)] flex flex-wrap items-center justify-between gap-3">
-          <SkeletonText size="base" width="190px" />
-          <div className="flex items-center gap-2">
-            <SkeletonButton width={160} height={32} />
-            <SkeletonButton width={76} height={28} />
-            <SkeletonButton width={76} height={28} />
+          {/* Top Right: Grouped Workspaces Card (HomeOperationalRow) Skeleton */}
+          <div
+            data-sq="panel"
+            data-sq-border="solid"
+            data-testid="skeleton-row-operations"
+            className="h-full min-h-[220px] flex flex-col rounded-[var(--r-panel,24px)] sq-elev-card bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] overflow-hidden min-w-0"
+          >
+            {/* Borderless Card Header */}
+            <div className="px-4 sm:px-5 pt-5 pb-2 flex items-baseline justify-between gap-3">
+              <SkeletonBox width={144} height={18} rounded="rounded-[6px]" />
+            </div>
+
+            {/* 5 Workspace Navigation Rows with Aligned Numeric/Temporal statusHint Rail */}
+            <div className="flex-1 divide-y divide-[var(--line)] pb-1.5 min-w-0">
+              {SKELETON_WORKSPACE_ROWS.map((row, idx) => (
+                <div
+                  key={`hws_${idx}`}
+                  className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3 min-w-0"
+                >
+                  <SkeletonBox
+                    width={row.titleWidth}
+                    height={16}
+                    rounded="rounded-[6px]"
+                    className="max-w-[55%]"
+                  />
+
+                  <div className="shrink-0 flex items-center gap-2 -me-1">
+                    <div className="inline-flex items-baseline gap-1.5">
+                      <SkeletonBox width={18} height={13} rounded="rounded-[4px]" />
+                      <div className="min-w-[72px] sm:min-w-[76px] flex items-center">
+                        <SkeletonBox width={row.labelWidth} height={13} rounded="rounded-[4px]" />
+                      </div>
+                    </div>
+                    <SkeletonCircle size={28} />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-        <div
-          data-sq="card"
+
+        {/* Bottom Full Width: Live History Card (HomeLiveHistoryPod) Skeleton */}
+        <section
+          data-sq="panel"
           data-sq-border="solid"
-          className="bg-[var(--card)] divide-y divide-[var(--atr-divider)] px-[var(--card-pad,16px)]"
+          data-testid="skeleton-row-historique"
+          className="rounded-[var(--r-panel,24px)] sq-elev-card bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] p-[var(--card-pad,20px)] flex flex-col gap-[var(--s4,16px)] min-w-0"
         >
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={`hhist_${i}`} className="py-[var(--s3,12px)] flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 flex-1 min-w-0">
-                <SkeletonBox width={34} height={34} sq="tile" className="shrink-0" />
-                <div className="flex flex-col gap-1.5 flex-1">
-                  <SkeletonText size="sm" width="54%" />
-                  <SkeletonText size="xs" width="38%" />
+          {/* Borderless Header + Neutral Inline Segmented Control + More Button */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 pb-1 min-w-0">
+            <SkeletonBox width={148} height={18} rounded="rounded-[6px]" />
+            <div className="flex items-center gap-2 ms-auto shrink-0 max-w-full">
+              <div className="h-[36px] p-[3px] rounded-[10px] bg-[var(--sk1)]/55 flex items-center gap-1.5 pe-2 overflow-hidden">
+                <SkeletonBox
+                  width={56}
+                  height={30}
+                  rounded="rounded-[7px]"
+                  shimmer={false}
+                  className="!bg-[var(--card)] shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                />
+                <div aria-hidden="true" className="h-3 w-[52px] rounded-[5px] bg-[var(--sk1)]" />
+                <div aria-hidden="true" className="h-3 w-[58px] rounded-[5px] bg-[var(--sk1)] hidden sm:block" />
+              </div>
+              <SkeletonBox width={74} height={36} rounded="rounded-[10px]" className="shrink-0" />
+            </div>
+          </div>
+
+          {/* Kinetic History Rows */}
+          <div className="divide-y divide-[var(--line)] min-w-0">
+            {SKELETON_HISTORY_ROWS.map((row, idx) => (
+              <div
+                key={`hhist_${idx}`}
+                className="min-h-[64px] px-[var(--s2,8px)] sm:px-[var(--s3,12px)] py-[var(--s3,12px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+              >
+                <div className="flex items-center gap-[var(--s3,12px)] min-w-0 flex-1">
+                  <SkeletonCircle size={40} />
+                  <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+                    <SkeletonBox width={row.titleWidth} height={15} rounded="rounded-[6px]" className="max-w-[260px]" />
+                    <SkeletonBox width={row.subtitleWidth} height={13} rounded="rounded-[5px]" className="max-w-[190px]" />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between sm:justify-end gap-[var(--s3,12px)] shrink-0">
+                  <SkeletonBox width={row.pillWidth} height={24} rounded="rounded-full" />
+                  <div className="hidden md:flex flex-col items-end gap-1.5 min-w-[84px]">
+                    <SkeletonBox width={row.metricWidth} height={14} rounded="rounded-[5px]" />
+                    <SkeletonBox width={46} height={12} rounded="rounded-[4px]" />
+                  </div>
+                  <div className="hidden lg:flex flex-col items-end gap-1.5 min-w-[80px]">
+                    <SkeletonBox width={42} height={13} rounded="rounded-[5px]" />
+                    <SkeletonBox width={68} height={12} rounded="rounded-[4px]" />
+                  </div>
                 </div>
               </div>
-              <SkeletonText size="sm" width="76px" />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Row 3: Operational Modules Grid Skeleton (including Displaced Priority Card) */}
-      <div
-        data-sq="panel"
-        data-sq-border="solid"
-        data-testid="skeleton-row-operations"
-        className="bg-[var(--pod)] p-[var(--pod-pad,12px)] gap-[var(--s3,12px)] flex flex-col"
-      >
-        <div className="px-[var(--s3,12px)] pt-[var(--s1,4px)]">
-          <SkeletonText size="base" width="180px" />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-[var(--card-gap,12px)] auto-rows-fr">
-          <SkeletonHomePreviewBlock rows={3} />
-          <SkeletonHomePreviewBlock rows={3} />
-          <SkeletonHomePreviewBlock rows={3} />
-        </div>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );
@@ -1824,7 +1831,7 @@ export const SkeletonSettingsView: React.FC<{
 }> = ({ isOffline, isTimedOut, lastSyncedAt, onRetry }) => {
   return (
     <div
-      className="flex flex-col gap-[var(--ph-mb,24px)] animate-in fade-in duration-200"
+      className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200"
       role="status"
       aria-label="Loading settings"
     >

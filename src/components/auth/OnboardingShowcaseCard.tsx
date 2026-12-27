@@ -292,27 +292,20 @@ export const OnboardingShowcaseCard: React.FC<OnboardingShowcaseCardProps> = Rea
     const visualDir = isAr ? -direction : direction;
 
     return (
-      <div className="h-full min-h-0 max-h-[min(100%,calc(42vw*1.5))] aspect-[2/3] w-auto max-w-full [filter:drop-shadow(0_12px_28px_rgba(0,0,0,0.42))]">
-        <div
-          data-sq="panel"
-          data-sq-border="solid"
-          className="bg-[#181512]/90 rounded-[var(--r-panel,28px)] [--sq-stroke:rgba(255,255,255,0.1)] p-3 flex flex-col justify-between w-full h-full min-h-0 overflow-hidden relative group/card"
-        >
-          {/* Main Image Viewport — all 4 slides stay mounted to eliminate re-decode flicker */}
-          <div
-            data-sq="card"
-            data-sq-border="solid"
-            className="relative flex-1 min-h-0 w-full h-full rounded-[var(--r-card,16px)] overflow-hidden bg-[#100D0B] [--sq-stroke:rgba(255,255,255,0.1)] select-none touch-pan-y cursor-grab active:cursor-grabbing"
-            onMouseEnter={() => setIsPaused(true)}
-            onMouseLeave={() => {
-              setIsPaused(false);
-              dragStartXRef.current = null;
-            }}
-            onPointerDown={handlePointerDown}
-            onPointerUp={handlePointerUp}
-            onTouchStart={handleTouchStop}
-            onTouchEnd={handleTouchStop}
-          >
+      <div
+        data-ob-media="photo"
+        style={{ backgroundColor: 'var(--ob-showcase-well, #100D0B)' }}
+        className="relative h-full min-h-0 max-h-[min(100%,calc(42vw*1.5))] aspect-[2/3] w-auto max-w-full rounded-[var(--r-panel,28px)] overflow-hidden select-none touch-pan-y cursor-grab active:cursor-grabbing group/card shadow-[0_20px_48px_-14px_rgba(20,17,15,0.22)]"
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => {
+          setIsPaused(false);
+          dragStartXRef.current = null;
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onTouchStart={handleTouchStop}
+        onTouchEnd={handleTouchStop}
+      >
             {ONBOARDING_SHOWCASE_SLIDES.map((slide, idx) => {
               const isActive = idx === activeIndex;
               const isPrevious = idx === prevIndex && prevIndex !== activeIndex;
@@ -399,17 +392,17 @@ export const OnboardingShowcaseCard: React.FC<OnboardingShowcaseCardProps> = Rea
               );
             })}
 
-            {/* Luxury Edge Lighting Vignette */}
-            <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_32px_rgba(0,0,0,0.42)] rounded-[var(--r-card,16px)] z-10" />
+            {/* Subtle Edge Lighting Vignette */}
+            <div className="absolute inset-0 pointer-events-none rounded-[var(--r-panel,28px)] shadow-[inset_0_0_48px_rgba(0,0,0,0.32)] z-10" />
 
             {/* Subtle Bottom Scrim for Progress Bar Legibility */}
-            <div className="absolute inset-x-0 bottom-0 h-16 pointer-events-none bg-gradient-to-t from-black/60 via-black/20 to-transparent rounded-b-[var(--r-card,16px)] z-10" />
+            <div className="absolute inset-x-0 bottom-0 h-20 pointer-events-none rounded-b-[var(--r-panel,28px)] bg-gradient-to-t from-black/60 via-black/20 to-transparent z-10" />
 
             {/* Synced Clickable Progress Indicators */}
             <div
               role="tablist"
               aria-label="Showcase slides"
-              className="absolute bottom-[var(--s3,12px)] inset-x-4 flex items-center justify-center gap-[var(--s2,8px)] z-20"
+              className="absolute bottom-[var(--s4,16px)] inset-x-6 flex items-center justify-center gap-[var(--s2,8px)] z-20"
             >
               {ONBOARDING_SHOWCASE_SLIDES.map((slide, idx) => {
                 const isActive = idx === activeIndex;
@@ -447,8 +440,6 @@ export const OnboardingShowcaseCard: React.FC<OnboardingShowcaseCardProps> = Rea
                 );
               })}
             </div>
-          </div>
-        </div>
       </div>
     );
   }

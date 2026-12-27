@@ -6,6 +6,7 @@ import {
   getDefaultChartStrings,
   niceScale,
 } from '../math';
+import { buildPreviewDumbbells, resolvePreviewEffectiveState, useChartPreview } from '../preview';
 import { DumbbellChartProps } from '../types';
 
 export const DumbbellChart: React.FC<DumbbellChartProps> = React.memo(
@@ -33,10 +34,29 @@ export const DumbbellChart: React.FC<DumbbellChartProps> = React.memo(
     higherIsBetter = true,
   }) => {
     const strings = getDefaultChartStrings(locale);
+    const previewEnabled = useChartPreview();
     const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
+    const effectiveItems = useMemo(() => {
+      const hasData = (items || []).some(
+        (it) =>
+          Number.isFinite(it.prev) &&
+          Number.isFinite(it.value) &&
+          (it.prev > 0 || it.value > 0)
+      );
+      if (hasData || !previewEnabled || state === 'loading' || state === 'error') {
+        return items || [];
+      }
+      return buildPreviewDumbbells({
+        seedKey: `${testId || title}:${filter?.value || ''}`,
+        existing: items || [],
+        locale,
+        format,
+      });
+    }, [items, previewEnabled, state, testId, title, filter?.value, locale, format]);
+
     const processed = useMemo(() => {
-      const clean = (items || []).filter(
+      const clean = effectiveItems.filter(
         (it) => Number.isFinite(it.prev) && Number.isFinite(it.value)
       );
       if (clean.length === 0) {
@@ -70,10 +90,13 @@ export const DumbbellChart: React.FC<DumbbellChartProps> = React.memo(
       });
 
       return { rows, scale };
-    }, [items, higherIsBetter]);
+    }, [effectiveItems, higherIsBetter]);
 
-    const isEmpty = state === 'ready' && processed.rows.length === 0;
-    const effectiveState = isEmpty ? 'empty' : state;
+    const effectiveState = resolvePreviewEffectiveState(
+      state,
+      previewEnabled,
+      processed.rows.length > 0
+    );
 
     const ariaSummary = `${title}: ${processed.rows.length} ${strings.itemsWord}`;
 
@@ -150,8 +173,8 @@ export const DumbbellChart: React.FC<DumbbellChartProps> = React.memo(
                 onFocus={() => setHoveredIdx(idx)}
                 onBlur={() => setHoveredIdx(null)}
                 className={`ax-plot-focus ax-row-stack grid grid-cols-[minmax(76px,98px)_minmax(0,1fr)_auto] items-center gap-[var(--s3,12px)] px-[var(--s2,8px)] py-[var(--s1,4px)] rounded-[var(--r-ctl-sm,10px)] cursor-pointer transition-[background-color,opacity] duration-150 ${
-                  isHovered ? 'bg-[var(--ax-soft)]' : ''
-                }`}
+ isHovered ? 'bg-[var(--ax-soft)]' : ''
+ }`}
                 style={{ opacity: isDim ? 0.4 : 1 }}
               >
                 <span
@@ -217,12 +240,12 @@ export const DumbbellChart: React.FC<DumbbellChartProps> = React.memo(
                   </span>
                   <span
                     className={`ax-chip ${
-                      row.improved === null
-                        ? 'ax-chip-neutral'
-                        : row.improved
-                          ? 'ax-chip-ok'
-                          : 'ax-chip-neutral'
-                    }`}
+ row.improved === null
+ ? 'ax-chip-neutral'
+ : row.improved
+ ? 'ax-chip-ok'
+ : 'ax-chip-neutral'
+ }`}
                   >
                     <span aria-hidden="true">
                       {row.diff > 0 ? '▲' : row.diff < 0 ? '▼' : '•'}

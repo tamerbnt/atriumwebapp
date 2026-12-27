@@ -22,7 +22,8 @@ import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabT
 import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
-  ScreenKpiBanner,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -414,16 +415,16 @@ export const PosStockMovementsPanel: React.FC = () => {
           return (
             <span
               className={`t-small font-semibold ${
-                isRestock
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : isSale
-                  ? 'text-[var(--atr-ink-2)]'
-                  : isReturn
-                  ? 'text-blue-600 dark:text-blue-400'
-                  : isDamage
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-amber-600 dark:text-amber-400'
-              }`}
+ isRestock
+ ? 'text-emerald-600 dark:text-emerald-400'
+ : isSale
+ ? 'text-[var(--atr-ink-2)]'
+ : isReturn
+ ? 'text-blue-600 dark:text-blue-400'
+ : isDamage
+ ? 'text-red-600 dark:text-red-400'
+ : 'text-amber-600 dark:text-amber-400'
+ }`}
             >
               {m.type === 'Sale'
                 ? isAr
@@ -463,10 +464,10 @@ export const PosStockMovementsPanel: React.FC = () => {
         renderCell: (m) => (
           <span
             className={`tabular-nums font-semibold t-small ${
-              m.quantity > 0
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-red-600 dark:text-red-400'
-            }`}
+ m.quantity > 0
+ ? 'text-emerald-600 dark:text-emerald-400'
+ : 'text-red-600 dark:text-red-400'
+ }`}
           >
             {m.quantity > 0 ? `+${m.quantity}` : m.quantity}
           </span>
@@ -538,47 +539,49 @@ export const PosStockMovementsPanel: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200 relative" dir={isRtl ? 'rtl' : 'ltr'}>
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'مؤشرات حركة وتدفق المخزون'
-            : isEn
-            ? 'Inventory Flow & Stock Audit'
-            : 'Indicateurs de Flux & Conformité d’Inventaire'
-        }
-        language={language}
-        primaryCard={{
-          label: isAr ? 'الوحدات المضافة (+)' : isEn ? 'Stock In (+)' : 'Entrées Physiques (+)',
-          badgeText: isEn ? 'Restocks & returns' : 'Réassorts & Retours',
-          count: movementStats.unitsIn,
-          tone: 'emerald',
-          isActive: directionFilter === 'in',
-          onToggle: () => setDirectionFilter((p) => (p === 'in' ? 'all' : 'in')),
-        }}
-        secondaryCard={{
-          label: isAr ? 'الوحدات المخصومة (-)' : isEn ? 'Stock Out (-)' : 'Sorties Physiques (-)',
-          badgeText: isEn ? 'Sales & shrinkage' : 'ventes & pertes',
-          count: movementStats.unitsOut,
-          tone: 'terracotta',
-          isActive: directionFilter === 'out',
-          onToggle: () => setDirectionFilter((p) => (p === 'out' ? 'all' : 'out')),
-        }}
-        darkCard={{
-          label: isAr ? 'تدقيق الحركات والرصيد الصافي' : isEn ? 'Net Movement Delta' : 'Journal & Solde Net',
-          badgePrefix: '',
-          badgeCount: movementStats.totalMovements,
-          badgeSuffix: isAr ? 'حركة' : isEn ? 'movements' : 'mouvements',
-          valuePrefix: movementStats.netUnitsDelta >= 0 ? '+' : '',
-          valueCount: movementStats.netUnitsDelta,
-          valueSuffix: ' u.',
-          caption: `${movementStats.adjustmentsCount} ${isEn ? 'adjustments' : 'rectifications'} · ${currentBranch?.name || 'Magasin'}`,
-        }}
-      />
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200 relative" dir={isRtl ? 'rtl' : 'ltr'}>
+      <ScreenHeaderKpisPortal>
+        <ScreenKpisDropdownFromBanner
+          heading={
+            isAr
+              ? 'مؤشرات حركة وتدفق المخزون'
+              : isEn
+              ? 'Inventory Flow & Stock Audit'
+              : 'Indicateurs de Flux & Conformité d’Inventaire'
+          }
+          language={language}
+          primaryCard={{
+            label: isAr ? 'الوحدات المضافة (+)' : isEn ? 'Stock In (+)' : 'Entrées Physiques (+)',
+            badgeText: isEn ? 'Restocks & returns' : 'Réassorts & Retours',
+            count: movementStats.unitsIn,
+            tone: 'emerald',
+            isActive: directionFilter === 'in',
+            onToggle: () => setDirectionFilter((p) => (p === 'in' ? 'all' : 'in')),
+          }}
+          secondaryCard={{
+            label: isAr ? 'الوحدات المخصومة (-)' : isEn ? 'Stock Out (-)' : 'Sorties Physiques (-)',
+            badgeText: isEn ? 'Sales & shrinkage' : 'ventes & pertes',
+            count: movementStats.unitsOut,
+            tone: 'terracotta',
+            isActive: directionFilter === 'out',
+            onToggle: () => setDirectionFilter((p) => (p === 'out' ? 'all' : 'out')),
+          }}
+          darkCard={{
+            label: isAr ? 'تدقيق الحركات والرصيد الصافي' : isEn ? 'Net Movement Delta' : 'Journal & Solde Net',
+            badgePrefix: '',
+            badgeCount: movementStats.totalMovements,
+            badgeSuffix: isAr ? 'حركة' : isEn ? 'movements' : 'mouvements',
+            valuePrefix: movementStats.netUnitsDelta >= 0 ? '+' : '',
+            valueCount: movementStats.netUnitsDelta,
+            valueSuffix: ' u.',
+            caption: `${movementStats.adjustmentsCount} ${isEn ? 'adjustments' : 'rectifications'} · ${currentBranch?.name || 'Magasin'}`,
+          }}
+        />
+      </ScreenHeaderKpisPortal>
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             isAr
               ? 'سجل حركات المخزون'
               : isEn

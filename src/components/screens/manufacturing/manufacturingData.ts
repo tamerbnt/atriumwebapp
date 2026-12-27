@@ -1588,11 +1588,21 @@ export const useManufacturingData = () => {
     setAlerts((prev) => [alert, ...prev]);
 
     addNotification({
+      id: `mfg_andon_${alert.id}`,
+      businessId: activeBusinessId,
+      branchId: activeBranchId,
+      entityLabel: alert.alertNumber,
       title: `${alert.alertNumber} — ${input.workstationName || input.orderNumber || 'Atelier'}`,
       message: `${input.message} (Gérant & Chef Atelier notifiés)`,
       type: input.severity === 'critical' ? 'error' : 'warning',
       category: 'alert',
       targetScreen: 'mfg_workstation',
+      navTarget: {
+        targetScreen: 'mfg_workstation',
+        entityId: alert.id,
+        entityLabel: alert.alertNumber,
+        labelKey: 'notif_open_workstation',
+      },
     });
 
     const opId = generateIdempotencyKey('mfg');

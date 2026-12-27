@@ -12,6 +12,13 @@ export type HomeColumnRatio =
 
 export type HomeRowStatusTone = 'positive' | 'warning' | 'danger' | 'neutral';
 
+export type HomeRowStatusHint =
+  | string
+  | {
+      value: string;
+      label?: string;
+    };
+
 export type HomeHistoriqueTone = 'positive' | 'warning' | 'danger' | 'info' | 'neutral';
 
 export type HomeCardTone = 'terracotta' | 'brown' | 'lavender' | 'sage';
@@ -32,6 +39,7 @@ export interface HomePreviewCardConfig {
   icon: React.ReactNode;
   count?: number | string;
   countLabel?: string;
+  statusHint?: HomeRowStatusHint;
   items: HomePreviewRow[];
   targetScreen: ActiveScreen;
   targetPmSubScreen?: string;
@@ -75,6 +83,7 @@ export interface HomeKioskConfig {
   icon: React.ReactNode;
   metricValue: string | number;
   metricLabel: string;
+  statusHint?: HomeRowStatusHint;
   items: HomePreviewRow[];
   targetScreen: ActiveScreen;
   onNavigate?: () => void;

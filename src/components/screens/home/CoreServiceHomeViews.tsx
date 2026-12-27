@@ -15,6 +15,8 @@ import {
   Wallet,
   UserCheck,
   Receipt,
+  BarChart3,
+  Plus,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -37,6 +39,7 @@ import {
   selectCurrentEduAdmissionsFromState,
   selectCurrentEduEnrollmentsFromState,
   setScreenAction,
+  selectMemberAction,
   openWebsiteInboxAction,
 } from '../../../services/store';
 import { useTranslation } from '../../../utils/useTranslation';
@@ -50,10 +53,23 @@ import {
   HomePreviewCard,
   HomeKioskCard,
   HomeAnchorCard,
+  HomeHealthCard,
   HomePreviewRow,
   HomeQuickAction,
   CATEGORY_HOME_RATIO,
   l3,
+  isSameLocalDay,
+  formatRelativeTime,
+  formatNextSlotHint,
+  sumTodayAmounts,
+  buildAppSyncCheck,
+  resolveHealthVerdict,
+} from '../../common/home';
+import type {
+  HomeHealthCheckItem,
+  HomeHealthDropdownItem,
+  HomeHealthState,
+  HomeRowStatusHint,
 } from '../../common/home';
 import {
   buildAppointmentHistorique,
@@ -100,6 +116,8 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
     staff,
     checkIns,
     sales,
+    networkMode,
+    isSyncing,
   } = useAtriumSelector(
     (s) => {
       const cfg = selectCurrentBusinessConfigFromState(s);
@@ -115,6 +133,8 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
         staff: selectCurrentStaffFromState(s),
         checkIns: selectCurrentMemberCheckInsFromState(s),
         sales: selectCurrentSalesFromState(s),
+        networkMode: s.networkMode || 'online',
+        isSyncing: Boolean(s.isSyncing),
       };
     },
     shallowEqualObjects
@@ -152,6 +172,410 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
       .sort((a, b) => a.daysLeft - b.daysLeft);
     return upcoming[0] || null;
   }, [members]);
+
+  const membershipHealth = useMemo(() => {
+    const now = Date.now();
+    const openMember = (memberId: string) => {
+      selectMemberAction(memberId);
+      setScreenAction('members');
+    };
+
+    const expiredMembers = members.filter((m) => m.status === 'Expired');
+    const expiringSoonMembers = members
+      .filter((m) => m.status === 'Active' && m.expirationDate)
+      .map((m) => ({
+        member: m,
+        daysLeft: Math.ceil((new Date(m.expirationDate!).getTime() - now) / 86400000),
+      }))
+      .filter((x) => Number.isFinite(x.daysLeft) && x.daysLeft >= 0 && x.daysLeft <= passExpiryWarningDays)
+      .sort((a, b) => a.daysLeft - b.daysLeft);
+
+    const blockedCheckIns = checkIns.filter(
+      (ci) => ci.accessStatus !== 'Granted' && ci.accessStatus !== 'Warning_Expiring'
+    );
+    const warningCheckIns = checkIns.filter(
+      (ci) => ci.accessStatus === 'Warning_Expiring'
+    );
+
+    const pendingLeads = leads.filter((l) => l.status === 'Pending');
+    const outOfStockProducts = products.filter((p) => p.stockQuantity <= 0);
+    const lowStockProducts = products.filter(
+      (p) => p.stockQuantity > 0 && p.stockQuantity <= p.reorderLevel
+    );
+    const fullClasses = schedule.filter((ev) => ev.capacity > 0 && ev.enrolledCount >= ev.capacity);
+
+    // Build sorted Members at Risk dropdown list (blocked -> expired -> expiring soon)
+    const seenIds = new Set<string>();
+    const atRiskItems: HomeHealthDropdownItem[] = [];
+
+    for (const ci of blockedCheckIns) {
+      const matched = members.find(
+        (m) => m.id === ci.memberId || m.fullName.toLowerCase() === ci.memberName.toLowerCase()
+      );
+      const key = matched ? matched.id : `ci-${ci.id}`;
+      if (seenIds.has(key)) continue;
+      seenIds.add(key);
+      atRiskItems.push({
+        id: key,
+        primary: matched?.fullName || ci.memberName,
+        secondary: [
+          ci.planName || matched?.membershipPlanName,
+          ci.timestamp?.slice(11, 16),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        trailing: l3(language, 'Bloqué', 'Blocked', 'محظور'),
+        state: 'unhealthy',
+        onClick: () => {
+          if (matched) {
+            openMember(matched.id);
+          } else {
+            setScreenAction('history');
+          }
+        },
+      });
+    }
+
+    for (const m of expiredMembers) {
+      if (seenIds.has(m.id)) continue;
+      seenIds.add(m.id);
+      atRiskItems.push({
+        id: m.id,
+        primary: m.fullName,
+        secondary: [m.membershipPlanName, m.expirationDate?.slice(0, 10)]
+          .filter(Boolean)
+          .join(' · '),
+        trailing: l3(language, 'Expiré', 'Expired', 'منتهي'),
+        state: 'unhealthy',
+        onClick: () => openMember(m.id),
+      });
+    }
+
+    for (const { member: m, daysLeft } of expiringSoonMembers) {
+      if (seenIds.has(m.id)) continue;
+      seenIds.add(m.id);
+      atRiskItems.push({
+        id: m.id,
+        primary: m.fullName,
+        secondary: [m.membershipPlanName, m.expirationDate?.slice(0, 10)]
+          .filter(Boolean)
+          .join(' · '),
+        trailing:
+          daysLeft === 0
+            ? l3(language, "Aujourd'hui", 'Today', 'اليوم')
+            : l3(language, `Dans ${daysLeft} j`, `${daysLeft}d left`, `${daysLeft} يوم`),
+        state: 'attention',
+        onClick: () => openMember(m.id),
+      });
+    }
+
+    const pendingLeadItems: HomeHealthDropdownItem[] = pendingLeads.map((l) => ({
+      id: l.id,
+      primary: l.fullName,
+      secondary: [l.preferredPlanName || l.source, l.phoneNumber].filter(Boolean).join(' · '),
+      trailing: l3(language, 'En attente', 'Pending', 'منتظر'),
+      state: pendingLeads.length >= 5 ? 'unhealthy' : 'attention',
+      onClick: () => openWebsiteInboxAction('inquiries'),
+    }));
+
+    // 1. App Sync check
+    const isOffline = networkMode === 'offline';
+    const appState: HomeHealthState = isOffline
+      ? 'unhealthy'
+      : isSyncing
+      ? 'attention'
+      : 'healthy';
+    const appStatusLabel = isOffline
+      ? l3(language, 'Hors ligne', 'Offline', 'غير متصل')
+      : isSyncing
+      ? l3(language, 'Synchro…', 'Syncing…', 'مزامنة…')
+      : l3(language, 'Synchronisé', 'Synced', 'متزامن');
+
+    // 2. Renewals check
+    const expiredRatio = members.length > 0 ? expiredMembers.length / members.length : 0;
+    const renewalsState: HomeHealthState =
+      (members.length > 0 && activeCount === 0) || expiredRatio >= 0.15
+        ? 'unhealthy'
+        : expiredMembers.length > 0 || expiringSoonMembers.length > 0
+        ? 'attention'
+        : 'healthy';
+
+    // 3. Inquiries check
+    const inquiriesState: HomeHealthState =
+      pendingLeads.length >= 5
+        ? 'unhealthy'
+        : pendingLeads.length > 0
+        ? 'attention'
+        : 'healthy';
+
+    // 4. Check-in alerts check
+    const checkInState: HomeHealthState =
+      blockedCheckIns.length > 0
+        ? 'unhealthy'
+        : warningCheckIns.length > 0
+        ? 'attention'
+        : 'healthy';
+
+    // 5. Shop & Schedule check
+    const opsState: HomeHealthState =
+      outOfStockProducts.length > 0
+        ? 'unhealthy'
+        : lowStockProducts.length > 0 || fullClasses.length > 0
+        ? 'attention'
+        : 'healthy';
+
+    const checks: HomeHealthCheckItem[] = [
+      {
+        id: 'app-sync',
+        label: l3(language, 'Application & synchro', 'App sync', 'مزامنة التطبيق'),
+        state: appState,
+        detail: isOffline
+          ? l3(language, 'Connexion perdue', 'Changes not syncing', 'التغييرات لا تُزامن')
+          : isSyncing
+          ? l3(language, 'Synchronisation en cours', 'Sync in progress', 'جارٍ المزامنة')
+          : l3(language, 'En ligne et synchronisé', 'Online and synced', 'متصل ومتزامن'),
+      },
+      {
+        id: 'renewals',
+        label: l3(language, 'Abonnements & renouvellements', 'Renewals', 'التجديدات'),
+        state: renewalsState,
+        detail:
+          expiredMembers.length > 0 || expiringSoonMembers.length > 0
+            ? l3(
+                language,
+                `${expiredMembers.length} expiré(s) · ${expiringSoonMembers.length} proche(s)`,
+                `${expiredMembers.length} expired · ${expiringSoonMembers.length} expiring`,
+                `${expiredMembers.length} منتهٍ · ${expiringSoonMembers.length} قريب الانتهاء`
+              )
+            : l3(language, 'Tous les abonnements actifs', 'All passes active', 'كل الاشتراكات نشطة'),
+        onClick: canAccessMembers ? () => setScreenAction('members') : undefined,
+      },
+      {
+        id: 'inquiries',
+        label: l3(language, 'Demandes & prospects', 'Inquiries', 'طلبات التسجيل'),
+        state: inquiriesState,
+        detail:
+          pendingLeads.length > 0
+            ? l3(
+                language,
+                `${pendingLeads.length} demande(s) en attente`,
+                `${pendingLeads.length} pending review`,
+                `${pendingLeads.length} طلبات منتظرة`
+              )
+            : l3(language, 'Aucun retard', 'No backlog', 'لا توجد طلبات متأخرة'),
+        onClick: canAccessWebsite ? () => openWebsiteInboxAction('inquiries') : undefined,
+      },
+      {
+        id: 'checkins',
+        label: l3(language, 'Contrôle d’accès', 'Check-in alerts', 'تنبيهات الدخول'),
+        state: checkInState,
+        detail:
+          blockedCheckIns.length > 0
+            ? l3(
+                language,
+                `${blockedCheckIns.length} passage(s) bloqué(s)`,
+                `${blockedCheckIns.length} blocked check-in(s)`,
+                `${blockedCheckIns.length} عمليات دخول محظورة`
+              )
+            : warningCheckIns.length > 0
+            ? l3(
+                language,
+                `${warningCheckIns.length} alerte(s) d’échéance`,
+                `${warningCheckIns.length} expiring warning(s)`,
+                `${warningCheckIns.length} تنبيهات انتهاء`
+              )
+            : l3(language, 'Passages fluides', 'All check-ins granted', 'كل عمليات الدخول سليمة'),
+        onClick: canAccessHistory ? () => setScreenAction('history') : undefined,
+      },
+      {
+        id: 'shop-schedule',
+        label: l3(language, 'Boutique & planning', 'Shop & schedule', 'المتجر والجدول'),
+        state: opsState,
+        detail:
+          outOfStockProducts.length > 0
+            ? l3(
+                language,
+                `${outOfStockProducts.length} rupture(s) de stock`,
+                `${outOfStockProducts.length} out of stock`,
+                `${outOfStockProducts.length} منتجات نافذة`
+              )
+            : lowStockProducts.length > 0 || fullClasses.length > 0
+            ? l3(
+                language,
+                `${lowStockProducts.length} stock faible · ${fullClasses.length} séance(s) complète(s)`,
+                `${lowStockProducts.length} low stock · ${fullClasses.length} full class(es)`,
+                `${lowStockProducts.length} مخزون منخفض · ${fullClasses.length} حصص ممتلئة`
+              )
+            : l3(language, 'Stock et capacités ok', 'Stock and capacity clear', 'المخزون والحصص جيدة'),
+        onClick: canAccessShop ? () => setScreenAction('shop') : undefined,
+      },
+    ];
+
+    const isFreshEmptyClub =
+      members.length === 0 && pendingLeads.length === 0 && checkIns.length === 0 && !isOffline;
+    const hasUnhealthy = checks.some((c) => c.state === 'unhealthy');
+    const hasAttention = checks.some((c) => c.state === 'attention');
+
+    const overallState: HomeHealthState = isFreshEmptyClub
+      ? 'setup'
+      : hasUnhealthy
+      ? 'unhealthy'
+      : hasAttention
+      ? 'attention'
+      : 'healthy';
+
+    // Pick single highest-priority verdict summary & CTA
+    let headline = l3(language, 'En bonne santé', 'Healthy', 'حالة ممتازة');
+    let summary = l3(
+      language,
+      'Application synchronisée et activité du club au vert.',
+      'App is synced and all club checks are clear.',
+      'التطبيق متزامن وجميع مؤشرات النادي سليمة.'
+    );
+    let ctaLabel = l3(language, 'Voir le tableau', 'Open dashboard', 'عرض لوحة التحكم');
+    let onCtaClick = () => setScreenAction(canAccessDashboard ? 'dashboard' : 'members');
+
+    if (overallState === 'setup') {
+      headline = l3(language, 'Prêt à démarrer', 'Ready to start', 'جاهز للبدء');
+      summary = l3(
+        language,
+        'Ajoutez vos premiers adhérents pour activer le suivi santé.',
+        'Add your first members to activate live health checks.',
+        'أضف أول الأعضاء لتفعيل فحص سلامة النادي.'
+      );
+      ctaLabel = canMutateClub
+        ? l3(language, 'Ajouter un adhérent', 'Add member', 'إضافة عضو')
+        : l3(language, 'Voir les adhérents', 'Open members', 'عرض الأعضاء');
+      onCtaClick = () => {
+        if (canMutateClub && onAddMember) {
+          onAddMember();
+        } else {
+          setScreenAction('members');
+        }
+      };
+    } else if (isOffline) {
+      headline = l3(language, 'Action requise', 'Unhealthy', 'حالة حرجة');
+      summary = l3(
+        language,
+        'Hors ligne — les modifications ne sont pas synchronisées.',
+        "Offline — changes aren't syncing across devices.",
+        'غير متصل — التغييرات لا تُزامن حالياً.'
+      );
+      ctaLabel = l3(language, 'Ouvrir historique', 'Review history', 'عرض السجل');
+      onCtaClick = () => setScreenAction('history');
+    } else if (blockedCheckIns.length > 0) {
+      headline = l3(language, 'Action requise', 'Unhealthy', 'حالة حرجة');
+      summary = l3(
+        language,
+        `${blockedCheckIns.length} passage(s) bloqué(s) à l’entrée.`,
+        `${blockedCheckIns.length} blocked check-in alert(s) detected.`,
+        `تم رصد ${blockedCheckIns.length} عمليات دخول محظورة.`
+      );
+      ctaLabel = l3(language, 'Vérifier les accès', 'Review alerts', 'مراجعة التنبيهات');
+      onCtaClick = () => setScreenAction('history');
+    } else if (renewalsState === 'unhealthy') {
+      headline = l3(language, 'Action requise', 'Unhealthy', 'حالة حرجة');
+      summary = l3(
+        language,
+        `${expiredMembers.length} abonnement(s) expiré(s) à régulariser.`,
+        `${expiredMembers.length} expired pass(es) need renewal now.`,
+        `${expiredMembers.length} اشتراكات منتهية تحتاج تجديداً.`
+      );
+      ctaLabel = l3(language, 'Gérer les renouvellements', 'Review renewals', 'مراجعة التجديدات');
+      onCtaClick = () => setScreenAction('members');
+    } else if (outOfStockProducts.length > 0) {
+      headline = l3(language, 'Action requise', 'Unhealthy', 'حالة حرجة');
+      summary = l3(
+        language,
+        `${outOfStockProducts.length} produit(s) en rupture de stock.`,
+        `${outOfStockProducts.length} shop item(s) out of stock.`,
+        `${outOfStockProducts.length} منتجات نافذة من المتجر.`
+      );
+      ctaLabel = l3(language, 'Ouvrir boutique', 'Restock items', 'تحديث المخزون');
+      onCtaClick = () => setScreenAction('shop');
+    } else if (pendingLeads.length >= 5) {
+      headline = l3(language, 'Action requise', 'Unhealthy', 'حالة حرجة');
+      summary = l3(
+        language,
+        `${pendingLeads.length} demandes d’inscription s’accumulent.`,
+        `${pendingLeads.length} pending inquiries are piling up.`,
+        `${pendingLeads.length} طلبات تسجيل بانتظار المراجعة.`
+      );
+      ctaLabel = l3(language, 'Traiter les demandes', 'Open inquiries', 'فتح الطلبات');
+      onCtaClick = () => openWebsiteInboxAction('inquiries');
+    } else if (overallState === 'attention') {
+      headline = l3(language, 'À surveiller', 'Needs attention', 'يحتاج متابعة');
+      if (expiringSoonMembers.length > 0 || expiredMembers.length > 0) {
+        const totalRenewals = expiredMembers.length + expiringSoonMembers.length;
+        summary = l3(
+          language,
+          `${totalRenewals} abonnement(s) à surveiller sous ${passExpiryWarningDays} j.`,
+          `${totalRenewals} pass(es) expiring within ${passExpiryWarningDays} days.`,
+          `${totalRenewals} اشتراكات تنتهي خلال ${passExpiryWarningDays} أيام.`
+        );
+        ctaLabel = l3(language, 'Voir les adhérents', 'Review renewals', 'مراجعة التجديدات');
+        onCtaClick = () => setScreenAction('members');
+      } else if (pendingLeads.length > 0) {
+        summary = l3(
+          language,
+          `${pendingLeads.length} demande(s) d’inscription en attente.`,
+          `${pendingLeads.length} inquiry(s) waiting for approval.`,
+          `${pendingLeads.length} طلبات تسجيل منتظرة.`
+        );
+        ctaLabel = l3(language, 'Voir les demandes', 'Open inquiries', 'فتح الطلبات');
+        onCtaClick = () => openWebsiteInboxAction('inquiries');
+      } else if (lowStockProducts.length > 0) {
+        summary = l3(
+          language,
+          `${lowStockProducts.length} article(s) bientôt en rupture.`,
+          `${lowStockProducts.length} shop item(s) running low.`,
+          `${lowStockProducts.length} منتجات مخزونها منخفض.`
+        );
+        ctaLabel = l3(language, 'Ouvrir boutique', 'Open shop', 'فتح المتجر');
+        onCtaClick = () => setScreenAction('shop');
+      } else if (fullClasses.length > 0) {
+        summary = l3(
+          language,
+          `${fullClasses.length} séance(s) ont atteint leur capacité maximale.`,
+          `${fullClasses.length} scheduled class(es) at full capacity.`,
+          `${fullClasses.length} حصص وصلت للسعة القصوى.`
+        );
+        ctaLabel = l3(language, 'Voir le planning', 'Open schedule', 'عرض الجدول');
+        onCtaClick = () => setScreenAction('scheduler');
+      }
+    }
+
+    return {
+      state: overallState,
+      headline,
+      summary,
+      appStatusLabel,
+      ctaLabel,
+      onCtaClick,
+      checks,
+      atRiskItems,
+      pendingLeadItems,
+      activeCountLabel: `${activeCount}/${members.length}`,
+    };
+  }, [
+    members,
+    leads,
+    checkIns,
+    products,
+    schedule,
+    activeCount,
+    passExpiryWarningDays,
+    networkMode,
+    isSyncing,
+    language,
+    canAccessMembers,
+    canAccessWebsite,
+    canAccessHistory,
+    canAccessShop,
+    canAccessDashboard,
+    canMutateClub,
+    onAddMember,
+  ]);
 
   const memberRows: HomePreviewRow[] = useMemo(() => {
     const getPriorityKey = (m: (typeof members)[number]) =>
@@ -278,6 +702,192 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
     [language, currency, branchName, role, checkIns, leads, sales, schedule, members]
   );
 
+  const workspaceStatusHints = useMemo(() => {
+    const now = new Date();
+    const nowMs = now.getTime();
+    const nowDay = now.getDay();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const locale = language === 'ar' ? 'ar-DZ' : language === 'fr' ? 'fr-FR' : 'en-US';
+
+    const parseTimeToMin = (t?: string): number | null => {
+      if (!t) return null;
+      const parts = t.trim().split(':');
+      if (parts.length < 2) return null;
+      const h = Number(parts[0]);
+      const m = Number(parts[1]);
+      if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+      return h * 60 + m;
+    };
+
+    const isSameLocalDay = (d: Date, ref: Date) =>
+      d.getFullYear() === ref.getFullYear() &&
+      d.getMonth() === ref.getMonth() &&
+      d.getDate() === ref.getDate();
+
+    const formatRelativeTime = (iso?: string, prefixLast = false): string | null => {
+      if (!iso) return null;
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return null;
+      const diffMin = Math.floor((nowMs - d.getTime()) / 60000);
+      if (diffMin >= 0 && diffMin < 1) {
+        return l3(language, "À l'instant", 'Just now', 'الآن');
+      }
+      if (diffMin >= 1 && diffMin < 60) {
+        return l3(language, `Il y a ${diffMin} min`, `${diffMin}m ago`, `منذ ${diffMin} د`);
+      }
+      if (isSameLocalDay(d, now)) {
+        const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        return prefixLast
+          ? l3(language, `Dernier · ${hhmm}`, `Last · ${hhmm}`, `آخر دخول · ${hhmm}`)
+          : hhmm;
+      }
+      const yesterday = new Date(now);
+      yesterday.setDate(now.getDate() - 1);
+      if (isSameLocalDay(d, yesterday)) {
+        return prefixLast
+          ? l3(language, 'Dernier hier', 'Last yesterday', 'آخر دخول أمس')
+          : l3(language, 'Hier', 'Yesterday', 'أمس');
+      }
+      const diffDays = Math.floor((nowMs - d.getTime()) / 86400000);
+      if (diffDays >= 1 && diffDays < 7) {
+        return l3(language, `Il y a ${diffDays} j`, `${diffDays}d ago`, `منذ ${diffDays} ي`);
+      }
+      const shortDate = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(d);
+      return prefixLast
+        ? l3(language, `Dernier · ${shortDate}`, `Last · ${shortDate}`, `آخر · ${shortDate}`)
+        : shortDate;
+    };
+
+    // 1. Planning & Séances — next upcoming class timing (or 0 séance)
+    let scheduleHint: HomeRowStatusHint = {
+      value: '0',
+      label: l3(language, 'séance', 'classes', 'حصة'),
+    };
+    let liveNow = false;
+    let bestDelta = Infinity;
+    let bestDayOffset = 7;
+    let bestEvent: (typeof schedule)[number] | null = null;
+    for (const ev of schedule) {
+      const startMin = parseTimeToMin(ev.startTime);
+      if (startMin === null) continue;
+      const endMin = parseTimeToMin(ev.endTime) ?? startMin + 60;
+      const rawDayOffset = (ev.dayOfWeek - nowDay + 7) % 7;
+      if (rawDayOffset === 0 && nowMin >= startMin && nowMin < endMin) {
+        liveNow = true;
+        break;
+      }
+      let deltaMinutes = rawDayOffset * 1440 + (startMin - nowMin);
+      let dayOffset = rawDayOffset;
+      if (deltaMinutes <= 0) {
+        deltaMinutes += 7 * 1440;
+        dayOffset = 7;
+      }
+      if (deltaMinutes < bestDelta) {
+        bestDelta = deltaMinutes;
+        bestDayOffset = dayOffset;
+        bestEvent = ev;
+      }
+    }
+    if (liveNow) {
+      scheduleHint = l3(language, 'En cours', 'Live now', 'جارية الآن');
+    } else if (bestEvent) {
+      if (bestDayOffset === 0) {
+        if (bestDelta < 60) {
+          scheduleHint = l3(language, `Dans ${bestDelta} min`, `In ${bestDelta}m`, `خلال ${bestDelta} د`);
+        } else {
+          const h = Math.floor(bestDelta / 60);
+          const m = bestDelta % 60;
+          scheduleHint =
+            m >= 10
+              ? l3(language, `Dans ${h}h${String(m).padStart(2, '0')}`, `In ${h}h ${m}m`, `خلال ${h} س ${m} د`)
+              : l3(language, `Dans ${h}h`, `In ${h}h`, `خلال ${h} س`);
+        }
+      } else if (bestDayOffset === 1) {
+        scheduleHint = l3(
+          language,
+          `Demain · ${bestEvent.startTime}`,
+          `Tomorrow · ${bestEvent.startTime}`,
+          `غداً · ${bestEvent.startTime}`
+        );
+      } else {
+        scheduleHint = `${dayNames[bestEvent.dayOfWeek] || ''} · ${bestEvent.startTime}`.trim();
+      }
+    }
+
+    // 2. Adhérents & Abonnements — new growth rhythm (not active/expiring count already on Health card)
+    const weekStartMs = nowMs - 7 * 86400000;
+    let joinedToday = 0;
+    let joinedThisWeek = 0;
+    for (const m of members) {
+      const refIso = m.createdAt || m.startDate;
+      if (!refIso) continue;
+      const d = new Date(refIso);
+      if (Number.isNaN(d.getTime())) continue;
+      if (isSameLocalDay(d, now)) joinedToday += 1;
+      if (d.getTime() >= weekStartMs && d.getTime() <= nowMs + 86400000) joinedThisWeek += 1;
+    }
+    const membersHint: HomeRowStatusHint =
+      joinedToday > 0
+        ? { value: `+${joinedToday}`, label: l3(language, 'auj.', 'today', 'اليوم') }
+        : joinedThisWeek > 0
+        ? { value: `+${joinedThisWeek}`, label: l3(language, '7 j', '7d', '7 ي') }
+        : members.length === 0
+        ? { value: '0', label: l3(language, 'inscrit', 'members', 'عضو') }
+        : { value: '0', label: l3(language, 'auj.', 'today', 'اليوم') };
+
+    // 3. Inscriptions & Prospects — freshness of latest pending lead (not count already on Health card)
+    const pendingSorted = leads
+      .filter((l) => l.status === 'Pending')
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    let leadsHint: HomeRowStatusHint;
+    if (pendingSorted.length > 0) {
+      leadsHint =
+        formatRelativeTime(pendingSorted[0].createdAt, false) ||
+        l3(language, 'À traiter', 'To review', 'للمراجعة');
+    } else if (leads.length > 0) {
+      leadsHint = l3(language, 'À jour', 'Caught up', 'مكتمل');
+    } else {
+      leadsHint = { value: '0', label: l3(language, 'demande', 'inquiries', 'طلب') };
+    }
+
+    // 4. Boutique & Produits — today's sales total (not stock alerts already on Health card)
+    let todaySalesTotal = 0;
+    let todaySalesCount = 0;
+    for (const sale of sales) {
+      if (sale.status === 'Refunded' || sale.status === 'Voided') continue;
+      if (!sale.createdAt) continue;
+      const d = new Date(sale.createdAt);
+      if (Number.isNaN(d.getTime()) || !isSameLocalDay(d, now)) continue;
+      todaySalesTotal += sale.totalAmount || 0;
+      todaySalesCount += 1;
+    }
+    const shopHint: HomeRowStatusHint =
+      todaySalesCount > 0 && todaySalesTotal > 0
+        ? {
+            value: formatMoney(todaySalesTotal, currency),
+            label: l3(language, 'auj.', 'today', 'اليوم'),
+          }
+        : { value: '0', label: l3(language, 'vente', 'sales', 'مبيعة') };
+
+    // 5. Historique & Passages / Borne Accueil — latest check-in activity (not blocked alerts)
+    const latestCheckIn = [...checkIns].sort(
+      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    )[0];
+    const historyHint: HomeRowStatusHint =
+      formatRelativeTime(latestCheckIn?.timestamp, false) || {
+        value: '0',
+        label: l3(language, 'passage', 'check-ins', 'دخول'),
+      };
+
+    return {
+      scheduleHint,
+      membersHint,
+      leadsHint,
+      shopHint,
+      historyHint,
+    };
+  }, [schedule, members, leads, sales, checkIns, currency, language, dayNames]);
+
   const quickActions: HomeQuickAction[] = [
     ...(canMutateClub && canAccessMembers
       ? [
@@ -334,6 +944,18 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
             ? l3(language, 'Planning Séances', 'Class Schedule', 'جدول الحصص')
             : l3(language, 'Borne Accueil', 'Check-In Kiosk', 'كشك الدخول')
         }
+        refinedHeaderButtons
+        refinedTypography
+        quickActionsIcon={<Plus size={18} strokeWidth={1.75} aria-hidden="true" />}
+        dashboardIcon={
+          staffPrimaryTarget === 'scheduler' ? (
+            <Calendar size={18} strokeWidth={1.75} aria-hidden="true" />
+          ) : staffPrimaryTarget === 'members' ? (
+            <Users size={18} strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <UserCheck size={18} strokeWidth={1.75} aria-hidden="true" />
+          )
+        }
         testId="home-membership-staff"
       >
         <HomeHeroRow
@@ -347,39 +969,39 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
             <HomeAnchorCard
               eyebrow={
                 isCoachRole
-                  ? l3(language, 'CLUB · COACHING', 'CLUB · COACHING', 'النادي · التدريب')
-                  : l3(language, 'CLUB · ACCUEIL', 'CLUB · FRONT DESK', 'النادي · الاستقبال')
+                  ? l3(language, 'Club · Coaching', 'Club · Coaching', 'النادي · التدريب')
+                  : l3(language, 'Club · Accueil', 'Club · Front desk', 'النادي · الاستقبال')
               }
               headline={
                 isCoachRole
                   ? l3(
                       language,
-                      `${schedule.length} SÉANCE${schedule.length > 1 ? 'S' : ''} PLANNING`,
-                      `${schedule.length} SCHEDULED CLASS${schedule.length > 1 ? 'ES' : ''}`,
+                      `${schedule.length} séance${schedule.length > 1 ? 's' : ''} au planning`,
+                      `${schedule.length} scheduled class${schedule.length > 1 ? 'es' : ''}`,
                       `${schedule.length} حصص مبرمجة`
                     )
                   : expiringCount > 0 || pendingLeadsCount > 0
                   ? l3(
                       language,
-                      `${expiringCount + pendingLeadsCount} À SUIVRE`,
-                      `${expiringCount + pendingLeadsCount} TO REVIEW`,
+                      `${expiringCount + pendingLeadsCount} à suivre`,
+                      `${expiringCount + pendingLeadsCount} to review`,
                       `${expiringCount + pendingLeadsCount} للمتابعة`
                     )
                   : checkIns.length > 0
                   ? l3(
                       language,
-                      `${checkIns.length} PASSAGE${checkIns.length > 1 ? 'S' : ''} JOUR`,
-                      `${checkIns.length} CHECK-IN${checkIns.length > 1 ? 'S' : ''}`,
+                      `${checkIns.length} passage${checkIns.length > 1 ? 's' : ''} aujourd’hui`,
+                      `${checkIns.length} check-in${checkIns.length > 1 ? 's' : ''} today`,
                       `${checkIns.length} دخول اليوم`
                     )
                   : activeCount > 0
                   ? l3(
                       language,
-                      `${activeCount} ADHÉRENT${activeCount > 1 ? 'S' : ''} ACTIF${activeCount > 1 ? 'S' : ''}`,
-                      `${activeCount} ACTIVE MEMBER${activeCount > 1 ? 'S' : ''}`,
+                      `${activeCount} adhérent${activeCount > 1 ? 's' : ''} actif${activeCount > 1 ? 's' : ''}`,
+                      `${activeCount} active member${activeCount > 1 ? 's' : ''}`,
                       `${activeCount} عضو نشط`
                     )
-                  : l3(language, 'ACCUEIL PRÊT', 'DESK READY', 'الاستقبال جاهز')
+                  : l3(language, 'Accueil prêt', 'Desk ready', 'الاستقبال جاهز')
               }
               summary={
                 isCoachRole
@@ -428,6 +1050,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
                   icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
                   count: schedule.length,
                   countLabel: `${schedule.length} ${l3(language, 'créneaux', 'sessions', 'حصص')}`,
+                  statusHint: workspaceStatusHints.scheduleHint,
                   items: scheduleRows,
                   targetScreen: canAccessScheduler ? 'scheduler' : 'home',
                   emptyTitle: l3(language, 'Aucune séance planifiée.', 'No scheduled sessions.', 'لا توجد حصص مبرمجة.'),
@@ -442,6 +1065,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
                   icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
                   count: leads.length,
                   countLabel: `${pendingLeadsCount} ${l3(language, 'en attente', 'pending', 'قيد الانتظار')}`,
+                  statusHint: workspaceStatusHints.leadsHint,
                   items: leadRows,
                   targetScreen: 'website',
                   onNavigate: () => openWebsiteInboxAction('inquiries'),
@@ -467,6 +1091,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
                 icon: <UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
                 metricValue: checkIns.length,
                 metricLabel: l3(language, 'Passages', 'Check-ins', 'عمليات الدخول'),
+                statusHint: workspaceStatusHints.historyHint,
                 items: checkInRows,
                 targetScreen: 'kiosk',
               }}
@@ -481,6 +1106,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
                 icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
                 count: members.length,
                 countLabel: `${activeCount} ${l3(language, 'actifs', 'active', 'نشط')}`,
+                statusHint: workspaceStatusHints.membersHint,
                 items: memberRows,
                 targetScreen: 'members',
                 emptyTitle: l3(language, 'Aucun adhérent enregistré.', 'No members registered yet.', 'لا يوجد أعضاء مسجلون بعد.'),
@@ -498,6 +1124,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
                 icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
                 count: schedule.length,
                 countLabel: `${schedule.length} ${l3(language, 'créneaux', 'sessions', 'حصص')}`,
+                statusHint: workspaceStatusHints.scheduleHint,
                 items: scheduleRows,
                 targetScreen: 'scheduler',
                 emptyTitle: l3(language, 'Aucune séance planifiée.', 'No scheduled sessions.', 'لا توجد حصص مبرمجة.'),
@@ -520,6 +1147,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
         icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: schedule.length,
         countLabel: `${schedule.length} ${l3(language, 'créneaux', 'sessions', 'حصص')}`,
+        statusHint: workspaceStatusHints.scheduleHint,
         items: scheduleRows,
         targetScreen: canAccessScheduler ? 'scheduler' : 'home',
         emptyTitle: l3(language, 'Aucune séance planifiée.', 'No scheduled sessions.', 'لا توجد حصص مبرمجة.'),
@@ -533,87 +1161,69 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
       roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
+      refinedHeaderButtons
+      refinedTypography
+      quickActionsIcon={<Plus size={18} strokeWidth={1.75} aria-hidden="true" />}
+      dashboardIcon={<BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />}
       testId="home-membership-owner"
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.membership_session}
         heroChildren={
-          <HomeAnchorCard
-            eyebrow={l3(language, 'CLUB & ADHÉRENTS', 'MEMBERSHIP CLUB', 'النادي والاشتراكات')}
-            headline={
-              expiringCount > 0 || pendingLeadsCount > 0
-                ? l3(
-                    language,
-                    `${expiringCount + pendingLeadsCount} À SUIVRE`,
-                    `${expiringCount + pendingLeadsCount} NEED ATTENTION`,
-                    `${expiringCount + pendingLeadsCount} للمتابعة`
-                  )
-                : schedule.length > 0
-                ? l3(
-                    language,
-                    `${schedule.length} SÉANCE${schedule.length > 1 ? 'S' : ''} CLUB`,
-                    `${schedule.length} CLUB SESSION${schedule.length > 1 ? 'S' : ''}`,
-                    `${schedule.length} حصص النادي`
-                  )
-                : activeCount > 0
-                ? l3(
-                    language,
-                    `${activeCount} ADHÉRENT${activeCount > 1 ? 'S' : ''} ACTIF${activeCount > 1 ? 'S' : ''}`,
-                    `${activeCount} ACTIVE MEMBER${activeCount > 1 ? 'S' : ''}`,
-                    `${activeCount} عضو نشط`
-                  )
-                : l3(language, 'CLUB PRÊT', 'CLUB READY', 'النادي جاهز')
-            }
-            summary={
-              expiringCount > 0 || pendingLeadsCount > 0
-                ? l3(
-                    language,
-                    `${expiringCount} renouvellement(s) à surveiller, ${pendingLeadsCount} demande(s) en attente et ${activeCount} adhérent(s) actif(s).`,
-                    `${expiringCount} renewal(s) to review, ${pendingLeadsCount} pending inquiry(s), and ${activeCount} active member(s).`,
-                    `${expiringCount} تجديدات للمتابعة، ${pendingLeadsCount} طلبات منتظرة و${activeCount} عضو نشط.`
-                  )
-                : nextExpiringMember
-                ? l3(
-                    language,
-                    `${activeCount} adhérent(s) actif(s) sur ${members.length}. Prochaine échéance : ${nextExpiringMember.name} dans ${nextExpiringMember.daysLeft} j.`,
-                    `${activeCount} of ${members.length} members active. Next renewal: ${nextExpiringMember.name} in ${nextExpiringMember.daysLeft}d.`,
-                    `${activeCount} من ${members.length} عضو نشط. أقرب تجديد: ${nextExpiringMember.name} خلال ${nextExpiringMember.daysLeft} يوم.`
-                  )
-                : members.length > 0
-                ? l3(
-                    language,
-                    `${activeCount} adhérent(s) actif(s) sur ${members.length}, ${schedule.length} séance(s) planifiée(s) et ${products.length} produit(s) boutique.`,
-                    `${activeCount} of ${members.length} members active, ${schedule.length} scheduled session(s), and ${products.length} shop item(s).`,
-                    `${activeCount} من ${members.length} عضو نشط، ${schedule.length} حصص مبرمجة و${products.length} منتجات في المتجر.`
-                  )
-                : l3(
-                    language,
-                    `Club prêt pour les premières inscriptions. Ajoutez vos adhérents et séances pour suivre l'activité.`,
-                    `Club ready for onboarding. Add members and sessions to track daily activity.`,
-                    `النادي جاهز لاستقبال الأعضاء. أضف الأعضاء والحصص لبدء المتابعة.`
-                  )
-            }
+          <HomeHealthCard
+            state={membershipHealth.state}
+            headline={membershipHealth.headline}
+            summary={membershipHealth.summary}
+            appStatusLabel={membershipHealth.appStatusLabel}
+            ctaLabel={membershipHealth.ctaLabel}
+            onCtaClick={membershipHealth.onCtaClick}
+            checks={membershipHealth.checks}
             stats={[
               {
-                value: `${activeCount}/${members.length}`,
+                id: 'active',
+                value: membershipHealth.activeCountLabel,
                 label: l3(language, 'Actifs', 'Active', 'النشطون'),
+                onClick: canAccessMembers ? () => setScreenAction('members') : undefined,
               },
               {
-                value: expiringCount > 0 ? expiringCount : schedule.length,
-                label:
-                  expiringCount > 0
-                    ? l3(language, 'Renouvellements', 'Renewals', 'التجديدات')
-                    : l3(language, 'Séances', 'Sessions', 'الحصص'),
+                id: 'at-risk',
+                value: membershipHealth.atRiskItems.length,
+                label: l3(language, 'À risque', 'At risk', 'معرض للخطر'),
+                dropdownTitle: l3(language, 'Adhérents à risque', 'Members at risk', 'أعضاء للمتابعة'),
+                dropdownItems: membershipHealth.atRiskItems,
+                dropdownEmptyLabel: l3(
+                  language,
+                  'Aucun adhérent à risque pour le moment.',
+                  'No members at risk right now.',
+                  'لا يوجد أعضاء بحاجة لمتابعة.'
+                ),
+                dropdownFooterLabel: canAccessMembers
+                  ? l3(language, 'Ouvrir les adhérents', 'View all members', 'عرض جميع الأعضاء')
+                  : undefined,
+                onDropdownFooterClick: canAccessMembers
+                  ? () => setScreenAction('members')
+                  : undefined,
               },
               {
-                value: pendingLeadsCount > 0 ? pendingLeadsCount : checkIns.length,
-                label:
-                  pendingLeadsCount > 0
-                    ? l3(language, 'Demandes', 'Inquiries', 'الطلبات')
-                    : l3(language, 'Passages', 'Check-ins', 'الدخول'),
+                id: 'pending',
+                value: membershipHealth.pendingLeadItems.length,
+                label: l3(language, 'En attente', 'Pending', 'قيد الانتظار'),
+                dropdownTitle: l3(language, 'Demandes en attente', 'Pending inquiries', 'الطلبات المنتظرة'),
+                dropdownItems: membershipHealth.pendingLeadItems,
+                dropdownEmptyLabel: l3(
+                  language,
+                  'Aucune demande en attente.',
+                  'No pending inquiries.',
+                  'لا توجد طلبات منتظرة.'
+                ),
+                dropdownFooterLabel: canAccessWebsite
+                  ? l3(language, 'Ouvrir les demandes', 'Open inquiries', 'فتح الطلبات')
+                  : undefined,
+                onDropdownFooterClick: canAccessWebsite
+                  ? () => openWebsiteInboxAction('inquiries')
+                  : undefined,
               },
             ]}
-            targetScreen="dashboard"
           />
         }
         priorityTitle={l3(language, 'Planning & Séances du Jour', 'Today Priority Schedule', 'أولويات الحصص اليوم')}
@@ -635,6 +1245,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
               icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: members.length,
               countLabel: `${activeCount} ${l3(language, 'actifs', 'active', 'نشط')}`,
+              statusHint: workspaceStatusHints.membersHint,
               items: memberRows,
               targetScreen: 'members',
               emptyTitle: l3(language, 'Aucun adhérent enregistré.', 'No members registered.', 'لا يوجد أعضاء بعد.'),
@@ -653,6 +1264,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
               icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: leads.length,
               countLabel: `${pendingLeadsCount} ${l3(language, 'en attente', 'pending', 'منتظر')}`,
+              statusHint: workspaceStatusHints.leadsHint,
               items: leadRows,
               targetScreen: 'website',
               onNavigate: () => openWebsiteInboxAction('inquiries'),
@@ -672,6 +1284,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
               icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: products.length,
               countLabel: `${products.filter((p) => p.stockQuantity <= p.reorderLevel).length} ${l3(language, 'alerte stock', 'low stock', 'نقص مخزون')}`,
+              statusHint: workspaceStatusHints.shopHint,
               items: shopRows,
               targetScreen: 'shop',
               emptyTitle: l3(language, 'Boutique vide.', 'No products listed.', 'المتجر فارغ.'),
@@ -689,6 +1302,7 @@ export const MembershipHomeView: React.FC<HomeViewProps> = ({
               icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: checkIns.length,
               countLabel: `${checkIns.length} ${l3(language, 'entrées', 'entries', 'عملية دخول')}`,
+              statusHint: workspaceStatusHints.historyHint,
               items: checkInRows,
               targetScreen: 'history',
               emptyTitle: l3(language, 'Aucun passage récent.', 'No recent check-ins.', 'لا يوجد سجل دخول حديث.'),
@@ -714,7 +1328,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
   const canAccessFinance = useCanAccessScreen('finance');
   const canAccessHistory = useCanAccessScreen('history');
 
-  const { role, currency, branchName, appointments, members, services, staff, sales } = useAtriumSelector(
+  const { role, currency, branchName, appointments, members, services, staff, sales, networkMode, isSyncing } = useAtriumSelector(
     (s) => ({
       role: s.activeAppointmentRole || 'owner',
       currency: selectCurrentBusinessConfigFromState(s).currency || 'DZD',
@@ -724,6 +1338,8 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
       services: selectCurrentServicesFromState(s),
       staff: selectCurrentStaffFromState(s),
       sales: selectCurrentSalesFromState(s),
+      networkMode: s.networkMode || 'online',
+      isSyncing: Boolean(s.isSyncing),
     }),
     shallowEqualObjects
   );
@@ -839,6 +1455,188 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
       : []),
   ];
 
+  const appointmentHealth = useMemo(() => {
+    const sync = buildAppSyncCheck(networkMode, isSyncing, language);
+    const unpaidCompleted = appointments.filter(
+      (a) => !a.isPaid && (a.status === 'Completed' || a.status === 'InChair')
+    );
+    const onFloorStaff = staff.filter((st) => st.isClockedInToday);
+    const bookedCount = appointments.filter(
+      (a) => a.status === 'Booked' || a.status === 'Confirmed' || a.status === 'InChair'
+    ).length;
+
+    const checks: HomeHealthCheckItem[] = [
+      sync.check,
+      {
+        id: 'schedule',
+        label: l3(language, 'Agenda & réservations', 'Bookings', 'المواعيد'),
+        state: bookedCount > 0 ? 'healthy' : appointments.length === 0 ? 'healthy' : 'attention',
+        detail:
+          bookedCount > 0
+            ? l3(language, `${bookedCount} rendez-vous actifs`, `${bookedCount} active booking(s)`, `${bookedCount} مواعيد نشطة`)
+            : l3(language, 'Aucun rendez-vous actif', 'No active bookings', 'لا توجد مواعيد نشطة'),
+        onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+      },
+      {
+        id: 'unpaid',
+        label: l3(language, 'Encaissements', 'Payments', 'التحصيلات'),
+        state: unpaidCompleted.length >= 3 ? 'unhealthy' : unpaidCompleted.length > 0 ? 'attention' : 'healthy',
+        detail:
+          unpaidCompleted.length > 0
+            ? l3(language, `${unpaidCompleted.length} prestation(s) à encaisser`, `${unpaidCompleted.length} unpaid visit(s)`, `${unpaidCompleted.length} زيارات غير مدفوعة`)
+            : l3(language, 'Tous les tickets réglés', 'All visits settled', 'كل الفواتير مسددة'),
+        onClick: canAccessFinance ? () => setScreenAction('finance') : undefined,
+      },
+      {
+        id: 'team',
+        label: l3(language, 'Équipe en poste', 'Staff on floor', 'الفريق المناوب'),
+        state: staff.length > 0 && onFloorStaff.length === 0 ? 'attention' : 'healthy',
+        detail:
+          staff.length > 0
+            ? l3(language, `${onFloorStaff.length}/${staff.length} praticien(s) actifs`, `${onFloorStaff.length}/${staff.length} on floor`, `${onFloorStaff.length}/${staff.length} في الخدمة`)
+            : l3(language, 'Aucun praticien configuré', 'No team added yet', 'لا يوجد فريق بعد'),
+      },
+      {
+        id: 'menu',
+        label: l3(language, 'Carte des soins', 'Service menu', 'قائمة الخدمات'),
+        state: services.length > 0 ? 'healthy' : 'attention',
+        detail:
+          services.length > 0
+            ? l3(language, `${services.length} prestation(s) actives`, `${services.length} active service(s)`, `${services.length} خدمات نشطة`)
+            : l3(language, 'Ajoutez vos prestations', 'Add your services', 'أضف خدماتك'),
+        onClick: canAccessShop ? () => setScreenAction('shop') : undefined,
+      },
+    ];
+
+    const isFreshEmpty = appointments.length === 0 && members.length === 0 && services.length === 0;
+    const state = resolveHealthVerdict(checks, isFreshEmpty, sync.isOffline);
+
+    let headline = l3(language, 'En bonne santé', 'Healthy', 'حالة ممتازة');
+    let summary = l3(
+      language,
+      'Agenda fluide et encaissements à jour.',
+      'Schedule is clear and all visits are settled.',
+      'الجدول منظم وجميع المدفوعات مسددة.'
+    );
+    let ctaLabel = l3(language, 'Voir le tableau', 'Open dashboard', 'لوحة التحكم');
+    let onCtaClick = () => setScreenAction(canAccessDashboard ? 'dashboard' : 'scheduler');
+
+    if (state === 'setup') {
+      headline = l3(language, 'Prêt à démarrer', 'Ready to start', 'جاهز للبدء');
+      summary = l3(
+        language,
+        'Ajoutez vos soins et vos clients pour activer le suivi du salon.',
+        'Add services and clients to activate salon health checks.',
+        'أضف خدماتك وزبائنك لتفعيل متابعة الصالون.'
+      );
+      ctaLabel = l3(language, 'Configurer la carte', 'Manage menu', 'إدارة الخدمات');
+      onCtaClick = () => setScreenAction(canAccessShop ? 'shop' : 'members');
+    } else if (sync.isOffline) {
+      headline = l3(language, 'Action requise', 'Unhealthy', 'حالة حرجة');
+      summary = l3(language, 'Hors ligne — les modifications ne sont pas synchronisées.', "Offline — changes aren't syncing.", 'غير متصل — التغييرات لا تُزامن.');
+      ctaLabel = l3(language, 'Voir agenda', 'Open agenda', 'فتح المواعيد');
+      onCtaClick = () => setScreenAction('scheduler');
+    } else if (unpaidCompleted.length >= 3) {
+      headline = l3(language, 'Action requise', 'Unhealthy', 'حالة حرجة');
+      summary = l3(language, `${unpaidCompleted.length} prestations terminées attendent un règlement.`, `${unpaidCompleted.length} completed visit(s) await payment.`, `${unpaidCompleted.length} زيارات بانتظار السداد.`);
+      ctaLabel = l3(language, 'Ouvrir finance', 'Open finance', 'فتح المالية');
+      onCtaClick = () => setScreenAction(canAccessFinance ? 'finance' : 'scheduler');
+    } else if (state === 'attention') {
+      headline = l3(language, 'À surveiller', 'Needs attention', 'يحتاج متابعة');
+      if (unpaidCompleted.length > 0) {
+        summary = l3(language, `${unpaidCompleted.length} ticket(s) en attente d’encaissement.`, `${unpaidCompleted.length} visit(s) waiting for checkout.`, `${unpaidCompleted.length} زيارات بانتظار التحصيل.`);
+        ctaLabel = l3(language, 'Encaisser', 'Review payments', 'مراجعة المدفوعات');
+        onCtaClick = () => setScreenAction(canAccessFinance ? 'finance' : 'scheduler');
+      } else if (staff.length > 0 && onFloorStaff.length === 0) {
+        summary = l3(language, 'Aucun praticien n’est pointé en poste aujourd’hui.', 'No team members clocked in today.', 'لا يوجد مختصون مسجلون اليوم.');
+        ctaLabel = l3(language, 'Voir agenda', 'Open agenda', 'فتح المواعيد');
+        onCtaClick = () => setScreenAction('scheduler');
+      } else {
+        summary = l3(language, 'Complétez votre carte de soins pour réserver plus vite.', 'Add services to speed up bookings.', 'أضف خدماتك لتسريع الحجز.');
+        ctaLabel = l3(language, 'Ouvrir les soins', 'Open menu', 'فتح الخدمات');
+        onCtaClick = () => setScreenAction(canAccessShop ? 'shop' : 'scheduler');
+      }
+    }
+
+    const unpaidItems: HomeHealthDropdownItem[] = unpaidCompleted.map((a) => ({
+      id: a.id,
+      primary: a.clientName,
+      secondary: [a.serviceName, a.startTime].filter(Boolean).join(' · '),
+      trailing: formatMoney((a.price || 0) + (a.retailProductsTotal || 0), currency),
+      state: unpaidCompleted.length >= 3 ? 'unhealthy' : 'attention',
+      onClick: () => setScreenAction(canAccessFinance ? 'finance' : 'scheduler'),
+    }));
+
+    const teamItems: HomeHealthDropdownItem[] = onFloorStaff.map((st) => ({
+      id: st.id,
+      primary: st.fullName,
+      secondary: st.chairOrStudio || st.assignedChairOrStudio || st.role,
+      trailing: l3(language, 'En poste', 'On floor', 'في الخدمة'),
+      state: 'healthy',
+      onClick: () => setScreenAction('scheduler'),
+    }));
+
+    return {
+      state,
+      headline,
+      summary,
+      appStatusLabel: sync.appStatusLabel,
+      ctaLabel,
+      onCtaClick,
+      checks,
+      unpaidItems,
+      teamItems,
+      bookedCount,
+      onFloorCount: onFloorStaff.length,
+    };
+  }, [appointments, members, services, staff, currency, networkMode, isSyncing, language, canAccessScheduler, canAccessFinance, canAccessShop, canAccessDashboard]);
+
+  const workspaceStatusHints = useMemo(() => {
+    const now = new Date();
+    const upcomingSlots = appointments
+      .filter((a) => a.status === 'Booked' || a.status === 'Confirmed' || a.status === 'InChair')
+      .map((a) => ({ date: a.date, startTime: a.startTime }));
+    const scheduleHint: HomeRowStatusHint = formatNextSlotHint(
+      upcomingSlots,
+      now,
+      language,
+      l3(language, 'créneau', 'slots', 'موعد')
+    );
+
+    const servicesHint: HomeRowStatusHint = {
+      value: String(services.length),
+      label: l3(language, 'soin', 'services', 'خدمة'),
+    };
+
+    const joinedToday = members.filter((m) => isSameLocalDay(m.createdAt || m.startDate, now)).length;
+    const clientsHint: HomeRowStatusHint =
+      joinedToday > 0
+        ? { value: `+${joinedToday}`, label: l3(language, 'auj.', 'today', 'اليوم') }
+        : { value: '0', label: l3(language, 'client', 'clients', 'زبون') };
+
+    const todayRevenue = sumTodayAmounts(
+      sales,
+      (s) => s.createdAt,
+      (s) => s.totalAmount,
+      (s) => s.status !== 'Voided' && s.status !== 'Refunded',
+      now
+    );
+    const financeHint: HomeRowStatusHint =
+      todayRevenue > 0
+        ? { value: formatMoney(todayRevenue, currency), label: l3(language, 'auj.', 'today', 'اليوم') }
+        : { value: '0', label: l3(language, 'vente', 'sales', 'مبيعة') };
+
+    const completedSorted = appointments
+      .filter((a) => a.status === 'Completed')
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const historyHint: HomeRowStatusHint =
+      completedSorted.length > 0 && completedSorted[0].date
+        ? formatRelativeTime(completedSorted[0].date, now, language)
+        : { value: '0', label: l3(language, 'soin', 'visits', 'زيارة') };
+
+    return { scheduleHint, servicesHint, clientsHint, financeHint, historyHint };
+  }, [appointments, services, members, sales, currency, language]);
+
   if (role === 'staff' || role === 'stylist') {
     const stylistTarget = canAccessScheduler ? 'scheduler' : canAccessMembers ? 'members' : 'home';
     return (
@@ -846,7 +1644,8 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
         roleKey={role}
         quickActions={quickActions}
         dashboardTarget={stylistTarget}
-        dashboardLabel={l3(language, 'Poste Fauteuils', 'Chair Station', 'محطة الفوتوي')}
+        dashboardLabel={l3(language, 'Poste Fauteuils', 'Chair Station', 'محطة الكراسي')}
+        dashboardIcon={<Scissors size={18} strokeWidth={1.75} aria-hidden="true" />}
         testId="home-appointment-staff"
       >
         <HomeHeroRow
@@ -854,15 +1653,15 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
           priorityTitle={l3(language, 'Prochains Rendez-vous', 'Next Booked Slots', 'المواعيد القادمة')}
           heroChildren={
             <HomeAnchorCard
-              eyebrow={l3(language, 'SALON · POSTE PRATICIEN', 'SALON · CHAIR DESK', 'الصالون · محطة المختص')}
+              eyebrow={l3(language, 'Salon · Poste praticien', 'Salon · Chair desk', 'الصالون · محطة المختص')}
               headline={
                 inChairCount > 0
-                  ? l3(language, `${inChairCount} EN FAUTEUIL`, `${inChairCount} IN CHAIR`, `${inChairCount} قيد الخدمة`)
+                  ? l3(language, `${inChairCount} en fauteuil`, `${inChairCount} in chair`, `${inChairCount} قيد الخدمة`)
                   : appointments.length > 0
-                  ? l3(language, `${appointments.length} RENDEZ-VOUS`, `${appointments.length} BOOKED`, `${appointments.length} مواعيد`)
+                  ? l3(language, `${appointments.length} rendez-vous`, `${appointments.length} booked`, `${appointments.length} مواعيد`)
                   : services.length > 0
-                  ? l3(language, `AGENDA LIBRE · ${services.length} SOINS`, `OPEN · ${services.length} SERVICES`, `متاح · ${services.length} خدمات`)
-                  : l3(language, 'FAUTEUIL PRÊT', 'CHAIR READY', 'المحطة جاهزة')
+                  ? l3(language, `Agenda libre · ${services.length} soins`, `Open · ${services.length} services`, `متاح · ${services.length} خدمات`)
+                  : l3(language, 'Fauteuil prêt', 'Chair ready', 'المحطة جاهزة')
               }
               summary={
                 appointments.length > 0
@@ -894,8 +1693,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
                 tone: 'terracotta',
                 title: l3(language, 'Rendez-vous', 'Appointments', 'المواعيد'),
                 icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-                count: appointments.length,
-                countLabel: `${inChairCount} ${l3(language, 'en cours', 'in chair', 'حالي')}`,
+                statusHint: workspaceStatusHints.scheduleHint,
                 items: apptRows,
                 targetScreen: 'scheduler',
                 emptyTitle: l3(language, 'Aucun rendez-vous prévu.', 'No appointments booked.', 'لا توجد مواعيد محجوزة.'),
@@ -912,12 +1710,13 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
             <HomeKioskCard
               config={{
                 id: 'salon-chair-kiosk',
-                eyebrow: l3(language, 'Poste Praticien', 'Stylist Station', 'محطة المختص'),
+                eyebrow: l3(language, 'Poste praticien', 'Stylist station', 'محطة المختص'),
                 title: l3(language, 'Fauteuils & Encaissement Rapide', 'Quick Chair & Walk-ins', 'إدارة الكراسي والزبائن'),
                 ctaLabel: l3(language, 'Ouvrir les Fauteuils', 'Open Chair Desk', 'فتح محطة الكراسي'),
                 icon: <Scissors size={20} strokeWidth={1.8} aria-hidden="true" />,
                 metricValue: inChairCount,
                 metricLabel: l3(language, 'En fauteuil', 'In chair', 'قيد الخدمة'),
+                statusHint: { value: String(inChairCount), label: l3(language, 'en cours', 'in chair', 'قيد الخدمة') },
                 items: apptRows.slice(0, 3),
                 targetScreen: 'scheduler',
               }}
@@ -930,8 +1729,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
                 tone: 'lavender',
                 title: l3(language, 'Clientèle', 'Clients', 'الزبائن'),
                 icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-                count: members.length,
-                countLabel: `${members.length} ${l3(language, 'fiches', 'profiles', 'ملف')}`,
+                statusHint: workspaceStatusHints.clientsHint,
                 items: clientRows,
                 targetScreen: 'members',
                 emptyTitle: l3(language, 'Aucun client enregistré.', 'No clients registered.', 'لا يوجد زبائن بعد.'),
@@ -946,8 +1744,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
               tone: 'brown',
               title: l3(language, 'Carte des Prestations', 'Service Menu', 'قائمة الخدمات'),
               icon: <Scissors size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: services.length,
-              countLabel: `${services.length} ${l3(language, 'soins', 'services', 'خدمة')}`,
+              statusHint: workspaceStatusHints.servicesHint,
               items: serviceRows,
               targetScreen: canAccessShop ? 'shop' : stylistTarget,
               emptyTitle: l3(language, 'Aucune prestation configurée.', 'No services configured.', 'لا توجد خدمات مضافة.'),
@@ -966,8 +1763,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
         tone: 'brown',
         title: l3(language, 'Carte des Prestations', 'Service Menu', 'قائمة الخدمات'),
         icon: <Scissors size={20} strokeWidth={1.8} aria-hidden="true" />,
-        count: services.length,
-        countLabel: `${services.length} ${l3(language, 'soins', 'services', 'خدمة')}`,
+        statusHint: workspaceStatusHints.servicesHint,
         items: serviceRows,
         targetScreen: 'shop',
         emptyTitle: l3(language, 'Aucune prestation configurée.', 'No services configured.', 'لا توجد خدمات مضافة.'),
@@ -989,43 +1785,46 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
       roleKey={role}
       quickActions={quickActions}
       dashboardTarget={ownerDashboardTarget}
+      dashboardIcon={<BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />}
       testId="home-appointment-owner"
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.appointment_service}
         heroChildren={
-          <HomeAnchorCard
-            eyebrow={l3(language, 'SALON & PRESTATIONS', 'SALON & BOOKINGS', 'الصالون والمواعيد')}
-            headline={
-              inChairCount > 0
-                ? l3(language, `${inChairCount} EN FAUTEUIL`, `${inChairCount} IN CHAIR`, `${inChairCount} قيد الخدمة`)
-                : appointments.length > 0
-                ? l3(language, `${appointments.length} RENDEZ-VOUS`, `${appointments.length} BOOKED`, `${appointments.length} مواعيد`)
-                : services.length > 0
-                ? l3(language, `${services.length} SOINS À LA CARTE`, `${services.length} MENU SERVICES`, `${services.length} خدمات متاحة`)
-                : l3(language, 'SALON PRÊT', 'SALON READY', 'الصالون جاهز')
-            }
-            summary={
-              appointments.length > 0
-                ? l3(
-                    language,
-                    `${inChairCount} cabine(s) en cours sur ${appointments.length} rendez-vous et ${staff.filter((s) => s.isClockedInToday).length} praticien(s) en poste.`,
-                    `${inChairCount} active chair(s) across ${appointments.length} appointments with ${staff.filter((s) => s.isClockedInToday).length} staff on floor.`,
-                    `${inChairCount} جلسة جارية من ${appointments.length} مواعيد و${staff.filter((s) => s.isClockedInToday).length} مختصين في الخدمة.`
-                  )
-                : l3(
-                    language,
-                    `Agenda fluide · ${members.length} client(s) enregistré(s), ${services.length} soin(s) à la carte et ${staff.length} praticien(s).`,
-                    `Open schedule · ${members.length} registered client(s), ${services.length} menu service(s), and ${staff.length} team member(s).`,
-                    `الجدول متاح · ${members.length} زبون مسجل، ${services.length} خدمة و${staff.length} مختصين.`
-                  )
-            }
+          <HomeHealthCard
+            state={appointmentHealth.state}
+            headline={appointmentHealth.headline}
+            summary={appointmentHealth.summary}
+            appStatusLabel={appointmentHealth.appStatusLabel}
+            ctaLabel={appointmentHealth.ctaLabel}
+            onCtaClick={appointmentHealth.onCtaClick}
+            checks={appointmentHealth.checks}
             stats={[
-              { value: appointments.length, label: l3(language, 'Rendez-vous', 'Bookings', 'المواعيد') },
-              { value: members.length, label: l3(language, 'Clients', 'Clients', 'الزبائن') },
-              { value: staff.length, label: l3(language, 'Équipe', 'Team', 'الفريق') },
+              {
+                id: 'booked',
+                value: appointmentHealth.bookedCount,
+                label: l3(language, 'Rendez-vous', 'Booked', 'المواعيد'),
+                onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+              },
+              {
+                id: 'unpaid',
+                value: appointmentHealth.unpaidItems.length,
+                label: l3(language, 'À encaisser', 'Unpaid', 'غير مدفوع'),
+                dropdownTitle: l3(language, 'Prestations à encaisser', 'Unpaid visits', 'زيارات غير مدفوعة'),
+                dropdownItems: appointmentHealth.unpaidItems,
+                dropdownEmptyLabel: l3(language, 'Aucun ticket en attente.', 'All visits settled.', 'كل الفواتير مسددة.'),
+                dropdownFooterLabel: canAccessFinance ? l3(language, 'Ouvrir finance', 'Open finance', 'فتح المالية') : undefined,
+                onDropdownFooterClick: canAccessFinance ? () => setScreenAction('finance') : undefined,
+              },
+              {
+                id: 'on-floor',
+                value: appointmentHealth.onFloorCount,
+                label: l3(language, 'En poste', 'On floor', 'في الخدمة'),
+                dropdownTitle: l3(language, 'Praticiens actifs', 'Team on floor', 'المختصون في الخدمة'),
+                dropdownItems: appointmentHealth.teamItems,
+                dropdownEmptyLabel: l3(language, 'Aucun praticien pointé.', 'No staff clocked in.', 'لا يوجد مختصون حالياً.'),
+              },
             ]}
-            targetScreen={ownerDashboardTarget}
           />
         }
         priorityTitle={l3(language, 'Carte & Prestations Phares', 'Featured Service Menu', 'الخدمات والأسعار')}
@@ -1045,8 +1844,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
               tone: 'terracotta',
               title: l3(language, 'Agenda & Rendez-vous', 'Agenda & Schedule', 'جدول المواعيد'),
               icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: appointments.length,
-              countLabel: `${appointments.length} ${l3(language, 'créneaux', 'slots', 'مواعيد')}`,
+              statusHint: workspaceStatusHints.scheduleHint,
               items: apptRows,
               targetScreen: 'scheduler',
               emptyTitle: l3(language, 'Aucun rendez-vous.', 'No appointments yet.', 'لا توجد مواعيد.'),
@@ -1062,8 +1860,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
               tone: 'lavender',
               title: l3(language, 'Fichier Clientèle', 'Client Directory', 'دليل الزبائن'),
               icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: members.length,
-              countLabel: `${members.length} ${l3(language, 'clients', 'clients', 'زبون')}`,
+              statusHint: workspaceStatusHints.clientsHint,
               items: clientRows,
               targetScreen: 'members',
               emptyTitle: l3(language, 'Aucun client enregistré.', 'No clients yet.', 'لا يوجد زبائن بعد.'),
@@ -1080,8 +1877,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
               tone: 'brown',
               title: l3(language, 'Commissions & Trésorerie', 'Payouts & Finance', 'العمولات والمالية'),
               icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: appointments.filter((a) => a.isPaid).length,
-              countLabel: l3(language, 'Encaissements', 'Settled slots', 'مدفوعة'),
+              statusHint: workspaceStatusHints.financeHint,
               items: appointments
                 .filter((a) => a.isPaid)
                 .slice(0, 3)
@@ -1106,8 +1902,7 @@ export const AppointmentHomeView: React.FC<HomeViewProps> = ({ onAddMember }) =>
               tone: 'lavender',
               title: l3(language, 'Historique des Soins', 'Visit History', 'سجل الزيارات'),
               icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: appointments.filter((a) => a.status === 'Completed').length,
-              countLabel: l3(language, 'Terminées', 'Completed', 'مكتملة'),
+              statusHint: workspaceStatusHints.historyHint,
               items: appointments
                 .filter((a) => a.status === 'Completed')
                 .slice(0, 3)
@@ -1141,7 +1936,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
   const canAccessFinance = useCanAccessScreen('finance');
   const canAccessHistory = useCanAccessScreen('history');
   const canAccessDashboard = useCanAccessScreen('dashboard');
-  const { role, currency, branchName, products, sales, parkedOrders, staff, members } = useAtriumSelector(
+  const { role, currency, branchName, products, sales, parkedOrders, staff, members, networkMode, isSyncing } = useAtriumSelector(
     (s) => ({
       role: s.activePosRole || 'owner',
       currency: selectCurrentBusinessConfigFromState(s).currency || 'DZD',
@@ -1151,6 +1946,8 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
       parkedOrders: selectCurrentParkedOrdersFromState(s),
       staff: selectCurrentStaffFromState(s),
       members: selectCurrentMembersFromState(s),
+      networkMode: s.networkMode || 'online',
+      isSyncing: Boolean(s.isSyncing),
     }),
     shallowEqualObjects
   );
@@ -1249,6 +2046,172 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
     },
   ];
 
+  const posHealth = useMemo(() => {
+    const sync = buildAppSyncCheck(networkMode, isSyncing, language);
+    const outOfStock = products.filter((p) => p.stockQuantity <= 0);
+    const lowStockOnly = products.filter((p) => p.stockQuantity > 0 && p.stockQuantity <= p.reorderLevel);
+    const refunded = sales.filter((s) => s.status === 'Refunded' || s.status === 'Voided');
+    const onShiftCount = staff.filter((st) => st.isClockedInToday).length;
+    const todaySalesCount = sales.filter((s) => s.status !== 'Refunded' && s.status !== 'Voided' && isSameLocalDay(s.createdAt)).length;
+
+    const checks: HomeHealthCheckItem[] = [
+      sync.check,
+      {
+        id: 'stock',
+        label: l3(language, 'Stock & réassort', 'Stock levels', 'المخزون'),
+        state: outOfStock.length > 0 ? 'unhealthy' : lowStockOnly.length > 0 ? 'attention' : 'healthy',
+        detail:
+          outOfStock.length > 0
+            ? l3(language, `${outOfStock.length} rupture(s) de stock`, `${outOfStock.length} out of stock`, `${outOfStock.length} أصناف نافذة`)
+            : lowStockOnly.length > 0
+            ? l3(language, `${lowStockOnly.length} article(s) bas`, `${lowStockOnly.length} low stock`, `${lowStockOnly.length} مخزون منخفض`)
+            : l3(language, 'Stocks disponibles', 'All stock healthy', 'المخزون جيد'),
+        onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+      },
+      {
+        id: 'parked',
+        label: l3(language, 'Paniers suspendus', 'Parked carts', 'السلال المعلقة'),
+        state: parkedOrders.length >= 5 ? 'unhealthy' : parkedOrders.length > 0 ? 'attention' : 'healthy',
+        detail:
+          parkedOrders.length > 0
+            ? l3(language, `${parkedOrders.length} panier(s) en attente`, `${parkedOrders.length} awaiting checkout`, `${parkedOrders.length} بانتظار الإغلاق`)
+            : l3(language, 'Caisse fluide', 'No parked carts', 'لا توجد سلال معلقة'),
+        onClick: canAccessShop ? () => setScreenAction('shop') : undefined,
+      },
+      {
+        id: 'refunds',
+        label: l3(language, 'Retours & annulations', 'Refunds & voids', 'المرتجعات'),
+        state: sales.length > 0 && refunded.length / sales.length >= 0.15 ? 'unhealthy' : refunded.length > 0 ? 'attention' : 'healthy',
+        detail:
+          refunded.length > 0
+            ? l3(language, `${refunded.length} ticket(s) annulés/remboursés`, `${refunded.length} refunded/voided`, `${refunded.length} ملغى أو مسترجع`)
+            : l3(language, 'Aucun retour anormal', 'No unusual voids', 'لا توجد مرتجعات'),
+        onClick: canAccessRegistrations ? () => setScreenAction('registrations') : undefined,
+      },
+      {
+        id: 'team',
+        label: l3(language, 'Équipe caisse', 'Register team', 'فريق الصندوق'),
+        state: staff.length > 0 && onShiftCount === 0 ? 'attention' : 'healthy',
+        detail:
+          staff.length > 0
+            ? l3(language, `${onShiftCount}/${staff.length} en poste`, `${onShiftCount}/${staff.length} on shift`, `${onShiftCount}/${staff.length} في الخدمة`)
+            : l3(language, 'Catalogue prêt', 'Terminal ready', 'الصندوق جاهز'),
+      },
+    ];
+
+    const isFreshEmpty = products.length === 0 && sales.length === 0 && parkedOrders.length === 0;
+    const state = resolveHealthVerdict(checks, isFreshEmpty, sync.isOffline);
+
+    let headline = l3(language, 'En bonne santé', 'Healthy', 'حالة ممتازة');
+    let summary = l3(language, 'Caisse synchronisée et niveaux de stock sains.', 'Register synced and stock levels are healthy.', 'الصندوق متزامن والمخزون في حالة جيدة.');
+    let ctaLabel = l3(language, 'Ouvrir la caisse', 'Open register', 'فتح الصندوق');
+    let onCtaClick = () => setScreenAction(canAccessShop ? 'shop' : 'dashboard');
+
+    if (state === 'setup') {
+      headline = l3(language, 'Prêt à démarrer', 'Ready to start', 'جاهز للبدء');
+      summary = l3(language, 'Ajoutez vos articles pour activer le suivi de stock et de caisse.', 'Add products to activate stock and register checks.', 'أضف منتجاتك لتفعيل مراقبة المخزون والصندوق.');
+      ctaLabel = l3(language, 'Ouvrir le stock', 'Open inventory', 'فتح المخزون');
+      onCtaClick = () => setScreenAction(canAccessScheduler ? 'scheduler' : 'shop');
+    } else if (sync.isOffline) {
+      headline = l3(language, 'Action requise', 'Unhealthy', 'حالة حرجة');
+      summary = l3(language, 'Hors ligne — les ventes ne sont pas synchronisées.', "Offline — sales aren't syncing.", 'غير متصل — المبيعات لا تُزامن.');
+      ctaLabel = l3(language, 'Voir commandes', 'View orders', 'عرض الطلبات');
+      onCtaClick = () => setScreenAction('registrations');
+    } else if (outOfStock.length > 0) {
+      headline = l3(language, 'Action requise', 'Unhealthy', 'حالة حرجة');
+      summary = l3(language, `${outOfStock.length} article(s) en rupture de stock.`, `${outOfStock.length} item(s) out of stock.`, `${outOfStock.length} أصناف نافذة من المخزون.`);
+      ctaLabel = l3(language, 'Réapprovisionner', 'Restock items', 'تحديث المخزون');
+      onCtaClick = () => setScreenAction(canAccessScheduler ? 'scheduler' : 'shop');
+    } else if (parkedOrders.length >= 5) {
+      headline = l3(language, 'Action requise', 'Unhealthy', 'حالة حرجة');
+      summary = l3(language, `${parkedOrders.length} paniers suspendus attendent en caisse.`, `${parkedOrders.length} parked carts awaiting checkout.`, `${parkedOrders.length} سلال معلقة بانتظار الدفع.`);
+      ctaLabel = l3(language, 'Ouvrir la caisse', 'Open register', 'فتح الصندوق');
+      onCtaClick = () => setScreenAction('shop');
+    } else if (state === 'attention') {
+      headline = l3(language, 'À surveiller', 'Needs attention', 'يحتاج متابعة');
+      if (lowStockOnly.length > 0) {
+        summary = l3(language, `${lowStockOnly.length} article(s) approchent du seuil de réassort.`, `${lowStockOnly.length} item(s) below reorder level.`, `${lowStockOnly.length} أصناف قريبة من النفاد.`);
+        ctaLabel = l3(language, 'Voir le stock', 'Open inventory', 'عرض المخزون');
+        onCtaClick = () => setScreenAction(canAccessScheduler ? 'scheduler' : 'shop');
+      } else if (parkedOrders.length > 0) {
+        summary = l3(language, `${parkedOrders.length} panier(s) suspendu(s) au comptoir.`, `${parkedOrders.length} parked cart(s) waiting.`, `${parkedOrders.length} سلال معلقة حالياً.`);
+        ctaLabel = l3(language, 'Reprendre', 'Open register', 'فتح الصندوق');
+        onCtaClick = () => setScreenAction('shop');
+      } else {
+        summary = l3(language, 'Quelques tickets annulés ou équipe à pointer.', 'Check recent voids or register shifts.', 'راجع المرتجعات أو نوبات الفريق.');
+        ctaLabel = l3(language, 'Voir journal', 'Open ledger', 'فتح السجل');
+        onCtaClick = () => setScreenAction(canAccessHistory ? 'history' : 'registrations');
+      }
+    }
+
+    const lowStockItems: HomeHealthDropdownItem[] = [...outOfStock, ...lowStockOnly].map((p) => ({
+      id: p.id,
+      primary: p.name,
+      secondary: p.sku || p.category,
+      trailing: `${p.stockQuantity} ${p.unit || 'u'}`,
+      state: p.stockQuantity <= 0 ? 'unhealthy' : 'attention',
+      onClick: () => setScreenAction(canAccessScheduler ? 'scheduler' : 'shop'),
+    }));
+
+    const parkedItems: HomeHealthDropdownItem[] = parkedOrders.map((po) => ({
+      id: po.id,
+      primary: po.referenceName || po.customerName || l3(language, 'Panier suspendu', 'Parked cart', 'سلة معلقة'),
+      secondary: `${po.items?.length || 0} ${l3(language, 'articles', 'items', 'عناصر')}`,
+      trailing: formatMoney(po.totalAmount, currency),
+      state: parkedOrders.length >= 5 ? 'unhealthy' : 'attention',
+      onClick: () => setScreenAction('shop'),
+    }));
+
+    return {
+      state,
+      headline,
+      summary,
+      appStatusLabel: sync.appStatusLabel,
+      ctaLabel,
+      onCtaClick,
+      checks,
+      lowStockItems,
+      parkedItems,
+      todaySalesCount,
+    };
+  }, [products, sales, parkedOrders, staff, currency, networkMode, isSyncing, language, canAccessScheduler, canAccessShop, canAccessRegistrations, canAccessHistory]);
+
+  const workspaceStatusHints = useMemo(() => {
+    const now = new Date();
+    const parkedHint: HomeRowStatusHint =
+      parkedOrders.length > 0 && parkedOrders[0].createdAt
+        ? formatRelativeTime(parkedOrders[0].createdAt, now, language)
+        : { value: String(parkedOrders.length), label: l3(language, 'panier', 'parked', 'معلق') };
+    const inventoryHint: HomeRowStatusHint = {
+      value: String(products.length),
+      label: l3(language, 'article', 'SKUs', 'صنف'),
+    };
+    const latestSale = [...sales].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    )[0];
+    const ordersHint: HomeRowStatusHint =
+      latestSale?.createdAt
+        ? formatRelativeTime(latestSale.createdAt, now, language)
+        : { value: '0', label: l3(language, 'ticket', 'tickets', 'فاتورة') };
+    const todayTotal = sumTodayAmounts(
+      sales,
+      (s) => s.createdAt,
+      (s) => s.totalAmount,
+      (s) => s.status !== 'Voided' && s.status !== 'Refunded',
+      now
+    );
+    const financeHint: HomeRowStatusHint =
+      todayTotal > 0
+        ? { value: formatMoney(todayTotal, currency), label: l3(language, 'auj.', 'today', 'اليوم') }
+        : { value: '0', label: l3(language, 'vente', 'sales', 'مبيعة') };
+    const onShiftCount = staff.filter((st) => st.isClockedInToday).length;
+    const teamHint: HomeRowStatusHint = {
+      value: String(onShiftCount),
+      label: l3(language, 'en poste', 'on shift', 'في الخدمة'),
+    };
+    return { parkedHint, inventoryHint, ordersHint, financeHint, teamHint };
+  }, [parkedOrders, products, sales, staff, currency, language]);
+
   if (role === 'staff' || role === 'waiter' || role === 'kitchen' || role === 'cashier') {
     const isFloorOrKitchen = role === 'waiter' || role === 'kitchen';
     return (
@@ -1263,6 +2226,11 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
             ? l3(language, 'Prise de Commande', 'Table Orders', 'طلبات الطاولة')
             : l3(language, 'Ouvrir la Caisse', 'Open Register', 'فتح الصندوق')
         }
+        dashboardIcon={
+          role === 'kitchen'
+            ? <ClipboardList size={18} strokeWidth={1.75} aria-hidden="true" />
+            : <ShoppingBag size={18} strokeWidth={1.75} aria-hidden="true" />
+        }
         testId="home-pos-staff"
       >
         <HomeHeroRow
@@ -1270,30 +2238,30 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
           priorityTitle={l3(language, 'Tickets & Commandes', 'Recent Register Tickets', 'الطلبات الحديثة')}
           heroChildren={
             <HomeAnchorCard
-              eyebrow={l3(language, 'BOUTIQUE · CAISSE', 'STORE · REGISTER', 'المتجر · الصندوق')}
+              eyebrow={l3(language, 'Boutique · Caisse', 'Store · Register', 'المتجر · الصندوق')}
               headline={
                 parkedOrders.length > 0
                   ? l3(
                       language,
-                      `${parkedOrders.length} PANIER${parkedOrders.length > 1 ? 'S' : ''} SUSPENDU${parkedOrders.length > 1 ? 'S' : ''}`,
-                      `${parkedOrders.length} PARKED CART${parkedOrders.length > 1 ? 'S' : ''}`,
+                      `${parkedOrders.length} panier${parkedOrders.length > 1 ? 's' : ''} suspendu${parkedOrders.length > 1 ? 's' : ''}`,
+                      `${parkedOrders.length} parked cart${parkedOrders.length > 1 ? 's' : ''}`,
                       `${parkedOrders.length} سلال معلقة`
                     )
                   : lowStockProducts.length > 0
                   ? l3(
                       language,
-                      `${lowStockProducts.length} RUPTURE${lowStockProducts.length > 1 ? 'S' : ''} STOCK`,
-                      `${lowStockProducts.length} LOW STOCK`,
+                      `${lowStockProducts.length} alerte${lowStockProducts.length > 1 ? 's' : ''} stock`,
+                      `${lowStockProducts.length} low stock`,
                       `${lowStockProducts.length} نقص مخزون`
                     )
                   : sales.length > 0
                   ? l3(
                       language,
-                      `${sales.length} VENTE${sales.length > 1 ? 'S' : ''} DU JOUR`,
-                      `${sales.length} TODAY SALE${sales.length > 1 ? 'S' : ''}`,
+                      `${sales.length} vente${sales.length > 1 ? 's' : ''} du jour`,
+                      `${sales.length} today sale${sales.length > 1 ? 's' : ''}`,
                       `${sales.length} مبيعات اليوم`
                     )
-                  : l3(language, 'CAISSE OUVERTE', 'REGISTER READY', 'الصندوق جاهز')
+                  : l3(language, 'Caisse ouverte', 'Register ready', 'الصندوق جاهز')
               }
               summary={
                 lowStockProducts.length > 0 || parkedOrders.length > 0
@@ -1332,10 +2300,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
                 tone: 'terracotta',
                 title: l3(language, 'Tickets & Commandes', 'Recent Tickets', 'الطلبات الحديثة'),
                 icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
-                count: sales.length,
-                countLabel: isFloorOrKitchen
-                  ? `${sales.length} ${l3(language, 'tickets', 'tickets', 'فواتير')}`
-                  : formatMoney(totalSalesAmount, currency),
+                statusHint: workspaceStatusHints.ordersHint,
                 items: saleRows,
                 targetScreen: 'registrations',
                 emptyTitle: l3(language, 'Aucune vente enregistrée.', 'No sales recorded yet.', 'لا توجد مبيعات بعد.'),
@@ -1352,12 +2317,13 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
           <HomeKioskCard
             config={{
               id: 'pos-register-kiosk',
-              eyebrow: l3(language, 'Caisse Active', 'Active Terminal', 'الصندوق النشط'),
+              eyebrow: l3(language, 'Caisse active', 'Active terminal', 'الصندوق النشط'),
               title: l3(language, 'Terminal Point de Vente', 'Quick Checkout Register', 'محطة البيع السريع'),
               ctaLabel: l3(language, 'Ouvrir la Caisse', 'Launch Register', 'تشغيل الصندوق'),
               icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
               metricValue: parkedOrders.length,
               metricLabel: l3(language, 'En attente', 'Parked', 'معلقة'),
+              statusHint: workspaceStatusHints.parkedHint,
               items: parkedRows,
               targetScreen: 'shop',
             }}
@@ -1369,8 +2335,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
                 tone: 'lavender',
                 title: l3(language, 'État du Stock', 'Inventory Levels', 'حالة المخزون'),
                 icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-                count: products.length,
-                countLabel: `${lowStockProducts.length} ${l3(language, 'critiques', 'low', 'منخفضة')}`,
+                statusHint: workspaceStatusHints.inventoryHint,
                 items: stockRows,
                 targetScreen: 'scheduler',
                 emptyTitle: l3(language, 'Catalogue vide.', 'No products in stock.', 'لا توجد منتجات.'),
@@ -1385,7 +2350,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
                 tone: 'brown',
                 title: l3(language, 'Paniers Suspendus', 'Parked Orders', 'السلال المعلقة'),
                 icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
-                count: parkedOrders.length,
+                statusHint: workspaceStatusHints.parkedHint,
                 items: parkedRows,
                 targetScreen: 'shop',
                 emptyTitle: l3(language, 'Aucun panier suspendu.', 'No parked carts.', 'لا توجد سلال معلقة.'),
@@ -1405,8 +2370,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
         tone: 'brown',
         title: l3(language, 'Paniers Suspendus & Caisse', 'Live Register & Parked', 'الصندوق والطلبات المعلقة'),
         icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
-        count: parkedOrders.length,
-        countLabel: `${parkedOrders.length} ${l3(language, 'suspendus', 'parked', 'معلق')}`,
+        statusHint: workspaceStatusHints.parkedHint,
         items: parkedRows,
         targetScreen: 'shop',
         emptyTitle: l3(language, 'Aucun panier en attente.', 'No parked carts right now.', 'لا توجد سلال معلقة.'),
@@ -1420,8 +2384,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
         tone: 'brown',
         title: l3(language, 'Commandes & Ventes', 'Orders & Receipts', 'الطلبات والمبيعات'),
         icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-        count: sales.length,
-        countLabel: `${sales.length} ${l3(language, 'ventes', 'sales', 'مبيعات')}`,
+        statusHint: workspaceStatusHints.ordersHint,
         items: saleRows,
         targetScreen: 'registrations',
         emptyTitle: l3(language, 'Aucune commande récente.', 'No recent orders.', 'لا توجد طلبات حديثة.'),
@@ -1435,58 +2398,48 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
       roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
+      dashboardIcon={<BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />}
       testId="home-pos-owner"
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.pos_inventory}
         heroChildren={
-          <HomeAnchorCard
-            eyebrow={l3(language, 'BOUTIQUE & STOCKS', 'RETAIL & INVENTORY', 'المتجر والمخزون')}
-            headline={
-              lowStockProducts.length > 0
-                ? l3(
-                    language,
-                    `${lowStockProducts.length} ALERTES STOCK`,
-                    `${lowStockProducts.length} LOW STOCK`,
-                    `${lowStockProducts.length} تنبيه مخزون`
-                  )
-                : sales.length > 0
-                ? l3(
-                    language,
-                    `${sales.length} VENTES ENCAISSÉES`,
-                    `${sales.length} TICKETS SOLD`,
-                    `${sales.length} مبيعات محصلة`
-                  )
-                : products.length > 0
-                ? l3(
-                    language,
-                    `${products.length} ARTICLES EN RAYON`,
-                    `${products.length} ACTIVE SKUS`,
-                    `${products.length} أصناف متوفرة`
-                  )
-                : l3(language, 'BOUTIQUE PRÊTE', 'STORE READY', 'المتجر جاهز')
-            }
-            summary={
-              lowStockProducts.length > 0
-                ? l3(
-                    language,
-                    `${lowStockProducts.length} référence(s) sous seuil d’alerte et ${formatMoney(totalSalesAmount, currency)} encaissés sur ${sales.length} ticket(s).`,
-                    `${lowStockProducts.length} SKU(s) below reorder level and ${formatMoney(totalSalesAmount, currency)} collected across ${sales.length} ticket(s).`,
-                    `${lowStockProducts.length} أصناف دون الحد الأدنى و${formatMoney(totalSalesAmount, currency)} محصلة عبر ${sales.length} فواتير.`
-                  )
-                : l3(
-                    language,
-                    `${products.length} référence(s) en stock sain · ${formatMoney(totalSalesAmount, currency)} encaissés sur ${sales.length} ticket(s).`,
-                    `${products.length} healthy SKU(s) in stock · ${formatMoney(totalSalesAmount, currency)} collected across ${sales.length} ticket(s).`,
-                    `${products.length} أصناف متوفرة في المخزون · ${formatMoney(totalSalesAmount, currency)} محصلة اليوم.`
-                  )
-            }
+          <HomeHealthCard
+            state={posHealth.state}
+            headline={posHealth.headline}
+            summary={posHealth.summary}
+            appStatusLabel={posHealth.appStatusLabel}
+            ctaLabel={posHealth.ctaLabel}
+            onCtaClick={posHealth.onCtaClick}
+            checks={posHealth.checks}
             stats={[
-              { value: products.length, label: l3(language, 'Articles', 'SKUs', 'الأصناف') },
-              { value: lowStockProducts.length, label: l3(language, 'Alertes stock', 'Low stock', 'نقص مخزون') },
-              { value: sales.length, label: l3(language, 'Ventes jour', 'Sales', 'المبيعات') },
+              {
+                id: 'sales-today',
+                value: posHealth.todaySalesCount,
+                label: l3(language, 'Ventes jour', 'Sales today', 'مبيعات اليوم'),
+                onClick: canAccessRegistrations ? () => setScreenAction('registrations') : undefined,
+              },
+              {
+                id: 'low-stock',
+                value: posHealth.lowStockItems.length,
+                label: l3(language, 'Stock bas', 'Low stock', 'نقص مخزون'),
+                dropdownTitle: l3(language, 'Articles à réapprovisionner', 'Low & out of stock', 'أصناف بحاجة لتوريد'),
+                dropdownItems: posHealth.lowStockItems,
+                dropdownEmptyLabel: l3(language, 'Tous les articles sont en stock.', 'All items well stocked.', 'المخزون مكتمل.'),
+                dropdownFooterLabel: canAccessScheduler ? l3(language, 'Ouvrir le stock', 'Open inventory', 'فتح المخزون') : undefined,
+                onDropdownFooterClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+              },
+              {
+                id: 'parked',
+                value: posHealth.parkedItems.length,
+                label: l3(language, 'Suspendus', 'Parked', 'معلقة'),
+                dropdownTitle: l3(language, 'Paniers suspendus', 'Parked carts', 'السلال المعلقة'),
+                dropdownItems: posHealth.parkedItems,
+                dropdownEmptyLabel: l3(language, 'Aucun panier en attente.', 'No parked carts.', 'لا توجد سلال معلقة.'),
+                dropdownFooterLabel: canAccessShop ? l3(language, 'Ouvrir la caisse', 'Open register', 'فتح الصندوق') : undefined,
+                onDropdownFooterClick: canAccessShop ? () => setScreenAction('shop') : undefined,
+              },
             ]}
-            targetScreen={canAccessDashboard ? 'dashboard' : 'registrations'}
           />
         }
         priorityTitle={l3(language, 'Paniers Suspendus & Comptoir', 'Live Register & Parked', 'الصندوق والطلبات المعلقة')}
@@ -1506,8 +2459,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
               tone: 'terracotta',
               title: l3(language, 'Stocks & Réassort', 'Inventory & Alerts', 'المخزون والتنبيهات'),
               icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: products.length,
-              countLabel: `${lowStockProducts.length} ${l3(language, 'à réapprovisionner', 'low stock', 'نقص مخزون')}`,
+              statusHint: workspaceStatusHints.inventoryHint,
               items: stockRows,
               targetScreen: 'scheduler',
               emptyTitle: l3(language, 'Aucun article référencé.', 'No inventory items yet.', 'لا توجد أصناف.'),
@@ -1525,8 +2477,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
               tone: 'lavender',
               title: l3(language, 'Commandes & Ventes', 'Orders & Receipts', 'الطلبات والمبيعات'),
               icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: sales.length,
-              countLabel: `${sales.length} ${l3(language, 'ventes', 'sales', 'مبيعات')}`,
+              statusHint: workspaceStatusHints.ordersHint,
               items: saleRows,
               targetScreen: 'registrations',
               emptyTitle: l3(language, 'Aucune commande récente.', 'No recent orders.', 'لا توجد طلبات حديثة.'),
@@ -1542,8 +2493,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
               tone: 'brown',
               title: l3(language, 'Trésorerie & Clôture', 'Finance & Z-Close', 'المالية وإغلاق الصندوق'),
               icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: sales.length,
-              countLabel: formatMoney(totalSalesAmount, currency),
+              statusHint: workspaceStatusHints.financeHint,
               items: saleRows.slice(0, 3),
               targetScreen: 'finance',
               emptyTitle: l3(language, 'Aucun encaissement à afficher.', 'No financial entries yet.', 'لا توجد قيود مالية.'),
@@ -1559,8 +2509,7 @@ export const PosHomeView: React.FC<HomeViewProps> = () => {
               tone: 'lavender',
               title: l3(language, 'Journal & Équipe Caisse', 'Ledger & Store Team', 'السجل وفريق المتجر'),
               icon: <History size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: staff.length,
-              countLabel: `${staff.filter((s) => s.isClockedInToday).length} ${l3(language, 'en caisse', 'on shift', 'في الخدمة')}`,
+              statusHint: workspaceStatusHints.teamHint,
               items: staff.slice(0, 3).map((st) => ({
                 id: st.id,
                 primary: st.fullName,
@@ -1600,6 +2549,8 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
     sessions,
     admissions,
     enrollments,
+    networkMode,
+    isSyncing,
   } = useAtriumSelector(
     (s) => ({
       role: s.activeEducationRole || 'owner',
@@ -1610,6 +2561,8 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
       sessions: selectCurrentEduSessionsFromState(s),
       admissions: selectCurrentEduAdmissionsFromState(s),
       enrollments: selectCurrentEduEnrollmentsFromState(s),
+      networkMode: s.networkMode || 'online',
+      isSyncing: Boolean(s.isSyncing),
     }),
     shallowEqualObjects
   );
@@ -1709,6 +2662,163 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
     },
   ];
 
+  const educationHealth = useMemo(() => {
+    const sync = buildAppSyncCheck(networkMode, isSyncing, language);
+    const overdueEnrollments = enrollments.filter((e) => e.paymentStatus === 'Overdue');
+    const dueEnrollments = enrollments.filter((e) => (e.balanceDue || 0) > 0);
+    const pendingAdmissions = admissions.filter((a) => a.stage !== 'Admitted' && a.stage !== 'Enrolled' && a.stage !== 'Declined');
+    const cancelledSessions = sessions.filter((ses) => ses.status === 'Cancelled');
+    const suspendedStudents = students.filter((st) => st.status === 'Suspended');
+    const activeStudentsCount = students.filter((st) => st.status === 'Active').length;
+
+    const checks: HomeHealthCheckItem[] = [
+      sync.check,
+      {
+        id: 'tuition',
+        label: l3(language, 'Frais de scolarité', 'Tuition payments', 'الرسوم الدراسية'),
+        state: overdueEnrollments.length > 0 ? 'unhealthy' : dueEnrollments.length > 0 ? 'attention' : 'healthy',
+        detail:
+          overdueEnrollments.length > 0
+            ? l3(language, `${overdueEnrollments.length} échéance(s) en retard`, `${overdueEnrollments.length} overdue`, `${overdueEnrollments.length} متأخرة`)
+            : dueEnrollments.length > 0
+            ? l3(language, `${dueEnrollments.length} solde(s) à percevoir`, `${dueEnrollments.length} balance(s) due`, `${dueEnrollments.length} أرصدة مستحقة`)
+            : l3(language, 'Paiements à jour', 'Tuition up to date', 'الرسوم منتظمة'),
+        onClick: canAccessFinance ? () => setScreenAction('finance') : undefined,
+      },
+      {
+        id: 'admissions',
+        label: l3(language, 'Admissions', 'Admissions', 'طلبات القبول'),
+        state: pendingAdmissions.length >= 5 ? 'unhealthy' : pendingAdmissions.length > 0 ? 'attention' : 'healthy',
+        detail:
+          pendingAdmissions.length > 0
+            ? l3(language, `${pendingAdmissions.length} dossier(s) à traiter`, `${pendingAdmissions.length} pending review`, `${pendingAdmissions.length} بانتظار المراجعة`)
+            : l3(language, 'Aucun dossier en attente', 'No backlog', 'لا توجد طلبات معلقة'),
+        onClick: canAccessWebsite ? () => openWebsiteInboxAction('admissions') : undefined,
+      },
+      {
+        id: 'sessions',
+        label: l3(language, 'Emploi du temps', 'Sessions', 'الحصص'),
+        state: cancelledSessions.length > 0 ? 'unhealthy' : 'healthy',
+        detail:
+          cancelledSessions.length > 0
+            ? l3(language, `${cancelledSessions.length} séance(s) annulée(s)`, `${cancelledSessions.length} cancelled`, `${cancelledSessions.length} حصص ملغاة`)
+            : l3(language, 'Planning maintenu', 'Timetable on track', 'الجدول منتظم'),
+        onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+      },
+      {
+        id: 'roster',
+        label: l3(language, 'Apprenants', 'Student roster', 'الطلبة'),
+        state: suspendedStudents.length > 0 ? 'attention' : 'healthy',
+        detail:
+          suspendedStudents.length > 0
+            ? l3(language, `${suspendedStudents.length} dossier(s) suspendu(s)`, `${suspendedStudents.length} suspended`, `${suspendedStudents.length} موقوف`)
+            : l3(language, `${activeStudentsCount} apprenant(s) actifs`, `${activeStudentsCount} active learner(s)`, `${activeStudentsCount} طالب نشط`),
+        onClick: canAccessMembers ? () => setScreenAction('members') : undefined,
+      },
+    ];
+
+    const isFreshEmpty = students.length === 0 && cohorts.length === 0 && admissions.length === 0;
+    const state = resolveHealthVerdict(checks, isFreshEmpty, sync.isOffline);
+
+    let headline = l3(language, 'En bonne santé', 'Healthy', 'حالة ممتازة');
+    let summary = l3(language, 'Scolarité à jour et cours maintenus sans anomalie.', 'Tuition is clear and classes are running smoothly.', 'الرسوم منتظمة والحصص تجري بشكل سليم.');
+    let ctaLabel = l3(language, 'Voir le tableau', 'Open dashboard', 'لوحة التحكم');
+    let onCtaClick = () => setScreenAction(canAccessDashboard ? 'dashboard' : 'scheduler');
+
+    if (state === 'setup') {
+      headline = l3(language, 'Prêt à démarrer', 'Ready to start', 'جاهز للبدء');
+      summary = l3(language, 'Créez votre première cohorte et inscrivez vos apprenants.', 'Create your first cohort and enroll students.', 'أنشئ أول فوج وسجّل الطلبة.');
+      ctaLabel = l3(language, 'Ouvrir les cohortes', 'Open cohorts', 'فتح الأفواج');
+      onCtaClick = () => setScreenAction(canAccessShop ? 'shop' : 'members');
+    } else if (sync.isOffline) {
+      headline = l3(language, 'Action requise', 'Unhealthy', 'حالة حرجة');
+      summary = l3(language, 'Hors ligne — les modifications ne sont pas synchronisées.', "Offline — changes aren't syncing.", 'غير متصل — التغييرات لا تُزامن.');
+      ctaLabel = l3(language, 'Voir planning', 'Open timetable', 'عرض الجدول');
+      onCtaClick = () => setScreenAction('scheduler');
+    } else if (overdueEnrollments.length > 0) {
+      headline = l3(language, 'Action requise', 'Unhealthy', 'حالة حرجة');
+      summary = l3(language, `${overdueEnrollments.length} échéance(s) de scolarité en retard.`, `${overdueEnrollments.length} overdue tuition balance(s).`, `${overdueEnrollments.length} أقساط دراسية متأخرة.`);
+      ctaLabel = l3(language, 'Ouvrir finance', 'Open finance', 'فتح المالية');
+      onCtaClick = () => setScreenAction(canAccessFinance ? 'finance' : 'members');
+    } else if (cancelledSessions.length > 0) {
+      headline = l3(language, 'Action requise', 'Unhealthy', 'حالة حرجة');
+      summary = l3(language, `${cancelledSessions.length} séance(s) annulée(s) à reprogrammer.`, `${cancelledSessions.length} cancelled session(s) need rescheduling.`, `${cancelledSessions.length} حصص ملغاة تحتاج إعادة جدولة.`);
+      ctaLabel = l3(language, 'Voir emploi du temps', 'Open timetable', 'فتح الجدول');
+      onCtaClick = () => setScreenAction('scheduler');
+    } else if (state === 'attention') {
+      headline = l3(language, 'À surveiller', 'Needs attention', 'يحتاج متابعة');
+      if (dueEnrollments.length > 0) {
+        summary = l3(language, `${formatMoney(outstandingTuition, currency)} restant à percevoir sur ${dueEnrollments.length} dossier(s).`, `${formatMoney(outstandingTuition, currency)} due across ${dueEnrollments.length} enrollment(s).`, `${formatMoney(outstandingTuition, currency)} متبقية عبر ${dueEnrollments.length} ملفات.`);
+        ctaLabel = l3(language, 'Voir scolarité', 'Review tuition', 'مراجعة الرسوم');
+        onCtaClick = () => setScreenAction(canAccessFinance ? 'finance' : 'members');
+      } else {
+        summary = l3(language, `${pendingAdmissions.length} candidature(s) attendent une décision.`, `${pendingAdmissions.length} admission(s) waiting for review.`, `${pendingAdmissions.length} طلبات قبول منتظرة.`);
+        ctaLabel = l3(language, 'Voir admissions', 'Open admissions', 'فتح القبول');
+        onCtaClick = () => openWebsiteInboxAction('admissions');
+      }
+    }
+
+    const tuitionItems: HomeHealthDropdownItem[] = dueEnrollments.map((en) => ({
+      id: en.id,
+      primary: en.studentName,
+      secondary: en.cohortName,
+      trailing: formatMoney(en.balanceDue, currency),
+      state: en.paymentStatus === 'Overdue' ? 'unhealthy' : 'attention',
+      onClick: () => setScreenAction(canAccessFinance ? 'finance' : 'members'),
+    }));
+
+    const admissionItems: HomeHealthDropdownItem[] = pendingAdmissions.map((ad) => ({
+      id: ad.id,
+      primary: ad.studentName,
+      secondary: ad.desiredCourseTitle,
+      trailing: ad.stage,
+      state: pendingAdmissions.length >= 5 ? 'unhealthy' : 'attention',
+      onClick: () => openWebsiteInboxAction('admissions'),
+    }));
+
+    return {
+      state,
+      headline,
+      summary,
+      appStatusLabel: sync.appStatusLabel,
+      ctaLabel,
+      onCtaClick,
+      checks,
+      tuitionItems,
+      admissionItems,
+      activeStudentsCount,
+    };
+  }, [enrollments, admissions, sessions, students, cohorts, outstandingTuition, currency, networkMode, isSyncing, language, canAccessFinance, canAccessWebsite, canAccessScheduler, canAccessMembers, canAccessShop, canAccessDashboard]);
+
+  const workspaceStatusHints = useMemo(() => {
+    const now = new Date();
+    const sessionHint: HomeRowStatusHint = formatNextSlotHint(
+      sessions.filter((s) => s.status !== 'Cancelled').map((s) => ({ date: s.date, startTime: s.startTime, endTime: s.endTime })),
+      now,
+      language,
+      l3(language, 'séance', 'classes', 'حصة')
+    );
+    const activeStudents = students.filter((s) => s.status === 'Active').length;
+    const studentsHint: HomeRowStatusHint = {
+      value: String(activeStudents),
+      label: l3(language, 'actif', 'active', 'نشط'),
+    };
+    const liveCohorts = cohorts.filter((c) => c.status === 'InProgress').length;
+    const cohortsHint: HomeRowStatusHint = {
+      value: String(liveCohorts),
+      label: l3(language, 'en cours', 'live', 'جارية'),
+    };
+    const admissionsHint: HomeRowStatusHint = {
+      value: String(admissions.length),
+      label: l3(language, 'candidat', 'leads', 'مترشح'),
+    };
+    const financeHint: HomeRowStatusHint =
+      outstandingTuition > 0
+        ? { value: formatMoney(outstandingTuition, currency), label: l3(language, 'dû', 'due', 'متبقي') }
+        : { value: '0', label: l3(language, 'retard', 'overdue', 'متأخر') };
+    return { sessionHint, studentsHint, cohortsHint, admissionsHint, financeHint };
+  }, [sessions, students, cohorts, admissions, outstandingTuition, currency, language]);
+
   if (role === 'staff' || role === 'instructor') {
     return (
       <HomeShell
@@ -1716,6 +2826,7 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
         quickActions={quickActions}
         dashboardTarget="analytics"
         dashboardLabel={l3(language, 'Kiosque Appel', 'Roll Call Kiosk', 'نداء الحضور')}
+        dashboardIcon={<Award size={18} strokeWidth={1.75} aria-hidden="true" />}
         testId="home-education-staff"
       >
         <HomeHeroRow
@@ -1723,15 +2834,15 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
           priorityTitle={l3(language, 'Emploi du Temps', 'Today Sessions', 'جدول الحصص')}
           heroChildren={
             <HomeAnchorCard
-              eyebrow={l3(language, 'ACADÉMIE · ENSEIGNANT', 'ACADEMY · INSTRUCTOR', 'الأكاديمية · الأستاذ')}
+              eyebrow={l3(language, 'Académie · Enseignant', 'Academy · Instructor', 'الأكاديمية · الأستاذ')}
               headline={
                 sessions.length > 0
-                  ? l3(language, `${sessions.length} SÉANCES`, `${sessions.length} SESSIONS`, `${sessions.length} حصص`)
+                  ? l3(language, `${sessions.length} séance${sessions.length > 1 ? 's' : ''}`, `${sessions.length} session${sessions.length > 1 ? 's' : ''}`, `${sessions.length} حصص`)
                   : cohorts.length > 0
-                  ? l3(language, `${cohorts.length} COHORTES`, `${cohorts.length} COHORTS`, `${cohorts.length} أفواج`)
+                  ? l3(language, `${cohorts.length} cohorte${cohorts.length > 1 ? 's' : ''}`, `${cohorts.length} cohort${cohorts.length > 1 ? 's' : ''}`, `${cohorts.length} أفواج`)
                   : students.length > 0
-                  ? l3(language, `${students.length} APPRENANTS`, `${students.length} STUDENTS`, `${students.length} طلبة`)
-                  : l3(language, 'CLASSE PRÊTE', 'CLASS READY', 'القاعة جاهزة')
+                  ? l3(language, `${students.length} apprenant${students.length > 1 ? 's' : ''}`, `${students.length} student${students.length > 1 ? 's' : ''}`, `${students.length} طلبة`)
+                  : l3(language, 'Classe prête', 'Class ready', 'القاعة جاهزة')
               }
               summary={
                 sessions.length > 0
@@ -1763,8 +2874,7 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
                 tone: 'terracotta',
                 title: l3(language, 'Emploi du Temps', 'Timetable', 'جدول الحصص'),
                 icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-                count: sessions.length,
-                countLabel: `${sessions.length} ${l3(language, 'cours', 'classes', 'حصص')}`,
+                statusHint: workspaceStatusHints.sessionHint,
                 items: sessionRows,
                 targetScreen: 'scheduler',
                 emptyTitle: l3(language, 'Aucune séance planifiée.', 'No sessions scheduled.', 'لا توجد حصص.'),
@@ -1780,12 +2890,13 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
           <HomeKioskCard
             config={{
               id: 'edu-rollcall-kiosk',
-              eyebrow: l3(language, 'Feuille de Présence', 'Roll Call Live', 'كشف الحضور'),
+              eyebrow: l3(language, 'Feuille de présence', 'Roll call live', 'كشف الحضور'),
               title: l3(language, 'Appel & Pointage de Classe', 'Class Roll Call Kiosk', 'تسجيل حضور الطلبة'),
               ctaLabel: l3(language, 'Faire l’appel', 'Launch Roll Call', 'فتح نداء الحضور'),
               icon: <Award size={20} strokeWidth={1.8} aria-hidden="true" />,
               metricValue: sessions.length,
               metricLabel: l3(language, 'Séances', 'Sessions', 'حصص'),
+              statusHint: workspaceStatusHints.sessionHint,
               items: sessionRows.slice(0, 3),
               targetScreen: 'analytics',
             }}
@@ -1796,8 +2907,7 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
               tone: 'lavender',
               title: l3(language, 'Apprenants', 'Students', 'الطلبة'),
               icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: students.length,
-              countLabel: `${students.filter((s) => s.status === 'Active').length} ${l3(language, 'actifs', 'active', 'نشط')}`,
+              statusHint: workspaceStatusHints.studentsHint,
               items: studentRows,
               targetScreen: 'members',
               emptyTitle: l3(language, 'Aucun étudiant inscrit.', 'No students enrolled.', 'لا يوجد طلبة.'),
@@ -1810,7 +2920,7 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
               tone: 'brown',
               title: l3(language, 'Cohortes & Programmes', 'Cohorts & Batches', 'الأفواج والبرامج'),
               icon: <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: cohorts.length,
+              statusHint: workspaceStatusHints.cohortsHint,
               items: cohortRows,
               targetScreen: 'shop',
               emptyTitle: l3(language, 'Aucune cohorte active.', 'No cohorts created.', 'لا توجد أفواج بعد.'),
@@ -1829,8 +2939,7 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
         tone: 'brown',
         title: l3(language, 'Emploi du Temps', 'Timetable & Rooms', 'جدول الحصص والقاعات'),
         icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-        count: sessions.length,
-        countLabel: `${sessions.length} ${l3(language, 'séances', 'sessions', 'حصص')}`,
+        statusHint: workspaceStatusHints.sessionHint,
         items: sessionRows,
         targetScreen: 'scheduler',
         emptyTitle: l3(language, 'Aucune séance planifiée.', 'No sessions yet.', 'لا توجد حصص بعد.'),
@@ -1846,71 +2955,48 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
       roleKey="owner"
       quickActions={isReadOnlyAuditor ? quickActions.filter((q) => q.id !== 'edu-admissions') : quickActions}
       dashboardTarget="dashboard"
+      dashboardIcon={<BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />}
       testId="home-education-owner"
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.education_cohort}
         heroChildren={
-          <HomeAnchorCard
-            eyebrow={l3(language, 'ACADÉMIE & COHORTES', 'ACADEMY & COHORTS', 'الأكاديمية والأفواج')}
-            headline={
-              admissions.length > 0
-                ? l3(
-                    language,
-                    `${admissions.length} ADMISSIONS`,
-                    `${admissions.length} ADMISSIONS`,
-                    `${admissions.length} طلبات قبول`
-                  )
-                : outstandingTuition > 0
-                ? l3(
-                    language,
-                    `${enrollments.filter((e) => (e.balanceDue || 0) > 0).length} ÉCHÉANCES DUES`,
-                    `${enrollments.filter((e) => (e.balanceDue || 0) > 0).length} TUITION DUE`,
-                    `${enrollments.filter((e) => (e.balanceDue || 0) > 0).length} أقساط مستحقة`
-                  )
-                : cohorts.length > 0
-                ? l3(
-                    language,
-                    `${cohorts.length} COHORTES ACTIVES`,
-                    `${cohorts.length} ACTIVE COHORTS`,
-                    `${cohorts.length} أفواج نشطة`
-                  )
-                : students.length > 0
-                ? l3(
-                    language,
-                    `${students.length} APPRENANTS`,
-                    `${students.length} STUDENTS`,
-                    `${students.length} طلبة`
-                  )
-                : l3(language, 'ACADÉMIE PRÊTE', 'ACADEMY READY', 'الأكاديمية جاهزة')
-            }
-            summary={
-              admissions.length > 0 || outstandingTuition > 0
-                ? l3(
-                    language,
-                    `${admissions.length} dossier(s) d’admission et ${formatMoney(outstandingTuition, currency)} de frais de scolarité à recouvrer.`,
-                    `${admissions.length} admission file(s) and ${formatMoney(outstandingTuition, currency)} in pending tuition balances.`,
-                    `${admissions.length} ملفات قبول و${formatMoney(outstandingTuition, currency)} مستحقات دراسة قيد التحصيل.`
-                  )
-                : l3(
-                    language,
-                    `Scolarité à jour · ${students.length} apprenant(s) actif(s) répartis sur ${cohorts.length} cohorte(s) et ${sessions.length} séance(s).`,
-                    `Tuition up to date · ${students.length} active student(s) across ${cohorts.length} cohort(s) and ${sessions.length} session(s).`,
-                    `الأقساط منتظمة · ${students.length} طالب في ${cohorts.length} أفواج و${sessions.length} حصص.`
-                  )
-            }
+          <HomeHealthCard
+            state={educationHealth.state}
+            headline={educationHealth.headline}
+            summary={educationHealth.summary}
+            appStatusLabel={educationHealth.appStatusLabel}
+            ctaLabel={educationHealth.ctaLabel}
+            onCtaClick={educationHealth.onCtaClick}
+            checks={educationHealth.checks}
             stats={[
-              { value: students.length, label: l3(language, 'Apprenants', 'Students', 'الطلبة') },
-              { value: cohorts.length, label: l3(language, 'Cohortes', 'Cohorts', 'الأفواج') },
               {
-                value: admissions.length > 0 ? admissions.length : sessions.length,
-                label:
-                  admissions.length > 0
-                    ? l3(language, 'Admissions', 'Admissions', 'القبول')
-                    : l3(language, 'Séances', 'Sessions', 'الحصص'),
+                id: 'students',
+                value: educationHealth.activeStudentsCount,
+                label: l3(language, 'Apprenants', 'Students', 'الطلبة'),
+                onClick: canAccessMembers ? () => setScreenAction('members') : undefined,
+              },
+              {
+                id: 'tuition-due',
+                value: educationHealth.tuitionItems.length,
+                label: l3(language, 'Impayés', 'Tuition due', 'أقساط متبقية'),
+                dropdownTitle: l3(language, 'Soldes de scolarité dus', 'Pending tuition balances', 'الأقساط المستحقة'),
+                dropdownItems: educationHealth.tuitionItems,
+                dropdownEmptyLabel: l3(language, 'Tous les paiements sont à jour.', 'All tuition paid.', 'جميع الرسوم مسددة.'),
+                dropdownFooterLabel: canAccessFinance ? l3(language, 'Ouvrir finance', 'Open finance', 'فتح المالية') : undefined,
+                onDropdownFooterClick: canAccessFinance ? () => setScreenAction('finance') : undefined,
+              },
+              {
+                id: 'admissions',
+                value: educationHealth.admissionItems.length,
+                label: l3(language, 'Admissions', 'Admissions', 'القبول'),
+                dropdownTitle: l3(language, 'Candidatures en attente', 'Pending admissions', 'طلبات القبول المنتظرة'),
+                dropdownItems: educationHealth.admissionItems,
+                dropdownEmptyLabel: l3(language, 'Aucune candidature en attente.', 'No pending admissions.', 'لا توجد طلبات قبول.'),
+                dropdownFooterLabel: canAccessWebsite ? l3(language, 'Ouvrir admissions', 'Open admissions', 'فتح القبول') : undefined,
+                onDropdownFooterClick: canAccessWebsite ? () => openWebsiteInboxAction('admissions') : undefined,
               },
             ]}
-            targetScreen={canAccessDashboard ? 'dashboard' : 'scheduler'}
           />
         }
         priorityTitle={l3(language, 'Emploi du Temps & Salles', 'Today Class Schedule', 'جدول الحصص اليوم')}
@@ -1930,8 +3016,7 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
               tone: 'terracotta',
               title: l3(language, 'Étudiants & Dossiers', 'Students Roster', 'سجل الطلبة'),
               icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: students.length,
-              countLabel: `${students.filter((s) => s.status === 'Active').length} ${l3(language, 'actifs', 'active', 'نشط')}`,
+              statusHint: workspaceStatusHints.studentsHint,
               items: studentRows,
               targetScreen: 'members',
               emptyTitle: l3(language, 'Aucun apprenant enregistré.', 'No students yet.', 'لا يوجد طلبة مسجلون.'),
@@ -1947,8 +3032,7 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
               tone: 'lavender',
               title: l3(language, 'Cohortes & Programmes', 'Cohorts & Batches', 'الأفواج والبرامج'),
               icon: <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: cohorts.length,
-              countLabel: `${cohorts.filter((c) => c.status === 'InProgress').length} ${l3(language, 'en cours', 'live', 'جارية')}`,
+              statusHint: workspaceStatusHints.cohortsHint,
               items: cohortRows,
               targetScreen: 'shop',
               emptyTitle: l3(language, 'Aucune cohorte active.', 'No cohorts created.', 'لا توجد أفواج بعد.'),
@@ -1964,8 +3048,7 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
               tone: 'brown',
               title: l3(language, 'Admissions & Tests', 'Admissions Pipeline', 'طلبات التسجيل'),
               icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: admissions.length,
-              countLabel: `${admissions.length} ${l3(language, 'candidats', 'applicants', 'مترشح')}`,
+              statusHint: workspaceStatusHints.admissionsHint,
               items: admissionRows,
               targetScreen: 'website',
               onNavigate: () => openWebsiteInboxAction('admissions'),
@@ -1982,8 +3065,7 @@ export const EducationHomeView: React.FC<HomeViewProps> = () => {
               tone: 'lavender',
               title: l3(language, 'Scolarité & Échéances', 'Tuition & Finance', 'الرسوم والأقساط'),
               icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: formatMoney(outstandingTuition, currency),
-              countLabel: l3(language, 'Reste dû', 'Balance due', 'المتبقي'),
+              statusHint: workspaceStatusHints.financeHint,
               items: enrollments.slice(0, 3).map((en) => ({
                 id: en.id,
                 primary: en.studentName,

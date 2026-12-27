@@ -43,10 +43,20 @@ export type { HomeKioskCardProps } from './HomeKioskCard';
 export { HomeAnchorCard } from './HomeAnchorCard';
 export type { HomeAnchorCardProps } from './HomeAnchorCard';
 
+export { HomeHealthCard } from './HomeHealthCard';
+export type {
+  HomeHealthCardProps,
+  HomeHealthCheckItem,
+  HomeHealthDropdownItem,
+  HomeHealthStat,
+  HomeHealthState,
+} from './HomeHealthCard';
+
 export type {
   HomeColumnRatio,
   HomeCardTone,
   HomeRowStatusTone,
+  HomeRowStatusHint,
   HomeHistoriqueTone,
   HomeHistoriqueDetailPair,
   HomeHistoriqueAction,
@@ -69,3 +79,19 @@ export {
   CATEGORY_HOME_RATIO,
   getHomeStrings,
 } from './homeLocalization';
+
+export {
+  isSameLocalDay,
+  isWithinNextDays,
+  isPastLocalDay,
+  isWithinPastDays,
+  parseTimeToMinutes,
+  formatRelativeTime,
+  formatNextSlotHint,
+  sumTodayAmounts,
+  buildAppSyncCheck,
+  getHealthVerdictHeadline,
+  resolveHealthVerdict,
+} from './homeLiveUtils';
+export type { NextSlotCandidate } from './homeLiveUtils';
+

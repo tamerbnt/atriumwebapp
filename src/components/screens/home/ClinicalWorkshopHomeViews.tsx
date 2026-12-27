@@ -17,6 +17,7 @@ import {
   Layers,
   ShieldCheck,
   AlertTriangle,
+  BarChart3,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -36,9 +37,20 @@ import {
   HomePreviewCard,
   HomeKioskCard,
   HomeAnchorCard,
+  HomeHealthCard,
+  HomeHealthCheckItem,
+  HomeHealthDropdownItem,
+  HomeHealthState,
   HomePreviewRow,
   HomeQuickAction,
+  HomeRowStatusHint,
   CATEGORY_HOME_RATIO,
+  buildAppSyncCheck,
+  getHealthVerdictHeadline,
+  resolveHealthVerdict,
+  formatNextSlotHint,
+  formatRelativeTime,
+  isSameLocalDay,
   l3,
 } from '../../common/home';
 import { useMedicalData } from '../medical/medicalData';
@@ -65,11 +77,13 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
   const canAccessMembers = useCanAccessScreen('members');
   const canAccessShop = useCanAccessScreen('shop');
   const canAccessFinance = useCanAccessScreen('finance');
-  const { role, currency, branchName } = useAtriumSelector(
+  const { role, currency, branchName, networkMode, isSyncing } = useAtriumSelector(
     (s) => ({
       role: s.activeMedicalRole || 'medecin_chef',
       currency: selectCurrentBusinessConfigFromState(s).currency || 'DZD',
       branchName: selectCurrentBranchFromState(s)?.name || 'Clinique',
+      networkMode: s.networkMode,
+      isSyncing: Boolean(s.isSyncing),
     }),
     shallowEqualObjects
   );
@@ -99,6 +113,294 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
     () => consumables.filter((c) => c.currentStock <= c.minStockAlert).length,
     [consumables]
   );
+
+  const medicalHealth = useMemo(() => {
+    const now = new Date();
+    const { check: appCheck, appStatusLabel, isOffline } = buildAppSyncCheck(
+      networkMode,
+      isSyncing,
+      language
+    );
+
+    const urgentConsults = consultations.filter(
+      (c) =>
+        c.urgencyLevel === 'Urgence' &&
+        c.status !== 'Completed' &&
+        c.status !== 'Cancelled'
+    );
+    const outOfStockSupplies = consumables.filter((c) => c.currentStock <= 0);
+    const lowSupplies = consumables.filter((c) => c.currentStock <= c.minStockAlert);
+    const rejectedChifa = chifaClaims.filter((cl) => cl.status === 'Rejected');
+    const pendingChifa = chifaClaims.filter(
+      (cl) => cl.status === 'Draft' || cl.status === 'Transmitted'
+    );
+    const todayAppts = appointments.filter(
+      (a) => isSameLocalDay(a.date, now) && a.status !== 'Cancelled'
+    );
+
+    const emergencyState: HomeHealthState = isEmergencyAlarmActive ? 'unhealthy' : 'healthy';
+    const queueState: HomeHealthState =
+      urgentConsults.length > 0 ? 'unhealthy' : waitingCount >= 6 ? 'attention' : 'healthy';
+    const supplyState: HomeHealthState =
+      outOfStockSupplies.length > 0 ? 'unhealthy' : lowSupplies.length > 0 ? 'attention' : 'healthy';
+    const chifaState: HomeHealthState =
+      rejectedChifa.length > 0 ? 'unhealthy' : pendingChifa.length >= 5 ? 'attention' : 'healthy';
+
+    const checks: HomeHealthCheckItem[] = [
+      appCheck,
+      {
+        id: 'emergency',
+        label: l3(language, 'Urgences & triage', 'Emergency triage', 'الطوارئ والفرز'),
+        state: emergencyState,
+        detail: isEmergencyAlarmActive
+          ? l3(language, 'Alarme urgence active', 'Emergency alarm active', 'تنبيه طوارئ نشط')
+          : l3(language, 'Aucune urgence critique', 'No active emergency', 'لا توجد طوارئ'),
+        onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+      },
+      {
+        id: 'queue',
+        label: l3(language, 'Salle d’attente', 'Waiting queue', 'قاعة الانتظار'),
+        state: queueState,
+        detail:
+          urgentConsults.length > 0
+            ? l3(
+                language,
+                `${urgentConsults.length} cas urgent(s) · ${waitingCount} en file`,
+                `${urgentConsults.length} urgent · ${waitingCount} waiting`,
+                `${urgentConsults.length} مستعجل · ${waitingCount} في الانتظار`
+              )
+            : waitingCount > 0
+            ? l3(language, `${waitingCount} patient(s) en cours`, `${waitingCount} active patient(s)`, `${waitingCount} مريض قيد المتابعة`)
+            : l3(language, 'File d’attente fluide', 'Queue is clear', 'الانتظار منظم'),
+        onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+      },
+      {
+        id: 'supplies',
+        label: l3(language, 'Consommables médicaux', 'Medical supplies', 'المستلزمات الطبية'),
+        state: supplyState,
+        detail:
+          lowSupplies.length > 0
+            ? l3(
+                language,
+                `${outOfStockSupplies.length} rupture(s) · ${lowSupplies.length} alerte(s)`,
+                `${outOfStockSupplies.length} out · ${lowSupplies.length} low`,
+                `${outOfStockSupplies.length} نفاد · ${lowSupplies.length} منخفض`
+              )
+            : l3(language, 'Stocks médicaux suffisants', 'Supplies well stocked', 'المخزون كافٍ'),
+        onClick: canAccessShop ? () => setScreenAction('shop') : undefined,
+      },
+      {
+        id: 'chifa',
+        label: l3(language, 'Bordereaux Chifa', 'Chifa claims', 'تعويضات الشفاء'),
+        state: chifaState,
+        detail:
+          rejectedChifa.length > 0
+            ? l3(language, `${rejectedChifa.length} bordereau(x) rejeté(s)`, `${rejectedChifa.length} rejected claim(s)`, `${rejectedChifa.length} ملف مرفوض`)
+            : pendingChifa.length > 0
+            ? l3(language, `${pendingChifa.length} en attente de retour`, `${pendingChifa.length} pending settlement`, `${pendingChifa.length} قيد المعالجة`)
+            : l3(language, 'Télétransmission à jour', 'Claims up to date', 'الفواتير منتظمة'),
+        onClick: canAccessFinance ? () => setScreenAction('finance') : undefined,
+      },
+    ];
+
+    const isFreshEmpty =
+      patients.length === 0 && consultations.length === 0 && appointments.length === 0;
+    const overallState = resolveHealthVerdict(checks, isFreshEmpty, isOffline);
+    const headline = getHealthVerdictHeadline(overallState, language);
+
+    let summary = l3(
+      language,
+      'Application synchronisée et activité clinique au vert.',
+      'App is synced and all clinic checks are clear.',
+      'التطبيق متزامن وجميع مؤشرات العيادة سليمة.'
+    );
+    let ctaLabel = l3(language, 'Voir le tableau', 'Open dashboard', 'عرض لوحة التحكم');
+    let onCtaClick = () => setScreenAction(canAccessDashboard ? 'dashboard' : 'scheduler');
+
+    if (overallState === 'setup') {
+      summary = l3(
+        language,
+        'Ajoutez vos premiers patients pour activer le suivi clinique.',
+        'Add your first patients to activate live clinic checks.',
+        'أضف أول المرضى لتفعيل متابعة العيادة.'
+      );
+      ctaLabel = l3(language, 'Ouvrir les patients', 'Open patients', 'عرض المرضى');
+      onCtaClick = () => setScreenAction(canAccessMembers ? 'members' : 'scheduler');
+    } else if (isOffline) {
+      summary = l3(
+        language,
+        'Hors ligne — les modifications ne sont pas synchronisées.',
+        "Offline — changes aren't syncing across devices.",
+        'غير متصل — التغييرات لا تُزامن حالياً.'
+      );
+      ctaLabel = l3(language, 'Ouvrir l’accueil', 'Review queue', 'مراجعة الانتظار');
+      onCtaClick = () => setScreenAction('scheduler');
+    } else if (isEmergencyAlarmActive) {
+      summary = l3(
+        language,
+        `Alarme urgence active — ${waitingCount} patient(s) en file.`,
+        `Emergency alarm active — ${waitingCount} patient(s) waiting.`,
+        `تنبيه طوارئ نشط — ${waitingCount} مرضى في الانتظار.`
+      );
+      ctaLabel = l3(language, 'Ouvrir le triage', 'Open triage', 'فتح الفرز');
+      onCtaClick = () => setScreenAction('scheduler');
+    } else if (urgentConsults.length > 0) {
+      summary = l3(
+        language,
+        `${urgentConsults.length} consultation(s) urgente(s) à prendre en charge.`,
+        `${urgentConsults.length} urgent consultation(s) need attention.`,
+        `${urgentConsults.length} حالات مستعجلة تحتاج تدخلاً.`
+      );
+      ctaLabel = l3(language, 'Gérer la file', 'Review queue', 'مراجعة الانتظار');
+      onCtaClick = () => setScreenAction('scheduler');
+    } else if (rejectedChifa.length > 0) {
+      summary = l3(
+        language,
+        `${rejectedChifa.length} bordereau(x) Chifa rejeté(s) à corriger.`,
+        `${rejectedChifa.length} rejected Chifa claim(s) need review.`,
+        `${rejectedChifa.length} فواتير شفاء مرفوضة للمراجعة.`
+      );
+      ctaLabel = l3(language, 'Ouvrir caisse', 'Review claims', 'مراجعة الفواتير');
+      onCtaClick = () => setScreenAction('finance');
+    } else if (outOfStockSupplies.length > 0) {
+      summary = l3(
+        language,
+        `${outOfStockSupplies.length} consommable(s) médical(aux) en rupture.`,
+        `${outOfStockSupplies.length} medical supply item(s) out of stock.`,
+        `${outOfStockSupplies.length} مستلزمات طبية نافذة.`
+      );
+      ctaLabel = l3(language, 'Réapprovisionner', 'Restock items', 'تحديث المخزون');
+      onCtaClick = () => setScreenAction('shop');
+    } else if (overallState === 'attention') {
+      if (lowSupplies.length > 0) {
+        summary = l3(
+          language,
+          `${lowSupplies.length} consommable(s) bientôt sous le seuil.`,
+          `${lowSupplies.length} medical supply item(s) running low.`,
+          `${lowSupplies.length} مستلزمات مخزونها منخفض.`
+        );
+        ctaLabel = l3(language, 'Voir le stock', 'Open supplies', 'فتح المخزون');
+        onCtaClick = () => setScreenAction('shop');
+      } else if (waitingCount >= 6) {
+        summary = l3(
+          language,
+          `${waitingCount} patients actuellement en salle d’attente.`,
+          `${waitingCount} patients currently waiting in queue.`,
+          `${waitingCount} مرضى في قاعة الانتظار.`
+        );
+        ctaLabel = l3(language, 'Ouvrir la file', 'Open queue', 'فتح الانتظار');
+        onCtaClick = () => setScreenAction('scheduler');
+      } else {
+        summary = l3(
+          language,
+          `${pendingChifa.length} bordereau(x) Chifa en attente de règlement.`,
+          `${pendingChifa.length} Chifa claim(s) pending reimbursement.`,
+          `${pendingChifa.length} ملفات شفاء قيد الانتظار.`
+        );
+        ctaLabel = l3(language, 'Ouvrir caisse', 'Open billing', 'فتح الفوترة');
+        onCtaClick = () => setScreenAction('finance');
+      }
+    }
+
+    const lowSupplyItems: HomeHealthDropdownItem[] = lowSupplies.map((item) => ({
+      id: item.id,
+      primary: item.name,
+      secondary: `${item.currentStock} / ${item.minStockAlert} min`,
+      trailing:
+        item.currentStock <= 0
+          ? l3(language, 'Rupture', 'Out', 'نفاد')
+          : l3(language, 'Bas', 'Low', 'منخفض'),
+      state: item.currentStock <= 0 ? 'unhealthy' : 'attention',
+      onClick: () => setScreenAction('shop'),
+    }));
+
+    const queueDropdownItems: HomeHealthDropdownItem[] = consultations
+      .filter(
+        (c) =>
+          c.status === 'InWaitingQueue' ||
+          c.status === 'TriageNurse' ||
+          c.status === 'InConsultation'
+      )
+      .slice(0, 6)
+      .map((c) => ({
+        id: c.id,
+        primary: `${c.ticketNumber || '#'} · ${c.patientName}`,
+        secondary: c.doctorName || c.chiefComplaint,
+        trailing: c.urgencyLevel === 'Urgence' ? l3(language, 'Urgence', 'Urgent', 'مستعجل') : c.ngapCode || '',
+        state: c.urgencyLevel === 'Urgence' ? 'unhealthy' : 'attention',
+        onClick: () => setScreenAction('scheduler'),
+      }));
+
+    return {
+      state: overallState,
+      headline,
+      summary,
+      appStatusLabel,
+      ctaLabel,
+      onCtaClick,
+      checks,
+      todayApptCount: todayAppts.length,
+      queueDropdownItems,
+      lowSupplyItems,
+    };
+  }, [
+    networkMode,
+    isSyncing,
+    language,
+    consultations,
+    consumables,
+    chifaClaims,
+    appointments,
+    patients.length,
+    isEmergencyAlarmActive,
+    waitingCount,
+    canAccessDashboard,
+    canAccessMembers,
+    canAccessScheduler,
+    canAccessShop,
+    canAccessFinance,
+  ]);
+
+  const medicalHints = useMemo(() => {
+    const now = new Date();
+    const agendaHint: HomeRowStatusHint = formatNextSlotHint(
+      appointments
+        .filter((a) => a.status !== 'Cancelled' && a.status !== 'Completed')
+        .map((a) => ({ date: a.date, startTime: a.startTime })),
+      now,
+      language,
+      l3(language, 'rdv', 'visits', 'موعد')
+    );
+
+    const latestConsult = [...consultations].sort(
+      (a, b) => new Date(b.createdAt || b.consultationDate).getTime() - new Date(a.createdAt || a.consultationDate).getTime()
+    )[0];
+    const queueHint: HomeRowStatusHint = latestConsult
+      ? formatRelativeTime(latestConsult.createdAt || latestConsult.consultationDate, now, language)
+      : { value: '0', label: l3(language, 'passage', 'visits', 'زيارة') };
+
+    const patientsToday = patients.filter((p) => isSameLocalDay(p.createdAt, now)).length;
+    const patientsHint: HomeRowStatusHint =
+      patientsToday > 0
+        ? { value: `+${patientsToday}`, label: l3(language, 'auj.', 'today', 'اليوم') }
+        : { value: String(patients.length), label: l3(language, 'dossiers', 'records', 'ملفات') };
+
+    const rxToday = prescriptions.filter((rx) => isSameLocalDay(rx.prescriptionDate, now)).length;
+    const rxHint: HomeRowStatusHint =
+      rxToday > 0
+        ? { value: String(rxToday), label: l3(language, 'auj.', 'today', 'اليوم') }
+        : { value: String(prescriptions.length), label: l3(language, 'ordonn.', 'rx logs', 'وصفات') };
+
+    const chifaPending = chifaClaims.filter(
+      (cl) => cl.status === 'Draft' || cl.status === 'Transmitted'
+    ).length;
+    const chifaHint: HomeRowStatusHint =
+      chifaPending > 0
+        ? { value: String(chifaPending), label: l3(language, 'en cours', 'pending', 'قيد الانتظار') }
+        : { value: String(chifaClaims.length), label: l3(language, 'bord.', 'claims', 'فواتير') };
+
+    return { agendaHint, queueHint, patientsHint, rxHint, chifaHint };
+  }, [appointments, consultations, patients, prescriptions, chifaClaims, language]);
 
   const queueRows: HomePreviewRow[] = useMemo(
     () =>
@@ -195,21 +497,21 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
     {
       id: 'med-queue',
       label: l3(language, 'Salle d’Attente & Triage', 'Waiting Queue', 'قاعة الانتظار'),
-      icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
+      icon: <Clock size={16} strokeWidth={1.75} aria-hidden="true" />,
       targetScreen: 'scheduler',
       onClick: () => setScreenAction('scheduler'),
     },
     {
       id: 'med-agenda',
       label: l3(language, 'Agenda Médecins', 'Clinic Agenda', 'مواعيد الأطباء'),
-      icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+      icon: <Calendar size={16} strokeWidth={1.75} aria-hidden="true" />,
       targetScreen: 'agenda',
       onClick: () => setScreenAction('agenda'),
     },
     {
       id: 'med-rx',
       label: l3(language, 'Ordonnance & Labo', 'Prescriptions & Lab', 'الوصفات والتحاليل'),
-      icon: <Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" />,
+      icon: <Stethoscope size={16} strokeWidth={1.75} aria-hidden="true" />,
       targetScreen: 'shop',
       onClick: () => setScreenAction('shop'),
     },
@@ -223,6 +525,7 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
         title: l3(language, 'Agenda & Rendez-vous', 'Doctor Agenda', 'مواعيد العيادة'),
         icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: appointments.length,
+        statusHint: medicalHints.agendaHint,
         items: agendaRows,
         targetScreen: 'agenda',
         emptyTitle: l3(language, 'Aucun rendez-vous prévu.', 'No appointments scheduled.', 'لا توجد مواعيد.'),
@@ -236,46 +539,49 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
       roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
+      dashboardIcon={<BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />}
       setupOverrides={{ medicalConsultations: consultations }}
       testId="home-medical"
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.medical_clinic}
         heroChildren={
-          <HomeAnchorCard
-            eyebrow={l3(language, 'CLINIQUE & TRIAGE', 'MEDICAL CLINIC', 'العيادة الطبية')}
-            headline={
-              isEmergencyAlarmActive
-                ? l3(language, 'ALERTE URGENCE', 'EMERGENCY ALERT', 'طوارئ نشطة')
-                : waitingCount > 0
-                ? l3(language, `${waitingCount} EN ATTENTE`, `${waitingCount} IN QUEUE`, `${waitingCount} في الانتظار`)
-                : appointments.length > 0
-                ? l3(language, `${appointments.length} RENDEZ-VOUS`, `${appointments.length} BOOKINGS`, `${appointments.length} مواعيد`)
-                : patients.length > 0
-                ? l3(language, `${patients.length} DOSSIERS DMP`, `${patients.length} PATIENT FILES`, `${patients.length} ملفات مرضى`)
-                : l3(language, 'CLINIQUE PRÊTE', 'CLINIC READY', 'العيادة جاهزة')
-            }
-            summary={
-              isEmergencyAlarmActive
-                ? l3(
-                    language,
-                    `Signal d'urgence actif. ${waitingCount} patient(s) en file et ${lowConsumablesCount} alerte(s) consommables.`,
-                    `Emergency signal active. ${waitingCount} patient(s) waiting and ${lowConsumablesCount} supply alert(s).`,
-                    `تنبيه طوارئ نشط. ${waitingCount} مرضى في الانتظار و${lowConsumablesCount} تنبيهات مستلزمات.`
-                  )
-                : l3(
-                    language,
-                    `${appointments.length} rendez-vous planifié(s), ${patients.length} dossier(s) DMP et ${lowConsumablesCount} alerte(s) consommables.`,
-                    `${appointments.length} appointment(s) scheduled, ${patients.length} patient record(s), and ${lowConsumablesCount} low supply item(s).`,
-                    `${appointments.length} مواعيد مبرمجة، ${patients.length} ملفات مرضى و${lowConsumablesCount} مستلزمات منخفضة.`
-                  )
-            }
+          <HomeHealthCard
+            state={medicalHealth.state}
+            headline={medicalHealth.headline}
+            summary={medicalHealth.summary}
+            appStatusLabel={medicalHealth.appStatusLabel}
+            ctaLabel={medicalHealth.ctaLabel}
+            onCtaClick={medicalHealth.onCtaClick}
+            checks={medicalHealth.checks}
             stats={[
-              { value: waitingCount, label: l3(language, 'En attente', 'Waiting', 'في الانتظار') },
-              { value: appointments.length, label: l3(language, 'Rendez-vous', 'Appointments', 'المواعيد') },
-              { value: patients.length > 0 ? patients.length : chifaClaims.length, label: patients.length > 0 ? l3(language, 'Patients', 'Patients', 'المرضى') : l3(language, 'Chifa', 'Chifa claims', 'الشفاء') },
+              {
+                id: 'waiting',
+                value: waitingCount,
+                label: l3(language, 'En attente', 'Waiting', 'في الانتظار'),
+                dropdownTitle: l3(language, 'Patients en file', 'Active queue', 'قائمة الانتظار'),
+                dropdownItems: medicalHealth.queueDropdownItems,
+                dropdownEmptyLabel: l3(language, 'File d’attente vide.', 'Queue is clear.', 'لا يوجد مرضى في الانتظار.'),
+                dropdownFooterLabel: canAccessScheduler ? l3(language, 'Ouvrir la file', 'Open queue', 'فتح الانتظار') : undefined,
+                onDropdownFooterClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+              },
+              {
+                id: 'today-rdv',
+                value: medicalHealth.todayApptCount,
+                label: l3(language, 'RDV jour', 'Today', 'اليوم'),
+                onClick: canAccessAgenda ? () => setScreenAction('agenda') : undefined,
+              },
+              {
+                id: 'low-supply',
+                value: lowConsumablesCount,
+                label: l3(language, 'Stocks bas', 'Low supply', 'نقص مخزون'),
+                dropdownTitle: l3(language, 'Alertes consommables', 'Low supplies', 'تنبيهات المستلزمات'),
+                dropdownItems: medicalHealth.lowSupplyItems,
+                dropdownEmptyLabel: l3(language, 'Tous les stocks sont bons.', 'All supplies stocked.', 'كل المستلزمات متوفرة.'),
+                dropdownFooterLabel: canAccessShop ? l3(language, 'Ouvrir le stock', 'Open supplies', 'فتح المخزون') : undefined,
+                onDropdownFooterClick: canAccessShop ? () => setScreenAction('shop') : undefined,
+              },
             ]}
-            targetScreen={canAccessDashboard ? 'dashboard' : 'scheduler'}
           />
         }
         priorityTitle={l3(language, 'Agenda & Rendez-vous du Jour', 'Doctor Priority Agenda', 'أولويات مواعيد الأطباء')}
@@ -297,6 +603,7 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
               icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: consultations.length,
               countLabel: `${waitingCount} ${l3(language, 'en attente', 'waiting', 'في الانتظار')}`,
+              statusHint: medicalHints.queueHint,
               items: queueRows,
               targetScreen: 'scheduler',
               emptyTitle: l3(language, 'File d’attente vide.', 'Waiting room is empty.', 'قاعة الانتظار فارغة.'),
@@ -313,6 +620,7 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Dossiers Patients (DMP)', 'Patient Records', 'ملفات المرضى'),
               icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: patients.length,
+              statusHint: medicalHints.patientsHint,
               items: patientRows,
               targetScreen: 'members',
               emptyTitle: l3(language, 'Aucun patient enregistré.', 'No patients registered.', 'لا يوجد مرضى.'),
@@ -329,6 +637,7 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Ordonnances & Labo', 'Prescriptions & Lab', 'الوصفات والتحاليل'),
               icon: <Stethoscope size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: prescriptions.length,
+              statusHint: medicalHints.rxHint,
               items: rxRows,
               targetScreen: 'shop',
               emptyTitle: l3(language, 'Aucune ordonnance émise.', 'No prescriptions issued.', 'لا توجد وصفات.'),
@@ -345,6 +654,7 @@ export const MedicalHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Caisse & Bordereaux Chifa', 'Chifa & Clinic Cashier', 'الصندوق وتعويضات الشفاء'),
               icon: <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: chifaClaims.length,
+              statusHint: medicalHints.chifaHint,
               items: chifaRows,
               targetScreen: 'finance',
               emptyTitle: l3(language, 'Aucun bordereau Chifa.', 'No Chifa claims logged.', 'لا توجد فواتير شفاء.'),
@@ -367,11 +677,13 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
   const canAccessMembers = useCanAccessScreen('members');
   const canAccessShop = useCanAccessScreen('shop');
   const canAccessFinance = useCanAccessScreen('finance');
-  const { role, currency, branchName } = useAtriumSelector(
+  const { role, currency, branchName, networkMode, isSyncing } = useAtriumSelector(
     (s) => ({
       role: s.activeGarageRole || 'gerant',
       currency: selectCurrentBusinessConfigFromState(s).currency || 'DZD',
       branchName: selectCurrentBranchFromState(s)?.name || 'Atelier',
+      networkMode: s.networkMode,
+      isSyncing: Boolean(s.isSyncing),
     }),
     shallowEqualObjects
   );
@@ -383,6 +695,273 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
     () => parts.filter((p) => p.stockQuantity <= p.minThreshold).length,
     [parts]
   );
+
+  const isTech = role === 'mecanicien';
+  const isParts = role === 'magasinier';
+  const isCashier = role === 'caisse';
+  const isReception = role === 'reception';
+
+  const garageHealth = useMemo(() => {
+    const { check: appCheck, appStatusLabel, isOffline } = buildAppSyncCheck(
+      networkMode,
+      isSyncing,
+      language
+    );
+
+    const activeOrs = orders.filter(
+      (o) => o.status === 'InRepair' || o.status === 'Diagnostic'
+    );
+    const waitingPartsOrs = orders.filter((o) => o.status === 'WaitingParts');
+    const outOfStockParts = parts.filter((p) => p.stockQuantity <= 0);
+    const lowParts = parts.filter((p) => p.stockQuantity <= p.minThreshold);
+    const unpaidInvoices = invoices.filter((inv) => !inv.isPaid);
+    const bayUtilization = bays.length > 0 ? occupiedBays / bays.length : 0;
+
+    const orState: HomeHealthState =
+      waitingPartsOrs.length >= 3
+        ? 'unhealthy'
+        : waitingPartsOrs.length > 0
+        ? 'attention'
+        : 'healthy';
+    const partsState: HomeHealthState =
+      outOfStockParts.length > 0 ? 'unhealthy' : lowParts.length > 0 ? 'attention' : 'healthy';
+    const bayState: HomeHealthState =
+      bays.length > 0 && bayUtilization >= 1 ? 'attention' : 'healthy';
+    const billingState: HomeHealthState =
+      unpaidInvoices.length >= 5
+        ? 'unhealthy'
+        : unpaidInvoices.length > 0
+        ? 'attention'
+        : 'healthy';
+
+    const checks: HomeHealthCheckItem[] = [
+      appCheck,
+      {
+        id: 'orders',
+        label: l3(language, 'Ordres de réparation', 'Repair orders', 'أوامر التصليح'),
+        state: orState,
+        detail:
+          waitingPartsOrs.length > 0
+            ? l3(
+                language,
+                `${waitingPartsOrs.length} bloqué(s) pièces · ${activeOrs.length} actif(s)`,
+                `${waitingPartsOrs.length} waiting parts · ${activeOrs.length} active`,
+                `${waitingPartsOrs.length} بانتظار قطع · ${activeOrs.length} نشط`
+              )
+            : activeOrs.length > 0
+            ? l3(language, `${activeOrs.length} OR en atelier`, `${activeOrs.length} active order(s)`, `${activeOrs.length} أوامر قيد العمل`)
+            : l3(language, 'Aucun OR bloqué', 'No blocked orders', 'لا توجد أوامر معلقة'),
+        onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+      },
+      {
+        id: 'parts',
+        label: l3(language, 'Stock pièces détachées', 'Spare parts stock', 'مخزون قطع الغيار'),
+        state: partsState,
+        detail:
+          lowParts.length > 0
+            ? l3(
+                language,
+                `${outOfStockParts.length} rupture(s) · ${lowParts.length} sous seuil`,
+                `${outOfStockParts.length} out · ${lowParts.length} low`,
+                `${outOfStockParts.length} نفاد · ${lowParts.length} منخفض`
+              )
+            : l3(language, 'Magasin bien approvisionné', 'Parts stock healthy', 'المخزون متوفر'),
+        onClick: canAccessShop ? () => setScreenAction('shop') : undefined,
+      },
+      {
+        id: 'bays',
+        label: l3(language, 'Occupation des ponts', 'Workshop bays', 'أرصفة العمل'),
+        state: bayState,
+        detail:
+          bays.length === 0
+            ? l3(language, 'Aucun pont configuré', 'No bays configured', 'لا توجد أرصفة')
+            : bayUtilization >= 1
+            ? l3(language, `Atelier complet (${occupiedBays}/${bays.length})`, `All bays busy (${occupiedBays}/${bays.length})`, `كل الأرصفة مشغولة (${occupiedBays}/${bays.length})`)
+            : l3(language, `${occupiedBays}/${bays.length} pont(s) occupé(s)`, `${occupiedBays}/${bays.length} bay(s) busy`, `${occupiedBays}/${bays.length} رصيف مشغول`),
+        onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+      },
+      {
+        id: 'billing',
+        label: l3(language, 'Factures & impayés', 'Invoices & billing', 'الفواتير والتحصيل'),
+        state: billingState,
+        detail:
+          unpaidInvoices.length > 0
+            ? l3(language, `${unpaidInvoices.length} facture(s) à encaisser`, `${unpaidInvoices.length} unpaid invoice(s)`, `${unpaidInvoices.length} فواتير غير مدفوعة`)
+            : l3(language, 'Facturation à jour', 'All invoices settled', 'الفواتير مسددة'),
+        onClick: canAccessFinance && !isTech && !isParts ? () => setScreenAction('finance') : undefined,
+      },
+    ];
+
+    const isFreshEmpty = orders.length === 0 && vehicles.length === 0 && parts.length === 0;
+    const overallState = resolveHealthVerdict(checks, isFreshEmpty, isOffline);
+    const headline = getHealthVerdictHeadline(overallState, language);
+
+    let summary = l3(
+      language,
+      'Application synchronisée et atelier opérationnel.',
+      'App is synced and all workshop checks are clear.',
+      'التطبيق متزامن وجميع مؤشرات الورشة سليمة.'
+    );
+    let ctaLabel = l3(language, 'Voir le tableau', 'Open dashboard', 'عرض لوحة التحكم');
+    let onCtaClick = () =>
+      setScreenAction(
+        isTech || isReception ? 'scheduler' : isParts ? 'shop' : isCashier ? 'finance' : 'dashboard'
+      );
+
+    if (overallState === 'setup') {
+      summary = l3(
+        language,
+        'Enregistrez vos premiers ordres OR et véhicules pour démarrer.',
+        'Log your first repair orders and vehicles to activate tracking.',
+        'سجل أول أوامر التصليح والمركبات للبدء.'
+      );
+      ctaLabel = l3(language, 'Ouvrir les OR', 'Open orders', 'فتح الأوامر');
+      onCtaClick = () => setScreenAction('scheduler');
+    } else if (isOffline) {
+      summary = l3(
+        language,
+        'Hors ligne — les modifications ne sont pas synchronisées.',
+        "Offline — changes aren't syncing across devices.",
+        'غير متصل — التغييرات لا تُزامن حالياً.'
+      );
+      ctaLabel = l3(language, 'Ouvrir les OR', 'Review orders', 'مراجعة الأوامر');
+      onCtaClick = () => setScreenAction('scheduler');
+    } else if (outOfStockParts.length > 0) {
+      summary = l3(
+        language,
+        `${outOfStockParts.length} pièce(s) détachée(s) en rupture de stock.`,
+        `${outOfStockParts.length} spare part(s) out of stock.`,
+        `${outOfStockParts.length} قطع غيار نافذة من المخزون.`
+      );
+      ctaLabel = l3(language, 'Ouvrir le magasin', 'Restock parts', 'فتح المخزن');
+      onCtaClick = () => setScreenAction('shop');
+    } else if (waitingPartsOrs.length > 0) {
+      summary = l3(
+        language,
+        `${waitingPartsOrs.length} ordre(s) de réparation bloqué(s) en attente de pièces.`,
+        `${waitingPartsOrs.length} repair order(s) waiting for parts.`,
+        `${waitingPartsOrs.length} أوامر تصليح بانتظار قطع الغيار.`
+      );
+      ctaLabel = l3(language, 'Traiter les OR', 'Review orders', 'مراجعة الأوامر');
+      onCtaClick = () => setScreenAction('scheduler');
+    } else if (unpaidInvoices.length >= 5) {
+      summary = l3(
+        language,
+        `${unpaidInvoices.length} factures atelier restent à encaisser.`,
+        `${unpaidInvoices.length} workshop invoices remain unpaid.`,
+        `${unpaidInvoices.length} فواتير غير مسددة بعد.`
+      );
+      ctaLabel = l3(language, 'Ouvrir caisse', 'Review invoices', 'مراجعة الفواتير');
+      onCtaClick = () => setScreenAction('finance');
+    } else if (overallState === 'attention') {
+      if (lowParts.length > 0) {
+        summary = l3(
+          language,
+          `${lowParts.length} pièce(s) bientôt sous le seuil de réapprovisionnement.`,
+          `${lowParts.length} spare part(s) running low.`,
+          `${lowParts.length} قطع غيار مخزونها منخفض.`
+        );
+        ctaLabel = l3(language, 'Voir les pièces', 'Open parts', 'عرض القطع');
+        onCtaClick = () => setScreenAction('shop');
+      } else if (unpaidInvoices.length > 0) {
+        summary = l3(
+          language,
+          `${unpaidInvoices.length} facture(s) en attente d’encaissement.`,
+          `${unpaidInvoices.length} invoice(s) awaiting payment.`,
+          `${unpaidInvoices.length} فواتير بانتظار التحصيل.`
+        );
+        ctaLabel = l3(language, 'Ouvrir caisse', 'Open billing', 'فتح الفوترة');
+        onCtaClick = () => setScreenAction('finance');
+      } else {
+        summary = l3(
+          language,
+          `Tous les ponts (${occupiedBays}/${bays.length}) sont actuellement occupés.`,
+          `All workshop bays (${occupiedBays}/${bays.length}) are currently busy.`,
+          `كل الأرصفة (${occupiedBays}/${bays.length}) مشغولة حالياً.`
+        );
+        ctaLabel = l3(language, 'Voir les ponts', 'Open bays', 'عرض الأرصفة');
+        onCtaClick = () => setScreenAction('scheduler');
+      }
+    }
+
+    const lowPartItems: HomeHealthDropdownItem[] = lowParts.map((p) => ({
+      id: p.id,
+      primary: p.name,
+      secondary: `${p.stockQuantity} / ${p.minThreshold} min`,
+      trailing:
+        p.stockQuantity <= 0
+          ? l3(language, 'Rupture', 'Out', 'نفاد')
+          : l3(language, 'Bas', 'Low', 'منخفض'),
+      state: p.stockQuantity <= 0 ? 'unhealthy' : 'attention',
+      onClick: () => setScreenAction('shop'),
+    }));
+
+    const unpaidInvItems: HomeHealthDropdownItem[] = unpaidInvoices.map((inv) => ({
+      id: inv.id,
+      primary: `${inv.invoiceNumber} · ${inv.clientName}`,
+      secondary: inv.vehiclePlate,
+      trailing: formatMoney(inv.netToPayDzd || inv.totalTtc, currency),
+      state: 'attention',
+      onClick: () => setScreenAction('finance'),
+    }));
+
+    return {
+      state: overallState,
+      headline,
+      summary,
+      appStatusLabel,
+      ctaLabel,
+      onCtaClick,
+      checks,
+      activeOrCount: activeOrs.length,
+      lowPartItems,
+      unpaidInvItems,
+    };
+  }, [
+    networkMode,
+    isSyncing,
+    language,
+    orders,
+    parts,
+    invoices,
+    bays.length,
+    occupiedBays,
+    vehicles.length,
+    currency,
+    canAccessScheduler,
+    canAccessShop,
+    canAccessFinance,
+    isTech,
+    isParts,
+    isReception,
+    isCashier,
+  ]);
+
+  const garageHints = useMemo(() => {
+    const baysHint: HomeRowStatusHint = {
+      value: `${occupiedBays}/${bays.length}`,
+      label: l3(language, 'occupés', 'busy', 'مشغول'),
+    };
+    const ordersHint: HomeRowStatusHint = {
+      value: String(orders.length),
+      label: l3(language, 'ordres', 'orders', 'أوامر'),
+    };
+    const fleetCount = fleets.length;
+    const vehiclesHint: HomeRowStatusHint =
+      fleetCount > 0
+        ? { value: String(fleetCount), label: l3(language, 'flottes', 'fleets', 'أساطيل') }
+        : { value: String(vehicles.length), label: l3(language, 'véhic.', 'vehicles', 'مركبات') };
+    const partsHint: HomeRowStatusHint = {
+      value: String(parts.length),
+      label: l3(language, 'réf.', 'SKUs', 'أصناف'),
+    };
+    const paidInv = invoices.filter((i) => i.isPaid).length;
+    const billingHint: HomeRowStatusHint = {
+      value: String(paidInv),
+      label: l3(language, 'réglées', 'paid', 'مدفوعة'),
+    };
+    return { baysHint, ordersHint, vehiclesHint, partsHint, billingHint };
+  }, [occupiedBays, bays.length, orders.length, fleets.length, vehicles.length, parts.length, invoices, language]);
 
   const orderRows: HomePreviewRow[] = useMemo(
     () =>
@@ -453,16 +1032,11 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
     [language, currency, branchName, role, orders, invoices, parts, bays, vehicles]
   );
 
-  const isTech = role === 'mecanicien';
-  const isParts = role === 'magasinier';
-  const isCashier = role === 'caisse';
-  const isReception = role === 'reception';
-
   const quickActions: HomeQuickAction[] = [
     {
       id: 'gar-orders',
       label: l3(language, 'Ordres de Réparation (OR)', 'Repair Orders', 'أوامر التصليح'),
-      icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
+      icon: <Wrench size={16} strokeWidth={1.75} aria-hidden="true" />,
       targetScreen: 'scheduler',
       onClick: () => setScreenAction('scheduler'),
     },
@@ -471,7 +1045,7 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'gar-vehicles',
             label: l3(language, 'Parc Véhicules & Flottes', 'Vehicles & Fleets', 'المركبات والأساطيل'),
-            icon: <Car size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Car size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'members' as const,
             onClick: () => setScreenAction('members'),
           },
@@ -480,7 +1054,7 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
     {
       id: 'gar-parts',
       label: l3(language, 'Magasin Pièces Détachées', 'Spare Parts Depot', 'مخزن قطع الغيار'),
-      icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+      icon: <Boxes size={16} strokeWidth={1.75} aria-hidden="true" />,
       targetScreen: 'shop',
       onClick: () => setScreenAction('shop'),
     },
@@ -503,6 +1077,7 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
         title: l3(language, 'État des Ponts & Flottes', 'Workshop Bays Status', 'حالة الأرصفة والأساطيل'),
         icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: bays.length,
+        statusHint: garageHints.baysHint,
         items: bays.slice(0, 4).map((b) => ({
           id: b.id,
           primary: b.name,
@@ -519,11 +1094,13 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
     />
   );
 
+  const dashboardTarget = role === 'gerant' || isReception || isCashier ? 'dashboard' : primaryScreen;
+
   return (
     <HomeShell
       roleKey={role}
       quickActions={quickActions}
-      dashboardTarget={role === 'gerant' || isReception || isCashier ? 'dashboard' : primaryScreen}
+      dashboardTarget={dashboardTarget}
       dashboardLabel={
         isTech
           ? l3(language, 'Poste Ponts', 'Bay Kanban', 'أرصفة العمل')
@@ -531,82 +1108,59 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
           ? l3(language, 'Magasin Pièces', 'Parts Queue', 'قطع الغيار')
           : undefined
       }
+      dashboardIcon={
+        dashboardTarget === 'scheduler' ? (
+          <Wrench size={18} strokeWidth={1.75} aria-hidden="true" />
+        ) : dashboardTarget === 'shop' ? (
+          <Boxes size={18} strokeWidth={1.75} aria-hidden="true" />
+        ) : dashboardTarget === 'finance' ? (
+          <Wallet size={18} strokeWidth={1.75} aria-hidden="true" />
+        ) : (
+          <BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />
+        )
+      }
       setupOverrides={{ garageOrders: orders }}
       testId={`home-garage-${role}`}
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.auto_garage}
         heroChildren={
-          <HomeAnchorCard
-            eyebrow={l3(language, 'ATELIER AUTO & PONTS', 'AUTO GARAGE & BAYS', 'ورشة السيارات')}
-            headline={(() => {
-              const activeOrCount = orders.filter(
-                (o) => o.status === 'InRepair' || o.status === 'Diagnostic'
-              ).length;
-              if (activeOrCount > 0) {
-                return l3(
-                  language,
-                  `${activeOrCount} OR EN COURS`,
-                  `${activeOrCount} ACTIVE JOBS`,
-                  `${activeOrCount} قيد الإصلاح`
-                );
-              }
-              if (lowPartsCount > 0) {
-                return l3(
-                  language,
-                  `${lowPartsCount} RUPTURE${lowPartsCount > 1 ? 'S' : ''} PIÈCES`,
-                  `${lowPartsCount} LOW PARTS`,
-                  `${lowPartsCount} نقص قطع`
-                );
-              }
-              if (orders.length > 0) {
-                return l3(
-                  language,
-                  `${orders.length} ORDRES OUVERTS`,
-                  `${orders.length} OPEN ORDERS`,
-                  `${orders.length} أوامر تصليح`
-                );
-              }
-              if (bays.length > 0) {
-                return l3(
-                  language,
-                  `${bays.length} PONTS DISPONIBLES`,
-                  `${bays.length} BAYS READY`,
-                  `${bays.length} أرصفة جاهزة`
-                );
-              }
-              return l3(language, 'ATELIER PRÊT', 'GARAGE READY', 'الورشة جاهزة');
-            })()}
-            summary={
-              isTech || isParts
-                ? l3(
-                    language,
-                    `${occupiedBays}/${bays.length} pont(s) occupé(s), ${fleets.length} flotte(s) B2B et ${lowPartsCount} alerte(s) pièces.`,
-                    `${occupiedBays}/${bays.length} workshop bay(s) busy, ${fleets.length} fleet account(s), and ${lowPartsCount} low part(s).`,
-                    `${occupiedBays}/${bays.length} أرصفة مشغولة، ${fleets.length} أساطيل و${lowPartsCount} تنبيهات قطع.`
-                  )
-                : l3(
-                    language,
-                    `${occupiedBays}/${bays.length} pont(s) occupé(s), ${orders.length} ordre(s) de réparation et ${lowPartsCount} alerte(s) pièces.`,
-                    `${occupiedBays}/${bays.length} bay(s) occupied, ${orders.length} repair order(s), and ${lowPartsCount} low part(s).`,
-                    `${occupiedBays}/${bays.length} أرصفة مشغولة، ${orders.length} أوامر تصليح و${lowPartsCount} تنبيهات قطع.`
-                  )
-            }
+          <HomeHealthCard
+            state={garageHealth.state}
+            headline={garageHealth.headline}
+            summary={garageHealth.summary}
+            appStatusLabel={garageHealth.appStatusLabel}
+            ctaLabel={garageHealth.ctaLabel}
+            onCtaClick={garageHealth.onCtaClick}
+            checks={garageHealth.checks}
             stats={[
               {
-                value: `${occupiedBays}/${bays.length}`,
-                label: l3(language, 'Ponts occupés', 'Bays busy', 'الأرصفة'),
+                id: 'active-or',
+                value: garageHealth.activeOrCount,
+                label: l3(language, 'OR actifs', 'Active ORs', 'أوامر نشطة'),
+                onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
               },
               {
-                value: orders.length,
-                label: l3(language, 'Ordres OR', 'Repair orders', 'الأوامر'),
-              },
-              {
+                id: 'low-parts',
                 value: lowPartsCount,
                 label: l3(language, 'Ruptures', 'Low parts', 'نقص قطع'),
+                dropdownTitle: l3(language, 'Alertes pièces', 'Low spare parts', 'تنبيهات القطع'),
+                dropdownItems: garageHealth.lowPartItems,
+                dropdownEmptyLabel: l3(language, 'Toutes les pièces sont en stock.', 'All spare parts stocked.', 'كل القطع متوفرة.'),
+                dropdownFooterLabel: canAccessShop ? l3(language, 'Ouvrir le magasin', 'Open parts', 'فتح المخزن') : undefined,
+                onDropdownFooterClick: canAccessShop ? () => setScreenAction('shop') : undefined,
+              },
+              {
+                id: 'unpaid-inv',
+                value: garageHealth.unpaidInvItems.length,
+                label: l3(language, 'Impayées', 'Unpaid', 'غير مدفوعة'),
+                dropdownTitle: l3(language, 'Factures à encaisser', 'Unpaid invoices', 'فواتير غير مسددة'),
+                dropdownItems: garageHealth.unpaidInvItems,
+                dropdownEmptyLabel: l3(language, 'Aucune facture impayée.', 'All invoices paid.', 'لا توجد فواتير معلقة.'),
+                dropdownFooterLabel: canAccessFinance && !isTech && !isParts ? l3(language, 'Ouvrir caisse', 'Open billing', 'فتح الفوترة') : undefined,
+                onDropdownFooterClick: canAccessFinance && !isTech && !isParts ? () => setScreenAction('finance') : undefined,
               },
             ]}
-            targetScreen={primaryScreen}
           />
         }
         priorityTitle={l3(language, 'État des Ponts & Travaux', 'Priority Workshop Bays', 'أولويات أرصفة الورشة')}
@@ -627,6 +1181,7 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Ordres de Réparation (OR)', 'Repair Orders', 'أوامر التصليح'),
               icon: <Wrench size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: orders.length,
+              statusHint: garageHints.ordersHint,
               items: orderRows,
               targetScreen: 'scheduler',
               emptyTitle: l3(language, 'Aucun ordre de réparation.', 'No repair orders open.', 'لا توجد أوامر تصليح.'),
@@ -643,6 +1198,7 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Véhicules & Cartes Grises', 'Vehicle Registry', 'سجل المركبات'),
               icon: <Car size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: vehicles.length,
+              statusHint: garageHints.vehiclesHint,
               items: vehicleRows,
               targetScreen: 'members',
               emptyTitle: l3(language, 'Aucun véhicule référencé.', 'No vehicles registered.', 'لا توجد مركبات.'),
@@ -660,6 +1216,7 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
               icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: parts.length,
               countLabel: `${lowPartsCount} ${l3(language, 'critiques', 'low', 'منخفضة')}`,
+              statusHint: garageHints.partsHint,
               items: partRows,
               targetScreen: 'shop',
               emptyTitle: l3(language, 'Aucune pièce en stock.', 'No spare parts listed.', 'المخزن فارغ.'),
@@ -676,6 +1233,7 @@ export const AutoGarageHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Facturation DGI & Caisse', 'Billing & Fleet Ledger', 'الفوترة والصندوق'),
               icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: invoices.length,
+              statusHint: garageHints.billingHint,
               items: invoiceRows,
               targetScreen: 'finance',
               emptyTitle: l3(language, 'Aucune facture émise.', 'No invoices issued yet.', 'لا توجد فواتير.'),
@@ -698,11 +1256,13 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
   const canAccessMembers = useCanAccessScreen('members');
   const canAccessScheduler = useCanAccessScreen('scheduler');
   const canAccessFinance = useCanAccessScreen('finance');
-  const { role, currency, branchName } = useAtriumSelector(
+  const { role, currency, branchName, networkMode, isSyncing } = useAtriumSelector(
     (s) => ({
       role: s.activeRealEstateRole || 'direction',
       currency: selectCurrentBusinessConfigFromState(s).currency || 'DZD',
       branchName: selectCurrentBranchFromState(s)?.name || 'Agence',
+      networkMode: s.networkMode,
+      isSyncing: Boolean(s.isSyncing),
     }),
     shallowEqualObjects
   );
@@ -716,6 +1276,248 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
         .reduce((sum, l) => sum + (l.monthlyRentDzd || 0), 0),
     [leases]
   );
+
+  const isNegociateur = role === 'negociateur';
+  const isLocatif = role === 'gestionnaire_locatif';
+  const isNotaireCompta = role === 'notaire_compta';
+
+  const realEstateHealth = useMemo(() => {
+    const { check: appCheck, appStatusLabel, isOffline } = buildAppSyncCheck(
+      networkMode,
+      isSyncing,
+      language
+    );
+
+    const arrearsLeases = leases.filter((l) => (l.arrearsDzd || 0) > 0);
+    const expiringMandates = mandates.filter((m) => m.status === 'Expiring');
+    const unsignedInspections = inspections.filter((ins) => !ins.isSigned);
+    const activeLeases = leases.filter((l) => l.status === 'Active');
+    const undisbursedQuittances = quittances.filter((q) => !q.isDisbursedToOwner);
+
+    const arrearsState: HomeHealthState =
+      arrearsLeases.length >= 3
+        ? 'unhealthy'
+        : arrearsLeases.length > 0
+        ? 'attention'
+        : 'healthy';
+    const mandatesState: HomeHealthState =
+      expiringMandates.length > 0 ? 'attention' : 'healthy';
+    const inspectionState: HomeHealthState =
+      unsignedInspections.length > 0 ? 'attention' : 'healthy';
+    const payoutState: HomeHealthState =
+      undisbursedQuittances.length >= 5
+        ? 'unhealthy'
+        : undisbursedQuittances.length > 0
+        ? 'attention'
+        : 'healthy';
+
+    const checks: HomeHealthCheckItem[] = [
+      appCheck,
+      {
+        id: 'arrears',
+        label: l3(language, 'Loyers & impayés', 'Rent arrears', 'الإيجارات والمتأخرات'),
+        state: arrearsState,
+        detail:
+          arrearsLeases.length > 0
+            ? l3(language, `${arrearsLeases.length} bail(aux) en retard`, `${arrearsLeases.length} lease(s) in arrears`, `${arrearsLeases.length} عقود متأخرة`)
+            : l3(language, 'Tous les loyers à jour', 'All rents up to date', 'كل الإيجارات منتظمة'),
+        onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+      },
+      {
+        id: 'mandates',
+        label: l3(language, 'Mandats 09-18', 'Sales mandates', 'الوكالات العقارية'),
+        state: mandatesState,
+        detail:
+          expiringMandates.length > 0
+            ? l3(language, `${expiringMandates.length} mandat(s) proche(s) échéance`, `${expiringMandates.length} mandate(s) expiring`, `${expiringMandates.length} وكالات قريبة الانتهاء`)
+            : l3(language, `${mandates.length} mandat(s) en règle`, `${mandates.length} mandate(s) active`, `${mandates.length} وكالات سارية`),
+        onClick: canAccessMandates ? () => setScreenAction('realestate_mandates') : undefined,
+      },
+      {
+        id: 'inspections',
+        label: l3(language, 'États des lieux', 'Inspections', 'معاينة العقارات'),
+        state: inspectionState,
+        detail:
+          unsignedInspections.length > 0
+            ? l3(language, `${unsignedInspections.length} constat(s) à signer`, `${unsignedInspections.length} unsigned report(s)`, `${unsignedInspections.length} معاينات غير موقعة`)
+            : l3(language, 'Constats tous signés', 'All inspections signed', 'كل المعاينات موقعة'),
+        onClick: () => setScreenAction('registrations'),
+      },
+      {
+        id: 'payouts',
+        label: l3(language, 'Reversements propriétaires', 'Owner payouts', 'تسوية الملاك'),
+        state: payoutState,
+        detail:
+          undisbursedQuittances.length > 0
+            ? l3(language, `${undisbursedQuittances.length} quittance(s) à reverser`, `${undisbursedQuittances.length} receipt(s) to disburse`, `${undisbursedQuittances.length} وصولات بانتظار التحويل`)
+            : l3(language, 'Comptes propriétaires à jour', 'Owner ledger settled', 'حسابات الملاك مسددة'),
+        onClick: canAccessFinance && !isNegociateur ? () => setScreenAction('finance') : undefined,
+      },
+    ];
+
+    const isFreshEmpty =
+      properties.length === 0 && mandates.length === 0 && leases.length === 0;
+    const overallState = resolveHealthVerdict(checks, isFreshEmpty, isOffline);
+    const headline = getHealthVerdictHeadline(overallState, language);
+
+    let summary = l3(
+      language,
+      `Application synchronisée · ${formatMoney(totalRentRoll, currency)} de loyers mensuels.`,
+      `App is synced · ${formatMoney(totalRentRoll, currency)} monthly rent roll.`,
+      `التطبيق متزامن · ${formatMoney(totalRentRoll, currency)} إيجارات شهرية.`
+    );
+    let ctaLabel = l3(language, 'Voir le tableau', 'Open dashboard', 'عرض لوحة التحكم');
+    let onCtaClick = () => setScreenAction('dashboard');
+
+    if (overallState === 'setup') {
+      summary = l3(
+        language,
+        'Ajoutez vos premiers biens et mandats pour activer le suivi.',
+        'Add your first properties and mandates to start tracking.',
+        'أضف أول العقارات والوكالات للبدء.'
+      );
+      ctaLabel = l3(language, 'Ajouter un bien', 'Open properties', 'فتح العقارات');
+      onCtaClick = () => setScreenAction(canAccessMembers ? 'members' : 'realestate_mandates');
+    } else if (isOffline) {
+      summary = l3(
+        language,
+        'Hors ligne — les modifications ne sont pas synchronisées.',
+        "Offline — changes aren't syncing across devices.",
+        'غير متصل — التغييرات لا تُزامن حالياً.'
+      );
+      ctaLabel = l3(language, 'Ouvrir les baux', 'Review leases', 'مراجعة العقود');
+      onCtaClick = () => setScreenAction('scheduler');
+    } else if (arrearsLeases.length >= 3) {
+      summary = l3(
+        language,
+        `${arrearsLeases.length} baux présentent des impayés à régulariser.`,
+        `${arrearsLeases.length} leases have overdue rent arrears.`,
+        `${arrearsLeases.length} عقود عليها متأخرات إيجار.`
+      );
+      ctaLabel = l3(language, 'Traiter les impayés', 'Review arrears', 'مراجعة المتأخرات');
+      onCtaClick = () => setScreenAction('scheduler');
+    } else if (undisbursedQuittances.length >= 5) {
+      summary = l3(
+        language,
+        `${undisbursedQuittances.length} quittances encaissées attendent un reversement.`,
+        `${undisbursedQuittances.length} collected receipts await owner payout.`,
+        `${undisbursedQuittances.length} وصولات تنتظر تحويلها للملاك.`
+      );
+      ctaLabel = l3(language, 'Ouvrir caisse', 'Review payouts', 'مراجعة التحويلات');
+      onCtaClick = () => setScreenAction('finance');
+    } else if (overallState === 'attention') {
+      if (arrearsLeases.length > 0) {
+        summary = l3(
+          language,
+          `${arrearsLeases.length} bail(aux) avec retard de loyer à suivre.`,
+          `${arrearsLeases.length} lease(s) with rent arrears to follow up.`,
+          `${arrearsLeases.length} عقود متأخرة السداد للمتابعة.`
+        );
+        ctaLabel = l3(language, 'Voir les baux', 'Review leases', 'مراجعة العقود');
+        onCtaClick = () => setScreenAction('scheduler');
+      } else if (expiringMandates.length > 0) {
+        summary = l3(
+          language,
+          `${expiringMandates.length} mandat(s) arrivent bientôt à échéance.`,
+          `${expiringMandates.length} mandate(s) expiring soon.`,
+          `${expiringMandates.length} وكالات قريبة من الانتهاء.`
+        );
+        ctaLabel = l3(language, 'Voir les mandats', 'Open mandates', 'فتح الوكالات');
+        onCtaClick = () => setScreenAction('realestate_mandates');
+      } else if (unsignedInspections.length > 0) {
+        summary = l3(
+          language,
+          `${unsignedInspections.length} état(s) des lieux restent à signer.`,
+          `${unsignedInspections.length} property inspection(s) awaiting signature.`,
+          `${unsignedInspections.length} معاينات تنتظر التوقيع.`
+        );
+        ctaLabel = l3(language, 'Ouvrir les constats', 'Open inspections', 'فتح المعاينات');
+        onCtaClick = () => setScreenAction('registrations');
+      } else {
+        summary = l3(
+          language,
+          `${undisbursedQuittances.length} quittance(s) à reverser aux propriétaires.`,
+          `${undisbursedQuittances.length} receipt(s) pending owner payout.`,
+          `${undisbursedQuittances.length} وصولات بانتظار التحويل.`
+        );
+        ctaLabel = l3(language, 'Ouvrir caisse', 'Open finance', 'فتح المالية');
+        onCtaClick = () => setScreenAction('finance');
+      }
+    }
+
+    const arrearsItems: HomeHealthDropdownItem[] = arrearsLeases.map((l) => ({
+      id: l.id,
+      primary: `${l.propertyTitle} · ${l.tenantName}`,
+      secondary: l.endDate,
+      trailing: formatMoney(l.arrearsDzd || 0, currency),
+      state: 'unhealthy',
+      onClick: () => setScreenAction('scheduler'),
+    }));
+
+    const pendingVisitItems: HomeHealthDropdownItem[] = inspections
+      .filter((ins) => !ins.isSigned)
+      .map((ins) => ({
+        id: ins.id,
+        primary: ins.propertyTitle,
+        secondary: ins.inspectionDate,
+        trailing: l3(language, 'À signer', 'Draft', 'مسودة'),
+        state: 'attention',
+        onClick: () => setScreenAction('registrations'),
+      }));
+
+    return {
+      state: overallState,
+      headline,
+      summary,
+      appStatusLabel,
+      ctaLabel,
+      onCtaClick,
+      checks,
+      activeLeasesCount: activeLeases.length,
+      arrearsItems,
+      pendingVisitItems,
+    };
+  }, [
+    networkMode,
+    isSyncing,
+    language,
+    leases,
+    mandates,
+    inspections,
+    quittances,
+    properties.length,
+    totalRentRoll,
+    currency,
+    canAccessMandates,
+    canAccessMembers,
+    canAccessScheduler,
+    canAccessFinance,
+    isNegociateur,
+  ]);
+
+  const realEstateHints = useMemo(() => {
+    const sideHint: HomeRowStatusHint = isLocatif
+      ? { value: String(inspections.length), label: l3(language, 'constats', 'checks', 'معاينات') }
+      : { value: String(visits.length), label: l3(language, 'visites', 'visits', 'زيارات') };
+    const mandateHint: HomeRowStatusHint = {
+      value: String(mandates.length),
+      label: l3(language, 'mandats', 'mandates', 'وكالات'),
+    };
+    const availableProps = properties.filter((p) => p.status === 'Available').length;
+    const propertyHint: HomeRowStatusHint = {
+      value: String(availableProps),
+      label: l3(language, 'dispo.', 'listed', 'متاح'),
+    };
+    const leaseHint: HomeRowStatusHint = {
+      value: String(leases.length),
+      label: l3(language, 'baux', 'leases', 'عقود'),
+    };
+    const quittanceHint: HomeRowStatusHint = {
+      value: String(quittances.length),
+      label: l3(language, 'reçus', 'receipts', 'وصولات'),
+    };
+    return { sideHint, mandateHint, propertyHint, leaseHint, quittanceHint };
+  }, [isLocatif, inspections.length, visits.length, mandates.length, properties, leases.length, quittances.length, language]);
 
   const mandateRows: HomePreviewRow[] = useMemo(
     () =>
@@ -798,17 +1600,13 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
     [language, currency, branchName, role, visits, quittances, mandates, inspections, leases, properties]
   );
 
-  const isNegociateur = role === 'negociateur';
-  const isLocatif = role === 'gestionnaire_locatif';
-  const isNotaireCompta = role === 'notaire_compta';
-
   const quickActions: HomeQuickAction[] = [
     ...(!isLocatif
       ? [
           {
             id: 're-mandates',
             label: l3(language, 'Mandats Décret 09-18', 'Mandates Registry', 'الوكالات العقارية'),
-            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <FileText size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'realestate_mandates' as const,
             onClick: () => setScreenAction('realestate_mandates'),
           },
@@ -819,7 +1617,7 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 're-properties',
             label: l3(language, 'Portefeuille Biens & Titres', 'Properties Portfolio', 'محفظة العقارات'),
-            icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Building2 size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'members' as const,
             onClick: () => setScreenAction('members'),
           },
@@ -830,7 +1628,7 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 're-leases',
             label: l3(language, 'Contrats & Baux', 'Leases & Renewals', 'عقود الكراء'),
-            icon: <Key size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Key size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'scheduler' as const,
             onClick: () => setScreenAction('scheduler'),
           },
@@ -848,6 +1646,7 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
           : l3(language, 'Bons de Visite GPS', 'Signed Visit Slips', 'وصولات الزيارة'),
         icon: <FileCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: isLocatif ? inspections.length : visits.length,
+        statusHint: realEstateHints.sideHint,
         items: isLocatif
           ? inspections.slice(0, 4).map((ins) => ({
               id: ins.id,
@@ -871,95 +1670,51 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
       roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
+      dashboardIcon={<BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />}
       setupOverrides={{ reProperties: properties }}
       testId={`home-realestate-${role}`}
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.real_estate}
-        heroChildren={(() => {
-          const arrearsCount = leases.filter((l) => (l.arrearsDzd || 0) > 0).length;
-          return (
-            <HomeAnchorCard
-              eyebrow={l3(language, 'AGENCE IMMOBILIÈRE', 'REAL ESTATE', 'الوكالة العقارية')}
-              headline={
-                isNegociateur
-                  ? mandates.length > 0
-                    ? l3(
-                        language,
-                        `${mandates.length} MANDATS ACTIFS`,
-                        `${mandates.length} ACTIVE MANDATES`,
-                        `${mandates.length} وكالات نشطة`
-                      )
-                    : properties.length > 0
-                    ? l3(
-                        language,
-                        `${properties.length} BIENS EN PORTEFEUILLE`,
-                        `${properties.length} PROPERTIES LISTED`,
-                        `${properties.length} عقارات مسجلة`
-                      )
-                    : l3(language, 'PORTEFEUILLE PRÊT', 'PORTFOLIO READY', 'المحفظة جاهزة')
-                  : arrearsCount > 0
-                  ? l3(
-                      language,
-                      `${arrearsCount} IMPAYÉ${arrearsCount > 1 ? 'S' : ''}`,
-                      `${arrearsCount} ARREARS`,
-                      `${arrearsCount} متأخرات`
-                    )
-                  : leases.length > 0
-                  ? l3(
-                      language,
-                      `${leases.length} BAUX ACTIFS`,
-                      `${leases.length} ACTIVE LEASES`,
-                      `${leases.length} عقود جارية`
-                    )
-                  : properties.length > 0
-                  ? l3(
-                      language,
-                      `${properties.length} BIENS EN GESTION`,
-                      `${properties.length} MANAGED PROPERTIES`,
-                      `${properties.length} عقارات تحت الإدارة`
-                    )
-                  : l3(language, 'AGENCE PRÊTE', 'AGENCY READY', 'الوكالة جاهزة')
-              }
-              summary={
-                isNegociateur
-                  ? l3(
-                      language,
-                      `${properties.length} bien(s) en portefeuille, ${visits.length} bon(s) de visite et ${mandates.length} mandat(s) 09-18.`,
-                      `${properties.length} properties listed, ${visits.length} visit slip(s), and ${mandates.length} mandate(s).`,
-                      `${properties.length} عقارات، ${visits.length} وصولات زيارة و${mandates.length} وكالات.`
-                    )
-                  : isNotaireCompta
-                  ? l3(
-                      language,
-                      `${properties.length} bien(s) en vitrine, ${mandates.length} mandat(s) et ${visits.length} visite(s) terrain.`,
-                      `${properties.length} property listing(s), ${mandates.length} mandate(s), and ${visits.length} field visit(s).`,
-                      `${properties.length} عقارات، ${mandates.length} وكالات و${visits.length} زيارات ميدانية.`
-                    )
-                  : l3(
-                      language,
-                      `${formatMoney(totalRentRoll, currency)} de loyers mensuels sur ${leases.length} bail(aux) et ${quittances.length} quittance(s).`,
-                      `${formatMoney(totalRentRoll, currency)} monthly rent roll across ${leases.length} lease(s) and ${quittances.length} receipt(s).`,
-                      `${formatMoney(totalRentRoll, currency)} إيجارات شهرية عبر ${leases.length} عقود و${quittances.length} وصولات.`
-                    )
-              }
-              stats={
-                isNegociateur
-                  ? [
-                      { value: mandates.length, label: l3(language, 'Mandats', 'Mandates', 'الوكالات') },
-                      { value: properties.length, label: l3(language, 'Biens', 'Properties', 'العقارات') },
-                      { value: visits.length, label: l3(language, 'Visites', 'Visits', 'الزيارات') },
-                    ]
-                  : [
-                      { value: properties.length, label: l3(language, 'Biens', 'Properties', 'العقارات') },
-                      { value: leases.length, label: l3(language, 'Baux', 'Leases', 'العقود') },
-                      { value: arrearsCount, label: l3(language, 'Impayés', 'Arrears', 'المتأخرات') },
-                    ]
-              }
-              targetScreen="dashboard"
-            />
-          );
-        })()}
+        heroChildren={
+          <HomeHealthCard
+            state={realEstateHealth.state}
+            headline={realEstateHealth.headline}
+            summary={realEstateHealth.summary}
+            appStatusLabel={realEstateHealth.appStatusLabel}
+            ctaLabel={realEstateHealth.ctaLabel}
+            onCtaClick={realEstateHealth.onCtaClick}
+            checks={realEstateHealth.checks}
+            stats={[
+              {
+                id: 'arrears',
+                value: realEstateHealth.arrearsItems.length,
+                label: l3(language, 'Impayés', 'Arrears', 'المتأخرات'),
+                dropdownTitle: l3(language, 'Baux en impayés', 'Overdue leases', 'عقود متأخرة'),
+                dropdownItems: realEstateHealth.arrearsItems,
+                dropdownEmptyLabel: l3(language, 'Aucun loyer en retard.', 'All rents settled.', 'لا توجد متأخرات.'),
+                dropdownFooterLabel: canAccessScheduler ? l3(language, 'Ouvrir les baux', 'Open leases', 'فتح العقود') : undefined,
+                onDropdownFooterClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+              },
+              {
+                id: 'active-leases',
+                value: realEstateHealth.activeLeasesCount,
+                label: l3(language, 'Baux actifs', 'Active', 'عقود نشطة'),
+                onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+              },
+              {
+                id: 'pending-visits',
+                value: realEstateHealth.pendingVisitItems.length,
+                label: l3(language, 'À signer', 'Unsigned', 'غير موقع'),
+                dropdownTitle: l3(language, 'États des lieux en attente', 'Unsigned inspections', 'معاينات غير موقعة'),
+                dropdownItems: realEstateHealth.pendingVisitItems,
+                dropdownEmptyLabel: l3(language, 'Tous les constats sont signés.', 'All inspections signed.', 'كل المعاينات موقعة.'),
+                dropdownFooterLabel: l3(language, 'Ouvrir les constats', 'Open inspections', 'فتح المعاينات'),
+                onDropdownFooterClick: () => setScreenAction('registrations'),
+              },
+            ]}
+          />
+        }
         priorityTitle={
           isLocatif
             ? l3(language, 'États des Lieux Récents', 'Property Inspections', 'معاينة العقارات')
@@ -982,6 +1737,7 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Mandats Décret 09-18', 'Sales Mandates', 'الوكالات القانونية'),
               icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: mandates.length,
+              statusHint: realEstateHints.mandateHint,
               items: mandateRows,
               targetScreen: 'realestate_mandates',
               emptyTitle: l3(language, 'Aucun mandat enregistré.', 'No mandates registered.', 'لا توجد وكالات.'),
@@ -998,6 +1754,7 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Biens & Livrets Fonciers', 'Properties & Titles', 'العقارات والدفاتر العقارية'),
               icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: properties.length,
+              statusHint: realEstateHints.propertyHint,
               items: propertyRows,
               targetScreen: 'members',
               emptyTitle: l3(language, 'Aucun bien répertorié.', 'No properties listed.', 'لا توجد عقارات.'),
@@ -1014,6 +1771,7 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Baux & Locations', 'Active Leases', 'عقود الإيجار'),
               icon: <Key size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: leases.length,
+              statusHint: realEstateHints.leaseHint,
               items: leaseRows,
               targetScreen: 'scheduler',
               emptyTitle: l3(language, 'Aucun bail actif.', 'No active leases.', 'لا توجد عقود إيجار.'),
@@ -1030,6 +1788,7 @@ export const RealEstateHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Quittances & Règlements', 'Receipts & Owner Payouts', 'الوصولات وتسوية الملاك'),
               icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: quittances.length,
+              statusHint: realEstateHints.quittanceHint,
               items: quittanceRows,
               targetScreen: 'finance',
               emptyTitle: l3(language, 'Aucune quittance émise.', 'No rent receipts issued.', 'لا توجد وصولات.'),
@@ -1052,11 +1811,13 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
   const canAccessMembers = useCanAccessScreen('members');
   const canAccessShop = useCanAccessScreen('shop');
   const canAccessFinance = useCanAccessScreen('finance');
-  const { role, currency, branchName } = useAtriumSelector(
+  const { role, currency, branchName, networkMode, isSyncing } = useAtriumSelector(
     (s) => ({
       role: s.activeManufacturingRole || 'gerant',
       currency: selectCurrentBusinessConfigFromState(s).currency || 'DZD',
       branchName: selectCurrentBranchFromState(s)?.name || 'Usine',
+      networkMode: s.networkMode,
+      isSyncing: Boolean(s.isSyncing),
     }),
     shallowEqualObjects
   );
@@ -1076,6 +1837,229 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
     () => materials.filter((m) => m.availableStock <= m.reorderThreshold).length,
     [materials]
   );
+
+  const mfgHints = useMemo(() => {
+    const ordersHint: HomeRowStatusHint = {
+      value: String(activeOrdersCount),
+      label: l3(language, 'actifs', 'live', 'جارية'),
+    };
+    const materialsHint: HomeRowStatusHint = {
+      value: String(materials.length),
+      label: l3(language, 'réf.', 'SKUs', 'مواد'),
+    };
+    const qcHint: HomeRowStatusHint = {
+      value: String(qcRecords.length),
+      label: l3(language, 'contrôles', 'checks', 'فحوصات'),
+    };
+    const bomHint: HomeRowStatusHint = {
+      value: String(boms.length),
+      label: l3(language, 'gammes', 'BOMs', 'وصفات'),
+    };
+    return { ordersHint, materialsHint, qcHint, bomHint };
+  }, [activeOrdersCount, materials.length, qcRecords.length, boms.length, language]);
+
+  const mfgHealth = useMemo(() => {
+    const { check: appCheck, appStatusLabel, isOffline } = buildAppSyncCheck(
+      networkMode,
+      isSyncing,
+      language
+    );
+
+    const qcAlerts = qcRecords.filter(
+      (q) => q.verdict === 'Quarantined' || q.verdict === 'Scrapped'
+    );
+    const pendingQc = orders.filter(
+      (o) => o.status === 'QC' || o.status === 'QC_Pending'
+    );
+    const outMaterials = materials.filter((m) => m.availableStock <= 0);
+    const lowMaterials = materials.filter((m) => m.availableStock <= m.reorderThreshold);
+
+    const qcState: HomeHealthState =
+      qcAlerts.length > 0 ? 'unhealthy' : pendingQc.length > 0 ? 'attention' : 'healthy';
+    const mpState: HomeHealthState =
+      outMaterials.length > 0 ? 'unhealthy' : lowMaterials.length > 0 ? 'attention' : 'healthy';
+    const prodState: HomeHealthState =
+      pendingQc.length >= 4 ? 'attention' : 'healthy';
+    const bomState: HomeHealthState =
+      orders.length > 0 && boms.length === 0 ? 'attention' : 'healthy';
+
+    const checks: HomeHealthCheckItem[] = [
+      appCheck,
+      {
+        id: 'qc',
+        label: l3(language, 'Qualité & quarantaine', 'Quality control', 'الجودة والحجز'),
+        state: qcState,
+        detail:
+          qcAlerts.length > 0
+            ? l3(language, `${qcAlerts.length} lot(s) non conforme(s)`, `${qcAlerts.length} alert lot(s)`, `${qcAlerts.length} دفعات غير مطابقة`)
+            : pendingQc.length > 0
+            ? l3(language, `${pendingQc.length} contrôle(s) en attente`, `${pendingQc.length} pending QC`, `${pendingQc.length} فحوصات منتظرة`)
+            : l3(language, 'Tous les lots conformes', 'All batches compliant', 'كل الدفعات مطابقة'),
+        onClick: canAccessFinance ? () => setScreenAction('finance') : undefined,
+      },
+      {
+        id: 'materials',
+        label: l3(language, 'Matières premières', 'Raw materials', 'المواد الأولية'),
+        state: mpState,
+        detail:
+          lowMaterials.length > 0
+            ? l3(
+                language,
+                `${outMaterials.length} rupture(s) · ${lowMaterials.length} sous seuil`,
+                `${outMaterials.length} out · ${lowMaterials.length} low`,
+                `${outMaterials.length} نفاد · ${lowMaterials.length} منخفض`
+              )
+            : l3(language, 'Approvisionnement nominal', 'Materials well stocked', 'المخزون متوفر'),
+        onClick: canAccessMembers ? () => setScreenAction('members') : undefined,
+      },
+      {
+        id: 'production',
+        label: l3(language, 'Cadence des OF', 'Production orders', 'أوامر التصنيع'),
+        state: prodState,
+        detail:
+          activeOrdersCount > 0
+            ? l3(language, `${activeOrdersCount} OF en production`, `${activeOrdersCount} live batch(es)`, `${activeOrdersCount} أوامر قيد الإنتاج`)
+            : l3(language, 'Lignes disponibles', 'Lines ready', 'الخطوط جاهزة'),
+        onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+      },
+      {
+        id: 'boms',
+        label: l3(language, 'Nomenclatures BOM', 'BOM recipes', 'وصفات التصنيع'),
+        state: bomState,
+        detail:
+          boms.length > 0
+            ? l3(language, `${boms.length} gamme(s) active(s)`, `${boms.length} BOM recipe(s)`, `${boms.length} وصفات نشطة`)
+            : l3(language, 'Aucune nomenclature créée', 'No BOM recipes yet', 'لا توجد وصفات'),
+        onClick: canAccessShop ? () => setScreenAction('shop') : undefined,
+      },
+    ];
+
+    const isFreshEmpty = orders.length === 0 && boms.length === 0 && materials.length === 0;
+    const overallState = resolveHealthVerdict(checks, isFreshEmpty, isOffline);
+    const headline = getHealthVerdictHeadline(overallState, language);
+
+    let summary = l3(
+      language,
+      'Application synchronisée et lignes de production conformes.',
+      'App is synced and all factory checks are clear.',
+      'التطبيق متزامن وجميع مؤشرات المصنع سليمة.'
+    );
+    let ctaLabel = l3(language, 'Voir le tableau', 'Open dashboard', 'عرض لوحة التحكم');
+    let onCtaClick = () => setScreenAction('dashboard');
+
+    if (overallState === 'setup') {
+      summary = l3(
+        language,
+        'Créez vos premières nomenclatures BOM pour lancer la production.',
+        'Add your first BOM recipes to start production tracking.',
+        'أضف أول وصفات التصنيع لبدء المتابعة.'
+      );
+      ctaLabel = l3(language, 'Créer une gamme', 'Open BOMs', 'فتح الوصفات');
+      onCtaClick = () => setScreenAction(canAccessShop ? 'shop' : 'scheduler');
+    } else if (isOffline) {
+      summary = l3(
+        language,
+        'Hors ligne — les modifications ne sont pas synchronisées.',
+        "Offline — changes aren't syncing across devices.",
+        'غير متصل — التغييرات لا تُزامن حالياً.'
+      );
+      ctaLabel = l3(language, 'Ouvrir les OF', 'Open orders', 'فتح الأوامر');
+      onCtaClick = () => setScreenAction('scheduler');
+    } else if (qcAlerts.length > 0) {
+      summary = l3(
+        language,
+        `${qcAlerts.length} lot(s) en quarantaine ou rebut à arbitrer.`,
+        `${qcAlerts.length} quarantined or scrapped batch(es) need review.`,
+        `${qcAlerts.length} دفعات محجوزة أو مرفوضة للمراجعة.`
+      );
+      ctaLabel = l3(language, 'Ouvrir le contrôle QC', 'Review QC', 'مراجعة الجودة');
+      onCtaClick = () => setScreenAction('finance');
+    } else if (outMaterials.length > 0) {
+      summary = l3(
+        language,
+        `${outMaterials.length} matière(s) première(s) en rupture de stock.`,
+        `${outMaterials.length} raw material(s) out of stock.`,
+        `${outMaterials.length} مواد أولية نافذة من المخزون.`
+      );
+      ctaLabel = l3(language, 'Ouvrir le magasin', 'Restock materials', 'فتح المخزن');
+      onCtaClick = () => setScreenAction('members');
+    } else if (overallState === 'attention') {
+      if (lowMaterials.length > 0) {
+        summary = l3(
+          language,
+          `${lowMaterials.length} matière(s) première(s) bientôt sous seuil.`,
+          `${lowMaterials.length} raw material(s) running low.`,
+          `${lowMaterials.length} مواد أولية مخزونها منخفض.`
+        );
+        ctaLabel = l3(language, 'Voir les matières', 'Open materials', 'عرض المواد');
+        onCtaClick = () => setScreenAction('members');
+      } else if (pendingQc.length > 0) {
+        summary = l3(
+          language,
+          `${pendingQc.length} ordre(s) OF en attente de contrôle qualité.`,
+          `${pendingQc.length} order(s) waiting for quality inspection.`,
+          `${pendingQc.length} أوامر بانتظار فحص الجودة.`
+        );
+        ctaLabel = l3(language, 'Voir les OF', 'Open orders', 'عرض الأوامر');
+        onCtaClick = () => setScreenAction('scheduler');
+      } else {
+        summary = l3(
+          language,
+          'Ajoutez une nomenclature BOM pour suivre les rendements.',
+          'Create a BOM recipe to track production yields.',
+          'أضف وصفة تصنيع لمتابعة المردود.'
+        );
+        ctaLabel = l3(language, 'Ouvrir les BOM', 'Open BOMs', 'فتح الوصفات');
+        onCtaClick = () => setScreenAction('shop');
+      }
+    }
+
+    const lowMpItems: HomeHealthDropdownItem[] = lowMaterials.map((m) => ({
+      id: m.id,
+      primary: m.name,
+      secondary: `${m.availableStock} / ${m.reorderThreshold} ${m.unit}`,
+      trailing:
+        m.availableStock <= 0
+          ? l3(language, 'Rupture', 'Out', 'نفاد')
+          : l3(language, 'Bas', 'Low', 'منخفض'),
+      state: m.availableStock <= 0 ? 'unhealthy' : 'attention',
+      onClick: () => setScreenAction('members'),
+    }));
+
+    const qcAlertItems: HomeHealthDropdownItem[] = qcAlerts.map((q) => ({
+      id: q.id,
+      primary: `${q.inspectionNumber} · ${q.productName}`,
+      secondary: `Lot ${q.batchLotNumber}`,
+      trailing: q.verdict,
+      state: 'unhealthy',
+      onClick: () => setScreenAction('finance'),
+    }));
+
+    return {
+      state: overallState,
+      headline,
+      summary,
+      appStatusLabel,
+      ctaLabel,
+      onCtaClick,
+      checks,
+      lowMpItems,
+      qcAlertItems,
+    };
+  }, [
+    networkMode,
+    isSyncing,
+    language,
+    qcRecords,
+    orders,
+    materials,
+    boms.length,
+    activeOrdersCount,
+    canAccessFinance,
+    canAccessMembers,
+    canAccessScheduler,
+    canAccessShop,
+  ]);
 
   const orderRows: HomePreviewRow[] = useMemo(
     () =>
@@ -1160,20 +2144,21 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'mfg-station',
             label: l3(language, 'Poste Machine Tactile', 'Open Machine Station', 'محطة الآلة'),
-            icon: <Factory size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Factory size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'dashboard',
             onClick: () => setScreenAction('dashboard'),
           },
           {
             id: 'mfg-tasks',
             label: l3(language, 'Mes Ordres OF', 'Assigned Orders', 'أوامر التصنيع'),
-            icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Layers size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'scheduler',
             onClick: () => setScreenAction('scheduler'),
           },
         ]}
         dashboardTarget="dashboard"
         dashboardLabel={l3(language, 'Ouvrir Poste Machine', 'Open Station', 'فتح محطة الآلة')}
+        dashboardIcon={<Factory size={18} strokeWidth={1.75} aria-hidden="true" />}
         setupOverrides={{ mfgBomRecipes: boms }}
         testId="home-manufacturing-operateur"
       >
@@ -1181,23 +2166,23 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
           ratio={CATEGORY_HOME_RATIO.manufacturing_production}
           heroChildren={
             <HomeAnchorCard
-              eyebrow={l3(language, 'USINE · LIGNE ACTIVE', 'FACTORY · SHOP FLOOR', 'المصنع · الخط النشط')}
+              eyebrow={l3(language, 'Usine · Ligne active', 'Factory · Shop floor', 'المصنع · الخط النشط')}
               headline={
                 activeOrdersCount > 0
                   ? l3(
                       language,
-                      `${activeOrdersCount} OF EN PRODUCTION`,
-                      `${activeOrdersCount} LIVE BATCHES`,
+                      `${activeOrdersCount} OF en production`,
+                      `${activeOrdersCount} live batch${activeOrdersCount > 1 ? 'es' : ''}`,
                       `${activeOrdersCount} أوامر جارية`
                     )
                   : orders.length > 0
                   ? l3(
                       language,
-                      `${orders.length} OF ASSIGNÉS`,
-                      `${orders.length} ASSIGNED ORDERS`,
+                      `${orders.length} OF assignés`,
+                      `${orders.length} assigned order${orders.length > 1 ? 's' : ''}`,
                       `${orders.length} أوامر مسندة`
                     )
-                  : l3(language, 'POSTE EN VEILLE', 'STATION READY', 'المحطة جاهزة')
+                  : l3(language, 'Poste en veille', 'Station ready', 'المحطة جاهزة')
               }
               summary={l3(
                 language,
@@ -1222,6 +2207,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
                 title: l3(language, 'Ordres de Fabrication (OF)', 'Production Orders', 'أوامر التصنيع'),
                 icon: <Factory size={20} strokeWidth={1.8} aria-hidden="true" />,
                 count: orders.length,
+                statusHint: mfgHints.ordersHint,
                 items: orderRows,
                 targetScreen: 'scheduler',
                 emptyTitle: l3(language, 'Aucun ordre de fabrication.', 'No orders assigned.', 'لا توجد أوامر.'),
@@ -1237,12 +2223,13 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
           <HomeKioskCard
             config={{
               id: 'mfg-workstation-kiosk',
-              eyebrow: l3(language, 'Ligne Active', 'Shop Floor Live', 'الخط النشط'),
+              eyebrow: l3(language, 'Ligne active', 'Shop floor live', 'الخط النشط'),
               title: l3(language, 'Chrono Poste & Déclaration Pièces', 'Run Timer & Scrap Declaration', 'تسجيل الإنتاج والقطع التالفة'),
               ctaLabel: l3(language, 'Ouvrir la Station', 'Launch Workstation', 'فتح محطة العمل'),
               icon: <Factory size={20} strokeWidth={1.8} aria-hidden="true" />,
               metricValue: activeOrdersCount,
               metricLabel: l3(language, 'OF actifs', 'Live OFs', 'أوامر جارية'),
+              statusHint: { value: String(orders.length), label: l3(language, 'assignés', 'assigned', 'مسندة') },
               items: orderRows.slice(0, 3),
               targetScreen: 'dashboard',
             }}
@@ -1254,6 +2241,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Matières & Bons BSM', 'Assigned Raw Materials', 'المواد الأولية'),
               icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: materials.length,
+              statusHint: mfgHints.materialsHint,
               items: materialRows,
               targetScreen: 'scheduler',
               emptyTitle: l3(language, 'Aucune matière listée.', 'No raw materials listed.', 'لا توجد مواد.'),
@@ -1267,6 +2255,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Contrôles & Conformité Lots', 'Batch Quality Checks', 'فحوصات المطابقة'),
               icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: qcRecords.length,
+              statusHint: mfgHints.qcHint,
               items: qcRows,
               targetScreen: 'dashboard',
               emptyTitle: l3(language, 'Aucun contrôle enregistré.', 'No QC inspections yet.', 'لا توجد فحوصات.'),
@@ -1287,7 +2276,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'mfg-of',
             label: l3(language, 'Ordres de Fabrication (OF)', 'Production Orders', 'أوامر التصنيع'),
-            icon: <Factory size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Factory size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'scheduler' as const,
             onClick: () => setScreenAction('scheduler'),
           },
@@ -1298,7 +2287,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'mfg-materials',
             label: l3(language, 'Matières Premières & BSM', 'Raw Materials', 'المواد الأولية'),
-            icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Boxes size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'members' as const,
             onClick: () => setScreenAction('members'),
           },
@@ -1309,7 +2298,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'mfg-qc',
             label: l3(language, 'Contrôle Qualité & Lots', 'Quality Control', 'مراقبة الجودة'),
-            icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'finance' as const,
             onClick: () => setScreenAction('finance'),
           },
@@ -1327,6 +2316,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
           : l3(language, 'Nomenclatures (BOM)', 'Recipes & BOMs', 'وصفات التصنيع'),
         icon: isQuality ? <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /> : <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
         count: isQuality ? qcRecords.length : boms.length,
+        statusHint: isQuality ? mfgHints.qcHint : mfgHints.bomHint,
         items: isQuality ? qcRows : bomRows,
         targetScreen: isQuality ? 'finance' : 'shop',
         emptyTitle: l3(language, 'Aucune fiche enregistrée.', 'No entries yet.', 'لا توجد بيانات.'),
@@ -1340,68 +2330,49 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
       roleKey={role}
       quickActions={quickActions}
       dashboardTarget="dashboard"
+      dashboardIcon={<BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />}
       setupOverrides={{ mfgBomRecipes: boms }}
       testId={`home-manufacturing-${role}`}
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.manufacturing_production}
         heroChildren={
-          <HomeAnchorCard
-            eyebrow={l3(language, 'USINE & FABRICATION', 'MANUFACTURING', 'المصنع والإنتاج')}
-            headline={
-              isStorekeeper
-                ? lowMaterialsCount > 0
-                  ? l3(
-                      language,
-                      `${lowMaterialsCount} STOCKS BAS`,
-                      `${lowMaterialsCount} LOW STOCK`,
-                      `${lowMaterialsCount} نقص مخزون`
-                    )
-                  : materials.length > 0
-                  ? l3(
-                      language,
-                      `${materials.length} MATIÈRES EN STOCK`,
-                      `${materials.length} MATERIALS READY`,
-                      `${materials.length} مواد متوفرة`
-                    )
-                  : l3(language, 'MAGASIN PRÊT', 'DEPOT READY', 'المخزن جاهز')
-                : isQuality
-                ? qcRecords.length > 0
-                  ? l3(
-                      language,
-                      `${qcRecords.length} CONTRÔLES QC`,
-                      `${qcRecords.length} QC LOGS`,
-                      `${qcRecords.length} فحوصات جودة`
-                    )
-                  : l3(language, 'QUALITÉ CONFORME', 'QC COMPLIANT', 'الجودة مطابقة')
-                : activeOrdersCount > 0
-                ? l3(
-                    language,
-                    `${activeOrdersCount} OF EN PRODUCTION`,
-                    `${activeOrdersCount} ACTIVE ORDERS`,
-                    `${activeOrdersCount} أوامر نشطة`
-                  )
-                : boms.length > 0
-                ? l3(
-                    language,
-                    `${boms.length} GAMMES BOM`,
-                    `${boms.length} BOM RECIPES`,
-                    `${boms.length} وصفات تصنيع`
-                  )
-                : l3(language, 'USINE PRÊTE', 'PLANT READY', 'المصنع جاهز')
-            }
-            summary={l3(
-              language,
-              `${boms.length} nomenclature(s) BOM, ${vouchers.length} bon(s) BSM et ${lowMaterialsCount} matière(s) sous seuil.`,
-              `${boms.length} BOM recipe(s), ${vouchers.length} BSM voucher(s), and ${lowMaterialsCount} low stock item(s).`,
-              `${boms.length} وصفات BOM، ${vouchers.length} سندات صرف و${lowMaterialsCount} مواد تحت الحد.`
-            )}
+          <HomeHealthCard
+            state={mfgHealth.state}
+            headline={mfgHealth.headline}
+            summary={mfgHealth.summary}
+            appStatusLabel={mfgHealth.appStatusLabel}
+            ctaLabel={mfgHealth.ctaLabel}
+            onCtaClick={mfgHealth.onCtaClick}
+            checks={mfgHealth.checks}
             stats={[
-              { value: activeOrdersCount, label: l3(language, 'OF actifs', 'Active OFs', 'أوامر نشطة') },
-              { value: boms.length, label: l3(language, 'BOM', 'BOMs', 'الوصفات') },
-              { value: lowMaterialsCount, label: l3(language, 'Alertes MP', 'Low stock', 'تنبيهات') },
+              {
+                id: 'active-of',
+                value: activeOrdersCount,
+                label: l3(language, 'OF actifs', 'Active OFs', 'أوامر نشطة'),
+                onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+              },
+              {
+                id: 'low-mp',
+                value: lowMaterialsCount,
+                label: l3(language, 'Alertes MP', 'Low stock', 'نقص مواد'),
+                dropdownTitle: l3(language, 'Matières sous seuil', 'Low raw materials', 'مواد منخفضة'),
+                dropdownItems: mfgHealth.lowMpItems,
+                dropdownEmptyLabel: l3(language, 'Toutes les matières sont disponibles.', 'All materials stocked.', 'كل المواد متوفرة.'),
+                dropdownFooterLabel: canAccessMembers ? l3(language, 'Ouvrir le magasin', 'Open materials', 'فتح المخزن') : undefined,
+                onDropdownFooterClick: canAccessMembers ? () => setScreenAction('members') : undefined,
+              },
+              {
+                id: 'qc-alerts',
+                value: mfgHealth.qcAlertItems.length,
+                label: l3(language, 'Alertes QC', 'QC alerts', 'تنبيهات الجودة'),
+                dropdownTitle: l3(language, 'Lots non conformes', 'Alert batches', 'دفعات محجوزة'),
+                dropdownItems: mfgHealth.qcAlertItems,
+                dropdownEmptyLabel: l3(language, 'Tous les lots sont conformes.', 'All batches compliant.', 'كل الدفعات مطابقة.'),
+                dropdownFooterLabel: canAccessFinance ? l3(language, 'Ouvrir QC', 'Open QC', 'فتح الجودة') : undefined,
+                onDropdownFooterClick: canAccessFinance ? () => setScreenAction('finance') : undefined,
+              },
             ]}
-            targetScreen="dashboard"
           />
         }
         priorityTitle={
@@ -1426,6 +2397,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Ordres de Fabrication (OF)', 'Production Orders', 'أوامر التصنيع'),
               icon: <Factory size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: orders.length,
+              statusHint: mfgHints.ordersHint,
               items: orderRows,
               targetScreen: 'scheduler',
               emptyTitle: l3(language, 'Aucun OF planifié.', 'No production orders.', 'لا توجد أوامر تصنيع.'),
@@ -1443,6 +2415,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
               icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: materials.length,
               countLabel: `${lowMaterialsCount} ${l3(language, 'alertes', 'alerts', 'تنبيهات')}`,
+              statusHint: mfgHints.materialsHint,
               items: materialRows,
               targetScreen: 'members',
               emptyTitle: l3(language, 'Magasin matières vide.', 'No raw materials yet.', 'لا توجد مواد أولية.'),
@@ -1459,6 +2432,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Recettes & Gammes BOM', 'Bills of Materials', 'المقايييس والوصفات'),
               icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: boms.length,
+              statusHint: mfgHints.bomHint,
               items: bomRows,
               targetScreen: 'shop',
               emptyTitle: l3(language, 'Aucune nomenclature.', 'No BOMs created.', 'لا توجد وصفات.'),
@@ -1475,6 +2449,7 @@ export const ManufacturingHomeView: React.FC<HomeViewProps> = () => {
               title: l3(language, 'Contrôle Qualité & Certificats', 'Quality Control & Metrology', 'مراقبة الجودة'),
               icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
               count: qcRecords.length,
+              statusHint: mfgHints.qcHint,
               items: qcRows,
               targetScreen: 'finance',
               emptyTitle: l3(language, 'Aucun contrôle enregistré.', 'No QC inspections yet.', 'لا توجد فحوصات.'),

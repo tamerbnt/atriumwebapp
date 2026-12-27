@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { Plus } from 'lucide-react';
-import { AtriumButton } from '../AtriumButton';
-import { ActionTooltip } from '../shortcuts';
+import {
+  ScreenHeaderKpisSlotSetterContext,
+  ScreenHeaderPrimaryActionSlotSetterContext,
+  ScreenHeaderPrimaryActionButton,
+} from './ScreenKpisDropdown';
 
 export interface ScreenHeaderPrimaryAction {
   label: string;
@@ -13,7 +16,7 @@ export interface ScreenHeaderPrimaryAction {
 }
 
 export interface ScreenHeaderBarProps {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   title: string;
   subtitle?: string;
   primaryAction?: ScreenHeaderPrimaryAction;
@@ -21,12 +24,18 @@ export interface ScreenHeaderBarProps {
   onAdd?: (originEl?: HTMLElement | null) => void;
   addButtonDataAction?: string;
   secondaryActions?: React.ReactNode;
+  /** Compact KPI dropdown button — always rendered immediately before primaryAction. */
+  kpis?: React.ReactNode;
+  /** Optional ref for a portal host div rendered immediately before primaryAction. */
+  kpisSlotRef?: React.Ref<HTMLDivElement>;
+  /** Optional ref for a portal host div where active child tabs can mount their primaryAction button. */
+  primaryActionSlotRef?: React.Ref<HTMLDivElement>;
   actions?: React.ReactNode;
   className?: string;
 }
 
 export const ScreenHeaderBar: React.FC<ScreenHeaderBarProps> = React.memo(({
-  icon,
+  icon: _deprecatedIcon,
   title,
   subtitle: _deprecatedSubtitle,
   primaryAction,
@@ -34,69 +43,66 @@ export const ScreenHeaderBar: React.FC<ScreenHeaderBarProps> = React.memo(({
   onAdd,
   addButtonDataAction = 'add-record',
   secondaryActions,
+  kpis,
+  kpisSlotRef,
+  primaryActionSlotRef,
   actions,
   className = '',
 }) => {
+  const scopeSlotSetter = useContext(ScreenHeaderKpisSlotSetterContext);
+  const scopePrimarySlotSetter = useContext(ScreenHeaderPrimaryActionSlotSetterContext);
+  const resolvedSlotRef = kpisSlotRef ?? scopeSlotSetter ?? undefined;
+  const resolvedPrimarySlotRef = primaryActionSlotRef ?? scopePrimarySlotSetter ?? undefined;
+
   const resolvedAction: ScreenHeaderPrimaryAction | undefined =
     primaryAction ||
-        (onAdd && addLabel
+    (onAdd && addLabel
       ? {
           label: addLabel,
           onClick: onAdd,
-          icon: <Plus size={20} strokeWidth={1.8} aria-hidden="true" />,
+          icon: <Plus size={18} strokeWidth={1.75} aria-hidden="true" />,
           dataAction: addButtonDataAction,
         }
       : undefined);
 
   const extraNodes = secondaryActions || actions;
+  const hasTrailing = Boolean(
+    extraNodes || kpis || resolvedSlotRef || resolvedAction || resolvedPrimarySlotRef
+  );
 
   return (
-    <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--ph-gap,16px)] ${className}`}>
-      <div className="flex items-center gap-[var(--ph-gap,16px)] min-w-0">
-        <div className="sq-elev-card shrink-0">
-          <div
-            data-sq="tile-lg"
-            data-sq-border="solid"
-            className="relative w-[var(--ph-tile,48px)] h-[var(--ph-tile,48px)] bg-[var(--tile)] flex items-center justify-center text-[var(--ink)]"
-          >
-            {icon}
-          </div>
-        </div>
-        <div className="min-w-0 flex items-center">
-          <h1 className="t-page text-[var(--ink)] truncate">
-            {title}
-          </h1>
-        </div>
+    <header className={`flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s4,16px)] min-w-0 max-w-full ${className}`}>
+      <div className="min-w-0 flex-1 flex items-center text-start">
+        <h1 className="t-page text-[var(--ink)] truncate">
+          {title}
+        </h1>
       </div>
 
-      {(extraNodes || resolvedAction) && (
-        <div className="flex items-center gap-[var(--s2,8px)] relative flex-wrap shrink-0">
+      {hasTrailing && (
+        <div className="flex items-center gap-[10px] sm:gap-[12px] relative flex-wrap shrink-0">
           {extraNodes}
-          {resolvedAction && (
-            <ActionTooltip
-              label={resolvedAction.tooltip || resolvedAction.label}
-              shortcutId="toolbar.primary_action"
-              side="bottom"
-            >
-              <AtriumButton
-                variant="primary"
-                size="md"
-                disabled={resolvedAction.disabled}
-                data-action={resolvedAction.dataAction || addButtonDataAction}
-                data-screen-primary-action="true"
-                data-guide-target="header-primary-action"
-                data-guide-action={resolvedAction.dataAction || addButtonDataAction}
-                onClick={(e) => resolvedAction.onClick(e.currentTarget)}
-                icon={resolvedAction.icon ?? <Plus size={16} strokeWidth={2} aria-hidden="true" />}
-                className="shadow-xs"
-              >
-                {resolvedAction.label}
-              </AtriumButton>
-            </ActionTooltip>
+          {kpis}
+          {resolvedSlotRef && (
+            <div ref={resolvedSlotRef} className="inline-flex items-center shrink-0 empty:hidden" />
           )}
+          {resolvedAction ? (
+            <ScreenHeaderPrimaryActionButton
+              label={resolvedAction.label}
+              onClick={resolvedAction.onClick}
+              icon={resolvedAction.icon}
+              dataAction={resolvedAction.dataAction || addButtonDataAction}
+              disabled={resolvedAction.disabled}
+              tooltip={resolvedAction.tooltip}
+            />
+          ) : resolvedPrimarySlotRef ? (
+            <div
+              ref={resolvedPrimarySlotRef}
+              className="inline-flex items-center shrink-0 empty:hidden"
+            />
+          ) : null}
         </div>
       )}
-    </div>
+    </header>
   );
 });
 

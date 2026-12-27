@@ -77,7 +77,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -1077,12 +1079,12 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         renderCell: (v) => (
           <span
             className={`t-small font-semibold px-2 py-1 rounded-full ${
-              v.voucherType === 'BonDeSortie'
-                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                : v.voucherType === 'BonDeReception'
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                : 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
-            }`}
+ v.voucherType === 'BonDeSortie'
+ ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+ : v.voucherType === 'BonDeReception'
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ : 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
+ }`}
           >
             {v.voucherType === 'BonDeSortie' ? 'BSM (Sortie)' : v.voucherType === 'BonDeReception' ? 'BR (Réception)' : 'BT (Transfert)'}
           </span>
@@ -1131,7 +1133,8 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
       : null;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Warehouse size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المواد' : isEn ? 'Materials' : 'Matières'}
@@ -1163,7 +1166,7 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={activeSubTab}
         onValueChange={(val) => {
           setActiveSubTab(val as typeof activeSubTab);
@@ -1195,48 +1198,50 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           />
         }
       >
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6 sm:gap-8">
           {(displaySubTab === 'inventory' || displaySubTab === 'vouchers') && (
-            <ScreenKpiBanner
-              heading={isAr ? 'مؤشرات المخزون والامتثال للمرسوم 05-468' : 'Valorisation PMP & Traçabilité Décret 05-468'}
-              language={language}
-              primaryCard={{
-                label: isAr ? 'المواد تحت العتبة الحرجة' : 'Alertes Réapprovisionnement',
-                badgeText: isAr ? 'تتطلب تمويناً' : 'Sous sécurité',
-                count: lowStockCount,
-                tone: 'terracotta',
-                isActive: activeSubTab === 'inventory' && stockAlertFilter === 'Low',
-                onToggle: () => {
-                  setActiveSubTab('inventory');
-                  setStockAlertFilter((prev) => (prev === 'Low' ? 'All' : 'Low'));
-                },
-              }}
-              secondaryCard={{
-                label: isAr ? 'سجل السندات الموقعة' : 'Bons BSM / BR / BT',
-                badgeText: isAr ? 'المرسوم 05-468' : 'Mouvements',
-                count: vouchers.length,
-                tone: 'emerald',
-                isActive: activeSubTab === 'vouchers',
-                onToggle: () => setActiveSubTab((prev) => (prev === 'vouchers' ? 'inventory' : 'vouchers')),
-              }}
-              darkCard={{
-                label: isAr ? 'إجمالي قيمة المخزون PMP' : 'Valeur Totale du Dépôt (PMP)',
-                badgeCount: materials.length,
-                badgePrefix: '',
-                badgeSuffix: isAr ? 'صنف' : 'réf.',
-                valueCount: Math.round(totalValuation),
-                valuePrefix: '',
-                valueSuffix: '',
-                formatValue: (v) => formatMoney(v, businessCurrency),
-                caption: isAr ? 'حساب المتوسط المرجح للتكلفة' : 'Coût Moyen Unitaire Pondéré',
-              }}
-            />
+            <ScreenHeaderKpisPortal>
+              <ScreenKpisDropdownFromBanner
+                heading={isAr ? 'مؤشرات المخزون والامتثال للمرسوم 05-468' : 'Valorisation PMP & Traçabilité Décret 05-468'}
+                language={language}
+                primaryCard={{
+                  label: isAr ? 'المواد تحت العتبة الحرجة' : 'Alertes Réapprovisionnement',
+                  badgeText: isAr ? 'تتطلب تمويناً' : 'Sous sécurité',
+                  count: lowStockCount,
+                  tone: 'terracotta',
+                  isActive: activeSubTab === 'inventory' && stockAlertFilter === 'Low',
+                  onToggle: () => {
+                    setActiveSubTab('inventory');
+                    setStockAlertFilter((prev) => (prev === 'Low' ? 'All' : 'Low'));
+                  },
+                }}
+                secondaryCard={{
+                  label: isAr ? 'سجل السندات الموقعة' : 'Bons BSM / BR / BT',
+                  badgeText: isAr ? 'المرسوم 05-468' : 'Mouvements',
+                  count: vouchers.length,
+                  tone: 'emerald',
+                  isActive: activeSubTab === 'vouchers',
+                  onToggle: () => setActiveSubTab((prev) => (prev === 'vouchers' ? 'inventory' : 'vouchers')),
+                }}
+                darkCard={{
+                  label: isAr ? 'إجمالي قيمة المخزون PMP' : 'Valeur Totale du Dépôt (PMP)',
+                  badgeCount: materials.length,
+                  badgePrefix: '',
+                  badgeSuffix: isAr ? 'صنف' : 'réf.',
+                  valueCount: Math.round(totalValuation),
+                  valuePrefix: '',
+                  valueSuffix: '',
+                  formatValue: (v) => formatMoney(v, businessCurrency),
+                  caption: isAr ? 'حساب المتوسط المرجح للتكلفة' : 'Coût Moyen Unitaire Pondéré',
+                }}
+              />
+            </ScreenHeaderKpisPortal>
           )}
 
-          <ScreenPod>
+          <ScreenPod variant="plain">
         {(displaySubTab === 'inventory' || displaySubTab === 'vouchers') && (
           <ScreenCollectionToolbar
-            title={
+            ariaLabel={
               displaySubTab === 'inventory'
                 ? isAr ? 'دليل المواد الأولية' : 'Catalogue Matières Premières'
                 : isAr ? 'سجل السندات الرسمية (المرسوم التنفيذي 05-468)' : 'Registre Officiel des Bons (Décret 05-468)'
@@ -1456,9 +1461,6 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
             ]}
             renderCard={(m) => (
               <div className="flex flex-col items-center justify-center w-full">
-                <div data-sq="tile-lg" data-sq-border="none" className="w-16 h-16 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center t-dialog font-semibold mb-3">
-                  <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />
-                </div>
                 <h3 className="t-label font-semibold text-[var(--ink)] text-center truncate max-w-[200px]">{m.name}</h3>
                 <span className="t-small tabular-nums text-[var(--brand-text)] font-semibold mt-0.5">{m.sku}</span>
                 <div className="w-full pt-3 mt-3 border-t border-[var(--atr-divider)] t-cap flex justify-between">
@@ -1576,12 +1578,12 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                   <span className="tabular-nums t-small font-semibold text-[var(--brand-text)]">{v.voucherNumber}</span>
                   <span
                     className={`t-small font-semibold px-2 py-1 rounded-full ${
-                      v.voucherType === 'BonDeSortie'
-                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                        : v.voucherType === 'BonDeReception'
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                        : 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
-                    }`}
+ v.voucherType === 'BonDeSortie'
+ ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+ : v.voucherType === 'BonDeReception'
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ : 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
+ }`}
                   >
                     {v.voucherType === 'BonDeSortie' ? 'BSM' : v.voucherType === 'BonDeReception' ? 'BR' : 'BT'}
                   </span>
@@ -1653,12 +1655,12 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                         <td className="py-2.5 px-3">
                           <span
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full t-small font-semibold ${
-                              lot.releaseStatus === 'Released'
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                : lot.releaseStatus === 'Shipped'
-                                ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
-                                : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                            }`}
+ lot.releaseStatus === 'Released'
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ : lot.releaseStatus === 'Shipped'
+ ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
+ : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+ }`}
                           >
                             {lot.releaseStatus}
                           </span>
@@ -1762,12 +1764,12 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
                             <span>{s.sku}</span>
                             <span
                               className={`px-1.5 py-0.5 rounded t-small font-semibold ${
-                                s.urgency === 'critical'
-                                  ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                                  : s.urgency === 'high'
-                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                                  : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
-                              }`}
+ s.urgency === 'critical'
+ ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+ : s.urgency === 'high'
+ ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+ : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
+ }`}
                             >
                               {s.urgency}
                             </span>
@@ -2468,9 +2470,6 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
           >
             <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
-                <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">
-                  <Printer size={20} strokeWidth={1.8} aria-hidden="true" />
-                </div>
                 <h3 className="font-semibold t-card text-[var(--ink)]">{retainedPrintableVoucher.voucherNumber}</h3>
               </div>
               <div className="flex items-center gap-2">
@@ -2654,5 +2653,6 @@ export const ManufacturingMaterialsView: React.FC<any> = () => {
         }
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

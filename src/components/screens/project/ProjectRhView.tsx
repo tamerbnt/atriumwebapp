@@ -23,21 +23,7 @@ import { EmptyState } from '../../../atrium/components/EmptyState';
 import { KineticEmptyStateMotion } from '../../ui/kinetic';
 import { useTranslation } from '../../../utils/useTranslation';
 import { useCanAccessScreen, useIsReadOnlyAuditor } from '../../../hooks/useIsReadOnlyAuditor';
-import {
-  Users,
-  Star,
-  CheckCircle,
-  Car,
-  FileText,
-  CreditCard,
-  Plus,
-  Download,
-  Pin,
-  Phone,
-  MapPin,
-  ShieldCheck,
-  PauseCircle,
-} from 'lucide-react';
+import { Users, Star, CheckCircle, Car, FileText, Plus, Download, Pin, Phone, MapPin, ShieldCheck, PauseCircle } from 'lucide-react';
 import { useSkeletonLoading } from '../../../hooks/useSkeletonLoading';
 import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons';
 import { useTabTransition, COLLECTION_MORPH_MODES } from '../../../hooks/useTabTransition';
@@ -45,7 +31,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -839,7 +827,8 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
         icon={<Users size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المواهب' : 'Talents'}
@@ -864,7 +853,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={activeTab}
         onValueChange={(val) => setActiveTab(val)}
         onTransitionSettle={tabTransition.notifySettled}
@@ -906,41 +895,43 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       >
       {canViewHrTabs && displayTab === 'talents' && (
         <>
-          <div className="space-y-6">
-          <ScreenKpiBanner
-            heading={isAr ? 'الموارد البشرية والطاقم الميداني' : isEn ? 'Human Resources & Field Pool' : 'Ressources Humaines & Équipe Terrain'}
-            language={language}
-            primaryCard={{
-              label: isAr ? 'الطاقم النشط والمتاح' : isEn ? 'Active Profiles' : 'Profils Actifs & Disponibles',
-              badgeText: isAr ? 'موثق إدارياً' : 'Certifiés RH',
-              count: activeCount,
-              tone: 'emerald',
-              isActive: statusFilter === 'active',
-              onToggle: () => setStatusFilter((prev) => (prev === 'active' ? 'All' : 'active')),
-            }}
-            secondaryCard={{
-              label: isAr ? 'إجمالي المسجلين' : isEn ? 'Total Enrolled' : 'Total Enrôlé',
-              badgeText: isAr ? 'متوقف' : 'en pause',
-              count: pmTalents.filter((x) => x.status === 'paused').length,
-              formatValue: () => String(pmTalents.length),
-              tone: 'terracotta',
-              isActive: statusFilter === 'paused',
-              onToggle: () => setStatusFilter((prev) => (prev === 'paused' ? 'All' : 'paused')),
-            }}
-            darkCard={{
-              label: isAr ? 'شبكة الأجور CCP' : isEn ? 'Banked Payroll Grid' : 'Grille Paie Bancarisée CCP',
-              badgeCount: pmTalents.filter((x) => x.isHrVerified).length,
-              badgePrefix: 'KYC · ',
-              badgeSuffix: `/${pmTalents.length}`,
-              valueCount: verifiedKycPct,
-              valuePrefix: '',
-              valueSuffix: '%',
-              caption: isAr ? 'حسابات ومفاتيح CCP موثقة' : isEn ? 'Verified KYC & CCP accounts' : 'Comptes CCP & KYC vérifiés',
-            }}
-          />
-          <ScreenPod>
+          <div className="flex flex-col gap-6 sm:gap-8">
+          <ScreenHeaderKpisPortal>
+            <ScreenKpisDropdownFromBanner
+              heading={isAr ? 'الموارد البشرية والطاقم الميداني' : isEn ? 'Human Resources & Field Pool' : 'Ressources Humaines & Équipe Terrain'}
+              language={language}
+              primaryCard={{
+                label: isAr ? 'الطاقم النشط والمتاح' : isEn ? 'Active Profiles' : 'Profils Actifs & Disponibles',
+                badgeText: isAr ? 'موثق إدارياً' : 'Certifiés RH',
+                count: activeCount,
+                tone: 'emerald',
+                isActive: statusFilter === 'active',
+                onToggle: () => setStatusFilter((prev) => (prev === 'active' ? 'All' : 'active')),
+              }}
+              secondaryCard={{
+                label: isAr ? 'إجمالي المسجلين' : isEn ? 'Total Enrolled' : 'Total Enrôlé',
+                badgeText: isAr ? 'متوقف' : 'en pause',
+                count: pmTalents.filter((x) => x.status === 'paused').length,
+                formatValue: () => String(pmTalents.length),
+                tone: 'terracotta',
+                isActive: statusFilter === 'paused',
+                onToggle: () => setStatusFilter((prev) => (prev === 'paused' ? 'All' : 'paused')),
+              }}
+              darkCard={{
+                label: isAr ? 'شبكة الأجور CCP' : isEn ? 'Banked Payroll Grid' : 'Grille Paie Bancarisée CCP',
+                badgeCount: pmTalents.filter((x) => x.isHrVerified).length,
+                badgePrefix: 'KYC · ',
+                badgeSuffix: `/${pmTalents.length}`,
+                valueCount: verifiedKycPct,
+                valuePrefix: '',
+                valueSuffix: '%',
+                caption: isAr ? 'حسابات ومفاتيح CCP موثقة' : isEn ? 'Verified KYC & CCP accounts' : 'Comptes CCP & KYC vérifiés',
+              }}
+            />
+          </ScreenHeaderKpisPortal>
+          <ScreenPod variant="plain">
             <ScreenCollectionToolbar
-              title={isAr ? 'قاعدة بيانات المنشطين والمضيفين' : isEn ? 'Talent Directory' : 'Répertoire des Animateurs & Hôtesses'}
+              ariaLabel={isAr ? 'قاعدة بيانات المنشطين والمضيفين' : isEn ? 'Talent Directory' : 'Répertoire des Animateurs & Hôtesses'}
               liveRegionText={`${sortedTalents.length} profils`}
               language={language}
               searchQuery={searchTerm}
@@ -1098,7 +1089,7 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       )}
 
       {displayTab === 'dossier' && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="flex items-center justify-end px-1">
             <ListAdvancedMenuButton language={language} />
           </div>
@@ -1106,10 +1097,10 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-6 bg-[var(--card)] space-y-6"
+              className="p-6 bg-[var(--card)] flex flex-col gap-6 sm:gap-8"
             >
               {activeSelectedTalent ? (
-                <div className="space-y-6">
+                <div className="flex flex-col gap-6 sm:gap-8">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--atr-divider)]">
                     <div className="flex items-center gap-4">
                       <div
@@ -1167,7 +1158,6 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       className="p-4 bg-[var(--pod)] space-y-2"
                     >
                       <h3 className="t-small font-semibold text-[var(--ink)] tracking-wide flex items-center gap-2">
-                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Users size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         {t('pm_rh_pillar1_title')}
                       </h3>
                       <div className="t-cap space-y-1 text-[var(--atr-ink-2)]">
@@ -1192,7 +1182,6 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       className="p-4 bg-[var(--pod)] space-y-2"
                     >
                       <h3 className="t-small font-semibold text-[var(--ink)] tracking-wide flex items-center gap-2">
-                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><CreditCard size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         {t('pm_rh_pillar2_title')}
                       </h3>
                       <div className="t-cap space-y-1 tabular-nums text-[var(--ink)]">
@@ -1213,7 +1202,6 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       className="p-4 bg-[var(--pod)] space-y-2"
                     >
                       <h3 className="t-small font-semibold text-[var(--ink)] tracking-wide flex items-center gap-2">
-                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--info-fg)]"><FileText size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         {t('pm_rh_pillar3_title')}
                       </h3>
                       <div className="t-cap space-y-2">
@@ -1245,7 +1233,6 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                       className="p-4 bg-[var(--pod)] space-y-2"
                     >
                       <h3 className="t-small font-semibold text-[var(--ink)] tracking-wide flex items-center gap-2">
-                        <span className="inline-flex items-center justify-center shrink-0 text-[var(--warn-fg)]"><Star size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                         {t('pm_rh_pillar4_title')}
                       </h3>
                       <div className="t-cap text-[var(--atr-ink-2)] space-y-1">
@@ -1295,12 +1282,12 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
       )}
 
       {displayTab === 'walkin' && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="sq-elev-card max-w-2xl mx-auto">
             <div
               data-sq="card"
               data-sq-border="none"
-              className="p-6 bg-[var(--card)] space-y-6"
+              className="p-6 bg-[var(--card)] flex flex-col gap-6 sm:gap-8"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -1417,10 +1404,10 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
                             onClick={() => handleToggleDesiredRole(roleOpt.id)}
                             data-sq="ctl-sm"
                             className={`px-3 py-1.5 t-cap font-semibold transition-colors cursor-pointer ${
-                              active
-                                ? 'bg-[var(--pri)] text-[var(--on-pri)]'
-                                : 'bg-[var(--panel)] text-[var(--atr-ink-2)]'
-                            }`}
+ active
+ ? 'bg-[var(--pri)] text-[var(--on-pri)]'
+ : 'bg-[var(--panel)] text-[var(--atr-ink-2)]'
+ }`}
                           >
                             {roleOpt.label}
                           </button>
@@ -1677,5 +1664,6 @@ export const ProjectRhView: React.FC<ProjectRhViewProps> = ({ initialTab }) => {
         }}
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

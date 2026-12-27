@@ -1,18 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback } from 'react';
-import {
-  DollarSign,
-  Receipt,
-  CreditCard,
-  Banknote,
-  Building2,
-  CheckCircle2,
-  Clock,
-  Printer,
-  Send,
-  RotateCcw,
-  AlertCircle,
-  Wallet,
-} from 'lucide-react';
+import { DollarSign, Receipt, CreditCard, Building2, CheckCircle2, Clock, Printer, Send, RotateCcw, AlertCircle } from 'lucide-react';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -43,7 +30,7 @@ import { LabelSelect } from '../../ui/LabelSelect';
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -964,21 +951,21 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
         renderCell: (tx) => (
           <span
             className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-semibold ${
-              tx.status === 'Settled'
-                ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                : tx.status === 'Reversed'
-                ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
-                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
-            }`}
+ tx.status === 'Settled'
+ ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+ : tx.status === 'Reversed'
+ ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+ : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+ }`}
           >
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                tx.status === 'Settled'
-                  ? 'bg-emerald-500'
-                  : tx.status === 'Reversed'
-                  ? 'bg-rose-500'
-                  : 'bg-amber-500'
-              }`}
+ tx.status === 'Settled'
+ ? 'bg-emerald-500'
+ : tx.status === 'Reversed'
+ ? 'bg-rose-500'
+ : 'bg-amber-500'
+ }`}
             />
             {getStatusLabel(tx.status)}
           </span>
@@ -993,12 +980,12 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
           <div className="tabular-nums">
             <span
               className={`tabular-nums t-label font-semibold block ${
-                tx.status === 'Reversed'
-                  ? 'line-through text-[var(--muted)]'
-                  : tx.direction === 'outflow'
-                  ? 'text-[var(--danger-fg)]'
-                  : 'text-[var(--ink)]'
-              }`}
+ tx.status === 'Reversed'
+ ? 'line-through text-[var(--muted)]'
+ : tx.direction === 'outflow'
+ ? 'text-[var(--danger-fg)]'
+ : 'text-[var(--ink)]'
+ }`}
             >
               {tx.direction === 'outflow' ? '-' : ''}
               {formatMoney(tx.amount, businessCurrency)}
@@ -1149,11 +1136,50 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
   }
 
   return (
-    <div className="w-full space-y-6 animate-in fade-in duration-200 relative">
+    <div className="w-full flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200 relative">
       {!embedded ? (
         <ScreenHeaderBar
           icon={<DollarSign size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={isAr ? 'المالية' : isEn ? 'Finance' : 'Finances'}
+          kpis={
+            displayFinanceMode !== 'scf' ? (
+              <ScreenKpisDropdownFromBanner
+                heading={isAr ? 'ملخص الخزينة والتدفقات' : isEn ? 'Treasury Overview' : 'Trésorerie & Encaissements'}
+                language={language}
+                primaryCard={{
+                  label: isAr ? 'الاشتراكات المسددة' : isEn ? 'Settled Payments' : 'Règlements Encaissés',
+                  badgeText: `↗ ${financialMetrics.activeSubscriptions} ${isAr ? 'نشط' : isEn ? 'active' : 'actifs'}`,
+                  count: financialMetrics.settledCount,
+                  tone: 'emerald',
+                  isActive: financeSubView === 'ledger' && statusFilter === 'Settled',
+                  onToggle: () => {
+                    setFinanceSubView('ledger');
+                    setStatusFilter((p) => (p === 'Settled' ? 'All' : 'Settled'));
+                  },
+                }}
+                secondaryCard={{
+                  label: isAr ? 'مستحقات قيد التحصيل' : isEn ? 'Open Receivables' : 'Restes à Recouvrer',
+                  badgeText: formatMoney(financialMetrics.openReceivablesTotal, businessCurrency),
+                  count: financialMetrics.openReceivablesCount,
+                  tone: 'terracotta',
+                  isActive: financeSubView === 'receivables',
+                  onToggle: () => setFinanceSubView((v) => (v === 'receivables' ? 'ledger' : 'receivables')),
+                }}
+                darkCard={{
+                  label: isAr ? 'إجمالي التحصيلات' : isEn ? 'Net Ledger Revenue' : 'Chiffre d’Affaires Net',
+                  badgePrefix: '',
+                  badgeCount: financialMetrics.activeSubscriptions,
+                  badgeSuffix: isAr ? 'اشتراك' : isEn ? 'active' : 'abonnés',
+                  valuePrefix: '',
+                  valueCount: financialMetrics.totalCollected,
+                  formatValue: (n) => formatMoney(n, businessCurrency),
+                  caption: `${currentBranch?.name || 'Club Principal'} · ${
+                    isAr ? 'دفتر موحد' : isEn ? 'Unified Ledger' : 'Journal unifié'
+                  }`,
+                }}
+              />
+            ) : undefined
+          }
           secondaryActions={
             !isReadOnlyAuditor && isPhase2_5Enabled() ? (
               <div className="flex items-center gap-2">
@@ -1252,6 +1278,7 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
 
       {isPhase2_5Enabled() && (
         <BeadTabs
+          calm
           value={financeMode}
           onValueChange={(val) => setFinanceMode(val as 'transactions' | 'scf')}
           onTransitionSettle={financeModeTransition.notifySettled}
@@ -1290,46 +1317,12 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
       {isPhase2_5Enabled() && displayFinanceMode === 'scf' ? (
         <ScfAccountingWorkspace sourceVerticalFilter="membership_session" />
       ) : (
-        <div className="space-y-6">
-
-      <ScreenKpiBanner
-        heading={isAr ? 'ملخص الخزينة والتدفقات' : isEn ? 'Treasury Overview' : 'Trésorerie & Encaissements'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'الاشتراكات المسددة' : isEn ? 'Settled Payments' : 'Règlements Encaissés',
-          badgeText: `↗ ${financialMetrics.activeSubscriptions} ${isAr ? 'نشط' : isEn ? 'active' : 'actifs'}`,
-          count: financialMetrics.settledCount,
-          tone: 'emerald',
-          isActive: financeSubView === 'ledger' && statusFilter === 'Settled',
-          onToggle: () => {
-            setFinanceSubView('ledger');
-            setStatusFilter((p) => (p === 'Settled' ? 'All' : 'Settled'));
-          },
-        }}
-        secondaryCard={{
-          label: isAr ? 'مستحقات قيد التحصيل' : isEn ? 'Open Receivables' : 'Restes à Recouvrer',
-          badgeText: formatMoney(financialMetrics.openReceivablesTotal, businessCurrency),
-          count: financialMetrics.openReceivablesCount,
-          tone: 'terracotta',
-          isActive: financeSubView === 'receivables',
-          onToggle: () => setFinanceSubView((v) => (v === 'receivables' ? 'ledger' : 'receivables')),
-        }}
-        darkCard={{
-          label: isAr ? 'إجمالي التحصيلات' : isEn ? 'Net Ledger Revenue' : 'Chiffre d’Affaires Net',
-          badgePrefix: '',
-          badgeCount: financialMetrics.activeSubscriptions,
-          badgeSuffix: isAr ? 'اشتراك' : isEn ? 'active' : 'abonnés',
-          valuePrefix: '',
-          valueCount: financialMetrics.totalCollected,
-          formatValue: (n) => formatMoney(n, businessCurrency),
-          caption: `${currentBranch?.name || 'Club Principal'} · ${
-            isAr ? 'دفتر موحد' : isEn ? 'Unified Ledger' : 'Journal unifié'
-          }`,
-        }}
-      />
+        <div className="flex flex-col gap-6 sm:gap-8">
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <BeadTabs
+          calm
+          variant="compact"
           value={financeSubView}
           onValueChange={(v) => setFinanceSubView(v as 'ledger' | 'receivables')}
           aria-label={isAr ? 'عرض الدفتر أو المستحقات' : isEn ? 'Ledger or Receivables' : 'Journal ou Créances'}
@@ -1338,22 +1331,20 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
               value: 'ledger',
               label: isAr ? 'سجل المدفوعات' : isEn ? 'Unified Payments' : 'Journal des règlements',
               count: transactions.length,
-              icon: <Receipt size={15} strokeWidth={2} aria-hidden="true" />,
             },
             {
               value: 'receivables',
               label: isAr ? 'المستحقات المفتوحة' : isEn ? 'Open Receivables' : 'Soldes à recouvrer',
               count: openReceivables.length,
-              icon: <Wallet size={15} strokeWidth={2} aria-hidden="true" />,
             },
           ]}
         />
       </div>
 
       {financeSubView === 'receivables' ? (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <ScreenCollectionToolbar
-            title={isAr ? 'أرصدة الأعضاء المستحقة' : isEn ? 'Open Member Balances' : 'Soldes & Créances Adhérents'}
+            ariaLabel={isAr ? 'أرصدة الأعضاء المستحقة' : isEn ? 'Open Member Balances' : 'Soldes & Créances Adhérents'}
             liveRegionText={`${filteredReceivables.length} ${isAr ? 'حساب' : isEn ? 'accounts' : 'comptes'}`}
             language={language}
             searchQuery={searchQuery}
@@ -1427,9 +1418,9 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
           />
         </ScreenPod>
       ) : (
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={isAr ? 'سجل المدفوعات' : isEn ? 'Transactions Ledger' : 'Journal des règlements'}
+          ariaLabel={isAr ? 'سجل المدفوعات' : isEn ? 'Transactions Ledger' : 'Journal des règlements'}
           liveRegionText={`${sortedTransactions.length} ${isAr ? 'معاملة' : 'règlements'}`}
           language={language}
           searchQuery={searchQuery}
@@ -1857,13 +1848,6 @@ export const MembershipFinanceView: React.FC<MembershipFinanceViewProps> = React
             className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] flex flex-col overflow-hidden"
           >
             <div className="shrink-0 flex items-center gap-3 px-6 py-4 border-b border-[var(--atr-divider)]">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-9 h-9 bg-rose-100 dark:bg-rose-950 text-rose-600 flex items-center justify-center shrink-0"
-              >
-                <RotateCcw size={18} strokeWidth={1.8} aria-hidden="true" />
-              </div>
               <div className="min-w-0">
                 <h3 className="t-card font-semibold text-[var(--ink)]">
                   {isAr ? 'استرجاع أو إلغاء الدفعة' : isEn ? 'Refund or Void Payment' : 'Rembourser ou Annuler'}

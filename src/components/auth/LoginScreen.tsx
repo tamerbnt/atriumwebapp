@@ -1,18 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Lock,
-  Mail,
-  KeyRound,
-  ShieldCheck,
-  ArrowRight,
-  Sparkles,
-  Check,
   AlertCircle,
+  ArrowRight,
+  Check,
   CheckCircle2,
+  Eye,
+  EyeOff,
   X,
 } from 'lucide-react';
 import {
-  beginPasswordRecoveryFlowAction,
   cancelPendingLoginSpaceSelectionAction,
   clearAuthTransitionErrorAction,
   completeCloudSpaceLoginAction,
@@ -37,13 +33,11 @@ import { isSupabaseConfigured } from '../../lib/supabase/client';
 import { t } from '../../utils/i18n';
 
 import { AtriumLogo } from '@/atrium/core';
-import { LabelInput } from '../ui/LabelInput';
-import { AtriumButton } from '../ui/AtriumButton';
 import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
-import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
 import { LoginSpaceSelectorModal } from './LoginSpaceSelectorModal';
-import { EmailOtpVerifyPanel } from './EmailOtpVerifyPanel';
+import { OnbFormRow, OnbNoticeRow, OnbRowGroup } from './OnboardingRowSystem';
+import { AtriumBrandMark } from '../modals/DesktopUpgradeModal';
 
 interface LoginScreenProps {
   onStartOnboarding: () => void;
@@ -74,6 +68,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setRawError] = useState<string | null>(null);
   const [errorShakeKey, setErrorShakeKey] = useState(0);
   const [errorField, setErrorField] = useState<'email' | 'password' | 'both' | '2fa'>('both');
@@ -244,6 +239,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   const handleGoogleLogin = async () => {
     if (isGoogleLoading || isGoogleConnected) return;
+    if (import.meta.env.DEV && !cloudAuthConfigured) {
+      setError(null);
+      clearAuthTransitionErrorAction();
+      onStartOnboarding();
+      return;
+    }
     setIsGoogleLoading(true);
     setError(null);
     clearAuthTransitionErrorAction();
@@ -316,6 +317,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     e.preventDefault();
     setError(null);
     clearAuthTransitionErrorAction();
+    if (import.meta.env.DEV && !cloudAuthConfigured) {
+      onStartOnboarding();
+      return;
+    }
     if (!email.trim()) {
       setError(
         isAr
@@ -971,26 +976,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     try {
       const { error: resetErr } = await authService.resetPasswordForEmail(cleanEmail);
       if (resetErr) {
-        const raw = String(resetErr.message || '').toLowerCase();
-        if (/rate\s*limit|too\s+many|429|over_email_send_rate_limit/.test(raw)) {
-          setResetError(
-            isAr
-              ? 'محاولات كثيرة جداً. يرجى الانتظار قليلاً قبل طلب رمز جديد.'
-              : isFr
-              ? 'Trop de demandes. Veuillez patienter un instant avant de demander un nouveau code.'
-              : 'Too many requests. Please wait a moment before requesting another code.'
-          );
-        } else {
-          setResetError(
-            isAr
-              ? 'تعذر إرسال رمز الاسترجاع حالياً. يرجى المحاولة لاحقاً.'
-              : isFr
-              ? 'Impossible d’envoyer le code de réinitialisation pour le moment. Veuillez réessayer.'
-              : 'Unable to send a reset code right now. Please try again later.'
-          );
-        }
+        setResetError(resetErr.message);
       } else {
-        setResetEmail(cleanEmail);
         setResetSuccess(true);
       }
     } finally {
@@ -1000,199 +987,114 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   return (
     <OnboardingBackdrop
-      variant="dark"
+      variant="light"
       stageMode="auth"
       ribPitch={14}
       blur={3}
       dir={isAr ? 'rtl' : 'ltr'}
-      className="dark selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
+      className="onb-pure-white-shell selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
     >
+      {/* True Viewport-Center Atrium Logo matching Onboarding */}
+      <div
+        aria-hidden="false"
+        data-auth-logo-anchor="true"
+        className="pointer-events-none fixed top-[clamp(18px,2.8dvh,30px)] left-1/2 -translate-x-1/2 z-30 hidden lg:flex items-center justify-center"
+      >
+        <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 38 : 46} />
+      </div>
+
       <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col">
         <main
-          className={`relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] pt-[clamp(8px,1.5dvh,20px)] ${
-            !isTightHeight
-              ? 'pb-[clamp(8px,1.5dvh,20px)] overflow-visible'
-              : 'pb-[32px] overflow-y-auto'
+          className={`relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] pt-[clamp(16px,2.5dvh,28px)] lg:pt-[clamp(76px,10dvh,96px)] ${
+            !isTightHeight ? 'pb-[clamp(8px,1.5dvh,20px)] overflow-y-auto' : 'pb-[32px] overflow-y-auto'
           } flex-1 min-h-0 flex flex-col items-center`}
         >
           <div className="relative w-full min-h-0 flex-1 flex flex-col max-h-[860px] my-auto">
             <div
               style={{ '--cascade-base': '20ms' } as React.CSSProperties}
-              className="w-full min-h-full flex-1 flex flex-col justify-center lg:flex-row lg:items-stretch lg:justify-between lg:gap-[clamp(48px,5vw,96px)]"
+              className="w-full min-h-full flex-1 flex flex-col justify-center items-center"
             >
-              {/* Left Column: Same Showcase Carousel Imagery as Onboarding */}
-              <div
-                style={{ '--cascade-idx': 0, '--cascade-step': '46ms', '--cascade-y': '24px', '--cascade-scale': '0.97' } as React.CSSProperties}
-                className="onb-cascade-item hidden lg:flex shrink-0 h-full min-h-0 flex-col items-center justify-center"
-              >
-                <OnboardingShowcaseCard isAr={isAr} />
-              </div>
-
-              {/* Right Column: Floating Login Form (matching Onboarding Step 0 layout) */}
-              <div className="w-full max-w-[560px] lg:flex-1 lg:min-w-[420px] lg:max-w-[560px] mx-auto lg:mx-0 h-full min-h-0 flex flex-col justify-center gap-[clamp(22px,3.2dvh,32px)] py-[clamp(8px,1.5dvh,16px)] overflow-visible">
-                {/* Top Row: Brand Anchor */}
-                <div className="flex flex-col gap-[clamp(16px,2.4dvh,24px)] shrink-0">
-                  <div className="flex items-center justify-between gap-3">
-                    <AtriumLogo variant="horizontal" tone="on-black" height={isCompactHeight ? 32 : 40} />
-                  </div>
-
-                  {/* Header matching Onboarding Step 0 editorial typography */}
-                  <div className="flex flex-col gap-[clamp(8px,1.1dvh,10px)] items-start text-start">
-                    <h1 className="onboarding-title text-[var(--ob-text-heading,#FFF5EE)]">
-                      {isAr ? (
-                        <>
-                          تسجيل الدخول إلى <span className="text-[var(--ob-amber,#FF8F63)]">أتريوم</span>
-                        </>
-                      ) : isFr ? (
-                        <>
-                          Connexion à <span className="text-[var(--ob-amber,#FF8F63)]">Atrium</span>
-                        </>
-                      ) : (
-                        <>
-                          Sign in to <span className="text-[var(--ob-amber,#FF8F63)]">Atrium</span>
-                        </>
-                      )}
-                    </h1>
-                    <p
-                      className={`text-[var(--ob-text-muted,#D9BEB0)] ${
-                        isTightHeight ? 't-small line-clamp-1' : 't-small sm:text-[15px] leading-relaxed'
-                      } max-w-[54ch]`}
-                    >
-                      {isAr
-                        ? 'أدخل بريدك الإلكتروني المهني وكلمة المرور للوصول إلى مساحة عملك.'
-                        : isFr
-                        ? 'Accédez à votre espace avec votre e-mail professionnel et votre mot de passe.'
-                        : 'Access your workspace with your work email and password.'}
-                    </p>
-                    {validReferralCode && (
-                      <div
-                        data-referral-welcome-banner="true"
-                        className="mt-1 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-[var(--ob-text-heading,#FFF5EE)] t-cap"
-                      >
-                        <Sparkles size={13} strokeWidth={2} className="text-[var(--ob-amber,#FF8F63)] shrink-0" aria-hidden="true" />
-                        <span>
-                          {isAr
-                            ? 'تمت دعوتك عبر شريك Atrium — أكمل إنشاء عملك الجديد.'
-                            : isFr
-                            ? 'Invité par un partenaire Atrium — créez votre nouvelle entreprise.'
-                            : 'Invited by an Atrium partner — complete setup for your new business.'}
-                        </span>
-                      </div>
-                    )}
-                  </div>
+              {/* Centered Monochrome Login Form (pixel-matched to Step 0 Sign-Up) */}
+              <div className="w-full max-w-[460px] mx-auto min-h-0 flex flex-col justify-center gap-8 py-4 overflow-visible">
+                {/* Mobile Brand Anchor (Desktop logo is fixed viewport top-center) */}
+                <div
+                  data-auth-logo-anchor="true"
+                  style={{ '--cascade-idx': 0, '--cascade-step': '24ms' } as React.CSSProperties}
+                  className="onb-cascade-item flex lg:hidden items-center justify-center shrink-0"
+                >
+                  <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 34 : 40} />
                 </div>
 
-                {/* Center Body: Auth Controls */}
-                <div className="w-full flex flex-col justify-center shrink-0">
-                  <div className="flex flex-col gap-[clamp(18px,2.4dvh,22px)] w-full">
-                    {/* Google SSO + Optional Demo Fast Access */}
-                    <div className="flex flex-col gap-[clamp(10px,1.4dvh,12px)]">
-                      <button
-                        type="button"
-                        data-sq="ctl"
-                        data-sq-border="none"
-                        onClick={handleGoogleLogin}
-                        disabled={isGoogleLoading || isGoogleConnected}
-                        className={`w-full h-[clamp(42px,5.2dvh,46px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] t-btn font-semibold transition-[background-color,color,transform] duration-300 flex items-center justify-center gap-[var(--btn-icon-gap,8px)] cursor-pointer active:scale-[0.99] ${
-                          isGoogleConnected
-                            ? 'bg-emerald-500 text-white'
-                            : 'bg-white hover:bg-neutral-100 text-black disabled:opacity-40'
-                        }`}
-                      >
-                        {isGoogleConnected ? (
-                          <Check size={16} strokeWidth={2.6} className="shrink-0" aria-hidden="true" />
-                        ) : isGoogleLoading ? (
-                          <div className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] border-2 border-neutral-700 border-t-transparent rounded-full animate-spin" />
-                        ) : (
-                        <svg className="w-[var(--icon-s,16px)] h-[var(--icon-s,16px)] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <div className="w-full flex flex-col justify-center gap-8 shrink-0">
+                  <div className="flex flex-col items-center text-center">
+                    <h1
+                      style={{ '--cascade-idx': 1, '--cascade-step': '24ms' } as React.CSSProperties}
+                      className="onb-cascade-item onb-cascade-text onboarding-auth-title text-[var(--onb-ink)]"
+                    >
+                      {isAr
+                        ? 'تسجيل الدخول إلى أتريوم'
+                        : isFr
+                        ? 'Connexion à Atrium'
+                        : 'Sign in to Atrium'}
+                    </h1>
+                  </div>
+
+                  <div className="flex flex-col gap-6 w-full">
+                    {/* Single 48px monochrome Google SSO button matching primary CTA geometry */}
+                    <button
+                      type="button"
+                      data-ob-btn="google"
+                      onClick={handleGoogleLogin}
+                      disabled={isGoogleLoading || isGoogleConnected}
+                      style={{ '--cascade-idx': 2, '--cascade-step': '24ms' } as React.CSSProperties}
+                      className="onb-cascade-item w-full h-[48px] px-5 rounded-[12px] text-[15px] leading-[22px] tracking-[-0.01em] font-medium text-[var(--onb-ink)] flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-45"
+                    >
+                      {isGoogleConnected ? (
+                        <Check size={16} strokeWidth={2.1} className="shrink-0" aria-hidden="true" />
+                      ) : isGoogleLoading ? (
+                        <div className="w-4 h-4 border-[1.5px] border-[var(--onb-ink)] border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <svg className="w-4 h-4 shrink-0 text-[var(--onb-ink)]" viewBox="0 0 24 24" aria-hidden="true">
                           <path
-                            fill="#4285F4"
-                            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                          />
-                          <path
-                            fill="#34A853"
-                            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                          />
-                          <path
-                            fill="#FBBC05"
-                            d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                          />
-                          <path
-                            fill="#EA4335"
-                            d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                            fill="currentColor"
+                            d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
                           />
                         </svg>
-                        )}
-                        <span>
-                          {isGoogleConnected
-                            ? isAr
-                              ? 'تم الاتصال'
-                              : isFr
-                              ? 'Connecté'
-                              : 'Connected'
-                            : isGoogleLoading
-                            ? isAr
-                              ? 'جارِ التحقق...'
-                              : isFr
-                              ? 'Connexion en cours...'
-                              : 'Connecting...'
-                            : t('login_with_google', language)}
-                        </span>
-                      </button>
-                    </div>
-
-                    {/* Divider */}
-                    <div className="relative flex items-center justify-center">
-                      <div className="absolute inset-0 flex items-center">
-                        <div className="w-full border-t border-white/10" />
-                      </div>
-                      <span className="relative h-[var(--badge-h,22px)] px-[var(--s3,12px)] inline-flex items-center t-small text-[#EDE0D6] bg-[#140F0D] rounded-full">
-                        {isAr ? 'أو باستخدام بريدك المهني' : isFr ? 'Ou avec un e-mail professionnel' : 'Or with work email'}
+                      )}
+                      <span>
+                        {isGoogleConnected
+                          ? isAr
+                            ? 'تم الاتصال'
+                            : isFr
+                            ? 'Connecté'
+                            : 'Connected'
+                          : isGoogleLoading
+                          ? isAr
+                            ? 'جارِ التحقق...'
+                            : isFr
+                            ? 'Connexion...'
+                            : 'Connecting...'
+                          : t('login_with_google', language)}
                       </span>
-                    </div>
+                    </button>
+
+                    {validReferralCode && (
+                      <OnbNoticeRow role="status" testId="login-referral-banner">
+                        {isAr
+                          ? 'تمت دعوتك عبر شريك Atrium — أكمل إنشاء عملك الجديد.'
+                          : isFr
+                          ? 'Invité par un partenaire Atrium — créez votre nouvelle entreprise.'
+                          : 'Invited by an Atrium partner — complete setup for your new business.'}
+                      </OnbNoticeRow>
+                    )}
 
                     {/* Error Notice */}
                     {error && (
-                      <div
-                        role="alert"
-                        data-sq="ctl"
-                        data-sq-border="solid"
-                        className="px-[var(--s3,12px)] py-[var(--s2,8px)] rounded-[var(--r-ctl,12px)] bg-[var(--danger-bg)] text-[var(--danger-fg)] [--sq-stroke:var(--danger-bdr)] t-small font-medium flex flex-col gap-[var(--s2,8px)]"
-                      >
-                        <div className="flex items-start gap-[var(--s2,8px)]">
-                          <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-0.5" />
+                      <OnbNoticeRow role="alert" shakeKey={errorShakeKey}>
+                        <div className="flex flex-col gap-3">
                           <span>{error}</span>
-                        </div>
-                        {showResendConfirmation && email.trim() && (
-                          <div className="flex flex-col gap-[var(--s2,8px)] w-full">
-                            <EmailOtpVerifyPanel
-                              email={email.trim()}
-                              language={language}
-                              purpose="signup"
-                              theme="dark"
-                              testId="login-signup-otp-panel"
-                              onVerify={async (code) => {
-                                const verifyRes = await authService.verifySignupEmailOtp(email.trim(), code);
-                                if (verifyRes.error || !verifyRes.session) {
-                                  return {
-                                    ok: false,
-                                    error: verifyRes.error?.message || 'INVALID_CODE',
-                                  };
-                                }
-                                setShowResendConfirmation(false);
-                                setError(null);
-                                markOnboardedSession();
-                                return { ok: true };
-                              }}
-                              onResend={async () => {
-                                const resendRes = await authService.resendVerificationEmail(email.trim());
-                                if (resendRes.error) {
-                                  return { ok: false, error: resendRes.error.message };
-                                }
-                                return { ok: true };
-                              }}
-                            />
-                            <div className="flex flex-wrap items-center gap-[var(--s2,8px)]">
+                          {showResendConfirmation && email.trim() && (
+                            <div className="flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
                                 disabled={isResendingConfirmation}
@@ -1207,26 +1109,26 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                                       setResendFeedback({
                                         type: 'err',
                                         message: isAr
-                                          ? 'تعذر إعادة إرسال الرمز حالياً. حاول بعد قليل.'
+                                          ? 'تعذر إعادة إرسال رابط التأكيد حالياً.'
                                           : isFr
-                                          ? 'Impossible de renvoyer le code pour le moment. Réessayez dans un instant.'
-                                          : 'Unable to resend confirmation code right now. Please try again shortly.',
+                                          ? 'Impossible de renvoyer le lien pour le moment.'
+                                          : 'Unable to resend confirmation email right now.',
                                       });
                                     } else {
                                       setResendFeedback({
                                         type: 'ok',
                                         message: isAr
-                                          ? `تم إرسال رمز التأكيد إلى ${targetEmail}.`
+                                          ? `تم إرسال رابط التأكيد إلى ${targetEmail}.`
                                           : isFr
-                                          ? `Code de confirmation envoyé à ${targetEmail}.`
-                                          : `Confirmation code sent to ${targetEmail}.`,
+                                          ? `Lien envoyé à ${targetEmail}.`
+                                          : `Confirmation link sent to ${targetEmail}.`,
                                       });
                                     }
                                   } finally {
                                     setIsResendingConfirmation(false);
                                   }
                                 }}
-                                className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/80 hover:bg-white text-[var(--danger-fg)] t-small font-semibold cursor-pointer disabled:opacity-60"
+                                className="onb-btn-primary !h-[34px] !px-3.5 !text-[13px]"
                               >
                                 {isResendingConfirmation
                                   ? isAr
@@ -1235,34 +1137,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                                     ? 'Envoi…'
                                     : 'Sending…'
                                   : isAr
-                                  ? 'إعادة إرسال رمز التأكيد'
+                                  ? 'إعادة الإرسال'
                                   : isFr
-                                  ? 'Renvoyer le code'
-                                  : 'Resend code'}
+                                  ? 'Renvoyer le lien'
+                                  : 'Resend link'}
                               </button>
                               {resendFeedback && (
-                                <span className="t-cap font-medium">{resendFeedback.message}</span>
+                                <span className="text-[13px] text-[var(--onb-ink-muted)]">
+                                  {resendFeedback.message}
+                                </span>
                               )}
                             </div>
-                          </div>
-                        )}
-                      </div>
+                          )}
+                        </div>
+                      </OnbNoticeRow>
                     )}
 
                     {/* 2FA Verification Challenge */}
                     {pending2fa ? (
-                      <form onSubmit={handle2faSubmit} className="flex flex-col gap-[var(--s3,12px)]">
-                        <div
-                          data-sq="card"
-                          data-sq-border="solid"
-                          className="p-[var(--s3,12px)] rounded-[var(--r-card,16px)] bg-white/[0.04] [--sq-stroke:rgba(255,255,255,0.12)] flex items-center gap-[var(--s2,8px)]"
-                        >
-                          <KeyRound size={18} strokeWidth={1.8} className="text-[var(--brand-on-dark)] shrink-0" aria-hidden="true" />
-                          <div className="min-w-0">
-                            <div className="t-small font-semibold text-white">
+                      <form onSubmit={handle2faSubmit} className="flex flex-col gap-5">
+                        <OnbNoticeRow role="status">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-medium text-[var(--onb-ink)]">
                               {pending2fa.matchedUserName || (isAr ? 'المالك' : isFr ? 'Propriétaire' : 'Owner')}
-                            </div>
-                            <div className="t-cap text-[var(--ob-text-muted,#D9BEB0)]">
+                            </span>
+                            <span className="text-[13px] leading-[18px] text-[var(--onb-ink-muted)]">
                               {pending2fa.mfaRecoveryRequired
                                 ? isAr
                                   ? 'يلزم استعادة مفتاح التشفير أو إعادة تعيين التحقق الثنائي إدارياً.'
@@ -1274,33 +1173,39 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                                 : isFr
                                 ? 'Entrez le code d’authentification à 6 chiffres ou un code de secours.'
                                 : 'Enter your 6-digit authenticator code or recovery code.'}
-                            </div>
+                            </span>
                           </div>
-                        </div>
+                        </OnbNoticeRow>
 
                         {!pending2fa.mfaRecoveryRequired && (
-                          <LabelInput
-                            field="2FACode"
-                            label={isAr ? 'رمز 2FA / الاسترداد' : isFr ? 'Code 2FA / secours' : '2FA or Recovery Code'}
-                            value={twoFaCode}
-                            onChange={(val) => {
-                              setTwoFaCode(String(val));
-                              if (error) setError(null);
-                            }}
-                            invalid={Boolean(error)}
-                            shakeKey={errorShakeKey}
-                            type="text"
-                            autoComplete="one-time-code"
-                            disabled={isVerifying2fa}
-                            height={42}
-                            corner={12}
-                          />
+                          <OnbRowGroup shakeKey={error ? errorShakeKey : undefined}>
+                            <OnbFormRow
+                              htmlFor="login-2fa-code"
+                              label={isAr ? 'رمز التحقق' : isFr ? 'Code 2FA' : '2FA Code'}
+                              divider={false}
+                              invalid={Boolean(error)}
+                            >
+                              <input
+                                id="login-2fa-code"
+                                type="text"
+                                autoComplete="one-time-code"
+                                dir="ltr"
+                                value={twoFaCode}
+                                onChange={(e) => {
+                                  setTwoFaCode(e.target.value);
+                                  if (error) setError(null);
+                                }}
+                                disabled={isVerifying2fa}
+                                placeholder="000 000"
+                                className="onb-form-input font-mono tabular-nums"
+                              />
+                            </OnbFormRow>
+                          </OnbRowGroup>
                         )}
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-3">
                           <button
                             type="button"
-                            data-sq="ctl"
                             disabled={isVerifying2fa}
                             onClick={() => {
                               pendingCloudTokensRef.current = null;
@@ -1308,195 +1213,252 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                               setTwoFaCode('');
                               setError(null);
                             }}
-                            className="h-[var(--btn-h,40px)] px-4 rounded-[var(--r-ctl,12px)] bg-white/[0.08] text-white t-btn cursor-pointer hover:bg-white/[0.14] disabled:opacity-50"
+                            className="onb-btn-secondary h-[48px] px-4 shrink-0"
                           >
                             {isAr ? 'رجوع' : isFr ? 'Retour' : 'Back'}
                           </button>
                           {!pending2fa.mfaRecoveryRequired && (
-                            <AtriumButton
+                            <button
                               type="submit"
-                              variant="primary"
-                              size="md"
-                              loading={isVerifying2fa}
-                              className="flex-1"
-                              icon={<ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />}
-                              iconPosition="right"
+                              disabled={isVerifying2fa}
+                              className="onb-btn-primary flex-1 h-[48px]"
                             >
-                              {isAr ? 'تحقق وسجّل الدخول' : isFr ? 'Vérifier et entrer' : 'Verify & Sign In'}
-                            </AtriumButton>
+                              <span>
+                                {isVerifying2fa
+                                  ? isAr
+                                    ? 'جارٍ التحقق...'
+                                    : isFr
+                                    ? 'Vérification...'
+                                    : 'Verifying...'
+                                  : isAr
+                                  ? 'تحقق وسجّل الدخول'
+                                  : isFr
+                                  ? 'Vérifier et entrer'
+                                  : 'Verify & Sign In'}
+                              </span>
+                              <ArrowRight
+                                size={15}
+                                strokeWidth={1.8}
+                                aria-hidden="true"
+                                className={isAr ? 'rotate-180' : ''}
+                              />
+                            </button>
                           )}
                         </div>
                       </form>
                     ) : (
-                      <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-[clamp(16px,2.2dvh,20px)]">
-                        <LabelInput
-                          field="Email"
-                          label={isAr ? 'البريد الإلكتروني المهني' : isFr ? 'E-mail professionnel' : 'Work Email'}
-                          value={email}
-                          onChange={(val) => {
-                            setEmail(String(val));
-                            if (error) setError(null);
-                          }}
-                          invalid={Boolean(error) && (errorField === 'email' || errorField === 'both')}
-                          shakeKey={errorShakeKey}
-                          type="email"
-                          autoComplete="email"
-                          prefix={
-                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]">
-                              <Mail size={20} strokeWidth={1.8} aria-hidden="true" />
-                            </span>
-                          }
-                          height={isCompactHeight ? 42 : 46}
-                          corner={12}
-                        />
+                      <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-5">
+                        {/* Single 2-row monochrome Inset Grouped Form (fixed 156px label column, zero leading icons) */}
+                        <OnbRowGroup
+                          shakeKey={error && (errorField === 'email' || errorField === 'password' || errorField === 'both') ? errorShakeKey : undefined}
+                          style={{ '--cascade-idx': 3, '--cascade-step': '24ms' } as React.CSSProperties}
+                          className="onb-cascade-item"
+                        >
+                          <OnbFormRow
+                            htmlFor="login-work-email"
+                            label={isAr ? 'البريد الإلكتروني' : isFr ? 'E-mail' : 'Work Email'}
+                            invalid={Boolean(error) && (errorField === 'email' || errorField === 'both')}
+                          >
+                            <input
+                              id="login-work-email"
+                              name="email"
+                              type="email"
+                              autoComplete="email"
+                              value={email}
+                              onChange={(e) => {
+                                setEmail(e.target.value);
+                                if (error) setError(null);
+                              }}
+                              placeholder="name@company.com"
+                              className="onb-form-input"
+                            />
+                          </OnbFormRow>
 
-                        <LabelInput
-                          field="Password"
-                          label={isAr ? 'كلمة المرور' : isFr ? 'Mot de passe' : 'Password'}
-                          value={password}
-                          onChange={(val) => {
-                            setPassword(String(val));
-                            if (error) setError(null);
-                          }}
-                          invalid={Boolean(error) && (errorField === 'password' || errorField === 'both')}
-                          shakeKey={errorShakeKey}
-                          type="password"
-                          autoComplete="current-password"
-                          prefix={
-                            <span className="inline-flex items-center justify-center shrink-0 text-[var(--ob-amber,#E88B38)]">
-                              <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
-                            </span>
-                          }
-                          height={isCompactHeight ? 42 : 46}
-                          corner={12}
-                        />
+                          <OnbFormRow
+                            htmlFor="login-password"
+                            label={isAr ? 'كلمة المرور' : isFr ? 'Mot de passe' : 'Password'}
+                            divider={false}
+                            invalid={Boolean(error) && (errorField === 'password' || errorField === 'both')}
+                          >
+                            <input
+                              id="login-password"
+                              name="password"
+                              type={showPassword ? 'text' : 'password'}
+                              autoComplete="current-password"
+                              value={password}
+                              onChange={(e) => {
+                                setPassword(e.target.value);
+                                if (error) setError(null);
+                              }}
+                              placeholder="••••••••"
+                              className="onb-form-input"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword((v) => !v)}
+                              aria-label={
+                                showPassword
+                                  ? isAr
+                                    ? 'إخفاء كلمة المرور'
+                                    : isFr
+                                    ? 'Masquer le mot de passe'
+                                    : 'Hide password'
+                                  : isAr
+                                  ? 'إظهار كلمة المرور'
+                                  : isFr
+                                  ? 'Afficher le mot de passe'
+                                  : 'Show password'
+                              }
+                              className="shrink-0 ms-2 w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] transition-colors cursor-pointer"
+                            >
+                              {showPassword ? (
+                                <EyeOff size={16} strokeWidth={1.6} aria-hidden="true" />
+                              ) : (
+                                <Eye size={16} strokeWidth={1.6} aria-hidden="true" />
+                              )}
+                            </button>
+                          </OnbFormRow>
+                        </OnbRowGroup>
 
-                        <div className="flex flex-wrap items-center justify-between gap-[var(--s2,8px)]">
-                          <label className="flex items-center gap-[var(--s2,8px)] cursor-pointer t-small text-[var(--ob-text-muted,#CBB6A8)] select-none">
+                        <div
+                          style={{ '--cascade-idx': 4, '--cascade-step': '24ms' } as React.CSSProperties}
+                          className="onb-cascade-item flex flex-wrap items-center justify-between gap-3 px-0.5"
+                        >
+                          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none text-[14px] leading-[20px] font-normal text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] transition-colors">
                             <input
                               type="checkbox"
                               checked={rememberDevice}
                               onChange={(e) => setRememberDevice(e.target.checked)}
-                              className="rounded-[var(--r-check,6px)] border-white/20 bg-black/45 text-[var(--pri)] focus:ring-[var(--pri)] cursor-pointer"
+                              className="sr-only"
                             />
+                            <span
+                              aria-hidden="true"
+                              className={`onb-checkbox ${rememberDevice ? 'is-checked' : ''}`}
+                            >
+                              {rememberDevice && <Check size={11} strokeWidth={2.75} />}
+                            </span>
                             <span>
                               {isAr
-                                ? 'تذكر هذا الجهاز'
+                                ? 'إبقائي متصلاً'
                                 : isFr
-                                ? 'Mémoriser ce terminal'
-                                : 'Remember this terminal'}
+                                ? 'Rester connecté'
+                                : 'Keep me signed in'}
                             </span>
                           </label>
+
                           <button
                             type="button"
                             onClick={handleOpenForgotPassword}
-                            className="t-small font-medium text-[var(--brand-on-dark)] hover:underline cursor-pointer"
+                            className="text-[14px] leading-[20px] font-medium text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] transition-colors cursor-pointer"
                           >
                             {isAr ? 'نسيت كلمة المرور؟' : isFr ? 'Mot de passe oublié ?' : 'Forgot password?'}
                           </button>
                         </div>
 
-                        <AtriumButton
+                        <button
                           type="submit"
-                          variant="primary"
-                          size="md"
-                          className="w-full h-[clamp(42px,5.2dvh,46px)]"
-                          icon={
-                            <ArrowRight
-                              size={16}
-                              strokeWidth={2}
-                              aria-hidden="true"
-                              className={isAr ? 'rotate-180' : ''}
-                            />
-                          }
-                          iconPosition="right"
+                          disabled={isGoogleLoading}
+                          style={{ '--cascade-idx': 5, '--cascade-step': '24ms' } as React.CSSProperties}
+                          className="onb-cascade-item onb-btn-primary w-full h-[48px]"
                         >
-                          {isAr ? 'دخول إلى مساحة العمل' : isFr ? 'Se connecter à Atrium' : 'Sign In to Atrium'}
-                        </AtriumButton>
+                          <span>
+                            {isAr ? 'دخول إلى مساحة العمل' : isFr ? 'Se connecter' : 'Sign In'}
+                          </span>
+                          <ArrowRight
+                            size={15}
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                            className={isAr ? 'rotate-180' : ''}
+                          />
+                        </button>
                       </form>
                     )}
                   </div>
                 </div>
 
-                {/* Bottom Onboarding Link (matching Step 0 bottom bar) */}
-                <div className="pt-[clamp(16px,2.2dvh,22px)] border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-[var(--s3,12px)] shrink-0 w-full">
-                  <span className="t-small text-[var(--ob-text-muted,#CBB6A8)]">
-                    {isAr
-                      ? 'مؤسسة أو فرع جديد؟'
-                      : isFr
-                      ? 'Nouvelle entreprise ou succursale ?'
-                      : 'Setting up a new workspace?'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onStartOnboarding}
-                    className="t-btn font-semibold text-[var(--brand-on-dark)] hover:underline flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
-                  >
-                    <Sparkles size={15} strokeWidth={2} aria-hidden="true" />
-                    <span>
+                {/* Bottom Links matching Step 0 quiet monochrome footer */}
+                <div
+                  style={{ '--cascade-idx': 6, '--cascade-step': '24ms' } as React.CSSProperties}
+                  className="onb-cascade-item pt-3 flex flex-col gap-3 shrink-0 w-full"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+                    <button
+                      type="button"
+                      onClick={onStartOnboarding}
+                      className="text-[14px] leading-[20px] font-medium text-[var(--onb-ink)] hover:underline transition-colors cursor-pointer shrink-0"
+                    >
                       {isAr ? 'إنشاء مساحة عمل' : isFr ? 'Créer un espace' : 'Create a workspace'}
-                    </span>
-                  </button>
+                    </button>
 
-                  {!validReferralCode && (
-                    <div className="w-full pt-1 flex flex-col gap-2">
-                      {!showReferralInput ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowReferralInput(true);
-                            setManualReferralFeedback(null);
-                          }}
-                          className="self-start t-cap text-[var(--ob-text-muted,#CBB6A8)] hover:text-[var(--ob-text-heading,#FFF5EE)] underline underline-offset-2 cursor-pointer"
+                    {!validReferralCode && !showReferralInput && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowReferralInput(true);
+                          setManualReferralFeedback(null);
+                        }}
+                        className="text-[14px] leading-[20px] font-medium text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] transition-colors cursor-pointer shrink-0"
+                      >
+                        {isAr
+                          ? 'هل لديك رمز دعوة؟'
+                          : isFr
+                          ? 'Code de parrainage ?'
+                          : 'Have a referral code?'}
+                      </button>
+                    )}
+                  </div>
+
+                  {!validReferralCode && showReferralInput && (
+                    <div className="flex flex-col gap-2">
+                      <OnbRowGroup>
+                        <OnbFormRow
+                          htmlFor="login-referral-code"
+                          label={isAr ? 'رمز الدعوة' : isFr ? 'Code' : 'Referral code'}
+                          divider={false}
                         >
-                          {isAr
-                            ? 'هل لديك رمز دعوة؟'
-                            : isFr
-                            ? 'Vous avez un code de parrainage ?'
-                            : 'Have a referral code?'}
-                        </button>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            dir="ltr"
-                            value={manualReferralInput}
-                            onChange={(e) => {
-                              setManualReferralInput(e.target.value.toUpperCase());
-                              setManualReferralFeedback(null);
-                            }}
-                            placeholder="ATR8K9M2"
-                            maxLength={16}
-                            className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-white/10 border border-white/15 text-[var(--ob-text-heading,#FFF5EE)] placeholder:text-white/40 t-cap font-mono focus:outline-none focus:border-[var(--ob-amber,#FF8F63)]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => void handleApplyManualReferral()}
-                            className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-[var(--ob-text-heading,#FFF5EE)] t-cap font-semibold cursor-pointer"
-                          >
-                            {isAr ? 'تطبيق' : isFr ? 'Appliquer' : 'Apply'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowReferralInput(false);
-                              setManualReferralFeedback(null);
-                            }}
-                            className="p-1 text-[var(--ob-text-muted,#CBB6A8)] hover:text-white cursor-pointer"
-                            aria-label="Close"
-                          >
-                            <X size={14} />
-                          </button>
-                        </div>
-                      )}
+                          <div className="flex items-center gap-2 w-full">
+                            <input
+                              id="login-referral-code"
+                              type="text"
+                              dir="ltr"
+                              value={manualReferralInput}
+                              onChange={(e) => {
+                                setManualReferralInput(e.target.value.toUpperCase());
+                                setManualReferralFeedback(null);
+                              }}
+                              placeholder="ATR8K9M2"
+                              maxLength={16}
+                              className="onb-form-input font-mono text-[14px]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void handleApplyManualReferral()}
+                              className="onb-btn-primary !h-[32px] !px-3.5 !text-[13px] shrink-0"
+                            >
+                              {isAr ? 'تطبيق' : isFr ? 'Appliquer' : 'Apply'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowReferralInput(false);
+                                setManualReferralFeedback(null);
+                              }}
+                              className="w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] cursor-pointer shrink-0"
+                              aria-label="Close"
+                            >
+                              <X size={14} strokeWidth={1.8} />
+                            </button>
+                          </div>
+                        </OnbFormRow>
+                      </OnbRowGroup>
                       {manualReferralFeedback === 'invalid' && (
-                        <span className="t-cap text-[var(--err-fg,#FCA5A5)]">
+                        <OnbNoticeRow role="alert">
                           {isAr
                             ? 'رمز الدعوة غير صالح أو البرنامج متوقف حالياً.'
                             : isFr
                             ? 'Code de parrainage invalide ou programme inactif.'
                             : 'Invalid referral code or program is not active.'}
-                        </span>
+                        </OnbNoticeRow>
                       )}
                     </div>
                   )}
@@ -1507,144 +1469,197 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         </main>
       </div>
 
-      {/* Real Password Recovery Modal */}
+      {/* Password Recovery Modal (matching pure-white warm-monochrome modal system) */}
       <KineticModalShell
         isOpen={forgotPasswordOpen}
         onClose={() => {
           if (!isSendingReset) setForgotPasswordOpen(false);
         }}
-        maxWidthClass="max-w-md"
+        closeOnScrimClick={!isSendingReset}
+        closeOnEscape={!isSendingReset}
+        maxWidthClass="max-w-[460px]"
         zIndexClass="z-[9992]"
-        scrimClassName="bg-black/70"
+        ariaLabelledBy="login-reset-title"
+        dir={isAr ? 'rtl' : 'ltr'}
+        scrimClassName="bg-[#14110F]/30 backdrop-blur-[8px]"
       >
         <div
+          data-pal="default"
+          data-theme="light"
+          data-mode="light"
           dir={isAr ? 'rtl' : 'ltr'}
-          data-sq="panel"
-          data-sq-border="solid"
-          className="w-full rounded-[var(--r-panel,28px)] bg-[var(--atr-pop)] [--sq-stroke:var(--sq-css-pop)] p-[var(--modal-pad,24px)] text-[var(--ink)] flex flex-col gap-[var(--modal-gap,18px)]"
+          style={{
+            backgroundColor: '#FFFFFF',
+            fontFamily: isAr ? "'Cairo', var(--font-ui)" : 'var(--font-ui)',
+          }}
+          className="relative w-full rounded-[24px] border border-[rgba(20,17,15,0.08)] p-7 sm:p-8 text-[#14110F] shadow-[0_32px_80px_-20px_rgba(20,17,15,0.22),0_6px_20px_-6px_rgba(20,17,15,0.07)] flex flex-col gap-6 antialiased"
         >
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="t-dialog font-semibold">
-              {isAr ? 'إعادة تعيين كلمة المرور' : isFr ? 'Réinitialiser le mot de passe' : 'Reset your password'}
-            </h3>
-            <button
-              type="button"
-              onClick={() => setForgotPasswordOpen(false)}
-              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--chip)] cursor-pointer"
-              aria-label="Close"
+          <button
+            type="button"
+            data-no-liquid="true"
+            disabled={isSendingReset}
+            onClick={() => setForgotPasswordOpen(false)}
+            className="absolute top-4 end-4 w-8 h-8 rounded-full flex items-center justify-center bg-[#FAF9F7] hover:bg-[#F0EDE8] text-[#14110F] border border-black/[0.06] cursor-pointer transition-colors disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[#14110F] focus-visible:outline-offset-2"
+            aria-label={isAr ? 'إغلاق' : isFr ? 'Fermer' : 'Close'}
+          >
+            <X size={15} strokeWidth={2} aria-hidden="true" />
+          </button>
+
+          {/* Centered brand mark + heading + concise instruction */}
+          <div className="flex flex-col items-center text-center gap-2.5 pt-1">
+            <div className="mb-0.5">
+              {resetSuccess ? (
+                <span className="w-11 h-11 rounded-full bg-[#EEF6F2] text-[#1F6E4A] border border-[#1F6E4A]/20 grid place-items-center">
+                  <CheckCircle2 size={22} strokeWidth={2} aria-hidden="true" />
+                </span>
+              ) : (
+                <AtriumBrandMark size={26} />
+              )}
+            </div>
+
+            <h2
+              id="login-reset-title"
+              style={{
+                fontFamily: isAr ? "'Cairo', var(--font-ui)" : 'var(--font-ui)',
+                textWrap: 'balance',
+              }}
+              className="normal-case text-[22px] sm:text-[24px] leading-[1.2] font-semibold tracking-[-0.016em] rtl:tracking-normal text-[#14110F]"
             >
-              <X size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
+              {resetSuccess
+                ? isAr
+                  ? 'تحقق من بريدك الإلكتروني'
+                  : isFr
+                  ? 'Consultez votre boîte mail'
+                  : 'Check your inbox'
+                : isAr
+                ? 'إعادة تعيين كلمة المرور'
+                : isFr
+                ? 'Mot de passe oublié'
+                : 'Reset your password'}
+            </h2>
+
+            <p className="text-[13.5px] leading-[1.52] text-[#6E6A65] max-w-[36ch]">
+              {resetSuccess
+                ? isAr
+                  ? `أرسلنا رابط إعادة التعيين إلى ${resetEmail}. افتحه لاختيار كلمة مرور جديدة.`
+                  : isFr
+                  ? `Un lien de réinitialisation a été envoyé à ${resetEmail}. Ouvrez-le pour choisir un nouveau mot de passe.`
+                  : `We sent a reset link to ${resetEmail}. Open it to choose a new password.`
+                : isAr
+                ? 'أدخل بريدك الإلكتروني وسنرسل لك رابطاً لإنشاء كلمة مرور جديدة.'
+                : isFr
+                ? 'Saisissez votre adresse e-mail pour recevoir un lien de réinitialisation.'
+                : 'Enter your email address and we’ll send you a link to set a new password.'}
+            </p>
           </div>
 
           {resetSuccess ? (
-            <div className="flex flex-col gap-4">
-              <EmailOtpVerifyPanel
-                email={resetEmail.trim()}
-                language={language}
-                purpose="recovery"
-                theme="light"
-                initialSentNotice
-                testId="login-recovery-otp-panel"
-                onVerify={async (code) => {
-                  const targetEmail = resetEmail.trim();
-                  const verifyRes = await authService.verifyRecoveryOtp(targetEmail, code);
-                  if (verifyRes.error || !verifyRes.user) {
-                    return {
-                      ok: false,
-                      error: verifyRes.error?.message || 'INVALID_CODE',
-                    };
-                  }
-                  setForgotPasswordOpen(false);
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                data-no-liquid="true"
+                onClick={() => setForgotPasswordOpen(false)}
+                className="w-full min-h-[48px] px-5 rounded-[13px] bg-[#14110F] hover:bg-[#26221F] active:scale-[0.99] text-[#FFFFFF] text-[14px] leading-[18px] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_20px_-8px_rgba(20,17,15,0.40)] inline-flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#14110F] focus-visible:outline-offset-2"
+              >
+                <span>
+                  {isAr ? 'العودة لتسجيل الدخول' : isFr ? 'Retour à la connexion' : 'Back to Sign In'}
+                </span>
+              </button>
+              <button
+                type="button"
+                data-no-liquid="true"
+                onClick={() => {
                   setResetSuccess(false);
-                  setError(null);
-                  beginPasswordRecoveryFlowAction(
-                    verifyRes.user.id,
-                    verifyRes.user.email || targetEmail
-                  );
-                  return { ok: true };
+                  setResetError(null);
                 }}
-                onResend={async () => {
-                  const resendRes = await authService.resetPasswordForEmail(resetEmail.trim());
-                  if (resendRes.error) {
-                    return { ok: false, error: resendRes.error.message };
-                  }
-                  return { ok: true };
-                }}
-                onCancel={() => {
-                  setResetSuccess(false);
-                  setForgotPasswordOpen(false);
-                }}
-              />
+                className="w-full min-h-[38px] px-3 rounded-[10px] text-[12.5px] font-medium text-[#6E6A65] hover:text-[#14110F] hover:bg-[rgba(20,17,15,0.035)] transition-colors cursor-pointer"
+              >
+                {isAr
+                  ? 'استخدام بريد إلكتروني آخر'
+                  : isFr
+                  ? 'Utiliser une autre adresse'
+                  : 'Use a different email'}
+              </button>
             </div>
           ) : (
             <form onSubmit={handleForgotPasswordSubmit} className="flex flex-col gap-4">
-              <p className="t-body text-[var(--muted)]">
-                {isAr
-                  ? 'أدخل عنوان البريد الإلكتروني المسجل وسنرسل لك رمزاً مكوناً من 6 أرقام لإعادة تعيين كلمة المرور.'
-                  : isFr
-                  ? 'Saisissez votre adresse e-mail enregistrée pour recevoir un code à 6 chiffres.'
-                  : 'Enter your registered email address and we will send you a 6-digit code to reset your password.'}
-              </p>
-
               {resetError && (
                 <div
+                  key={resetErrorShakeKey}
                   role="alert"
-                  data-sq="card"
-                  data-sq-border="solid"
-                  className="p-3 rounded-[var(--r-card,16px)] bg-[var(--danger-bg)] text-[var(--danger-fg)] [--sq-stroke:var(--danger-bdr)] t-small flex items-start gap-2"
+                  className="p-3.5 rounded-[12px] bg-[#FDF4F2] border border-[#9E2610]/20 text-[#9E2610] text-[13px] leading-[1.48] flex items-start gap-2.5"
                 >
-                  <AlertCircle size={16} strokeWidth={2} className="shrink-0 mt-0.5" aria-hidden="true" />
+                  <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-0.5" />
                   <span>{resetError}</span>
                 </div>
               )}
 
-              <LabelInput
-                field="ResetEmail"
-                type="email"
-                label={isAr ? 'البريد الإلكتروني' : isFr ? 'Adresse e-mail' : 'Account Email'}
-                value={resetEmail}
-                onChange={(val) => {
-                  setResetEmail(String(val));
-                  if (resetError) setResetError(null);
-                }}
-                invalid={Boolean(resetError)}
-                shakeKey={resetErrorShakeKey}
-                autoFocus
-                height={44}
-                corner={12}
-              />
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="login-reset-email"
+                  className="text-[12.5px] leading-[18px] font-medium text-[#4E4A46] px-0.5"
+                >
+                  {isAr ? 'البريد الإلكتروني' : isFr ? 'Adresse e-mail' : 'Email address'}
+                </label>
+                <input
+                  id="login-reset-email"
+                  type="email"
+                  autoFocus
+                  autoComplete="email"
+                  dir="ltr"
+                  value={resetEmail}
+                  onChange={(e) => {
+                    setResetEmail(e.target.value);
+                    if (resetError) setResetError(null);
+                  }}
+                  placeholder="name@company.com"
+                  className={`w-full h-12 px-4 rounded-[12px] text-[15px] leading-[22px] text-[#14110F] placeholder:text-[#9A948D] outline-none border transition-colors ${
+                    resetError
+                      ? 'bg-[#FDF7F5] border-[#C94114]/45 focus:border-[#C94114] focus:bg-[#FFFFFF]'
+                      : 'bg-[#FAF9F7] border-[rgba(20,17,15,0.10)] hover:border-[rgba(20,17,15,0.20)] focus:border-[#14110F] focus:bg-[#FFFFFF]'
+                  }`}
+                />
+              </div>
 
-              <div className="flex items-center gap-2 pt-1">
-                <AtriumButton
+              <div className="flex flex-col items-center gap-1.5 pt-1">
+                <button
+                  type="submit"
+                  data-no-liquid="true"
+                  disabled={isSendingReset}
+                  className="group w-full min-h-[48px] px-5 rounded-[13px] bg-[#14110F] hover:bg-[#26221F] active:scale-[0.99] disabled:opacity-45 disabled:cursor-not-allowed text-[#FFFFFF] text-[14.5px] leading-[18px] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_20px_-8px_rgba(20,17,15,0.40)] inline-flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#14110F] focus-visible:outline-offset-2"
+                >
+                  <span>
+                    {isSendingReset
+                      ? isAr
+                        ? 'جارٍ الإرسال...'
+                        : isFr
+                        ? 'Envoi en cours...'
+                        : 'Sending...'
+                      : isAr
+                      ? 'إرسال رابط إعادة التعيين'
+                      : isFr
+                      ? 'Envoyer le lien'
+                      : 'Send reset link'}
+                  </span>
+                  {!isSendingReset && (
+                    <ArrowRight
+                      size={16}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                      className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                    />
+                  )}
+                </button>
+
+                <button
                   type="button"
-                  variant="secondary"
-                  size="md"
-                  className="flex-1"
+                  data-no-liquid="true"
                   disabled={isSendingReset}
                   onClick={() => setForgotPasswordOpen(false)}
+                  className="w-full min-h-[38px] px-3 rounded-[10px] text-[13px] font-medium text-[#6E6A65] hover:text-[#14110F] hover:bg-[rgba(20,17,15,0.035)] transition-colors cursor-pointer disabled:opacity-40"
                 >
                   {isAr ? 'إلغاء' : isFr ? 'Annuler' : 'Cancel'}
-                </AtriumButton>
-                <AtriumButton
-                  type="submit"
-                  variant="primary"
-                  size="md"
-                  className="flex-1"
-                  disabled={isSendingReset}
-                >
-                  {isSendingReset
-                    ? isAr
-                      ? 'جارٍ الإرسال...'
-                      : isFr
-                      ? 'Envoi...'
-                      : 'Sending...'
-                    : isAr
-                    ? 'إرسال الرابط'
-                    : isFr
-                    ? 'Envoyer le lien'
-                    : 'Send Reset Link'}
-                </AtriumButton>
+                </button>
               </div>
             </form>
           )}

@@ -10,7 +10,6 @@ import {
 } from '../../services/store';
 import { t } from '../../utils/i18n';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
-import { OnboardingShowcaseCard } from './OnboardingShowcaseCard';
 import { OnboardingPasswordStep } from './OnboardingPasswordStep';
 import { LivePopoverPanel, popoverClasses } from '../ui/live/LivePopoverPanel';
 
@@ -28,7 +27,6 @@ export const CreatePasswordScreen: React.FC = () => {
       shallowEqualObjects
     );
   const isTempPasswordChange = passwordSetupReason === 'must_change_password';
-  const isRecovery = passwordSetupReason === 'password_recovery';
 
   const isAr = language === 'ar';
   const isFr = language === 'fr';
@@ -52,41 +50,40 @@ export const CreatePasswordScreen: React.FC = () => {
 
   return (
     <OnboardingBackdrop
-      variant="dark"
+      variant="light"
       stageMode="auth"
       ribPitch={14}
       blur={3}
       dir={isAr ? 'rtl' : 'ltr'}
-      className="dark selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
+      className="selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
     >
+      {/* True Viewport-Center Atrium Logo matching Onboarding */}
+      <div
+        aria-hidden="false"
+        className="pointer-events-none fixed top-[clamp(18px,2.8dvh,30px)] left-1/2 -translate-x-1/2 z-30 hidden lg:flex items-center justify-center"
+      >
+        <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 38 : 46} />
+      </div>
+
       <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col">
         <main
-          className={`relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] pt-[clamp(8px,1.5dvh,20px)] ${
-            !isTightHeight
-              ? 'pb-[clamp(8px,1.5dvh,20px)] overflow-visible'
-              : 'pb-[32px] overflow-y-auto'
+          className={`relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] pt-[clamp(16px,2.5dvh,28px)] lg:pt-[clamp(76px,10dvh,96px)] ${
+            !isTightHeight ? 'pb-[clamp(8px,1.5dvh,20px)] overflow-visible' : 'pb-[32px] overflow-y-auto'
           } flex-1 min-h-0 flex flex-col items-center`}
         >
           <div className="relative w-full min-h-0 flex-1 flex flex-col max-h-[860px] my-auto">
             <div
               style={{ '--cascade-base': '20ms' } as React.CSSProperties}
-              className="w-full min-h-full flex-1 flex flex-col justify-center lg:flex-row lg:items-stretch lg:justify-between lg:gap-[clamp(48px,5vw,96px)]"
+              className="w-full min-h-full flex-1 flex flex-col justify-center items-center"
             >
-              {/* Left Column: Same Showcase Carousel as Onboarding & Login */}
-              <div
-                style={{ '--cascade-idx': 0, '--cascade-step': '46ms', '--cascade-y': '24px', '--cascade-scale': '0.97' } as React.CSSProperties}
-                className="onb-cascade-item hidden lg:flex shrink-0 h-full min-h-0 flex-col items-center justify-center"
-              >
-                <OnboardingShowcaseCard isAr={isAr} />
-              </div>
-
-              {/* Right Column: Floating Password Setup Form */}
-              <div className="w-full max-w-[560px] lg:flex-1 lg:min-w-[420px] lg:max-w-[560px] mx-auto lg:mx-0 h-full min-h-0 flex flex-col justify-center gap-[clamp(20px,3dvh,28px)] py-[clamp(8px,1.5dvh,16px)] overflow-visible">
-                {/* Top Row: Brand Anchor + Language Switcher */}
+              {/* Centered Password Setup Form */}
+              <div className="w-full max-w-[460px] mx-auto min-h-0 flex flex-col justify-center gap-[clamp(20px,2.8dvh,28px)] py-[clamp(8px,1.5dvh,16px)] overflow-visible">
+                {/* Top Row: Mobile Brand Anchor + Language Switcher */}
                 <div className="flex flex-col gap-[clamp(16px,2.2dvh,22px)] shrink-0">
-                  <div className="flex items-center justify-between gap-3">
-                    <AtriumLogo variant="horizontal" tone="on-black" height={isCompactHeight ? 32 : 40} />
-
+                  <div className="flex lg:hidden items-center justify-center">
+                    <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 34 : 40} />
+                  </div>
+                  <div className="flex items-center justify-end gap-3">
                     <div className="relative z-30">
                       <button
                         ref={setLangAnchorEl}
@@ -98,7 +95,7 @@ export const CreatePasswordScreen: React.FC = () => {
                         onClick={() => setLangMenuOpen((v) => !v)}
                         className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-white/[0.06] hover:bg-white/[0.12] [--sq-stroke:rgba(255,255,255,0.14)] text-white t-small font-medium flex items-center gap-[var(--btn-sm-gap,6px)] transition-colors cursor-pointer"
                       >
-                        <Globe size={15} strokeWidth={2} className="text-[var(--brand-on-dark)] shrink-0" aria-hidden="true" />
+                        <Globe size={15} strokeWidth={2} className="text-[var(--ob-text-muted)] shrink-0" aria-hidden="true" />
                         <span>{language === 'ar' ? 'العربية' : language === 'fr' ? 'Français' : 'English'}</span>
                         {isLanguageAuto && (
                           <span
@@ -112,7 +109,7 @@ export const CreatePasswordScreen: React.FC = () => {
                         anchor={langAnchorEl}
                         open={langMenuOpen}
                         role="menu"
-                        theme="dark"
+                        theme="light"
                         placement="bottom-end"
                         width={192}
                         focus="first"
@@ -163,15 +160,7 @@ export const CreatePasswordScreen: React.FC = () => {
                   {/* Editorial Header matching Onboarding */}
                   <div className="flex flex-col gap-[clamp(8px,1.1dvh,10px)] items-start text-start">
                     <h1 className="onboarding-title text-[var(--ob-text-heading,#FFF5EE)]">
-                      {isRecovery ? (
-                        isAr ? (
-                          'إعادة تعيين كلمة المرور'
-                        ) : isFr ? (
-                          'Réinitialiser votre mot de passe'
-                        ) : (
-                          'Reset your password'
-                        )
-                      ) : isTempPasswordChange ? (
+                      {isTempPasswordChange ? (
                         isAr ? (
                           'تغيير كلمة المرور المؤقتة'
                         ) : isFr ? (
@@ -193,54 +182,17 @@ export const CreatePasswordScreen: React.FC = () => {
                         </>
                       )}
                     </h1>
-                    <p
-                      className={`text-[var(--ob-text-muted,#D9BEB0)] ${
-                        isTightHeight ? 't-small line-clamp-2' : 't-small sm:text-[15px] leading-relaxed'
-                      } max-w-[54ch]`}
-                    >
-                      {isRecovery
-                        ? displayEmail
-                          ? isAr
-                            ? `أدخل كلمة مرور جديدة لحسابك (${displayEmail}) لاستعادة الوصول.`
-                            : isFr
-                            ? `Saisissez un nouveau mot de passe pour ${displayEmail} afin de retrouver l’accès.`
-                            : `Enter a new password for ${displayEmail} to regain access to your account.`
-                          : isAr
-                          ? 'أدخل كلمة مرور جديدة لاستعادة الوصول إلى حسابك.'
-                          : isFr
-                          ? 'Saisissez un nouveau mot de passe pour retrouver l’accès à votre compte.'
-                          : 'Enter a new password to regain access to your account.'
-                        : isTempPasswordChange
-                        ? displayEmail
-                          ? isAr
-                            ? `لحماية حسابك (${displayEmail})، يرجى استبدال كلمة المرور المؤقتة بأخرى شخصية قبل الدخول.`
-                            : isFr
-                            ? `Pour sécuriser votre accès (${displayEmail}), veuillez remplacer votre mot de passe temporaire avant d’entrer.`
-                            : `To secure your access (${displayEmail}), replace your temporary password before entering your workspace.`
-                          : isAr
-                          ? 'يرجى استبدال كلمة المرور المؤقتة بكلمة مرور شخصية قبل الدخول.'
-                          : isFr
-                          ? 'Veuillez remplacer votre mot de passe temporaire avant d’entrer.'
-                          : 'Replace your temporary password before entering your workspace.'
-                        : displayEmail
-                        ? isAr
-                          ? `تم ربط حساب Google (${displayEmail}). قم بتعيين كلمة مرور لحماية حسابك والمتابعة.`
-                          : isFr
-                          ? `Compte Google connecté (${displayEmail}). Définissez un mot de passe pour sécuriser votre accès et continuer.`
-                          : `Google account connected (${displayEmail}). Set a password to secure your access and continue.`
-                        : isAr
-                        ? 'قم بتعيين كلمة مرور لحسابك لحماية الوصول والمتابعة.'
-                        : isFr
-                        ? 'Définissez un mot de passe pour sécuriser votre accès et continuer.'
-                        : 'Set a password to secure your access and continue.'}
-                    </p>
+                    {displayEmail && (
+                      <span className="t-small font-medium text-[var(--ob-text-muted)]">
+                        {displayEmail}
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 <OnboardingPasswordStep
                   language={language}
                   email={displayEmail}
-                  mode={isRecovery ? 'recovery' : 'initial'}
                   onSuccess={async () => {
                     await completeInitialPasswordSetupAction();
                   }}

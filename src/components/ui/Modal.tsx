@@ -34,6 +34,7 @@ interface ModalProps {
   triggerRef?: React.RefObject<HTMLElement | null>;
   originElement?: HTMLElement | null;
   isPrintModal?: boolean;
+  closeOnEscape?: boolean;
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -48,6 +49,7 @@ export const Modal: React.FC<ModalProps> = ({
   triggerRef,
   originElement,
   isPrintModal = false,
+  closeOnEscape = true,
 }) => {
   const widthClasses: Record<NonNullable<ModalProps['maxWidth']>, string> = {
     sm: 'max-w-md',
@@ -67,6 +69,7 @@ export const Modal: React.FC<ModalProps> = ({
       triggerRef={triggerRef}
       originElement={originElement}
       isPrintModal={isPrintModal}
+      closeOnEscape={closeOnEscape}
       maxWidthClass={isPrintModal ? `${widthClasses[maxWidth]} print:max-w-none` : widthClasses[maxWidth]}
       zIndexClass="z-[9990]"
       scrimClassName={isPrintModal ? 'print:p-0 print:bg-white print:static print:z-auto' : undefined}
@@ -76,8 +79,8 @@ export const Modal: React.FC<ModalProps> = ({
         data-sq-border="solid"
         className={`relative w-full max-h-[90dvh] flex flex-col overflow-hidden bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] ${isPrintModal ? 'print:max-h-none print:overflow-visible print:border-0 print:shadow-none' : ''}`}
       >
-        {/* Header */}
-        <div className={`flex items-center justify-between gap-[var(--s4,16px)] p-[var(--modal-pad,24px)] pb-[var(--s4,16px)] border-b border-[var(--atr-divider)] shrink-0 ${isPrintModal ? 'print:hidden' : ''}`}>
+        {/* Header — borderless, separated by typography and whitespace */}
+        <div className={`flex items-center justify-between gap-[var(--s4,16px)] px-[var(--modal-pad,28px)] pt-[var(--modal-pad,28px)] pb-[var(--s4,16px)] shrink-0 ${isPrintModal ? 'print:hidden' : ''}`}>
           <h2 className="t-dialog text-[var(--ink)] truncate min-w-0">
             {title}
           </h2>
@@ -85,7 +88,7 @@ export const Modal: React.FC<ModalProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="p-[var(--modal-pad,24px)] flex-1 min-h-0 overflow-y-auto">
+        <div className="px-[var(--modal-pad,28px)] pb-[var(--modal-pad,28px)] pt-[var(--s2,8px)] flex-1 min-h-0 overflow-y-auto">
           {isLoading ? (
             <SkeletonModalForm fieldsCount={skeletonFieldsCount} />
           ) : (

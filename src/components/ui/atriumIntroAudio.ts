@@ -340,47 +340,50 @@ export function createAtriumIntroAudioEngine(
     if (scheduled || isDisposed || !bloomFilter) return;
     scheduled = true;
 
+    const AUDIO_PACE = 1.35;
     const baseCtxTime = ctx.currentTime;
 
-    // ── PART 1: "ta — DUM" (Two tactile knocks, 100ms apart) ──────────────────
+    // ── PART 1: "ta — DUM" (Two tactile knocks, softly spaced with visual bloom) ──
     // Knock 1 ("ta"): tight warm stone/wood tap as the core diamond settles
-    scheduleTactileKnock(ctx, baseCtxTime, 0.14, playheadSec, {
+    scheduleTactileKnock(ctx, baseCtxTime, 0.14 * AUDIO_PACE, playheadSec, {
       startHz: 270,
       endHz: 112,
-      bodyDur: 0.085,
+      bodyDur: 0.095,
       bodyPeak: 0.24,
       woodCenterHz: 880,
       woodPeak: 0.16,
-      wetAmount: 0.22,
+      wetAmount: 0.24,
       pan: -0.05,
     });
 
     // Knock 2 ("DUM"): deeper resonant wood + sub-anvil weight as the 4 petals burst open
-    scheduleTactileKnock(ctx, baseCtxTime, 0.24, playheadSec, {
+    scheduleTactileKnock(ctx, baseCtxTime, 0.24 * AUDIO_PACE, playheadSec, {
       startHz: 225,
       endHz: 73.42, // D2
-      bodyDur: 0.14,
+      bodyDur: 0.16,
       bodyPeak: 0.32,
       woodCenterHz: 700,
       woodPeak: 0.2,
       subWeightHz: 73.42,
       subWeightPeak: 0.28,
-      wetAmount: 0.34,
+      wetAmount: 0.36,
       pan: 0.04,
     });
 
     // ── PART 2: "MMMMM" (One single wide reversed-swell chord bloom) ──────────
     // Warm Dmaj9/sus2 open voicing swelling from Knock 2 into the colorful peak,
-    // then gently darkening into obsidian stillness
-    const bloomStart = 0.26;
-    const bloomPeak = 1.24;
-    const bloomEnd = 2.72;
+    // then gently softening into the pure-white auth reveal
+    const bloomStart = 0.26 * AUDIO_PACE;
+    const bloomPeak = 1.24 * AUDIO_PACE;
+    const bloomEnd = 2.74 * AUDIO_PACE;
+    const filterPeakAt = 1.3 * AUDIO_PACE;
+    const filterHoldAt = 1.66 * AUDIO_PACE;
 
-    // Filter breathes open during the swell (0.26 -> 1.30s), holds across peak, then closes softly (1.65 -> 2.72s)
-    if (playheadSec < 1.3) {
+    // Filter breathes open during the swell, holds across peak, then closes softly
+    if (playheadSec < filterPeakAt) {
       const fStart = baseCtxTime + Math.max(0, bloomStart - playheadSec);
-      const fPeak = baseCtxTime + Math.max(0.05, 1.3 - playheadSec);
-      const fHold = baseCtxTime + Math.max(0.08, 1.65 - playheadSec);
+      const fPeak = baseCtxTime + Math.max(0.05, filterPeakAt - playheadSec);
+      const fHold = baseCtxTime + Math.max(0.08, filterHoldAt - playheadSec);
       const fEnd = baseCtxTime + Math.max(0.16, bloomEnd - playheadSec);
       bloomFilter.frequency.setValueAtTime(750, fStart);
       bloomFilter.frequency.exponentialRampToValueAtTime(3400, fPeak);
@@ -423,11 +426,14 @@ export function createAtriumIntroAudioEngine(
       });
     }
 
-    // Subtle reversed-air halo tucked beneath the chord swell (0.28s -> 1.55s)
-    if (pinkBuffer && playheadSec < 1.5) {
-      const airStart = baseCtxTime + Math.max(0, 0.28 - playheadSec);
-      const airPeak = baseCtxTime + Math.max(0.05, 1.12 - playheadSec);
-      const airEnd = baseCtxTime + Math.max(0.12, 1.62 - playheadSec);
+    // Subtle reversed-air halo tucked beneath the chord swell
+    const airStartSec = 0.28 * AUDIO_PACE;
+    const airPeakSec = 1.12 * AUDIO_PACE;
+    const airEndSec = 1.62 * AUDIO_PACE;
+    if (pinkBuffer && playheadSec < airEndSec - 0.12) {
+      const airStart = baseCtxTime + Math.max(0, airStartSec - playheadSec);
+      const airPeak = baseCtxTime + Math.max(0.05, airPeakSec - playheadSec);
+      const airEnd = baseCtxTime + Math.max(0.12, airEndSec - playheadSec);
 
       const airSrc = ctx.createBufferSource();
       airSrc.buffer = pinkBuffer;

@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useLayoutEffect, useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PopoverMenuController, calculatePopoverPlacement } from '../../../utils/atriumSprings';
 
@@ -77,8 +77,11 @@ export function LivePopoverPanel({
     const panel = panelRef.current;
     const ctrl = controllerRef.current;
     if (!panel || !anchor || !ctrl) return;
+    if (!anchor.isConnected) return;
 
     const anchorRect = anchor.getBoundingClientRect();
+    if (anchorRect.width === 0 && anchorRect.height === 0) return;
+
     if (width === 'anchor') {
       panel.style.width = `${Math.round(anchorRect.width)}px`;
     } else if (typeof width === 'number') {
@@ -105,8 +108,8 @@ export function LivePopoverPanel({
 
   const shouldMount = mounted || open;
 
-  // Setup PopoverMenuController
-  useEffect(() => {
+  // Setup PopoverMenuController synchronously before paint so there is zero frame-1 jump
+  useLayoutEffect(() => {
     if (!shouldMount) return;
     const panel = panelRef.current;
     const hl = hlRef.current;
@@ -133,8 +136,8 @@ export function LivePopoverPanel({
     };
   }, [shouldMount, anchor, updatePosition, handleClosed]);
 
-  // Re-measure height & placement when dynamic content (e.g. search filtering) changes while open
-  useEffect(() => {
+  // Re-measure height & placement when dynamic content (e.g. saved filters / inline form) changes while open
+  useLayoutEffect(() => {
     if (!open) return;
     const ctrl = controllerRef.current;
     const panel = panelRef.current;
@@ -142,6 +145,19 @@ export function LivePopoverPanel({
     ctrl.measure();
     updatePosition();
   }, [open, children, updatePosition]);
+
+  // Keep height & clamped placement accurate if panel resizes asynchronously (e.g. inline save form, validation alert)
+  useEffect(() => {
+    if (!open || typeof ResizeObserver === 'undefined') return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const ro = new ResizeObserver(() => {
+      controllerRef.current?.measure();
+      updatePosition();
+    });
+    ro.observe(panel);
+    return () => ro.disconnect();
+  }, [open, updatePosition]);
 
   // Handle open state transition
   useEffect(() => {
@@ -215,16 +231,24 @@ export function LivePopoverPanel({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      const panel = panelRef.current;
+      if (!panel) return;
+
       if (e.key === 'Escape') {
+        const openPopovers = document.querySelectorAll('[data-atr-popover-open="true"]');
+        if (openPopovers.length > 0 && openPopovers[openPopovers.length - 1] !== panel) {
+          return;
+        }
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (activeEl?.dataset?.atrEscLocal === 'true' && panel.contains(activeEl)) {
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         closeRef.current?.('escape');
         anchor.focus?.();
         return;
       }
-
-      const panel = panelRef.current;
-      if (!panel) return;
 
       const active = document.activeElement as HTMLElement | null;
       const inInput = active?.tagName === 'INPUT' || active?.tagName === 'TEXTAREA';
@@ -257,7 +281,13 @@ export function LivePopoverPanel({
       }
     };
 
-    const onReposition = () => updatePosition();
+    const onReposition = (e?: Event) => {
+      const panel = panelRef.current;
+      if (panel && e?.target instanceof Node && panel.contains(e.target)) {
+        return;
+      }
+      updatePosition();
+    };
 
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
@@ -289,6 +319,7 @@ export function LivePopoverPanel({
       tabIndex={-1}
       style={{
         zIndex: 'var(--atr-z-popover, 10050)',
+        visibility: 'hidden',
         pointerEvents: open ? 'auto' : 'none',
         ...style,
       }}

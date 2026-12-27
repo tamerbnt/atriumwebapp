@@ -1,4 +1,12 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import {
+  isNotificationInHistory,
+  isNotificationInInbox,
+  isNotificationInWorkspace,
+  normalizeLegacyNotification,
+  resolveServerNotificationId,
+  upsertGroupedNotification,
+} from '../utils/notificationCenter';
 import { invokeSearchCacheReset } from '../utils/search/searchCacheRegistry';
 import { emitGuideAction, guideController } from '../guide/guideStore';
 import { notifyModalActionFeedback } from '../atrium/motion/modalMorphContext';
@@ -12375,6 +12383,18 @@ export function checkInMemberAction(
   return atriumActions.checkInMember(id, options);
 }
 
+export function seedMockMembersForBranchAction(branchId: string, mockMembers: Member[]): boolean {
+  if (!branchId || mockMembers.length === 0 || isSupabaseConfigured()) return false;
+  const alreadyHasMembers = globalState.members.some((m) => m.facilityId === branchId);
+  if (alreadyHasMembers) return false;
+  globalState = {
+    ...globalState,
+    members: [...mockMembers, ...globalState.members],
+  };
+  notify(true);
+  return true;
+}
+
 const EMPTY_PLANS: MembershipPlan[] = [];
 
 // Module-level singletons to prevent race conditions across multiple hook consumers
@@ -13267,38 +13287,145 @@ export function resumeToast(id: string) {
   notify(false, true);
 }
 
-export function markNotificationAsRead(id: string) {
+export function markNotificationAsRead(id: string, read = true): string | null {
+  const now = Date.now();
+  let serverId: string | null = null;
   globalState = {
     ...globalState,
-    notifications: (globalState.notifications || []).map((n) =>
-      n.id === id ? { ...n, read: true } : n
-    ),
+    notifications: (globalState.notifications || []).map((n) => {
+      if (n.id !== id) return n;
+      serverId = resolveServerNotificationId(n);
+      return { ...n, read, readAt: read ? now : null };
+    }),
   };
   notify();
+  return serverId;
 }
 
-export function markAllNotificationsAsRead() {
+export function markAllNotificationsAsRead(): string[] {
+  const bizId = globalState.currentBusinessId || '';
+  const branchId = globalState.currentBranchId || bizId;
+  const now = Date.now();
+  const serverIds: string[] = [];
   globalState = {
     ...globalState,
-    notifications: (globalState.notifications || []).map((n) => ({ ...n, read: true })),
+    notifications: (globalState.notifications || []).map((n) => {
+      if (
+        !n.read &&
+        isNotificationInInbox(n) &&
+        isNotificationInWorkspace(n, bizId, branchId)
+      ) {
+        const sid = resolveServerNotificationId(n);
+        if (sid) serverIds.push(sid);
+        return { ...n, read: true, readAt: now };
+      }
+      return n;
+    }),
   };
   notify();
+  return serverIds;
 }
 
-export function clearAllNotifications() {
+export function archiveNotification(id: string): string | null {
+  const now = Date.now();
+  let serverId: string | null = null;
   globalState = {
     ...globalState,
-    notifications: [],
+    notifications: (globalState.notifications || []).map((n) => {
+      if (n.id !== id) return n;
+      serverId = resolveServerNotificationId(n);
+      return {
+        ...n,
+        read: true,
+        readAt: n.readAt ?? now,
+        archivedAt: now,
+      };
+    }),
   };
   notify();
+  return serverId;
 }
 
-export function removeNotification(id: string) {
+export function clearAllNotifications(): string[] {
+  const bizId = globalState.currentBusinessId || '';
+  const branchId = globalState.currentBranchId || bizId;
+  const now = Date.now();
+  const serverIds: string[] = [];
   globalState = {
     ...globalState,
-    notifications: (globalState.notifications || []).filter((n) => n.id !== id),
+    notifications: (globalState.notifications || []).map((n) => {
+      if (
+        isNotificationInInbox(n) &&
+        isNotificationInWorkspace(n, bizId, branchId)
+      ) {
+        const sid = resolveServerNotificationId(n);
+        if (sid) serverIds.push(sid);
+        return {
+          ...n,
+          read: true,
+          readAt: n.readAt ?? now,
+          archivedAt: now,
+        };
+      }
+      return n;
+    }),
   };
   notify();
+  return serverIds;
+}
+
+export function clearNotificationHistory(): { businessId: string; branchId: string } {
+  const bizId = globalState.currentBusinessId || '';
+  const branchId = globalState.currentBranchId || bizId;
+  globalState = {
+    ...globalState,
+    notifications: (globalState.notifications || []).filter((n) => {
+      if (!isNotificationInWorkspace(n, bizId, branchId)) return true;
+      return !isNotificationInHistory(n);
+    }),
+  };
+  notify();
+  return { businessId: bizId, branchId };
+}
+
+export function removeNotification(id: string): string | null {
+  return archiveNotification(id);
+}
+
+export function mergeRemoteNotifications(
+  items: AppNotification[],
+  expectedBusinessId?: string,
+  expectedBranchId?: string
+): void {
+  if (!Array.isArray(items) || items.length === 0) return;
+  const activeBiz = globalState.currentBusinessId || '';
+  const activeBranch = globalState.currentBranchId || activeBiz;
+  if (
+    expectedBusinessId &&
+    (expectedBusinessId !== activeBiz ||
+      (expectedBranchId && expectedBranchId !== activeBranch))
+  ) {
+    return;
+  }
+
+  let nextList = globalState.notifications || [];
+  let changed = false;
+  for (let i = 0; i < items.length; i++) {
+    const normalized = normalizeLegacyNotification(items[i]);
+    if (!normalized) continue;
+    const res = upsertGroupedNotification(nextList, normalized, {
+      isRemoteHydration: true,
+    });
+    nextList = res.list;
+    changed = true;
+  }
+  if (changed) {
+    globalState = {
+      ...globalState,
+      notifications: nextList,
+    };
+    notify();
+  }
 }
 
 export function addNotification(
@@ -13575,31 +13702,52 @@ export function showToast(
       ? 'system'
       : 'activity';
 
-  const newNotification: AppNotification = {
-    id: `notif-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    title,
-    message,
-    type,
-    category: notifCategory,
-    read: false,
-    createdAt: Date.now(),
-    action: hasUndo && undoHandler
-      ? { label: undoLabel, onClick: undoHandler }
-      : action,
+  const explicitSkipHistory = !isString && Boolean(toastInputOrMessage.skipHistory);
+  const skipSound = !isString && Boolean(toastInputOrMessage.skipSound);
+  const shouldLogToNotifications =
+    !explicitSkipHistory &&
+    !hasUndo &&
+    (type === 'error' ||
+      type === 'warning' ||
+      syncStatus === 'error' ||
+      syncStatus === 'conflict');
+
+  const notifBusinessId = globalState.currentBusinessId || '';
+  const notifBranchId = globalState.currentBranchId || notifBusinessId;
+  const nowTs = Date.now();
+  const appendToastToNotifications = (list: AppNotification[]): AppNotification[] => {
+    const candidate: AppNotification = {
+      id: `notif-${nowTs}-${Math.random().toString(36).substring(2, 7)}`,
+      businessId: notifBusinessId,
+      branchId: notifBranchId,
+      businessCategory: category,
+      kind: syncStatus === 'error' || syncStatus === 'conflict' ? 'sync_error' : type,
+      entityLabel,
+      table,
+      syncStatus,
+      title,
+      message,
+      type,
+      category: syncStatus === 'error' || syncStatus === 'conflict' ? 'system' : 'alert',
+      read: false,
+      createdAt: nowTs,
+      firstOccurredAt: nowTs,
+      lastOccurredAt: nowTs,
+      count: 1,
+      action,
+    };
+    return upsertGroupedNotification(list, candidate).list;
   };
 
-  const skipHistory = !isString && Boolean(toastInputOrMessage.skipHistory);
-  const skipSound = !isString && Boolean(toastInputOrMessage.skipSound);
-
-  if (!skipHistory && (type === 'error' || type === 'warning')) {
+  if (!explicitSkipHistory && (type === 'error' || type === 'warning')) {
     notifyModalActionFeedback(type);
   }
 
   if ((currentIsCritical && !incomingIsCritical) || (currentIsActiveUndo && incomingIsRoutinePlain)) {
-    if (!skipHistory) {
+    if (shouldLogToNotifications) {
       globalState = {
         ...globalState,
-        notifications: [newNotification, ...(globalState.notifications || [])].slice(0, 60),
+        notifications: appendToastToNotifications(globalState.notifications || []),
       };
       notify();
     }
@@ -13619,9 +13767,9 @@ export function showToast(
     ...globalState,
     // MaxVisibleToasts = 1 per desktop guide §2.4
     toasts: [newToast],
-    notifications: skipHistory
-      ? globalState.notifications || []
-      : [newNotification, ...(globalState.notifications || [])].slice(0, 60),
+    notifications: shouldLogToNotifications
+      ? appendToastToNotifications(globalState.notifications || [])
+      : globalState.notifications || [],
   };
   if (!skipSound && !toastPresentationSuppressed) {
     playFeedbackSound(type);

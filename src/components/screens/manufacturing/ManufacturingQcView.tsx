@@ -50,6 +50,7 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -638,10 +639,10 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
         renderCell: (o) => (
           <span
             className={`t-small font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1 ${
-              o.status === 'Completed'
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-            }`}
+ o.status === 'Completed'
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+ }`}
           >
             <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
             {o.status === 'Completed' ? (isAr ? 'مقبول ومعتمد' : 'Libéré Conforme') : isAr ? 'قيد الفحص' : 'En Contrôle'}
@@ -683,12 +684,44 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
   const activeBranchInfo = activeOrder ? resolveRecordBranch(activeOrder, branchesById, currentBranch, language) : null;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       {!embedded ? (
         <ScreenHeaderBar
           icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
           title={isAr ? 'الجودة' : isEn ? 'Quality' : 'Qualité'}
-          primaryAction={
+          kpis={
+          <ScreenKpisDropdownFromBanner
+        heading={isAr ? 'مؤشرات المطابقة ونسب الفاقد' : 'Indicateurs de Conformité & Maîtrise des Rebuts'}
+        language={language}
+        primaryCard={{
+          label: isAr ? 'دفعات مطابقة ومحَرّرة' : 'Lots Libérés Conformes',
+          badgeText: isAr ? 'مطابق ISO 9001' : 'AQL Validé',
+          count: releasedCount,
+          tone: 'emerald',
+          isActive: qcStatusFilter === 'libere',
+          onToggle: () => setQcStatusFilter((prev) => (prev === 'libere' ? 'All' : 'libere')),
+        }}
+        secondaryCard={{
+          label: isAr ? 'دفعات قيد الفحص / الحجر' : 'Lots En Contrôle / Attente',
+          badgeText: isAr ? 'فحص مخبري' : 'En contrôle',
+          count: pendingCount,
+          tone: 'terracotta',
+          isActive: qcStatusFilter === 'quarantaine',
+          onToggle: () => setQcStatusFilter((prev) => (prev === 'quarantaine' ? 'All' : 'quarantaine')),
+        }}
+        darkCard={{
+          label: isAr ? 'معدل المطابقة ونسبة الفاقد (1.2%)' : 'Conformité & Libération Lots',
+          badgeCount: orders.length,
+          badgePrefix: '',
+          badgeSuffix: isAr ? 'دفعة' : 'lots',
+          valueCount: 98.8,
+          valuePrefix: '',
+          valueSuffix: '%',
+          caption: isAr ? 'شهادات IANOR / ISO معتمدة 100%' : `Taux de rebut < ${scrapTolerancePercent}% (Seuil ISO)`,
+        }}
+      />
+        }
+        primaryAction={
             !isReadOnlyAuditor
               ? {
                   label: isAr ? 'فحص جودة جديد' : isEn ? 'New QC Check' : 'Nouveau Contrôle QC',
@@ -783,40 +816,10 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
         </div>
       )}
 
-      <ScreenKpiBanner
-        heading={isAr ? 'مؤشرات المطابقة ونسب الفاقد' : 'Indicateurs de Conformité & Maîtrise des Rebuts'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'دفعات مطابقة ومحَرّرة' : 'Lots Libérés Conformes',
-          badgeText: isAr ? 'مطابق ISO 9001' : 'AQL Validé',
-          count: releasedCount,
-          tone: 'emerald',
-          isActive: qcStatusFilter === 'libere',
-          onToggle: () => setQcStatusFilter((prev) => (prev === 'libere' ? 'All' : 'libere')),
-        }}
-        secondaryCard={{
-          label: isAr ? 'دفعات قيد الفحص / الحجر' : 'Lots En Contrôle / Attente',
-          badgeText: isAr ? 'فحص مخبري' : 'En contrôle',
-          count: pendingCount,
-          tone: 'terracotta',
-          isActive: qcStatusFilter === 'quarantaine',
-          onToggle: () => setQcStatusFilter((prev) => (prev === 'quarantaine' ? 'All' : 'quarantaine')),
-        }}
-        darkCard={{
-          label: isAr ? 'معدل المطابقة ونسبة الفاقد (1.2%)' : 'Conformité & Libération Lots',
-          badgeCount: orders.length,
-          badgePrefix: '',
-          badgeSuffix: isAr ? 'دفعة' : 'lots',
-          valueCount: 98.8,
-          valuePrefix: '',
-          valueSuffix: '%',
-          caption: isAr ? 'شهادات IANOR / ISO معتمدة 100%' : `Taux de rebut < ${scrapTolerancePercent}% (Seuil ISO)`,
-        }}
-      />
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={isAr ? 'سجل الفحص المخبري ومراقبة الجودة (QC / ISO)' : 'Registre des Contrôles Qualité Libératoires (AQL)'}
+          ariaLabel={isAr ? 'سجل الفحص المخبري ومراقبة الجودة (QC / ISO)' : 'Registre des Contrôles Qualité Libératoires (AQL)'}
           liveRegionText={`${sortedOrders.length} lots`}
           language={language}
           searchQuery={searchQuery}
@@ -1241,9 +1244,6 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
           >
             <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)] print:hidden">
               <div className="flex items-center gap-3">
-                <div data-sq="tile" data-sq-border="none" className="w-10 h-10 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-semibold shrink-0">
-                  <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />
-                </div>
                 <h3 className="font-semibold t-card text-[var(--ink)]">
                   {isAr ? 'شهادة المطابقة الصناعية IANOR / ISO' : 'Certificat de Conformité & Libération Lot'}
                 </h3>
@@ -1392,7 +1392,6 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
           >
             <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
               <div className="flex items-center gap-2.5">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--atr-danger)]"><AlertCircle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h3 className="font-semibold t-card text-[var(--ink)]">
                   {t('step5_mfg_scrap_ncr_title', language)}
                 </h3>
@@ -1412,7 +1411,7 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
                 data-testid="mfg-cmup-hold-notice"
                 data-sq="card"
                 data-sq-border="solid"
-                className="border border-amber-400/40 bg-amber-50 dark:bg-amber-950/35 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200"
+                className="border border-amber-400/40 bg-amber-50 dark:bg-amber-950/35 px-3.5 py-2.5 t-small text-amber-900 dark:text-amber-200"
               >
                 {t('step5_cmup_held_notice', language)}
               </div>
@@ -1430,13 +1429,13 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
                   corner={12}
                 />
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-[var(--atr-ink-2)]">
+                  <label className="block t-small font-semibold text-[var(--atr-ink-2)]">
                     {isAr ? 'الخطورة' : isEn ? 'Severity' : 'Gravité'}
                   </label>
                   <select
                     value={scrapSeverity}
                     onChange={(e) => setScrapSeverity(e.target.value as 'Minor' | 'Major' | 'Critical')}
-                    className="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-black/15 dark:border-white/15 text-sm text-[var(--ink)]"
+                    className="w-full h-10 px-3 rounded-xl bg-[var(--card)] border border-black/15 dark:border-white/15 t-body text-[var(--ink)]"
                   >
                     <option value="Minor">{isAr ? 'طفيف' : isEn ? 'Minor' : 'Mineure'}</option>
                     <option value="Major">{isAr ? 'كبير' : isEn ? 'Major' : 'Majeure'}</option>
@@ -1470,11 +1469,11 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
         )}
       </KineticModalShell>
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="t-h4 font-semibold text-[var(--ink)]">
+              <h3 className="t-card font-semibold text-[var(--ink)]">
                 {isAr ? 'سجل فحوصات الجودة (QC)' : isEn ? 'QC Inspections Register' : 'Registre des Contrôles Qualité'}
               </h3>
               <p className="t-cap text-[var(--muted)]">
@@ -1529,12 +1528,12 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
                       </div>
                       <span
                         className={`px-2 py-0.5 rounded-full t-cap font-semibold shrink-0 ${
-                          isPass
-                            ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
-                            : isCond
-                            ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
-                            : 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
-                        }`}
+ isPass
+ ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+ : isCond
+ ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+ : 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
+ }`}
                       >
                         {isPass
                           ? isAr ? 'مطابق' : isEn ? 'Pass' : 'Conforme'
@@ -1638,7 +1637,7 @@ export const ManufacturingQcView: React.FC<ManufacturingQcViewProps> = ({ embedd
           dir={isAr ? 'rtl' : 'ltr'}
         >
           <div className="flex items-center justify-between gap-3">
-            <h2 className="t-h3 font-semibold text-[var(--ink)]">
+            <h2 className="t-pod font-semibold text-[var(--ink)]">
               {editingQc
                 ? isAr ? 'تعديل فحص الجودة' : isEn ? 'Edit QC Check' : 'Modifier le contrôle QC'
                 : isAr ? 'فحص جودة جديد' : isEn ? 'New QC Check' : 'Nouveau contrôle QC'}

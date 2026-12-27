@@ -1,101 +1,129 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { SupportedLanguage } from '../../types/index';
 import {
   BRAND_COLORS,
+  LOCKUP_METRICS,
   MARK_DIAMOND,
   MARK_PETALS,
+  WORDMARK_LETTERS,
+  WORDMARK_ORDER,
 } from '../../atrium/components/Logo/atriumBrandData';
+import { StairsTransitionCurtain, STAIRS_SWAP_DELAY_MS } from './StairsTransitionCurtain';
 
 export interface AtriumLaunchLoaderProps {
   isOpen: boolean;
+  /** Flips true after the ball clears the viewport + calm breathing room, triggering our column transition */
+  revealed?: boolean;
   language: SupportedLanguage;
   workspaceName?: string;
   categoryTitle?: string;
+  variant?: 'dark' | 'light';
 }
 
-const PETAL_VECTORS: ReadonlyArray<{
-  px: number;
-  py: number;
-  radialDeg: number;
-}> = [
-  { px: 24, py: -24, radialDeg: -45 }, // top-right
-  { px: 24, py: 24, radialDeg: 45 }, // bottom-right
-  { px: -24, py: 24, radialDeg: 135 }, // bottom-left
-  { px: -24, py: -24, radialDeg: -135 }, // top-left
-];
+const DESKTOP_LOCKUP_H = 82;
+const MOBILE_LOCKUP_H = 128;
+const LOGO_REVEAL_LEAD_MS = 120; // Reveal logo cleanly right as the white columns seal the screen
 
-const SWEEP_DURATION_MS = 1800;
-const PETAL_STAGGER_MS = 300;
-const SWEEP_BASE_DELAY_MS = 220;
+function getLoadingHeading(language: SupportedLanguage): string {
+  if (language === 'ar') return 'جارٍ تجهيز مساحتك';
+  if (language === 'fr') return 'Chargement de votre espace';
+  return 'Loading your space';
+}
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const read = () => {
+      const attrOff =
+        typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-atr-motion') === 'off';
+      setReduced(mq.matches || attrOff);
+    };
+    read();
+    mq.addEventListener?.('change', read);
+    return () => mq.removeEventListener?.('change', read);
+  }, []);
+
+  return reduced;
+}
+
+function useIsMobileViewport(): boolean {
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 1024 : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const update = () => setIsMobile(window.innerWidth < 1024);
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
+  return isMobile;
+}
 
 export const AtriumLaunchLoader: React.FC<AtriumLaunchLoaderProps> = ({
   isOpen,
+  revealed = true,
   language,
-  workspaceName,
-  categoryTitle,
+  variant = 'light',
 }) => {
+  const reducedMotion = usePrefersReducedMotion();
+  const isMobile = useIsMobileViewport();
   const isAr = language === 'ar';
-  const isFr = language === 'fr';
-  const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
-    typeof document !== 'undefined' ? Boolean(document.hidden) : false
+  const heading = getLoadingHeading(language);
+  const [showLogoState, setShowLogoState] = useState(false);
+  const [isCompactCols, setIsCompactCols] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
-  const [captionIndex, setCaptionIndex] = useState(0);
 
   useEffect(() => {
-    if (!isOpen || typeof document === 'undefined') return;
-    const handleVisibility = () => setIsTabHidden(Boolean(document.hidden));
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [isOpen]);
+    if (typeof window === 'undefined') return;
+    const update = () => setIsCompactCols(window.innerWidth < 768);
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
 
+  // Wait for the staggered white columns to seal the viewport, then unveil the living Atrium lockup
   useEffect(() => {
-    if (!isOpen) {
-      setCaptionIndex(0);
+    if (!isOpen || !revealed) {
+      setShowLogoState(false);
       return;
     }
-    if (isTabHidden) return;
-    const timer = window.setInterval(() => {
-      setCaptionIndex((prev) => (prev + 1) % 3);
-    }, 900);
-    return () => window.clearInterval(timer);
-  }, [isOpen, isTabHidden]);
-
-  const captions = useMemo(() => {
-    const targetName = (workspaceName || categoryTitle || '').trim();
-    if (isAr) {
-      return [
-        targetName
-          ? `تجهيز وحدات وأدوار «${targetName}»`
-          : 'تجهيز وحدات وأدوار مساحتك',
-        'تحضير الدليل التفاعلي وشاشات العمل',
-        'تنسيق بيئة التشغيل للدخول الفوري',
-      ];
+    if (reducedMotion) {
+      setShowLogoState(true);
+      return;
     }
-    if (isFr) {
-      return [
-        targetName
-          ? `Calibration des modules de « ${targetName} »`
-          : 'Calibration des modules de votre secteur',
-        'Préchargement du guide interactif et des vues',
-        'Finalisation de votre espace de travail',
-      ];
-    }
-    return [
-      targetName
-        ? `Calibrating modules for ${targetName}`
-        : 'Calibrating your vertical modules',
-      'Warming interactive guide & workspace views',
-      'Finalizing your ready-to-launch environment',
-    ];
-  }, [isAr, isFr, workspaceName, categoryTitle]);
+    const timer = window.setTimeout(() => {
+      setShowLogoState(true);
+    }, Math.max(0, STAIRS_SWAP_DELAY_MS - LOGO_REVEAL_LEAD_MS));
+    return () => window.clearTimeout(timer);
+  }, [isOpen, revealed, reducedMotion]);
 
   if (!isOpen) return null;
 
-  const heading = isAr
-    ? 'جارٍ تحضير مساحتك...'
-    : isFr
-    ? 'Nous préparons votre espace...'
-    : "We're preparing your space...";
+  const isDark = variant === 'dark';
+  const surfaceBg = isDark ? BRAND_COLORS.ink : BRAND_COLORS.paper;
+  const inkColor = isDark ? BRAND_COLORS.paper : BRAND_COLORS.ink;
+  const labelColor = isDark ? 'rgba(255, 255, 255, 0.56)' : 'rgba(20, 17, 15, 0.52)';
+
+  const lockupSpec = isMobile ? LOCKUP_METRICS.stacked : LOCKUP_METRICS.horizontal;
+  const svgH = isMobile ? MOBILE_LOCKUP_H : DESKTOP_LOCKUP_H;
+  const svgW = (svgH * lockupSpec.width) / lockupSpec.height;
+  const wordmarkTransform = isMobile
+    ? `translate(${LOCKUP_METRICS.stacked.wordTranslate[0]} ${LOCKUP_METRICS.stacked.wordTranslate[1]})`
+    : undefined;
+  const markTransform = isMobile
+    ? `translate(${LOCKUP_METRICS.stacked.markCenter[0]} ${LOCKUP_METRICS.stacked.markCenter[1]}) scale(${LOCKUP_METRICS.stacked.markScale})`
+    : `translate(${LOCKUP_METRICS.horizontal.markCenter[0]} ${LOCKUP_METRICS.horizontal.markCenter[1]})`;
+  const { iDotCenter, iDotScale } = LOCKUP_METRICS.horizontal;
+  const visible = revealed && (reducedMotion || showLogoState);
+  const animateAlive = visible && !reducedMotion;
 
   return (
     <div
@@ -103,175 +131,128 @@ export const AtriumLaunchLoader: React.FC<AtriumLaunchLoaderProps> = ({
       aria-live="polite"
       aria-label={heading}
       data-testid="atrium-launch-loader"
-      data-paused={isTabHidden ? 'true' : 'false'}
       dir={isAr ? 'rtl' : 'ltr'}
-      className="atr-loader-overlay fixed inset-0 z-[9985] flex flex-col items-center justify-center px-6 text-center select-none"
-      style={
-        {
-          backgroundColor: '#0C0A09',
-          backgroundImage:
-            'radial-gradient(circle at 50% 44%, rgba(207, 90, 46, 0.14) 0%, rgba(46, 13, 5, 0.18) 28%, rgba(12, 10, 9, 0.98) 68%)',
-          '--atr-sweep-dur': `${SWEEP_DURATION_MS}ms`,
-        } as React.CSSProperties
-      }
+      className="fixed inset-0 z-[9985] isolate overflow-hidden select-none pointer-events-none"
     >
-      {/* 2-Phase Sculptural 4-Petal Atrium Mark with Radial-Aligned Specular Sweeps */}
-      <div
-        className="relative w-[136px] h-[136px] sm:w-[156px] sm:h-[156px] flex items-center justify-center mb-7"
-        aria-hidden="true"
-      >
-        {/* Synced Ambient Ember Aura (GPU-composited opacity + scale only) */}
-        <div
-          className="atr-loader-aura absolute -inset-6 rounded-full pointer-events-none"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(207, 90, 46, 0.26) 0%, rgba(255, 125, 82, 0.08) 44%, transparent 72%)',
-          }}
+      {/* Signature Atrium staggered column wipe sweeping downward after the ball leaves frame */}
+      {revealed && !reducedMotion && (
+        <StairsTransitionCurtain
+          direction="reverse"
+          columnCount={isCompactCols ? 5 : 6}
+          isAr={isAr}
+          phase="enter"
+          tone="light"
         />
+      )}
 
-        <svg
-          viewBox="-312.5 -312.5 625 625"
-          className="relative z-10 w-full h-full overflow-visible"
-          fill="none"
+      {/* Calm Full-Viewport Living Logo Loading State (zero spinners, zero progress bars) */}
+      <div
+        className="absolute inset-0 z-[9999] flex flex-col items-center justify-center px-6"
+        style={{
+          backgroundColor: visible ? surfaceBg : 'transparent',
+          transition: reducedMotion ? 'none' : 'background-color 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
+      >
+        <div
+          className="flex flex-col items-center justify-center"
+          style={{
+            opacity: visible ? 1 : 0,
+            transform: visible
+              ? 'translate3d(0, 0, 0) scale(1)'
+              : 'translate3d(0, 10px, 0) scale(0.985)',
+            transition: reducedMotion
+              ? 'none'
+              : 'opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 580ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
         >
-          <defs>
-            {MARK_PETALS.map((d, idx) => (
-              <clipPath key={`clip-${idx}`} id={`atr-petal-clip-${idx}`}>
-                <path d={d} />
-              </clipPath>
-            ))}
-
-            <linearGradient id="atr-petal-beam-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0" />
-              <stop offset="22%" stopColor="#FF8252" stopOpacity="0.16" />
-              <stop offset="42%" stopColor="#FFC6A0" stopOpacity="0.52" />
-              <stop offset="50%" stopColor="#FFF9F4" stopOpacity="0.96" />
-              <stop offset="58%" stopColor="#FFC6A0" stopOpacity="0.52" />
-              <stop offset="78%" stopColor="#FF8252" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-            </linearGradient>
-
-            <radialGradient id="atr-petal-ember-grad" cx="50%" cy="50%" r="55%">
-              <stop offset="0%" stopColor="#FF9E75" stopOpacity="0.48" />
-              <stop offset="55%" stopColor="#CF5A2E" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="#CF5A2E" stopOpacity="0" />
-            </radialGradient>
-
-            <radialGradient id="atr-diamond-glow-grad" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#FF8F63" stopOpacity="0.34" />
-              <stop offset="65%" stopColor="#CF5A2E" stopOpacity="0.08" />
-              <stop offset="100%" stopColor="#CF5A2E" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-
-          {/* Subtle Radial Ember Core Halo */}
-          <circle cx="0" cy="0" r="150" fill="url(#atr-diamond-glow-grad)" />
-
-          {/* 4 Petals: Entrance Convergence + Exact Vector-Clipped Radial Sweeps + Bevel Rim */}
-          {MARK_PETALS.map((d, idx) => {
-            const vec = PETAL_VECTORS[idx];
-            const sweepDelay = `${SWEEP_BASE_DELAY_MS + idx * PETAL_STAGGER_MS}ms`;
-            return (
-              <g
-                key={`loader-petal-${idx}`}
-                className="atr-loader-petal-assemble"
-                style={
-                  {
-                    '--atr-px': `${vec.px}px`,
-                    '--atr-py': `${vec.py}px`,
-                    '--atr-asm-delay': `${idx * 55}ms`,
-                  } as React.CSSProperties
-                }
-              >
+          <svg
+            viewBox={lockupSpec.viewBox}
+            height={svgH}
+            width={svgW}
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="block overflow-visible"
+            aria-hidden="true"
+          >
+            <g transform={wordmarkTransform}>
+              {/* Calm left-to-right tonal light wave across 'atrium' letters */}
+              {WORDMARK_ORDER.map((ch, idx) => (
                 <path
-                  d={d}
-                  fill="#1C1917"
-                  stroke="rgba(255, 245, 238, 0.11)"
-                  strokeWidth={3.2}
-                  strokeLinejoin="round"
+                  key={ch}
+                  d={WORDMARK_LETTERS[ch]}
+                  fill={inkColor}
+                  style={{
+                    animation: animateAlive
+                      ? `atrium-letter-wave 2.1s cubic-bezier(0.45, 0, 0.55, 1) ${0.42 + idx * 0.085}s infinite`
+                      : 'none',
+                  }}
                 />
+              ))}
 
+              {/* Sympathetic quiet heartbeat on the orange 'i'-dot */}
+              <g transform={`translate(${iDotCenter[0]} ${iDotCenter[1]}) scale(${iDotScale})`}>
                 <g
-                  data-testid={`atr-loader-petal-${idx}`}
-                  clipPath={`url(#atr-petal-clip-${idx})`}
+                  style={{
+                    transformOrigin: '0px 0px',
+                    animation: animateAlive
+                      ? 'atrium-keystone-breath 1.85s cubic-bezier(0.45, 0, 0.55, 1) 0.15s infinite'
+                      : 'none',
+                  }}
                 >
-                  <g transform={`rotate(${vec.radialDeg})`}>
-                    <rect
-                      x="-20"
-                      y="-220"
-                      width="460"
-                      height="440"
-                      fill="url(#atr-petal-ember-grad)"
-                      className="atr-loader-wash"
-                      style={
-                        {
-                          '--atr-sweep-dur': `${SWEEP_DURATION_MS}ms`,
-                          '--atr-petal-delay': sweepDelay,
-                        } as React.CSSProperties
-                      }
-                    />
-                    <rect
-                      x="-220"
-                      y="-220"
-                      width="220"
-                      height="440"
-                      fill="url(#atr-petal-beam-grad)"
-                      className="atr-loader-beam"
-                      style={
-                        {
-                          '--atr-sweep-dur': `${SWEEP_DURATION_MS}ms`,
-                          '--atr-petal-delay': sweepDelay,
-                        } as React.CSSProperties
-                      }
-                    />
-                  </g>
+                  <path d={MARK_DIAMOND} fill={BRAND_COLORS.orange} />
                 </g>
-
-                <path
-                  d={d}
-                  fill="none"
-                  stroke="#FF9E75"
-                  strokeWidth={4.2}
-                  strokeLinejoin="round"
-                  className="atr-loader-rim"
-                  style={
-                    {
-                      '--atr-sweep-dur': `${SWEEP_DURATION_MS}ms`,
-                      '--atr-petal-delay': sweepDelay,
-                    } as React.CSSProperties
-                  }
-                />
               </g>
-            );
-          })}
+            </g>
 
-          {/* Center Core Diamond: Ignition Twist Entrance + Synced Heartbeat */}
-          <g className="atr-loader-diamond-wrap">
-            <path
-              d={MARK_DIAMOND}
-              fill={BRAND_COLORS.orange}
-              className="atr-loader-diamond"
-              style={
-                {
-                  '--atr-sweep-dur': `${SWEEP_DURATION_MS}ms`,
-                } as React.CSSProperties
-              }
-            />
-          </g>
-        </svg>
-      </div>
+            <g transform={markTransform}>
+              {/* Precision clockwise tonal cadence across all 4 petals (stays physically locked in place) */}
+              {MARK_PETALS.map((d, idx) => (
+                <g
+                  key={idx}
+                  data-testid={`atr-loader-petal-${idx}`}
+                  style={{
+                    animation: animateAlive
+                      ? `atrium-petal-pulse 1.85s cubic-bezier(0.45, 0, 0.55, 1) ${0.15 + idx * 0.22}s infinite`
+                      : 'none',
+                  }}
+                >
+                  <path d={d} fill={inkColor} />
+                </g>
+              ))}
 
-      {/* Typography Hierarchy */}
-      <div className="flex flex-col items-center gap-2 max-w-[36ch]">
-        <h2 className="t-dialog sm:text-[26px] font-bold tracking-tight text-[#FFF5EE]">
-          {heading}
-        </h2>
-        <p
-          key={captionIndex}
-          className="atr-tab-reveal t-small sm:text-[14px] font-medium text-[#D9BEB0]"
-        >
-          {captions[captionIndex]}
-        </p>
+              {/* Sympathetic quiet heartbeat on the center orange keystone */}
+              <g
+                className="atr-loader-diamond"
+                style={{
+                  transformOrigin: '0px 0px',
+                  animation: animateAlive
+                    ? 'atrium-keystone-breath 1.85s cubic-bezier(0.45, 0, 0.55, 1) 0.15s infinite'
+                    : 'none',
+                }}
+              >
+                <path d={MARK_DIAMOND} fill={BRAND_COLORS.orange} />
+              </g>
+            </g>
+          </svg>
+
+          <p
+            style={{
+              marginTop: 26,
+              color: labelColor,
+              letterSpacing: isAr ? '0' : '-0.01em',
+              opacity: visible ? 1 : 0,
+              transform: visible ? 'translate3d(0, 0, 0)' : 'translate3d(0, 5px, 0)',
+              transition: reducedMotion
+                ? 'none'
+                : 'opacity 460ms cubic-bezier(0.22, 1, 0.36, 1) 180ms, transform 500ms cubic-bezier(0.22, 1, 0.36, 1) 180ms',
+            }}
+            className={`text-[13.5px] leading-[20px] font-medium text-center whitespace-nowrap ${
+              isAr ? 'font-[var(--font-ar)]' : ''
+            }`}
+          >
+            {heading}
+          </p>
+        </div>
       </div>
     </div>
   );

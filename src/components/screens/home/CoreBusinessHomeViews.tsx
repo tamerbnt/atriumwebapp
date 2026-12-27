@@ -19,6 +19,7 @@ import {
   Building2,
   ClipboardList,
   Receipt,
+  BarChart3,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -64,12 +65,20 @@ import {
   HomeOperationalRow,
   HomeLiveHistoryPod,
   HomePreviewCard,
-  HomeAnchorCard,
+  HomeHealthCard,
   HomePreviewRow,
   HomeQuickAction,
-  type HomeAnchorStat,
+  type HomeHealthCheckItem,
+  type HomeHealthDropdownItem,
+  type HomeHealthStat,
   type HomePreviewCardConfig,
   CATEGORY_HOME_RATIO,
+  isSameLocalDay,
+  formatNextSlotHint,
+  sumTodayAmounts,
+  buildAppSyncCheck,
+  getHealthVerdictHeadline,
+  resolveHealthVerdict,
   l3,
 } from '../../common/home';
 import {
@@ -103,6 +112,8 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
     payrollBatches,
     ccpSlips,
     equipment,
+    networkMode,
+    isSyncing,
   } = useAtriumSelector(
     (s) => ({
       role: s.activePmRole || 'direction',
@@ -118,6 +129,8 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
       payrollBatches: selectCurrentPmPayrollBatchesFromState(s),
       ccpSlips: selectCurrentPmCcpSlipsFromState(s),
       equipment: selectCurrentPmEquipmentStockFromState(s),
+      networkMode: s.networkMode,
+      isSyncing: Boolean(s.isSyncing),
     }),
     shallowEqualObjects
   );
@@ -230,13 +243,13 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
 
   const roleConfig = useMemo<{
     dashboardTarget: 'pm_dir_dashboard' | null;
-    anchor: {
-      eyebrow?: string;
-      headline: string;
+    health: {
       summary: string;
-      stats: HomeAnchorStat[];
-      targetScreen: ActiveScreen;
-      targetPmSubScreen: string;
+      ctaLabel: string;
+      onCtaClick: () => void;
+      checks: HomeHealthCheckItem[];
+      stats: HomeHealthStat[];
+      isFreshEmpty: boolean;
     };
     priorityCard: HomePreviewCardConfig;
     primaryCards: HomePreviewCardConfig[];
@@ -246,47 +259,160 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
       setScreenAction(screen);
       setActivePmSubScreenAction(sub);
     };
+    const pendingExpenses = expenses.filter((e) => e.status === 'pending_direction_approval');
+    const pendingPayrolls = payrollBatches.filter((b) => b.status === 'pending_direction_approval');
+    const pendingBats = bats.filter((b) => b.approvalStatus === 'pending_review');
+    const revisionBats = bats.filter((b) => b.approvalStatus === 'revision_requested');
+    const openPrints = printOrders.filter((po) => po.status !== 'delivered');
+    const liveMissions = missions.filter((m) => m.status === 'live_today');
+    const activeProjects = projects.filter((p) => p.status !== 'closed' && p.status !== 'completed');
+    const reviewTalents = talents.filter((t) => t.status === 'in_review');
+    const verifiedTalents = talents.filter((t) => t.isHrVerified);
+    const unverifiedTalents = talents.filter((t) => !t.isHrVerified);
+    const lateAttendances = attendances.filter((a) => a.status === 'late');
+    const maintEquipment = equipment.filter((eq) => eq.currentStatus === 'in_maintenance');
+    const inStockEquipment = equipment.filter((eq) => eq.currentStatus === 'in_stock');
+    const isFreshEmpty =
+      projects.length === 0 &&
+      missions.length === 0 &&
+      bats.length === 0 &&
+      talents.length === 0 &&
+      expenses.length === 0;
+    const appSync = buildAppSyncCheck(networkMode, isSyncing, language);
+
+    const makeBatDropdown = (list: typeof bats, screen: ActiveScreen, sub: string): HomeHealthDropdownItem[] =>
+      list.slice(0, 5).map((b) => ({
+        id: b.id,
+        primary: b.title,
+        secondary: [b.projectTitle, b.versionCode].filter(Boolean).join(' · '),
+        trailing: b.approvalStatus === 'revision_requested'
+          ? l3(language, 'Révision', 'Revision', 'مراجعة')
+          : l3(language, 'En revue', 'Pending', 'قيد المراجعة'),
+        state: b.approvalStatus === 'revision_requested' ? 'unhealthy' : 'attention',
+        onClick: () => goPm(screen, sub),
+      }));
+
+    const makeApprovalDropdown = (screen: ActiveScreen, sub: string): HomeHealthDropdownItem[] => [
+      ...pendingExpenses.slice(0, 3).map((e) => ({
+        id: e.id,
+        primary: e.title,
+        secondary: e.projectTitle || e.declaredByUserName,
+        trailing: formatMoney(e.amountDzd, currency),
+        state: 'attention' as const,
+        onClick: () => goPm(screen, sub),
+      })),
+      ...pendingPayrolls.slice(0, 3).map((b) => ({
+        id: b.id,
+        primary: b.batchNumber,
+        secondary: b.projectTitle,
+        trailing: formatMoney(b.totalAmountDzd, currency),
+        state: 'attention' as const,
+        onClick: () => goPm(screen, sub),
+      })),
+    ];
+
+    const makeProjectDropdown = (screen: ActiveScreen, sub: string): HomeHealthDropdownItem[] =>
+      activeProjects.slice(0, 5).map((p) => ({
+        id: p.id,
+        primary: p.title,
+        secondary: p.clientName || p.projectManagerName,
+        trailing: formatMoney(p.budgetCapDzd, currency),
+        state: 'healthy',
+        onClick: () => goPm(screen, sub),
+      }));
+
+    const makeMissionDropdown = (screen: ActiveScreen, sub: string): HomeHealthDropdownItem[] =>
+      missions.slice(0, 5).map((m) => ({
+        id: m.id,
+        primary: `${m.code} · ${m.title}`,
+        secondary: [m.wilayaName, m.venueName].filter(Boolean).join(' · '),
+        trailing: m.dailyStartHour,
+        state: m.status === 'live_today' ? 'healthy' : m.status === 'cancelled' ? 'unhealthy' : 'attention',
+        onClick: () => goPm(screen, sub),
+      }));
 
     if (role === 'chef_projet') {
+      const checks: HomeHealthCheckItem[] = [
+        appSync.check,
+        {
+          id: 'bat-rev',
+          label: l3(language, 'Révisions BAT', 'BAT revisions', 'تعديلات BAT'),
+          state: revisionBats.length > 0 ? 'unhealthy' : 'healthy',
+          detail: `${revisionBats.length} ${l3(language, 'à reprendre', 'requested', 'مطلوبة')}`,
+          onClick: () => goPm('pm_cp_files', 'bat'),
+        },
+        {
+          id: 'bat-pend',
+          label: l3(language, 'BAT en attente', 'Pending proofs', 'ملفات معلقة'),
+          state: pendingBats.length > 0 ? 'attention' : 'healthy',
+          detail: `${pendingBats.length} ${l3(language, 'en revue', 'in review', 'للمراجعة')}`,
+          onClick: () => goPm('pm_cp_files', 'bat'),
+        },
+        {
+          id: 'prints',
+          label: l3(language, 'Impressions', 'Print orders', 'الطباعة'),
+          state: openPrints.length > 0 ? 'attention' : 'healthy',
+          detail: `${openPrints.length} ${l3(language, 'en cours', 'open', 'قيد التنفيذ')}`,
+          onClick: () => goPm('pm_cp_orders', 'orders'),
+        },
+        {
+          id: 'exp',
+          label: l3(language, 'Notes de frais', 'Expenses', 'المصاريف'),
+          state: pendingExpenses.length > 0 ? 'attention' : 'healthy',
+          detail: `${pendingExpenses.length} ${l3(language, 'à valider', 'pending', 'للاعتماد')}`,
+          onClick: () => goPm('pm_cp_expenses', 'expenses'),
+        },
+      ];
       return {
         dashboardTarget: null,
-        anchor: {
-          eyebrow: l3(language, 'AGENCE · CHEF DE PROJET', 'AGENCY · PROJECT LEAD', 'الوكالة · رئيس المشروع'),
-          headline:
-            bats.filter((b) => b.approvalStatus === 'pending_review').length > 0
-              ? l3(
-                  language,
-                  `${bats.filter((b) => b.approvalStatus === 'pending_review').length} BAT EN REVUE`,
-                  `${bats.filter((b) => b.approvalStatus === 'pending_review').length} BAT PENDING`,
-                  `${bats.filter((b) => b.approvalStatus === 'pending_review').length} ملفات قيد المراجعة`
-                )
-              : projects.length > 0
-              ? l3(
-                  language,
-                  `${projects.length} PROJET${projects.length > 1 ? 'S' : ''} ACTIF${projects.length > 1 ? 'S' : ''}`,
-                  `${projects.length} ACTIVE PROJECT${projects.length > 1 ? 'S' : ''}`,
-                  `${projects.length} مشاريع نشطة`
-                )
-              : l3(language, 'PORTEFEUILLE PRÊT', 'PORTFOLIO READY', 'المشاريع جاهزة'),
-          summary: l3(
-            language,
-            `${projects.length} projet(s) actif(s), ${printOrders.length} commande(s) impression et ${bats.length} livrable(s) BAT suivis.`,
-            `${projects.length} active project(s), ${printOrders.length} print order(s), and ${bats.length} BAT proof(s) tracked.`,
-            `${projects.length} مشاريع نشطة، ${printOrders.length} طلبات طباعة و${bats.length} ملفات متابعة.`
-          ),
+        health: {
+          summary:
+            revisionBats.length > 0
+              ? l3(language, `${revisionBats.length} maquette(s) demandent des corrections et ${openPrints.length} impression(s) sont en cours.`, `${revisionBats.length} proof(s) need changes and ${openPrints.length} print order(s) remain open.`, `${revisionBats.length} تصاميم تتطلب تعديلاً و${openPrints.length} طلبات طباعة مفتوحة.`)
+              : l3(language, `${activeProjects.length} projet(s) actif(s), ${openPrints.length} impression(s) ouverte(s) et ${pendingBats.length} BAT en revue.`, `${activeProjects.length} active project(s), ${openPrints.length} open print order(s), and ${pendingBats.length} BAT proof(s) in review.`, `${activeProjects.length} مشاريع نشطة، ${openPrints.length} طلبات طباعة و${pendingBats.length} ملفات للمراجعة.`),
+          ctaLabel: revisionBats.length > 0 || pendingBats.length > 0
+            ? l3(language, 'Ouvrir les BAT', 'Review proofs', 'مراجعة الملفات')
+            : l3(language, 'Voir les projets', 'Open projects', 'فتح المشاريع'),
+          onCtaClick: () =>
+            revisionBats.length > 0 || pendingBats.length > 0
+              ? goPm('pm_cp_files', 'bat')
+              : goPm('pm_cp_projects', 'portfolio'),
+          checks,
           stats: [
-            { value: projects.length, label: l3(language, 'Projets', 'Projects', 'المشاريع') },
-            { value: printOrders.length, label: l3(language, 'Impressions', 'Print orders', 'الطباعة') },
-            { value: bats.length, label: l3(language, 'BAT', 'BAT proofs', 'التصاميم') },
+            {
+              id: 'cp-proj',
+              value: activeProjects.length,
+              label: l3(language, 'Actifs', 'Active', 'نشطة'),
+              dropdownTitle: l3(language, 'Projets actifs', 'Active projects', 'المشاريع النشطة'),
+              dropdownItems: makeProjectDropdown('pm_cp_projects', 'portfolio'),
+              dropdownEmptyLabel: l3(language, 'Aucun projet actif', 'No active projects', 'لا توجد مشاريع نشطة'),
+              dropdownFooterLabel: l3(language, 'Ouvrir portefeuille', 'Open portfolio', 'فتح المشاريع'),
+              onDropdownFooterClick: () => goPm('pm_cp_projects', 'portfolio'),
+            },
+            {
+              id: 'cp-bat',
+              value: revisionBats.length + pendingBats.length,
+              label: l3(language, 'BAT ouverts', 'Open BAT', 'ملفات BAT'),
+              dropdownTitle: l3(language, 'BAT à traiter', 'Proofs to review', 'ملفات للمراجعة'),
+              dropdownItems: makeBatDropdown([...revisionBats, ...pendingBats], 'pm_cp_files', 'bat'),
+              dropdownEmptyLabel: l3(language, 'Tous les BAT sont validés', 'All proofs approved', 'جميع الملفات معتمدة'),
+              dropdownFooterLabel: l3(language, 'Ouvrir BAT', 'Open proofs', 'فتح الملفات'),
+              onDropdownFooterClick: () => goPm('pm_cp_files', 'bat'),
+            },
+            {
+              id: 'cp-print',
+              value: openPrints.length,
+              label: l3(language, 'Impressions', 'Print jobs', 'الطباعة'),
+              onClick: () => goPm('pm_cp_orders', 'orders'),
+            },
           ],
-          targetScreen: 'pm_cp_projects',
-          targetPmSubScreen: 'portfolio',
+          isFreshEmpty,
         },
         priorityCard: {
           id: 'pm-cp-catalog',
           title: l3(language, 'Catalogue PLV & Stands', 'Collateral Catalog', 'كتالوج الدعامات'),
           icon: <ShoppingBag size={20} strokeWidth={1.8} aria-hidden="true" />,
-          count: printOrders.length,
+          statusHint: { value: String(printOrders.length), label: l3(language, 'cmd', 'orders', 'طلبات') },
           items: printRows,
           targetScreen: 'pm_cp_catalog',
           targetPmSubScreen: 'catalog',
@@ -298,7 +424,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-cp-projects',
             title: l3(language, 'Mes Projets & Jalons', 'Project Portfolio', 'المشاريع والمراحل'),
             icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: projects.length,
+            statusHint: { value: String(projects.length), label: l3(language, 'projets', 'projects', 'مشاريع') },
             items: projectRows,
             targetScreen: 'pm_cp_projects',
             targetPmSubScreen: 'portfolio',
@@ -309,7 +435,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-cp-orders',
             title: l3(language, 'Commandes Impression', 'Print Orders', 'طلبات الطباعة'),
             icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: printOrders.length,
+            statusHint: { value: String(printOrders.filter((p) => p.status === 'delivered').length), label: l3(language, 'livrées', 'done', 'مسلمة') },
             items: printRows,
             targetScreen: 'pm_cp_orders',
             targetPmSubScreen: 'orders',
@@ -320,7 +446,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-cp-bat',
             title: l3(language, 'Livrables & BAT', 'BAT Deliverables', 'الملفات والموافقات'),
             icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: bats.length,
+            statusHint: { value: String(bats.filter((b) => b.approvalStatus === 'approved').length), label: l3(language, 'validés', 'ok', 'معتمدة') },
             items: batRows,
             targetScreen: 'pm_cp_files',
             targetPmSubScreen: 'bat',
@@ -331,7 +457,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-cp-expenses',
             title: l3(language, 'Notes de Frais Projet', 'Project Expenses', 'مصاريف المشاريع'),
             icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: expenses.length,
+            statusHint: { value: String(expenses.length), label: l3(language, 'frais', 'claims', 'مصاريف') },
             items: expenseRows,
             targetScreen: 'pm_cp_expenses',
             targetPmSubScreen: 'expenses',
@@ -343,14 +469,14 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'cp-projects',
             label: l3(language, 'Portefeuille Projets', 'Open portfolio', 'فتح المشاريع'),
-            icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Kanban size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'pm_cp_projects',
             onClick: () => goPm('pm_cp_projects', 'portfolio'),
           },
           {
             id: 'cp-orders',
             label: l3(language, 'Commander PLV', 'New print order', 'طلب طباعة'),
-            icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Sparkles size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'pm_cp_orders',
             onClick: () => goPm('pm_cp_orders', 'orders'),
           },
@@ -359,52 +485,84 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
     }
 
     if (role === 'crea') {
+      const checks: HomeHealthCheckItem[] = [
+        appSync.check,
+        {
+          id: 'crea-rev',
+          label: l3(language, 'Révisions', 'Revisions', 'التعديلات'),
+          state: revisionBats.length > 0 ? 'unhealthy' : 'healthy',
+          detail: `${revisionBats.length} ${l3(language, 'demandée(s)', 'requested', 'مطلوبة')}`,
+          onClick: () => goPm('pm_crea_production', 'production'),
+        },
+        {
+          id: 'crea-pend',
+          label: l3(language, 'En revue', 'In review', 'قيد المراجعة'),
+          state: pendingBats.length > 0 ? 'attention' : 'healthy',
+          detail: `${pendingBats.length} ${l3(language, 'BAT soumis', 'proofs', 'ملفات')}`,
+          onClick: () => goPm('pm_crea_upload', 'upload'),
+        },
+        {
+          id: 'crea-queue',
+          label: l3(language, 'Demandes PLV', 'Print queue', 'طابور الطلبات'),
+          state: openPrints.length > 0 ? 'attention' : 'healthy',
+          detail: `${openPrints.length} ${l3(language, 'ouvertes', 'open', 'مفتوحة')}`,
+          onClick: () => goPm('pm_crea_kanban', 'demandes'),
+        },
+        {
+          id: 'crea-briefs',
+          label: l3(language, 'Briefs actifs', 'Active briefs', 'الموجزات'),
+          state: 'healthy',
+          detail: `${activeProjects.length} ${l3(language, 'en cours', 'active', 'نشطة')}`,
+          onClick: () => goPm('pm_crea_briefs', 'briefs'),
+        },
+      ];
       return {
         dashboardTarget: null,
-        anchor: {
-          eyebrow: l3(language, 'AGENCE · STUDIO CRÉA', 'AGENCY · CREATIVE STUDIO', 'الوكالة · استوديو التصميم'),
-          headline:
-            bats.filter((b) => b.approvalStatus === 'revision_requested').length > 0
-              ? l3(
-                  language,
-                  `${bats.filter((b) => b.approvalStatus === 'revision_requested').length} RÉVISIONS`,
-                  `${bats.filter((b) => b.approvalStatus === 'revision_requested').length} REVISIONS`,
-                  `${bats.filter((b) => b.approvalStatus === 'revision_requested').length} تعديلات`
-                )
-              : bats.filter((b) => b.approvalStatus === 'pending_review').length > 0
-              ? l3(
-                  language,
-                  `${bats.filter((b) => b.approvalStatus === 'pending_review').length} BAT EN ATTENTE`,
-                  `${bats.filter((b) => b.approvalStatus === 'pending_review').length} PROOFS IN REVIEW`,
-                  `${bats.filter((b) => b.approvalStatus === 'pending_review').length} تصاميم للمراجعة`
-                )
-              : bats.length > 0
-              ? l3(
-                  language,
-                  `${bats.length} LIVRABLES BAT`,
-                  `${bats.length} BAT PROOFS`,
-                  `${bats.length} ملفات تصميم`
-                )
-              : l3(language, 'STUDIO CRÉA PRÊT', 'STUDIO READY', 'الاستوديو جاهز'),
+        health: {
           summary: l3(
             language,
-            `${bats.filter((b) => b.approvalStatus === 'pending_review').length} maquette(s) en attente et ${projects.length} brief(s) client(s) actifs.`,
-            `${bats.filter((b) => b.approvalStatus === 'pending_review').length} proof(s) awaiting review and ${projects.length} active client brief(s).`,
-            `${bats.filter((b) => b.approvalStatus === 'pending_review').length} تصاميم للمراجعة و${projects.length} موجزات عملاء.`
+            `${revisionBats.length} révision(s) demandée(s), ${pendingBats.length} maquette(s) en revue et ${activeProjects.length} brief(s) actif(s).`,
+            `${revisionBats.length} revision(s) requested, ${pendingBats.length} proof(s) awaiting sign-off, and ${activeProjects.length} active brief(s).`,
+            `${revisionBats.length} تعديلات، ${pendingBats.length} تصاميم للمراجعة و${activeProjects.length} موجزات نشطة.`
           ),
+          ctaLabel: l3(language, 'Ouvrir le Kanban', 'Open Kanban', 'فتح اللوحة'),
+          onCtaClick: () => goPm('pm_crea_kanban', 'demandes'),
+          checks,
           stats: [
-            { value: bats.filter((b) => b.approvalStatus === 'revision_requested').length, label: l3(language, 'Révisions', 'Revisions', 'التعديلات') },
-            { value: bats.length, label: l3(language, 'BAT Studio', 'BAT Proofs', 'الملفات') },
-            { value: projects.length, label: l3(language, 'Briefs', 'Briefs', 'الموجزات') },
+            {
+              id: 'crea-s-rev',
+              value: revisionBats.length,
+              label: l3(language, 'Révisions', 'Revisions', 'تعديلات'),
+              dropdownTitle: l3(language, 'Révisions demandées', 'Requested revisions', 'التعديلات المطلوبة'),
+              dropdownItems: makeBatDropdown(revisionBats, 'pm_crea_production', 'production'),
+              dropdownEmptyLabel: l3(language, 'Aucune révision', 'No revisions needed', 'لا توجد تعديلات'),
+              dropdownFooterLabel: l3(language, 'Voir production', 'Open studio', 'فتح الاستوديو'),
+              onDropdownFooterClick: () => goPm('pm_crea_production', 'production'),
+            },
+            {
+              id: 'crea-s-pend',
+              value: pendingBats.length,
+              label: l3(language, 'En revue', 'In review', 'مراجعة'),
+              dropdownTitle: l3(language, 'BAT en attente', 'Pending proofs', 'ملفات قيد المراجعة'),
+              dropdownItems: makeBatDropdown(pendingBats, 'pm_crea_upload', 'upload'),
+              dropdownEmptyLabel: l3(language, 'Aucun BAT en attente', 'No pending proofs', 'لا توجد ملفات معلقة'),
+              dropdownFooterLabel: l3(language, 'Déposer un BAT', 'Upload proof', 'رفع ملف'),
+              onDropdownFooterClick: () => goPm('pm_crea_upload', 'upload'),
+            },
+            {
+              id: 'crea-s-briefs',
+              value: activeProjects.length,
+              label: l3(language, 'Briefs', 'Briefs', 'موجزات'),
+              onClick: () => goPm('pm_crea_briefs', 'briefs'),
+            },
           ],
-          targetScreen: 'pm_crea_kanban',
-          targetPmSubScreen: 'demandes',
+          isFreshEmpty,
         },
         priorityCard: {
           id: 'pm-crea-briefs',
           title: l3(language, 'Briefs Créatifs', 'Client Briefs', 'موجزات العملاء'),
           icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          count: projects.length,
+          statusHint: { value: String(projects.length), label: l3(language, 'briefs', 'briefs', 'موجزات') },
           items: projectRows.slice(0, 3),
           targetScreen: 'pm_crea_briefs',
           targetPmSubScreen: 'briefs',
@@ -416,7 +574,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-crea-kanban',
             title: l3(language, 'File des Demandes', 'Studio Kanban', 'طابور الطلبات'),
             icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: printOrders.length,
+            statusHint: { value: String(openPrints.length), label: l3(language, 'ouvertes', 'open', 'مفتوحة') },
             items: printRows,
             targetScreen: 'pm_crea_kanban',
             targetPmSubScreen: 'demandes',
@@ -427,7 +585,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-crea-production',
             title: l3(language, 'Production en Cours', 'In Production', 'قيد الإنتاج'),
             icon: <Sparkles size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: bats.length,
+            statusHint: { value: String(bats.length), label: l3(language, 'fichiers', 'files', 'ملفات') },
             items: batRows,
             targetScreen: 'pm_crea_production',
             targetPmSubScreen: 'production',
@@ -438,7 +596,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-crea-upload',
             title: l3(language, 'Dépôt Livrables BAT', 'Upload Final Proofs', 'رفع الملفات النهائية'),
             icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: bats.filter((b) => b.approvalStatus === 'pending_review').length,
+            statusHint: { value: String(bats.filter((b) => b.approvalStatus === 'approved').length), label: l3(language, 'validés', 'ok', 'معتمدة') },
             items: batRows,
             targetScreen: 'pm_crea_upload',
             targetPmSubScreen: 'upload',
@@ -450,14 +608,14 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'crea-kanban',
             label: l3(language, 'Ouvrir Kanban Créa', 'Open Studio Kanban', 'فتح لوحة التصميم'),
-            icon: <Layers size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Layers size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'pm_crea_kanban',
             onClick: () => goPm('pm_crea_kanban', 'demandes'),
           },
           {
             id: 'crea-upload',
             label: l3(language, 'Déposer un BAT', 'Upload BAT proof', 'رفع نسخة نهائية'),
-            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <FileText size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'pm_crea_upload',
             onClick: () => goPm('pm_crea_upload', 'upload'),
           },
@@ -466,45 +624,80 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
     }
 
     if (role === 'superviseur') {
+      const checks: HomeHealthCheckItem[] = [
+        appSync.check,
+        {
+          id: 'sup-live',
+          label: l3(language, 'Missions du jour', 'Live missions', 'مهمات اليوم'),
+          state: 'healthy',
+          detail: `${liveMissions.length} ${l3(language, 'en direct', 'live', 'مباشرة')}`,
+          onClick: () => goPm('pm_sup_missions', 'missions'),
+        },
+        {
+          id: 'sup-late',
+          label: l3(language, 'Retards pointage', 'Late check-ins', 'تأخرات'),
+          state: lateAttendances.length > 0 ? 'attention' : 'healthy',
+          detail: `${lateAttendances.length} ${l3(language, 'retard(s)', 'late', 'متأخر')}`,
+          onClick: () => goPm('pm_sup_attendance', 'attendance'),
+        },
+        {
+          id: 'sup-exp',
+          label: l3(language, 'Frais terrain', 'Field expenses', 'مصاريف الميدان'),
+          state: pendingExpenses.length > 0 ? 'attention' : 'healthy',
+          detail: `${pendingExpenses.length} ${l3(language, 'en attente', 'pending', 'معلقة')}`,
+          onClick: () => goPm('pm_sup_expenses', 'expense'),
+        },
+        {
+          id: 'sup-crew',
+          label: l3(language, 'Staff vérifié', 'Verified crew', 'طواقم موثقة'),
+          state: unverifiedTalents.length > 0 ? 'attention' : 'healthy',
+          detail: `${verifiedTalents.length}/${talents.length}`,
+          onClick: () => goPm('pm_sup_staffing', 'staffing'),
+        },
+      ];
       return {
         dashboardTarget: null,
-        anchor: {
-          eyebrow: l3(language, 'AGENCE · TERRAIN & MISSIONS', 'AGENCY · FIELD OPS', 'الوكالة · الميدان'),
-          headline:
-            missions.filter((m) => m.status === 'live_today').length > 0
-              ? l3(
-                  language,
-                  `${missions.filter((m) => m.status === 'live_today').length} EN DIRECT`,
-                  `${missions.filter((m) => m.status === 'live_today').length} LIVE NOW`,
-                  `${missions.filter((m) => m.status === 'live_today').length} مباشرة الآن`
-                )
-              : missions.length > 0
-              ? l3(
-                  language,
-                  `${missions.length} MISSION${missions.length > 1 ? 'S' : ''} TERRAIN`,
-                  `${missions.length} FIELD MISSION${missions.length > 1 ? 'S' : ''}`,
-                  `${missions.length} مهمات ميدانية`
-                )
-              : l3(language, 'TERRAIN DISPONIBLE', 'FIELD OPS READY', 'الميدان جاهز'),
+        health: {
           summary: l3(
             language,
-            `${missions.length} mission(s) terrain planifiée(s), ${attendances.length} pointage(s) et ${expenses.length} justificatif(s) de frais.`,
-            `${missions.length} field activation(s), ${attendances.length} roll call log(s), and ${expenses.length} field expense(s).`,
-            `${missions.length} مهمات ميدانية، ${attendances.length} سجلات حضور و${expenses.length} مصاريف.`
+            `${liveMissions.length} mission(s) en direct sur ${missions.length}, ${attendances.length} pointage(s) et ${pendingExpenses.length} frais en attente.`,
+            `${liveMissions.length} live of ${missions.length} mission(s), ${attendances.length} check-in(s), and ${pendingExpenses.length} pending expense(s).`,
+            `${liveMissions.length} مهمة مباشرة من ${missions.length}، ${attendances.length} سجلات حضور و${pendingExpenses.length} مصاريف معلقة.`
           ),
+          ctaLabel: l3(language, 'Voir les missions', 'Open missions', 'فتح المهمات'),
+          onCtaClick: () => goPm('pm_sup_missions', 'missions'),
+          checks,
           stats: [
-            { value: missions.length, label: l3(language, 'Missions', 'Missions', 'المهمات') },
-            { value: attendances.length, label: l3(language, 'Pointages', 'Check-ins', 'الحضور') },
-            { value: expenses.length, label: l3(language, 'Frais', 'Expenses', 'المصاريف') },
+            {
+              id: 'sup-s-live',
+              value: liveMissions.length,
+              label: l3(language, 'En direct', 'Live now', 'مباشرة'),
+              dropdownTitle: l3(language, 'Missions terrain', 'Field missions', 'المهمات الميدانية'),
+              dropdownItems: makeMissionDropdown('pm_sup_missions', 'missions'),
+              dropdownEmptyLabel: l3(language, 'Aucune mission active', 'No live missions', 'لا توجد مهمات'),
+              dropdownFooterLabel: l3(language, 'Voir missions', 'Open missions', 'عرض المهمات'),
+              onDropdownFooterClick: () => goPm('pm_sup_missions', 'missions'),
+            },
+            {
+              id: 'sup-s-att',
+              value: lateAttendances.length,
+              label: l3(language, 'Retards', 'Late', 'تأخرات'),
+              onClick: () => goPm('pm_sup_attendance', 'attendance'),
+            },
+            {
+              id: 'sup-s-exp',
+              value: pendingExpenses.length,
+              label: l3(language, 'À valider', 'Pending', 'معلقة'),
+              onClick: () => goPm('pm_sup_expenses', 'expense'),
+            },
           ],
-          targetScreen: 'pm_sup_missions',
-          targetPmSubScreen: 'missions',
+          isFreshEmpty,
         },
         priorityCard: {
           id: 'pm-sup-expenses',
           title: l3(language, 'Frais Terrain', 'Field Expenses', 'مصاريف الميدان'),
           icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-          count: expenses.length,
+          statusHint: { value: String(expenses.length), label: l3(language, 'notes', 'logs', 'مصاريف') },
           items: expenseRows.slice(0, 3),
           targetScreen: 'pm_sup_expenses',
           targetPmSubScreen: 'expense',
@@ -516,7 +709,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-sup-missions',
             title: l3(language, 'Opérations & Sites', 'Field Missions', 'العمليات والمواقع'),
             icon: <Radio size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: missions.length,
+            statusHint: { value: String(missions.length), label: l3(language, 'sites', 'sites', 'مواقع') },
             items: missionRows,
             targetScreen: 'pm_sup_missions',
             targetPmSubScreen: 'missions',
@@ -527,7 +720,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-sup-attendance',
             title: l3(language, 'Pointage Équipes', 'Roll Call Logs', 'سجل الحضور الميداني'),
             icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: attendances.length,
+            statusHint: { value: String(attendances.length), label: l3(language, 'présents', 'logs', 'حضور') },
             items: attendances.slice(0, 4).map((a) => ({
               id: a.id,
               primary: a.talentName,
@@ -544,7 +737,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-sup-staffing',
             title: l3(language, 'Affectation Staff', 'Team Staffing', 'تعيين الطواقم'),
             icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: talents.length,
+            statusHint: { value: String(talents.length), label: l3(language, 'profils', 'crew', 'أفراد') },
             items: talentRows.slice(0, 3),
             targetScreen: 'pm_sup_staffing',
             targetPmSubScreen: 'staffing',
@@ -556,14 +749,14 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'sup-missions',
             label: l3(language, 'Missions du jour', 'Today missions', 'مهمات اليوم'),
-            icon: <Radio size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Radio size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'pm_sup_missions',
             onClick: () => goPm('pm_sup_missions', 'missions'),
           },
           {
             id: 'sup-attendance',
             label: l3(language, 'Pointage terrain', 'Field roll call', 'تسجيل الحضور'),
-            icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Clock size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'pm_sup_attendance',
             onClick: () => goPm('pm_sup_attendance', 'attendance'),
           },
@@ -572,45 +765,87 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
     }
 
     if (role === 'rh') {
+      const checks: HomeHealthCheckItem[] = [
+        appSync.check,
+        {
+          id: 'rh-review',
+          label: l3(language, 'Entretiens', 'Interviews', 'المقابلات'),
+          state: reviewTalents.length > 0 ? 'attention' : 'healthy',
+          detail: `${reviewTalents.length} ${l3(language, 'à évaluer', 'in review', 'للتقييم')}`,
+          onClick: () => goPm('pm_rh_walkin', 'walkin'),
+        },
+        {
+          id: 'rh-verify',
+          label: l3(language, 'Dossiers CNI/CCP', 'Compliance', 'توثيق الملفات'),
+          state: unverifiedTalents.length > 0 ? 'attention' : 'healthy',
+          detail: `${unverifiedTalents.length} ${l3(language, 'à vérifier', 'unverified', 'غير موثق')}`,
+          onClick: () => goPm('pm_rh_dossier', 'dossier'),
+        },
+        {
+          id: 'rh-pool',
+          label: l3(language, 'Vivier actif', 'Active pool', 'المواهب الموثقة'),
+          state: 'healthy',
+          detail: `${verifiedTalents.length}/${talents.length}`,
+          onClick: () => goPm('pm_rh_talents', 'talents'),
+        },
+        {
+          id: 'rh-missions',
+          label: l3(language, 'Besoins terrain', 'Field demand', 'الاحتياجات'),
+          state: 'healthy',
+          detail: `${missions.length} ${l3(language, 'mission(s)', 'missions', 'مهمات')}`,
+          onClick: () => goPm('pm_rh_talents', 'talents'),
+        },
+      ];
       return {
         dashboardTarget: null,
-        anchor: {
-          eyebrow: l3(language, 'AGENCE · VIVIER TALENTS', 'AGENCY · TALENT POOL', 'الوكالة · بنك المواهب'),
-          headline:
-            talents.filter((t) => t.status === 'in_review').length > 0
-              ? l3(
-                  language,
-                  `${talents.filter((t) => t.status === 'in_review').length} À ÉVALUER`,
-                  `${talents.filter((t) => t.status === 'in_review').length} IN REVIEW`,
-                  `${talents.filter((t) => t.status === 'in_review').length} للتقييم`
-                )
-              : talents.length > 0
-              ? l3(
-                  language,
-                  `${talents.length} PROFILS VIVIER`,
-                  `${talents.length} TALENT PROFILES`,
-                  `${talents.length} ملفات مواهب`
-                )
-              : l3(language, 'VIVIER PRÊT', 'TALENT POOL READY', 'بنك المواهب جاهز'),
+        health: {
           summary: l3(
             language,
-            `${talents.filter((t) => t.isHrVerified).length} profil(s) vérifié(s) sur ${talents.length} animateur(s) et hôtesse(s) enregistrés.`,
-            `${talents.filter((t) => t.isHrVerified).length} verified profile(s) out of ${talents.length} registered field talents.`,
-            `${talents.filter((t) => t.isHrVerified).length} ملف موثق من أصل ${talents.length} منشط مسجل.`
+            `${verifiedTalents.length} profil(s) vérifié(s) sur ${talents.length} et ${reviewTalents.length} entretien(s) en attente.`,
+            `${verifiedTalents.length} of ${talents.length} profile(s) verified and ${reviewTalents.length} interview(s) pending.`,
+            `${verifiedTalents.length} من أصل ${talents.length} ملف موثق و${reviewTalents.length} مقابلات منتظرة.`
           ),
+          ctaLabel: l3(language, 'Ouvrir les entretiens', 'Open screening', 'فتح الاستقبال'),
+          onCtaClick: () => goPm('pm_rh_walkin', 'walkin'),
+          checks,
           stats: [
-            { value: talents.filter((t) => t.status === 'in_review').length, label: l3(language, 'Entretiens', 'Interviews', 'المقابلات') },
-            { value: talents.filter((t) => t.isHrVerified).length, label: l3(language, 'Vérifiés', 'Verified', 'موثقون') },
-            { value: talents.length, label: l3(language, 'Total vivier', 'Total pool', 'الإجمالي') },
+            {
+              id: 'rh-s-rev',
+              value: reviewTalents.length,
+              label: l3(language, 'À évaluer', 'Interviews', 'المقابلات'),
+              dropdownTitle: l3(language, 'Profils en entretien', 'Candidates in review', 'المرشحون للتقييم'),
+              dropdownItems: reviewTalents.slice(0, 5).map((t) => ({
+                id: t.id,
+                primary: t.fullName,
+                secondary: t.wilayaName,
+                trailing: `${t.consolidatedScore?.toFixed(1) || '4.5'}/5`,
+                state: 'attention',
+                onClick: () => goPm('pm_rh_walkin', 'walkin'),
+              })),
+              dropdownEmptyLabel: l3(language, 'Aucun entretien en attente', 'No pending interviews', 'لا توجد مقابلات'),
+              dropdownFooterLabel: l3(language, 'Accueil RH', 'Open intake', 'فتح الاستقبال'),
+              onDropdownFooterClick: () => goPm('pm_rh_walkin', 'walkin'),
+            },
+            {
+              id: 'rh-s-ver',
+              value: verifiedTalents.length,
+              label: l3(language, 'Vérifiés', 'Verified', 'موثقون'),
+              onClick: () => goPm('pm_rh_talents', 'talents'),
+            },
+            {
+              id: 'rh-s-unver',
+              value: unverifiedTalents.length,
+              label: l3(language, 'À vérifier', 'Pending', 'قيد التوثيق'),
+              onClick: () => goPm('pm_rh_dossier', 'dossier'),
+            },
           ],
-          targetScreen: 'pm_rh_talents',
-          targetPmSubScreen: 'talents',
+          isFreshEmpty,
         },
         priorityCard: {
           id: 'pm-rh-walkin',
           title: l3(language, 'Entretiens & Accueil RH', 'Walk-in Candidates', 'مقابلات التوظيف'),
           icon: <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
-          count: talents.filter((t) => t.status === 'in_review').length,
+          statusHint: { value: String(reviewTalents.length), label: l3(language, 'en cours', 'open', 'جارية') },
           items: talentRows.filter((r) => r.statusTone === 'warning').slice(0, 3),
           targetScreen: 'pm_rh_walkin',
           targetPmSubScreen: 'walkin',
@@ -622,7 +857,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-rh-talents',
             title: l3(language, 'Base Animateurs & Hôtesses', 'Talent Directory', 'دليل المنشطين'),
             icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: talents.length,
+            statusHint: { value: String(talents.length), label: l3(language, 'profils', 'pool', 'مواهب') },
             items: talentRows,
             targetScreen: 'pm_rh_talents',
             targetPmSubScreen: 'talents',
@@ -633,7 +868,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-rh-dossier',
             title: l3(language, 'Dossiers & CNI / CCP', 'Dossiers & Compliance', 'الملفات الإدارية'),
             icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: talents.length,
+            statusHint: { value: String(verifiedTalents.length), label: l3(language, 'conformes', 'ok', 'مطابقة') },
             items: talentRows.slice(0, 3),
             targetScreen: 'pm_rh_dossier',
             targetPmSubScreen: 'dossier',
@@ -644,7 +879,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-rh-portal',
             title: l3(language, 'Inscriptions & Portail Candidats', 'Online Candidate Signups', 'بوابة تسجيل المواهب'),
             icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: talents.length,
+            statusHint: { value: String(missions.length), label: l3(language, 'missions', 'jobs', 'مهمات') },
             items: talentRows.slice(0, 3),
             targetScreen: 'website',
             onNavigate: () => openWebsiteInboxAction('talents'),
@@ -656,14 +891,14 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'rh-talents',
             label: l3(language, 'Annuaire des talents', 'Talent roster', 'قائمة المواهب'),
-            icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Users size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'pm_rh_talents',
             onClick: () => goPm('pm_rh_talents', 'talents'),
           },
           {
             id: 'rh-walkin',
             label: l3(language, 'Nouvel entretien', 'Walk-in screening', 'تسجيل مرشح'),
-            icon: <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <DoorOpen size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'pm_rh_walkin',
             onClick: () => goPm('pm_rh_walkin', 'walkin'),
           },
@@ -672,45 +907,80 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
     }
 
     if (role === 'compta') {
+      const checks: HomeHealthCheckItem[] = [
+        appSync.check,
+        {
+          id: 'c-pay',
+          label: l3(language, 'Lots de paie', 'Payroll batches', 'حزم الأجور'),
+          state: pendingPayrolls.length > 0 ? 'attention' : 'healthy',
+          detail: `${pendingPayrolls.length} ${l3(language, 'en attente', 'pending', 'معلقة')}`,
+          onClick: () => goPm('pm_compta_payroll', 'payroll'),
+        },
+        {
+          id: 'c-exp',
+          label: l3(language, 'Notes de frais', 'Expense audit', 'تدقيق المصاريف'),
+          state: pendingExpenses.length > 0 ? 'attention' : 'healthy',
+          detail: `${pendingExpenses.length} ${l3(language, 'à auditer', 'to audit', 'للتدقيق')}`,
+          onClick: () => goPm('pm_compta_expenses', 'expenses'),
+        },
+        {
+          id: 'c-eq',
+          label: l3(language, 'Maintenance matériel', 'Kit maintenance', 'صيانة العتاد'),
+          state: maintEquipment.length > 0 ? 'attention' : 'healthy',
+          detail: `${maintEquipment.length} ${l3(language, 'en atelier', 'in repair', 'قيد الصيانة')}`,
+          onClick: () => goPm('pm_compta_stock', 'stock'),
+        },
+        {
+          id: 'c-ccp',
+          label: l3(language, 'Bordereaux CCP', 'CCP slips', 'حوالات CCP'),
+          state: 'healthy',
+          detail: `${ccpSlips.length} ${l3(language, 'émis', 'issued', 'صادرة')}`,
+          onClick: () => goPm('pm_compta_ccp', 'ccp'),
+        },
+      ];
       return {
         dashboardTarget: null,
-        anchor: {
-          eyebrow: l3(language, 'AGENCE · PAIE & CCP', 'AGENCY · PAYROLL & CCP', 'الوكالة · الأجور والبريد'),
-          headline:
-            payrollBatches.filter((b) => b.status === 'pending_direction_approval').length > 0
-              ? l3(
-                  language,
-                  `${payrollBatches.filter((b) => b.status === 'pending_direction_approval').length} LOTS EN ATTENTE`,
-                  `${payrollBatches.filter((b) => b.status === 'pending_direction_approval').length} PENDING BATCHES`,
-                  `${payrollBatches.filter((b) => b.status === 'pending_direction_approval').length} دفعات معلقة`
-                )
-              : payrollBatches.length > 0
-              ? l3(
-                  language,
-                  `${payrollBatches.length} LOTS TRAITÉS`,
-                  `${payrollBatches.length} PAYROLL BATCHES`,
-                  `${payrollBatches.length} حزم أجور`
-                )
-              : l3(language, 'PAIE À JOUR', 'PAYROLL CLEAR', 'الأجور منتظمة'),
+        health: {
           summary: l3(
             language,
-            `${payrollBatches.length} lot(s) de paie, ${ccpSlips.length} bordereau(x) CCP et ${equipment.length} équipement(s) inventoriés.`,
-            `${payrollBatches.length} payroll batch(es), ${ccpSlips.length} CCP postal slip(s), and ${equipment.length} kit item(s).`,
-            `${payrollBatches.length} حزم أجور، ${ccpSlips.length} حوالات CCP و${equipment.length} معدات مسجلة.`
+            `${payrollBatches.length} lot(s) de paie, ${ccpSlips.length} bordereau(x) CCP et ${maintEquipment.length} équipement(s) en maintenance.`,
+            `${payrollBatches.length} payroll batch(es), ${ccpSlips.length} CCP slip(s), and ${maintEquipment.length} item(s) in maintenance.`,
+            `${payrollBatches.length} حزم أجور، ${ccpSlips.length} حوالات CCP و${maintEquipment.length} معدات بالصيانة.`
           ),
+          ctaLabel: l3(language, 'Traiter la paie', 'Run payroll', 'معالجة الأجور'),
+          onCtaClick: () => goPm('pm_compta_payroll', 'payroll'),
+          checks,
           stats: [
-            { value: payrollBatches.length, label: l3(language, 'Lots paie', 'Batches', 'الحزم') },
-            { value: ccpSlips.length, label: l3(language, 'Fiches CCP', 'CCP slips', 'حوالات CCP') },
-            { value: equipment.length, label: l3(language, 'Matériel', 'Equipment', 'العتاد') },
+            {
+              id: 'cmp-pay',
+              value: pendingPayrolls.length,
+              label: l3(language, 'Lots ouverts', 'Pending', 'معلقة'),
+              onClick: () => goPm('pm_compta_payroll', 'payroll'),
+            },
+            {
+              id: 'cmp-exp',
+              value: pendingExpenses.length,
+              label: l3(language, 'À auditer', 'To audit', 'للتدقيق'),
+              dropdownTitle: l3(language, 'Frais à auditer', 'Expenses to audit', 'مصاريف للتدقيق'),
+              dropdownItems: makeApprovalDropdown('pm_compta_expenses', 'expenses'),
+              dropdownEmptyLabel: l3(language, 'Aucun frais en attente', 'No pending expenses', 'لا توجد مصاريف معلقة'),
+              dropdownFooterLabel: l3(language, 'Ouvrir frais', 'Audit expenses', 'تدقيق المصاريف'),
+              onDropdownFooterClick: () => goPm('pm_compta_expenses', 'expenses'),
+            },
+            {
+              id: 'cmp-eq',
+              value: maintEquipment.length,
+              label: l3(language, 'Maintenance', 'Repair', 'صيانة'),
+              onClick: () => goPm('pm_compta_stock', 'stock'),
+            },
           ],
-          targetScreen: 'pm_compta_payroll',
-          targetPmSubScreen: 'payroll',
+          isFreshEmpty,
         },
         priorityCard: {
           id: 'pm-compta-stock',
           title: l3(language, 'Stock Matériel', 'Equipment Inventory', 'مخزون العتاد'),
           icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-          count: equipment.length,
+          statusHint: { value: String(inStockEquipment.length), label: l3(language, 'dispo', 'ready', 'متوفر') },
           items: equipment.slice(0, 3).map((eq) => ({
             id: eq.id,
             primary: eq.title,
@@ -733,7 +1003,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-compta-payroll',
             title: l3(language, 'Paie Missions', 'Mission Payroll', 'رواتب المهمات'),
             icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: payrollBatches.length,
+            statusHint: { value: String(payrollBatches.length), label: l3(language, 'lots', 'batches', 'حزم') },
             items: payrollRows,
             targetScreen: 'pm_compta_payroll',
             targetPmSubScreen: 'payroll',
@@ -744,7 +1014,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-compta-ccp',
             title: l3(language, 'Bordereaux CCP / Algérie Poste', 'CCP Postal Slips', 'حوالات البريد CCP'),
             icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: ccpSlips.length,
+            statusHint: { value: String(ccpSlips.length), label: l3(language, 'fiches', 'slips', 'حوالات') },
             items: ccpSlips.slice(0, 4).map((c) => ({
               id: c.id,
               primary: c.beneficiaryName,
@@ -761,7 +1031,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-compta-expenses',
             title: l3(language, 'Audit Notes de Frais', 'Audited Expenses', 'تدقيق المصاريف'),
             icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: expenses.length,
+            statusHint: { value: String(expenses.length), label: l3(language, 'notes', 'claims', 'مصاريف') },
             items: expenseRows,
             targetScreen: 'pm_compta_expenses',
             targetPmSubScreen: 'expenses',
@@ -773,14 +1043,14 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'compta-payroll',
             label: l3(language, 'Traiter la paie', 'Run payroll', 'معالجة الرواتب'),
-            icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Wallet size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'pm_compta_payroll',
             onClick: () => goPm('pm_compta_payroll', 'payroll'),
           },
           {
             id: 'compta-ccp',
             label: l3(language, 'Bordereaux CCP', 'Generate CCP', 'إعداد الحوالات'),
-            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <FileText size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'pm_compta_ccp',
             onClick: () => goPm('pm_compta_ccp', 'ccp'),
           },
@@ -789,38 +1059,79 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
     }
 
     if (role === 'account_director') {
+      const checks: HomeHealthCheckItem[] = [
+        appSync.check,
+        {
+          id: 'ad-rev',
+          label: l3(language, 'Révisions BAT', 'BAT revisions', 'تعديلات BAT'),
+          state: revisionBats.length > 0 ? 'unhealthy' : 'healthy',
+          detail: `${revisionBats.length} ${l3(language, 'à reprendre', 'requested', 'مطلوبة')}`,
+        },
+        {
+          id: 'ad-pend',
+          label: l3(language, 'Approbations', 'Approvals', 'الموافقات'),
+          state: pendingApprovals > 0 ? 'attention' : 'healthy',
+          detail: `${pendingApprovals} ${l3(language, 'en attente', 'pending', 'معلقة')}`,
+        },
+        {
+          id: 'ad-proj',
+          label: l3(language, 'Portefeuille', 'Portfolio', 'المحفظة'),
+          state: 'healthy',
+          detail: `${activeProjects.length} ${l3(language, 'actifs', 'active', 'نشطة')}`,
+          onClick: () => goPm('pm_dir_projects', 'projects'),
+        },
+        {
+          id: 'ad-live',
+          label: l3(language, 'Terrain', 'Field ops', 'الميدان'),
+          state: 'healthy',
+          detail: `${liveMissions.length} ${l3(language, 'en direct', 'live', 'مباشرة')}`,
+        },
+      ];
       return {
         dashboardTarget: 'pm_dir_dashboard',
-        anchor: {
-          eyebrow: l3(language, 'AGENCE · DIRECTEUR DE CLIENTÈLE', 'AGENCY · ACCOUNT DIRECTOR', 'الوكالة · مدير العملاء'),
-          headline:
-            projects.length > 0
-              ? l3(
-                  language,
-                  `${projects.length} PROJET${projects.length > 1 ? 'S' : ''} ACTIF${projects.length > 1 ? 'S' : ''}`,
-                  `${projects.length} ACTIVE PROJECT${projects.length > 1 ? 'S' : ''}`,
-                  `${projects.length} مشاريع نشطة`
-                )
-              : l3(language, 'PORTEFEUILLE PRÊT', 'PORTFOLIO READY', 'المشاريع جاهزة'),
+        health: {
           summary: l3(
             language,
-            `${projects.length} projet(s) suivi(s) en portefeuille et rentabilité client consolidée.`,
-            `${projects.length} tracked project(s) across client portfolio and consolidated margin reports.`,
-            `${projects.length} مشاريع متابعة في المحفظة وتقارير الهوامش.`
+            `${activeProjects.length} projet(s) suivi(s), ${pendingBats.length} livrable(s) en revue et ${liveMissions.length} mission(s) en direct.`,
+            `${activeProjects.length} active project(s), ${pendingBats.length} deliverable(s) in review, and ${liveMissions.length} live mission(s).`,
+            `${activeProjects.length} مشاريع نشطة، ${pendingBats.length} مخرجات للمراجعة و${liveMissions.length} مهمات مباشرة.`
           ),
+          ctaLabel: l3(language, 'Ouvrir le portefeuille', 'Open portfolio', 'فتح المشاريع'),
+          onCtaClick: () => goPm('pm_dir_projects', 'projects'),
+          checks,
           stats: [
-            { value: projects.length, label: l3(language, 'Projets', 'Projects', 'المشاريع') },
-            { value: bats.length, label: l3(language, 'Livrables', 'Deliverables', 'المخرجات') },
-            { value: missions.length, label: l3(language, 'Missions', 'Missions', 'المهمات') },
+            {
+              id: 'ad-s-proj',
+              value: activeProjects.length,
+              label: l3(language, 'Projets', 'Projects', 'المشاريع'),
+              dropdownTitle: l3(language, 'Projets actifs', 'Active projects', 'المشاريع النشطة'),
+              dropdownItems: makeProjectDropdown('pm_dir_projects', 'projects'),
+              dropdownEmptyLabel: l3(language, 'Aucun projet actif', 'No active projects', 'لا توجد مشاريع'),
+              dropdownFooterLabel: l3(language, 'Voir projets', 'View projects', 'عرض المشاريع'),
+              onDropdownFooterClick: () => goPm('pm_dir_projects', 'projects'),
+            },
+            {
+              id: 'ad-s-bat',
+              value: revisionBats.length + pendingBats.length,
+              label: l3(language, 'Livrables', 'Proofs', 'المخرجات'),
+              onClick: () => goPm('pm_dir_projects', 'projects'),
+            },
+            {
+              id: 'ad-s-miss',
+              value: liveMissions.length,
+              label: l3(language, 'En direct', 'Live ops', 'مباشرة'),
+              dropdownTitle: l3(language, 'Missions terrain', 'Field missions', 'المهمات'),
+              dropdownItems: makeMissionDropdown('pm_dir_dashboard', 'dashboard'),
+              dropdownEmptyLabel: l3(language, 'Aucune mission', 'No missions', 'لا توجد مهمات'),
+            },
           ],
-          targetScreen: 'pm_dir_dashboard',
-          targetPmSubScreen: 'dashboard',
+          isFreshEmpty,
         },
         priorityCard: {
           id: 'pm-ad-projects',
           title: l3(language, 'Portefeuille Grands Comptes', 'Account Portfolio', 'محفظة العملاء'),
           icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
-          count: projects.length,
+          statusHint: { value: String(projects.length), label: l3(language, 'projets', 'projects', 'مشاريع') },
           items: projectRows,
           targetScreen: 'pm_dir_projects',
           targetPmSubScreen: 'projects',
@@ -837,7 +1148,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-ad-reports',
             title: l3(language, 'Rapports & Marges Clients', 'Reports & Client Margins', 'التقارير والهوامش'),
             icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: projects.length,
+            statusHint: { value: String(payrollBatches.length), label: l3(language, 'rapports', 'reports', 'تقارير') },
             items: projectRows.slice(0, 3),
             targetScreen: 'pm_dir_projects',
             targetPmSubScreen: 'reports',
@@ -848,7 +1159,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-ad-clients',
             title: l3(language, 'Comptes Clients', 'Client Accounts', 'حسابات العملاء'),
             icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: projects.length,
+            statusHint: { value: String(new Set(projects.map((p) => p.clientName).filter(Boolean)).size), label: l3(language, 'clients', 'clients', 'عملاء') },
             items: projectRows.slice(0, 3),
             targetScreen: 'clients',
             targetPmSubScreen: 'projects',
@@ -861,7 +1172,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
                   id: 'pm-ad-new',
                   title: l3(language, 'Nouveau Brief Client', 'New Client Brief', 'مشروع جديد'),
                   icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
-                  count: bats.length,
+                  statusHint: { value: String(bats.length), label: l3(language, 'livrables', 'proofs', 'ملفات') },
                   items: batRows.slice(0, 3),
                   targetScreen: 'pm_dir_new_project' as const,
                   targetPmSubScreen: 'new_project',
@@ -877,7 +1188,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
                 {
                   id: 'ad-new-project',
                   label: l3(language, 'Nouveau projet', 'New project', 'مشروع جديد'),
-                  icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
+                  icon: <Kanban size={16} strokeWidth={1.75} aria-hidden="true" />,
                   targetScreen: 'pm_dir_new_project' as const,
                   onClick: () => goPm('pm_dir_new_project', 'new_project'),
                 },
@@ -886,7 +1197,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'ad-reports',
             label: l3(language, 'Rapports & Marges', 'Reports & Margins', 'التقارير والهوامش'),
-            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <FileText size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'pm_dir_projects',
             onClick: () => goPm('pm_dir_projects', 'reports'),
           },
@@ -895,38 +1206,80 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
     }
 
     if (role === 'cfo_auditor') {
+      const checks: HomeHealthCheckItem[] = [
+        appSync.check,
+        {
+          id: 'cfo-app',
+          label: l3(language, 'Arbitrages', 'Approvals', 'الموافقات'),
+          state: pendingApprovals > 0 ? 'attention' : 'healthy',
+          detail: `${pendingApprovals} ${l3(language, 'en attente', 'pending', 'معلقة')}`,
+          onClick: () => goPm('pm_dir_approvals', 'approvals'),
+        },
+        {
+          id: 'cfo-pay',
+          label: l3(language, 'Paies en attente', 'Pending payroll', 'الأجور المعلقة'),
+          state: pendingPayrolls.length > 0 ? 'attention' : 'healthy',
+          detail: `${pendingPayrolls.length} ${l3(language, 'lots', 'batches', 'حزم')}`,
+          onClick: () => goPm('pm_compta_receivables', 'receivables'),
+        },
+        {
+          id: 'cfo-exp',
+          label: l3(language, 'Justificatifs frais', 'Expense claims', 'المصاريف'),
+          state: pendingExpenses.length > 0 ? 'attention' : 'healthy',
+          detail: `${pendingExpenses.length} ${l3(language, 'à contrôler', 'to audit', 'للمراجعة')}`,
+          onClick: () => goPm('pm_compta_expenses', 'expenses'),
+        },
+        {
+          id: 'cfo-proj',
+          label: l3(language, 'Contrôle marges', 'Margin watch', 'مراقبة الهوامش'),
+          state: 'healthy',
+          detail: `${projects.length} ${l3(language, 'projets', 'projects', 'مشاريع')}`,
+          onClick: () => goPm('pm_dir_reports', 'reports'),
+        },
+      ];
       return {
         dashboardTarget: 'pm_dir_dashboard',
-        anchor: {
-          eyebrow: l3(language, 'AGENCE · DAF & AUDITEUR', 'AGENCY · CFO & AUDITOR', 'الوكالة · المدير المالي'),
-          headline:
-            pendingApprovals > 0
-              ? l3(
-                  language,
-                  `${pendingApprovals} À CONTRÔLER`,
-                  `${pendingApprovals} TO AUDIT`,
-                  `${pendingApprovals} للمراجعة`
-                )
-              : l3(language, 'AUDIT À JOUR', 'AUDIT CLEAR', 'التدقيق منتظم'),
+        health: {
           summary: l3(
             language,
-            `${pendingApprovals} dossier(s) en attente d’arbitrage, ${payrollBatches.length} lot(s) de paie et ${expenses.length} justificatif(s) de frais.`,
-            `${pendingApprovals} item(s) awaiting audit, ${payrollBatches.length} payroll batch(es), and ${expenses.length} expense claim(s).`,
+            `${pendingApprovals} dossier(s) en attente d’arbitrage, ${payrollBatches.length} lot(s) de paie et ${expenses.length} justificatif(s) suivis.`,
+            `${pendingApprovals} item(s) awaiting review, ${payrollBatches.length} payroll batch(es), and ${expenses.length} expense claim(s).`,
             `${pendingApprovals} ملفات للمراجعة، ${payrollBatches.length} حزم أجور و${expenses.length} مصاريف.`
           ),
+          ctaLabel: l3(language, 'Ouvrir les validations', 'Open approvals', 'عرض الموافقات'),
+          onCtaClick: () => goPm('pm_dir_approvals', 'approvals'),
+          checks,
           stats: [
-            { value: pendingApprovals, label: l3(language, 'Arbitrages', 'Pending', 'معلقات') },
-            { value: payrollBatches.length, label: l3(language, 'Paies', 'Payroll', 'الأجور') },
-            { value: expenses.length, label: l3(language, 'Frais', 'Expenses', 'المصاريف') },
+            {
+              id: 'cfo-s-app',
+              value: pendingApprovals,
+              label: l3(language, 'Arbitrages', 'Pending', 'معلقات'),
+              dropdownTitle: l3(language, 'Dossiers à valider', 'Items to approve', 'ملفات للموافقة'),
+              dropdownItems: makeApprovalDropdown('pm_dir_approvals', 'approvals'),
+              dropdownEmptyLabel: l3(language, 'Tout est contrôlé', 'All clear', 'كل شيء معتمد'),
+              dropdownFooterLabel: l3(language, 'File des validations', 'Open approvals', 'قائمة الموافقات'),
+              onDropdownFooterClick: () => goPm('pm_dir_approvals', 'approvals'),
+            },
+            {
+              id: 'cfo-s-pay',
+              value: pendingPayrolls.length,
+              label: l3(language, 'Paies', 'Payroll', 'الأجور'),
+              onClick: () => goPm('pm_compta_receivables', 'receivables'),
+            },
+            {
+              id: 'cfo-s-exp',
+              value: pendingExpenses.length,
+              label: l3(language, 'Frais', 'Expenses', 'المصاريف'),
+              onClick: () => goPm('pm_compta_expenses', 'expenses'),
+            },
           ],
-          targetScreen: 'pm_dir_dashboard',
-          targetPmSubScreen: 'dashboard',
+          isFreshEmpty,
         },
         priorityCard: {
           id: 'pm-cfo-approvals',
           title: l3(language, 'Contrôle & Approbations', 'Audit Approvals', 'اعتمادات التدقيق'),
           icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-          count: pendingApprovals,
+          statusHint: { value: String(expenses.length + payrollBatches.length), label: l3(language, 'dossiers', 'items', 'ملفات') },
           items: expenseRows.slice(0, 3),
           targetScreen: 'pm_dir_approvals',
           targetPmSubScreen: 'approvals',
@@ -938,7 +1291,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-cfo-reports',
             title: l3(language, 'Rapports P&L & Marges', 'Executive P&L Reports', 'التقارير المالية'),
             icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: projects.length,
+            statusHint: { value: String(projects.length), label: l3(language, 'projets', 'projects', 'مشاريع') },
             items: projectRows.slice(0, 3),
             targetScreen: 'pm_dir_reports',
             targetPmSubScreen: 'reports',
@@ -949,7 +1302,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-cfo-expenses',
             title: l3(language, 'Audit Notes de Frais', 'Audited Expenses', 'تدقيق المصاريف'),
             icon: <Receipt size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: expenses.length,
+            statusHint: { value: String(expenses.length), label: l3(language, 'notes', 'claims', 'مصاريف') },
             items: expenseRows,
             targetScreen: 'pm_compta_expenses',
             targetPmSubScreen: 'expenses',
@@ -960,7 +1313,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
             id: 'pm-cfo-receivables',
             title: l3(language, 'Créances & Encaissements', 'Receivables & Cash', 'المستحقات والتحصيل'),
             icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-            count: payrollBatches.length,
+            statusHint: { value: String(payrollBatches.length), label: l3(language, 'lots', 'batches', 'حزم') },
             items: payrollRows,
             targetScreen: 'pm_compta_receivables',
             targetPmSubScreen: 'receivables',
@@ -972,14 +1325,14 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'cfo-approvals',
             label: l3(language, 'File des validations', 'Approvals queue', 'قائمة الموافقات'),
-            icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'pm_dir_approvals',
             onClick: () => goPm('pm_dir_approvals', 'approvals'),
           },
           {
             id: 'cfo-reports',
             label: l3(language, 'Rapports P&L', 'P&L reports', 'التقارير المالية'),
-            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <FileText size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'pm_dir_reports',
             onClick: () => goPm('pm_dir_reports', 'reports'),
           },
@@ -987,54 +1340,99 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
       };
     }
 
-    // Default: direction (strictly scoped to Direction routes: home, pm_dir_dashboard, pm_dir_projects [projects/approvals/reports], pm_dir_new_project, clients, history)
+    // Default: direction
+    const dirChecks: HomeHealthCheckItem[] = [
+      appSync.check,
+      {
+        id: 'dir-approvals',
+        label: l3(language, 'Validations', 'Approvals', 'الموافقات'),
+        state: pendingApprovals > 0 ? 'attention' : 'healthy',
+        detail: `${pendingApprovals} ${l3(language, 'en attente', 'pending', 'معلقة')}`,
+        onClick: () => goPm('pm_dir_projects', 'approvals'),
+      },
+      {
+        id: 'dir-bat',
+        label: l3(language, 'Révisions BAT', 'BAT revisions', 'تعديلات BAT'),
+        state: revisionBats.length > 0 ? 'unhealthy' : 'healthy',
+        detail: `${revisionBats.length} ${l3(language, 'demandée(s)', 'requested', 'مطلوبة')}`,
+        onClick: () => goPm('pm_dir_projects', 'projects'),
+      },
+      {
+        id: 'dir-missions',
+        label: l3(language, 'Missions terrain', 'Field ops', 'الميدان'),
+        state: 'healthy',
+        detail: `${liveMissions.length} ${l3(language, 'en direct', 'live', 'مباشرة')}`,
+      },
+      {
+        id: 'dir-eq',
+        label: l3(language, 'Matériel', 'Equipment', 'العتاد'),
+        state: maintEquipment.length > 0 ? 'attention' : 'healthy',
+        detail: `${maintEquipment.length} ${l3(language, 'maintenance', 'in repair', 'صيانة')}`,
+      },
+    ];
     return {
       dashboardTarget: 'pm_dir_dashboard',
-      anchor: {
-        eyebrow: l3(language, 'AGENCE · DIRECTION', 'AGENCY · EXECUTIVE', 'الوكالة · الإدارة'),
-        headline:
-          pendingApprovals > 0
-            ? l3(
-                language,
-                `${pendingApprovals} À VALIDER`,
-                `${pendingApprovals} TO APPROVE`,
-                `${pendingApprovals} للاعتماد`
-              )
-            : projects.length > 0
-            ? l3(
-                language,
-                `${projects.length} PROJET${projects.length > 1 ? 'S' : ''} ACTIF${projects.length > 1 ? 'S' : ''}`,
-                `${projects.length} ACTIVE PROJECT${projects.length > 1 ? 'S' : ''}`,
-                `${projects.length} مشاريع نشطة`
-              )
-            : l3(language, 'AGENCE PRÊTE', 'AGENCY READY', 'الوكالة جاهزة'),
+      health: {
         summary:
           pendingApprovals > 0
             ? l3(
                 language,
-                `${pendingApprovals} validation(s) financière(s) en attente sur ${projects.length} projet(s) et ${missions.length} mission(s).`,
-                `${pendingApprovals} pending financial sign-off(s) across ${projects.length} project(s) and ${missions.length} mission(s).`,
-                `${pendingApprovals} موافقات مالية منتظرة عبر ${projects.length} مشاريع و${missions.length} مهمات.`
+                `${pendingApprovals} validation(s) financière(s) en attente sur ${activeProjects.length} projet(s) actif(s) et ${liveMissions.length} mission(s) en direct.`,
+                `${pendingApprovals} financial sign-off(s) waiting across ${activeProjects.length} active project(s) and ${liveMissions.length} live mission(s).`,
+                `${pendingApprovals} موافقات مالية منتظرة عبر ${activeProjects.length} مشاريع نشطة و${liveMissions.length} مهمات مباشرة.`
               )
             : l3(
                 language,
-                `Toutes les notes de frais et paies sont validées. ${projects.length} projet(s) et ${missions.length} mission(s) en cours.`,
-                `All expenses and payroll batches are approved. ${projects.length} project(s) and ${missions.length} mission(s) active.`,
-                `جميع المصاريف والأجور معتمدة. ${projects.length} مشاريع و${missions.length} مهمات نشطة.`
+                `Toutes les notes de frais et paies sont validées. ${activeProjects.length} projet(s) actif(s) et ${liveMissions.length} mission(s) en direct.`,
+                `All expenses and payroll batches are approved. ${activeProjects.length} active project(s) and ${liveMissions.length} live mission(s).`,
+                `جميع المصاريف والأجور معتمدة. ${activeProjects.length} مشاريع نشطة و${liveMissions.length} مهمات مباشرة.`
               ),
+        ctaLabel:
+          pendingApprovals > 0
+            ? l3(language, 'Traiter les validations', 'Review approvals', 'مراجعة الموافقات')
+            : l3(language, 'Ouvrir l’analytique', 'Open analytics', 'فتح التحليلات'),
+        onCtaClick: () =>
+          pendingApprovals > 0
+            ? goPm('pm_dir_projects', 'approvals')
+            : goPm('pm_dir_dashboard', 'dashboard'),
+        checks: dirChecks,
         stats: [
-          { value: pendingApprovals, label: l3(language, 'Validations', 'Approvals', 'الموافقات') },
-          { value: projects.length, label: l3(language, 'Projets', 'Projects', 'المشاريع') },
-          { value: missions.length, label: l3(language, 'Missions', 'Missions', 'المهمات') },
+          {
+            id: 'dir-s-app',
+            value: pendingApprovals,
+            label: l3(language, 'Validations', 'Approvals', 'الموافقات'),
+            dropdownTitle: l3(language, 'À approuver', 'Pending approvals', 'بانتظار الموافقة'),
+            dropdownItems: makeApprovalDropdown('pm_dir_projects', 'approvals'),
+            dropdownEmptyLabel: l3(language, 'Tout est validé', 'All clear', 'كل شيء معتمد'),
+            dropdownFooterLabel: l3(language, 'Voir validations', 'View approvals', 'عرض الموافقات'),
+            onDropdownFooterClick: () => goPm('pm_dir_projects', 'approvals'),
+          },
+          {
+            id: 'dir-s-proj',
+            value: activeProjects.length,
+            label: l3(language, 'Projets', 'Projects', 'المشاريع'),
+            dropdownTitle: l3(language, 'Projets actifs', 'Active projects', 'المشاريع النشطة'),
+            dropdownItems: makeProjectDropdown('pm_dir_projects', 'projects'),
+            dropdownEmptyLabel: l3(language, 'Aucun projet actif', 'No active projects', 'لا توجد مشاريع'),
+            dropdownFooterLabel: l3(language, 'Portefeuille projets', 'Open projects', 'فتح المشاريع'),
+            onDropdownFooterClick: () => goPm('pm_dir_projects', 'projects'),
+          },
+          {
+            id: 'dir-s-miss',
+            value: liveMissions.length,
+            label: l3(language, 'En direct', 'Live ops', 'مباشرة'),
+            dropdownTitle: l3(language, 'Missions terrain', 'Field missions', 'المهمات'),
+            dropdownItems: makeMissionDropdown('pm_dir_dashboard', 'dashboard'),
+            dropdownEmptyLabel: l3(language, 'Aucune mission active', 'No live missions', 'لا توجد مهمات'),
+          },
         ],
-        targetScreen: 'pm_dir_dashboard',
-        targetPmSubScreen: 'dashboard',
+        isFreshEmpty,
       },
       priorityCard: {
         id: 'pm-dir-approvals',
         title: l3(language, 'Circuit Approbations', 'Direction Approvals', 'اعتماد المدفوعات'),
         icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-        count: pendingApprovals,
+        statusHint: { value: String(expenses.length), label: l3(language, 'dossiers', 'items', 'ملفات') },
         items: expenseRows.slice(0, 3),
         targetScreen: 'pm_dir_projects',
         targetPmSubScreen: 'approvals',
@@ -1046,7 +1444,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           id: 'pm-dir-projects',
           title: l3(language, 'Portefeuille Projets', 'Projects Portfolio', 'محفظة المشاريع'),
           icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
-          count: projects.length,
+          statusHint: { value: String(projects.length), label: l3(language, 'total', 'total', 'إجمالي') },
           items: projectRows,
           targetScreen: 'pm_dir_projects',
           targetPmSubScreen: 'projects',
@@ -1062,7 +1460,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           id: 'pm-dir-reports',
           title: l3(language, 'Rapports P&L & Marges', 'Executive P&L Reports', 'التقارير المالية'),
           icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-          count: payrollBatches.length,
+          statusHint: { value: String(payrollBatches.length), label: l3(language, 'lots', 'batches', 'حزم') },
           items: payrollRows,
           targetScreen: 'pm_dir_projects',
           targetPmSubScreen: 'reports',
@@ -1073,7 +1471,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
           id: 'pm-dir-clients',
           title: l3(language, 'Comptes Clients', 'Client Accounts', 'حسابات العملاء'),
           icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-          count: projects.length,
+          statusHint: { value: String(new Set(projects.map((p) => p.clientName).filter(Boolean)).size), label: l3(language, 'comptes', 'clients', 'عملاء') },
           items: projectRows.slice(0, 3),
           targetScreen: 'clients',
           targetPmSubScreen: 'projects',
@@ -1087,7 +1485,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
               {
                 id: 'dir-new-project',
                 label: l3(language, 'Nouveau projet', 'New project', 'مشروع جديد'),
-                icon: <Kanban size={20} strokeWidth={1.8} aria-hidden="true" />,
+                icon: <Kanban size={16} strokeWidth={1.75} aria-hidden="true" />,
                 targetScreen: 'pm_dir_new_project' as const,
                 onClick: () => goPm('pm_dir_new_project', 'new_project'),
               },
@@ -1096,7 +1494,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
         {
           id: 'dir-approvals',
           label: l3(language, 'File des validations', 'Approvals queue', 'قائمة الموافقات'),
-          icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
+          icon: <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />,
           targetScreen: 'pm_dir_projects',
           onClick: () => goPm('pm_dir_projects', 'approvals'),
         },
@@ -1105,7 +1503,7 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
               {
                 id: 'dir-agency-team',
                 label: l3(language, 'Équipe Agence', 'Agency Team', 'فريق الوكالة'),
-                icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
+                icon: <Users size={16} strokeWidth={1.75} aria-hidden="true" />,
                 targetScreen: 'staff' as const,
                 onClick: () => setScreenAction('staff'),
               },
@@ -1138,6 +1536,8 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
     talentRows,
     payrollRows,
     expenseRows,
+    networkMode,
+    isSyncing,
   ]);
 
   const historique = useMemo(
@@ -1165,11 +1565,19 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
     <HomePreviewCard config={{ ...roleConfig.priorityCard, tone: 'brown' }} />
   );
 
+  const pmAppSync = buildAppSyncCheck(networkMode, isSyncing, language);
+  const pmVerdict = resolveHealthVerdict(
+    roleConfig.health.checks,
+    roleConfig.health.isFreshEmpty,
+    pmAppSync.isOffline
+  );
+
   return (
     <HomeShell
       roleKey={role}
       quickActions={roleConfig.quickActions}
       dashboardTarget={canAccessDashboard ? roleConfig.dashboardTarget : null}
+      dashboardIcon={<BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />}
       onNavigateDashboard={
         canAccessDashboard && roleConfig.dashboardTarget
           ? () => {
@@ -1183,13 +1591,15 @@ export const ProjectHomeView: React.FC<HomeViewProps> = () => {
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.project_milestone}
         heroChildren={
-          <HomeAnchorCard
-            eyebrow={roleConfig.anchor.eyebrow}
-            headline={roleConfig.anchor.headline}
-            summary={roleConfig.anchor.summary}
-            stats={roleConfig.anchor.stats}
-            targetScreen={roleConfig.anchor.targetScreen}
-            targetPmSubScreen={roleConfig.anchor.targetPmSubScreen}
+          <HomeHealthCard
+            state={pmVerdict}
+            headline={getHealthVerdictHeadline(pmVerdict, language)}
+            summary={roleConfig.health.summary}
+            appStatusLabel={pmAppSync.appStatusLabel}
+            ctaLabel={roleConfig.health.ctaLabel}
+            onCtaClick={roleConfig.health.onCtaClick}
+            checks={roleConfig.health.checks}
+            stats={roleConfig.health.stats}
           />
         }
         priorityTitle={l3(language, 'Priorités Immédiates', 'Role Priority Queue', 'الأولويات العاجلة')}
@@ -1228,7 +1638,7 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
   const canAccessShop = useCanAccessScreen('shop');
   const canAccessMembers = useCanAccessScreen('members');
   const canAccessFinance = useCanAccessScreen('finance');
-  const { role, currency, branchName, units, bookings, renters, deposits } = useAtriumSelector(
+  const { role, currency, branchName, units, bookings, renters, deposits, networkMode, isSyncing } = useAtriumSelector(
     (s) => ({
       role: s.activeRentalRole || 'owner',
       currency: selectCurrentBusinessConfigFromState(s).currency || 'DZD',
@@ -1237,6 +1647,8 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
       bookings: selectCurrentRentalBookingsFromState(s),
       renters: selectCurrentRentalRentersFromState(s),
       deposits: selectCurrentSecurityDepositsFromState(s),
+      networkMode: s.networkMode,
+      isSyncing: Boolean(s.isSyncing),
     }),
     shallowEqualObjects
   );
@@ -1308,13 +1720,165 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
     [language, currency, branchName, bookings, deposits, units, renters]
   );
 
+  const venueHealth = useMemo(() => {
+    const now = new Date();
+    const tentativeBookings = bookings.filter((b) => b.status === 'Tentative');
+    const confirmedBookings = bookings.filter((b) => b.status === 'Confirmed' || b.status === 'CheckedIn');
+    const todayBookings = bookings.filter((b) => isSameLocalDay(b.startDateTime, now));
+    const availableUnits = units.filter((u) => u.status === 'Available');
+    const maintUnits = units.filter((u) => u.status === 'Maintenance');
+    const heldDeposits = deposits.filter((d) => d.status === 'Held');
+    const isFreshEmpty = bookings.length === 0 && units.length === 0 && renters.length === 0;
+    const appSync = buildAppSyncCheck(networkMode, isSyncing, language);
+
+    const checks: HomeHealthCheckItem[] = [
+      appSync.check,
+      {
+        id: 'venue-maint',
+        label: l3(language, 'Maintenance salles', 'Unit maintenance', 'صيانة القاعات'),
+        state:
+          maintUnits.length > 0 && availableUnits.length === 0
+            ? 'unhealthy'
+            : maintUnits.length > 0
+            ? 'attention'
+            : 'healthy',
+        detail: `${maintUnits.length} ${l3(language, 'indisponible(s)', 'in repair', 'قيد الصيانة')}`,
+        onClick: canAccessShop ? () => setScreenAction('shop') : undefined,
+      },
+      {
+        id: 'venue-tentative',
+        label: l3(language, 'À confirmer', 'Tentative', 'بانتظار التأكيد'),
+        state: tentativeBookings.length > 0 ? 'attention' : 'healthy',
+        detail: `${tentativeBookings.length} ${l3(language, 'option(s)', 'pending', 'معلقة')}`,
+        onClick: canAccessRegistrations ? () => setScreenAction('registrations') : undefined,
+      },
+      {
+        id: 'venue-deposits',
+        label: l3(language, 'Cautions actives', 'Held deposits', 'الضمانات'),
+        state: heldDeposits.length > 0 ? 'attention' : 'healthy',
+        detail: `${heldDeposits.length} · ${formatMoney(heldDepositsTotal, currency)}`,
+        onClick: canAccessFinance ? () => setScreenAction('finance') : undefined,
+      },
+      {
+        id: 'venue-today',
+        label: l3(language, 'Planning du jour', 'Today schedule', 'جدول اليوم'),
+        state: 'healthy',
+        detail: `${todayBookings.length} ${l3(language, 'réservation(s)', 'bookings', 'حجوزات')}`,
+        onClick: canAccessScheduler ? () => setScreenAction('scheduler') : undefined,
+      },
+    ];
+
+    const verdict = resolveHealthVerdict(checks, isFreshEmpty, appSync.isOffline);
+    const headline = getHealthVerdictHeadline(verdict, language);
+
+    const summary =
+      maintUnits.length > 0 && availableUnits.length === 0
+        ? l3(
+            language,
+            `Toutes les salles (${maintUnits.length}) sont en maintenance et ${todayBookings.length} réservation(s) sont prévues aujourd’hui.`,
+            `All ${maintUnits.length} space(s) are in maintenance with ${todayBookings.length} booking(s) scheduled today.`,
+            `جميع القاعات (${maintUnits.length}) قيد الصيانة مع ${todayBookings.length} حجوزات اليوم.`
+          )
+        : tentativeBookings.length > 0
+        ? l3(
+            language,
+            `${tentativeBookings.length} réservation(s) à confirmer. ${availableUnits.length}/${units.length} espace(s) libre(s) et ${formatMoney(heldDepositsTotal, currency)} de cautions.`,
+            `${tentativeBookings.length} tentative booking(s) awaiting confirmation. ${availableUnits.length}/${units.length} space(s) free and ${formatMoney(heldDepositsTotal, currency)} held in deposits.`,
+            `${tentativeBookings.length} حجوزات بانتظار التأكيد. ${availableUnits.length}/${units.length} قاعات متاحة و${formatMoney(heldDepositsTotal, currency)} ضمانات.`
+          )
+        : l3(
+            language,
+            `${availableUnits.length}/${units.length} espace(s) libre(s), ${todayBookings.length} réservation(s) aujourd’hui et ${formatMoney(heldDepositsTotal, currency)} de cautions.`,
+            `${availableUnits.length}/${units.length} space(s) free, ${todayBookings.length} booking(s) today, and ${formatMoney(heldDepositsTotal, currency)} held in deposits.`,
+            `${availableUnits.length}/${units.length} قاعات متاحة، ${todayBookings.length} حجوزات اليوم و${formatMoney(heldDepositsTotal, currency)} ضمانات.`
+          );
+
+    const nextSlotHint = formatNextSlotHint(
+      bookings
+        .filter((b) => b.status === 'Confirmed' || b.status === 'Tentative' || b.status === 'CheckedIn')
+        .map((b) => ({ date: b.startDateTime })),
+      now,
+      language,
+      l3(language, 'réserv.', 'booked', 'حجز')
+    );
+
+    const stats: HomeHealthStat[] = [
+      {
+        id: 'venue-s-today',
+        value: todayBookings.length,
+        label: l3(language, 'Aujourd’hui', 'Today', 'اليوم'),
+        dropdownTitle: l3(language, 'Réservations du jour', 'Today’s bookings', 'حجوزات اليوم'),
+        dropdownItems: todayBookings.slice(0, 5).map((b) => ({
+          id: b.id,
+          primary: `${b.unitName} · ${b.renterName}`,
+          secondary: b.purpose,
+          trailing: formatMoney(b.totalAmount, currency),
+          state: b.status === 'Tentative' ? 'attention' : 'healthy',
+          onClick: () => setScreenAction(canAccessScheduler ? 'scheduler' : 'registrations'),
+        })),
+        dropdownEmptyLabel: l3(language, 'Aucune réservation aujourd’hui', 'No bookings today', 'لا توجد حجوزات اليوم'),
+        dropdownFooterLabel: l3(language, 'Ouvrir planning', 'Open timeline', 'عرض الجدول'),
+        onDropdownFooterClick: () => setScreenAction('scheduler'),
+      },
+      {
+        id: 'venue-s-tent',
+        value: tentativeBookings.length,
+        label: l3(language, 'À confirmer', 'Tentative', 'للتأكيد'),
+        dropdownTitle: l3(language, 'Options en attente', 'Tentative options', 'حجوزات قيد التأكيد'),
+        dropdownItems: tentativeBookings.slice(0, 5).map((b) => ({
+          id: b.id,
+          primary: `${b.unitName} · ${b.renterName}`,
+          secondary: b.startDateTime?.slice(0, 10),
+          trailing: formatMoney(b.totalAmount, currency),
+          state: 'attention',
+          onClick: () => setScreenAction('registrations'),
+        })),
+        dropdownEmptyLabel: l3(language, 'Toutes les options confirmées', 'No tentative bookings', 'جميع الحجوزات مؤكدة'),
+        dropdownFooterLabel: l3(language, 'Voir réservations', 'View bookings', 'عرض الحجوزات'),
+        onDropdownFooterClick: () => setScreenAction('registrations'),
+      },
+      {
+        id: 'venue-s-dep',
+        value: heldDeposits.length,
+        label: l3(language, 'Cautions', 'Deposits', 'الضمانات'),
+        onClick: canAccessFinance ? () => setScreenAction('finance') : undefined,
+      },
+    ];
+
+    return {
+      verdict,
+      headline,
+      summary,
+      appStatusLabel: appSync.appStatusLabel,
+      checks,
+      stats,
+      nextSlotHint,
+      confirmedCount: confirmedBookings.length,
+      availableCount: availableUnits.length,
+    };
+  }, [
+    bookings,
+    units,
+    renters,
+    deposits,
+    heldDepositsTotal,
+    currency,
+    language,
+    networkMode,
+    isSyncing,
+    canAccessShop,
+    canAccessRegistrations,
+    canAccessFinance,
+    canAccessScheduler,
+  ]);
+
   const quickActions: HomeQuickAction[] = [
     ...(!isReadOnlyAuditor && canAccessRegistrations
       ? [
           {
             id: 'venue-booking',
             label: l3(language, 'Nouvelle réservation', 'New booking', 'حجز جديد'),
-            icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <ClipboardList size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'registrations' as const,
             onClick: () => setScreenAction('registrations'),
           },
@@ -1325,7 +1889,7 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'venue-timeline',
             label: l3(language, 'Planning des salles', 'Venue timeline', 'مخطط القاعات'),
-            icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Calendar size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'scheduler' as const,
             onClick: () => setScreenAction('scheduler'),
           },
@@ -1340,8 +1904,7 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
         tone: 'brown',
         title: l3(language, 'Planning Chronologique', 'Booking Timeline', 'الجدول الزمني'),
         icon: <Calendar size={20} strokeWidth={1.8} aria-hidden="true" />,
-        count: bookings.length,
-        countLabel: `${bookings.filter((b) => b.status === 'Confirmed' || b.status === 'CheckedIn').length} ${l3(language, 'confirmées', 'confirmed', 'مؤكدة')}`,
+        statusHint: venueHealth.nextSlotHint,
         items: bookingRows.slice(0, 3),
         targetScreen: 'scheduler',
         emptyTitle: l3(language, 'Aucune occupation prévue.', 'No scheduled slots.', 'لا توجد حجوزات مبرمجة.'),
@@ -1355,63 +1918,25 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
       roleKey={role}
       quickActions={quickActions}
       dashboardTarget={canAccessDashboard ? 'dashboard' : 'scheduler'}
+      dashboardIcon={
+        canAccessDashboard
+          ? <BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />
+          : <Calendar size={18} strokeWidth={1.75} aria-hidden="true" />
+      }
       testId="home-venue"
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.rental_booking}
         heroChildren={
-          <HomeAnchorCard
-            eyebrow={l3(language, 'ESPACES & LOCATIONS', 'SPACES & RENTALS', 'القاعات والتأجير')}
-            headline={(() => {
-              const tentativeCount = bookings.filter((b) => b.status === 'Tentative').length;
-              const availableUnits = units.filter((u) => u.status === 'Available').length;
-              if (tentativeCount > 0) {
-                return l3(
-                  language,
-                  `${tentativeCount} À CONFIRMER`,
-                  `${tentativeCount} TENTATIVE`,
-                  `${tentativeCount} قيد التأكيد`
-                );
-              }
-              if (bookings.length > 0) {
-                return l3(
-                  language,
-                  `${bookings.length} RÉSERVATIONS`,
-                  `${bookings.length} BOOKINGS`,
-                  `${bookings.length} حجوزات`
-                );
-              }
-              if (units.length > 0) {
-                return l3(
-                  language,
-                  `${availableUnits}/${units.length} ESPACES LIBRES`,
-                  `${availableUnits}/${units.length} SPACES FREE`,
-                  `${availableUnits}/${units.length} قاعات متاحة`
-                );
-              }
-              return l3(language, 'ESPACES PRÊTS', 'SPACES READY', 'القاعات جاهزة');
-            })()}
-            summary={
-              ['owner', 'branch_manager', 'caisse_compta', 'booking_manager', 'fleet_auditor'].includes(role)
-                ? l3(
-                    language,
-                    `${units.filter((u) => u.status === 'Available').length}/${units.length} espace(s) libre(s), ${bookings.length} réservation(s) · ${formatMoney(heldDepositsTotal, currency)} de cautions.`,
-                    `${units.filter((u) => u.status === 'Available').length}/${units.length} free space(s), ${bookings.length} booking(s) · ${formatMoney(heldDepositsTotal, currency)} in deposits.`,
-                    `${units.filter((u) => u.status === 'Available').length}/${units.length} قاعات متاحة، ${bookings.length} حجوزات · ${formatMoney(heldDepositsTotal, currency)} ضمانات.`
-                  )
-                : l3(
-                    language,
-                    `${units.filter((u) => u.status === 'Available').length}/${units.length} espace(s) libre(s) et ${bookings.length} réservation(s) au planning.`,
-                    `${units.filter((u) => u.status === 'Available').length}/${units.length} free space(s) and ${bookings.length} scheduled booking(s).`,
-                    `${units.filter((u) => u.status === 'Available').length}/${units.length} قاعات متاحة و${bookings.length} حجوزات مبرمجة.`
-                  )
-            }
-            stats={[
-              { value: bookings.length, label: l3(language, 'Réservations', 'Bookings', 'الحجوزات') },
-              { value: units.filter((u) => u.status === 'Available').length, label: l3(language, 'Libres', 'Available', 'المتاحة') },
-              { value: deposits.filter((d) => d.status === 'Held').length, label: l3(language, 'Cautions', 'Deposits', 'الضمانات') },
-            ]}
-            targetScreen={canAccessDashboard ? 'dashboard' : 'scheduler'}
+          <HomeHealthCard
+            state={venueHealth.verdict}
+            headline={venueHealth.headline}
+            summary={venueHealth.summary}
+            appStatusLabel={venueHealth.appStatusLabel}
+            ctaLabel={l3(language, 'Ouvrir le planning', 'Open timeline', 'عرض الجدول')}
+            onCtaClick={() => setScreenAction(canAccessScheduler ? 'scheduler' : 'registrations')}
+            checks={venueHealth.checks}
+            stats={venueHealth.stats}
           />
         }
         priorityTitle={l3(language, 'Planning Chronologique', 'Booking Timeline', 'الجدول الزمني')}
@@ -1431,8 +1956,7 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
               tone: 'terracotta',
               title: l3(language, 'Réservations', 'Bookings', 'الحجوزات'),
               icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: bookings.length,
-              countLabel: `${bookings.length} ${l3(language, 'dossiers', 'bookings', 'حجز')}`,
+              statusHint: { value: String(venueHealth.confirmedCount), label: l3(language, 'confirm.', 'conf.', 'مؤكدة') },
               items: bookingRows,
               targetScreen: 'registrations',
               emptyTitle: l3(language, 'Aucune réservation.', 'No bookings yet.', 'لا توجد حجوزات بعد.'),
@@ -1448,8 +1972,7 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
               tone: 'lavender',
               title: l3(language, 'Salles & Équipements', 'Rentable Units', 'القاعات والوحدات'),
               icon: <DoorOpen size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: units.length,
-              countLabel: `${units.filter((u) => u.status === 'Available').length} ${l3(language, 'disponibles', 'available', 'متاحة')}`,
+              statusHint: { value: String(venueHealth.availableCount), label: l3(language, 'libres', 'free', 'متاحة') },
               items: unitRows,
               targetScreen: 'shop',
               emptyTitle: l3(language, 'Aucun espace configuré.', 'No rentable units yet.', 'لا توجد قاعات مضافة.'),
@@ -1465,8 +1988,7 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
               tone: 'brown',
               title: l3(language, 'Locataires & Organisateurs', 'Renters Directory', 'دليل المستأجرين'),
               icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: renters.length,
-              countLabel: `${renters.length} ${l3(language, 'comptes', 'renters', 'مستأجر')}`,
+              statusHint: { value: String(renters.length), label: l3(language, 'clients', 'renters', 'مستأجر') },
               items: renterRows,
               targetScreen: 'members',
               emptyTitle: l3(language, 'Aucun locataire.', 'No renters listed.', 'لا يوجد مستأجرون.'),
@@ -1482,8 +2004,7 @@ export const VenueHomeView: React.FC<HomeViewProps> = () => {
               tone: 'lavender',
               title: l3(language, 'Cautions & Finance', 'Deposits & Cash', 'الضمانات والمالية'),
               icon: <ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: deposits.length,
-              countLabel: formatMoney(heldDepositsTotal, currency),
+              statusHint: { value: String(deposits.length), label: l3(language, 'cautions', 'deposits', 'ضمانات') },
               items: depositRows,
               targetScreen: 'finance',
               emptyTitle: l3(language, 'Aucune caution active.', 'No deposits recorded.', 'لا توجد ضمانات.'),
@@ -1517,6 +2038,8 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
     timeLogs,
     invoices,
     proposals,
+    networkMode,
+    isSyncing,
   } = useAtriumSelector(
     (s) => ({
       role: s.activeFreelanceRole || 'owner',
@@ -1527,6 +2050,8 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
       timeLogs: selectCurrentTimeLogsFromState(s),
       invoices: selectCurrentFreelanceInvoicesFromState(s),
       proposals: selectCurrentFreelanceProposalsFromState(s),
+      networkMode: s.networkMode,
+      isSyncing: Boolean(s.isSyncing),
     }),
     shallowEqualObjects
   );
@@ -1611,13 +2136,164 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
     [language, currency, branchName, timeLogs, invoices, proposals, projects, clients, timerPreview]
   );
 
+  const elapsedMinutes = timerPreview.elapsedMinutes;
+
+  const freelanceHealth = useMemo(() => {
+    const overdueInvoices = invoices.filter((i) => i.status === 'Overdue');
+    const openInvoices = invoices.filter((i) => i.status === 'Sent' || i.status === 'Overdue');
+    const unbilledLogs = timeLogs.filter((t) => !t.isInvoiced);
+    const pendingProposals = proposals.filter((p) => p.status === 'Pending');
+    const activeProjects = projects.filter((p) => p.stage !== 'Billed');
+    const paidInvoices = invoices.filter((i) => i.status === 'Paid');
+    const acceptedProposals = proposals.filter((p) => p.status === 'Accepted');
+    const activeRetainers = clients.filter((c) => c.status === 'ActiveRetainer');
+    const unbilledHours = (
+      unbilledLogs.reduce((sum, t) => sum + t.durationSeconds, 0) / 3600
+    ).toFixed(1);
+    const isFreshEmpty =
+      projects.length === 0 && invoices.length === 0 && clients.length === 0 && timeLogs.length === 0;
+    const appSync = buildAppSyncCheck(networkMode, isSyncing, language);
+
+    const checks: HomeHealthCheckItem[] = [
+      appSync.check,
+      {
+        id: 'solo-overdue',
+        label: l3(language, 'Factures en retard', 'Overdue invoices', 'فواتير متأخرة'),
+        state: overdueInvoices.length > 0 ? 'unhealthy' : 'healthy',
+        detail: `${overdueInvoices.length} ${l3(language, 'en retard', 'overdue', 'متأخرة')}`,
+        onClick: canAccessShop ? () => setScreenAction('shop') : undefined,
+      },
+      {
+        id: 'solo-unbilled',
+        label: l3(language, 'Heures non facturées', 'Unbilled time', 'ساعات غير مفوترة'),
+        state: unbilledLogs.length > 0 ? 'attention' : 'healthy',
+        detail: `${unbilledHours}h`,
+        onClick: canAccessAnalytics ? () => setScreenAction('analytics') : undefined,
+      },
+      {
+        id: 'solo-quotes',
+        label: l3(language, 'Devis en attente', 'Pending quotes', 'عروض معلقة'),
+        state: pendingProposals.length > 0 ? 'attention' : 'healthy',
+        detail: `${pendingProposals.length} ${l3(language, 'envoyé(s)', 'sent', 'مرسلة')}`,
+        onClick: canAccessRegistrations ? () => setScreenAction('registrations') : undefined,
+      },
+      {
+        id: 'solo-timer',
+        label: l3(language, 'Chronomètre', 'Live timer', 'المؤقت'),
+        state: 'healthy',
+        detail: timerPreview.isRunning
+          ? `${elapsedMinutes} min`
+          : l3(language, 'En veille', 'Idle', 'متوقف'),
+        onClick: canAccessAnalytics ? () => setScreenAction('analytics') : undefined,
+      },
+    ];
+
+    const verdict = resolveHealthVerdict(checks, isFreshEmpty, appSync.isOffline);
+    const headline = getHealthVerdictHeadline(verdict, language);
+
+    const summary = timerPreview.isRunning
+      ? l3(
+          language,
+          `Chronomètre en cours sur « ${timerPreview.projectTitle} » (${elapsedMinutes} min). ${formatMoney(unpaidTotal, currency)} à encaisser et ${unbilledHours}h non facturées.`,
+          `Timer running on "${timerPreview.projectTitle}" (${elapsedMinutes}m). ${formatMoney(unpaidTotal, currency)} awaiting payment and ${unbilledHours}h unbilled.`,
+          `المؤقت يعمل على "${timerPreview.projectTitle}" (${elapsedMinutes} د). ${formatMoney(unpaidTotal, currency)} قيد التحصيل و${unbilledHours} ساعة غير مفوترة.`
+        )
+      : overdueInvoices.length > 0
+      ? l3(
+          language,
+          `${overdueInvoices.length} facture(s) en retard (${formatMoney(unpaidTotal, currency)} à encaisser), ${unbilledHours}h non facturées et ${pendingProposals.length} devis en attente.`,
+          `${overdueInvoices.length} overdue invoice(s) (${formatMoney(unpaidTotal, currency)} open), ${unbilledHours}h unbilled, and ${pendingProposals.length} pending quote(s).`,
+          `${overdueInvoices.length} فواتير متأخرة (${formatMoney(unpaidTotal, currency)} قيد التحصيل)، ${unbilledHours} ساعة غير مفوترة و${pendingProposals.length} عروض معلقة.`
+        )
+      : l3(
+          language,
+          `${formatMoney(unpaidTotal, currency)} à encaisser, ${unbilledHours}h non facturées et ${pendingProposals.length} devis en attente.`,
+          `${formatMoney(unpaidTotal, currency)} open, ${unbilledHours}h unbilled, and ${pendingProposals.length} pending quote(s).`,
+          `${formatMoney(unpaidTotal, currency)} قيد التحصيل، ${unbilledHours} ساعة غير مفوترة و${pendingProposals.length} عروض معلقة.`
+        );
+
+    const stats: HomeHealthStat[] = [
+      {
+        id: 'solo-s-inv',
+        value: openInvoices.length,
+        label: l3(language, 'À encaisser', 'Unpaid', 'غير محصلة'),
+        dropdownTitle: l3(language, 'Factures ouvertes', 'Open invoices', 'الفواتير المفتوحة'),
+        dropdownItems: openInvoices.slice(0, 5).map((inv) => ({
+          id: inv.id,
+          primary: `${inv.invoiceNumber} · ${inv.clientName}`,
+          secondary: inv.dueDate,
+          trailing: formatMoney(inv.totalAmount, inv.currency || currency),
+          state: inv.status === 'Overdue' ? 'unhealthy' : 'attention',
+          onClick: () => setScreenAction('shop'),
+        })),
+        dropdownEmptyLabel: l3(language, 'Toutes les factures payées', 'All invoices paid', 'جميع الفواتير مدفوعة'),
+        dropdownFooterLabel: l3(language, 'Ouvrir factures', 'Open invoices', 'فتح الفواتير'),
+        onDropdownFooterClick: () => setScreenAction('shop'),
+      },
+      {
+        id: 'solo-s-unb',
+        value: unbilledLogs.length,
+        label: l3(language, 'À facturer', 'Unbilled', 'غير مفوترة'),
+        onClick: canAccessAnalytics ? () => setScreenAction('analytics') : undefined,
+      },
+      {
+        id: 'solo-s-prop',
+        value: pendingProposals.length,
+        label: l3(language, 'Devis', 'Quotes', 'العروض'),
+        dropdownTitle: l3(language, 'Devis en attente', 'Pending proposals', 'عروض قيد الانتظار'),
+        dropdownItems: pendingProposals.slice(0, 5).map((pr) => ({
+          id: pr.id,
+          primary: pr.title,
+          secondary: pr.clientName,
+          trailing: formatMoney(pr.proposedBudget, pr.currency || currency),
+          state: 'attention',
+          onClick: () => setScreenAction('registrations'),
+        })),
+        dropdownEmptyLabel: l3(language, 'Aucun devis en attente', 'No pending proposals', 'لا توجد عروض معلقة'),
+        dropdownFooterLabel: l3(language, 'Voir devis', 'Open proposals', 'عرض العروض'),
+        onDropdownFooterClick: () => setScreenAction('registrations'),
+      },
+    ];
+
+    return {
+      verdict,
+      headline,
+      summary,
+      appStatusLabel: appSync.appStatusLabel,
+      checks,
+      stats,
+      unbilledHours,
+      activeCount: activeProjects.length,
+      paidCount: paidInvoices.length,
+      acceptedCount: acceptedProposals.length,
+      retainerCount: activeRetainers.length,
+    };
+  }, [
+    invoices,
+    timeLogs,
+    proposals,
+    projects,
+    clients,
+    unpaidTotal,
+    currency,
+    language,
+    timerPreview.isRunning,
+    timerPreview.projectTitle,
+    elapsedMinutes,
+    networkMode,
+    isSyncing,
+    canAccessShop,
+    canAccessAnalytics,
+    canAccessRegistrations,
+  ]);
+
   const quickActions: HomeQuickAction[] = [
     ...(canAccessAnalytics
       ? [
           {
             id: 'solo-timer',
             label: l3(language, 'Chronomètre & Temps', 'Time Tracker', 'مؤقت العمل'),
-            icon: <Timer size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Timer size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'analytics' as const,
             onClick: () => setScreenAction('analytics'),
           },
@@ -1628,7 +2304,7 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'solo-invoice',
             label: l3(language, 'Factures clients', 'Invoices', 'الفواتير'),
-            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <FileText size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'shop' as const,
             onClick: () => setScreenAction('shop'),
           },
@@ -1639,15 +2315,13 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'solo-proposal',
             label: l3(language, 'Devis & Propositions', 'Proposals', 'عروض الأسعار'),
-            icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <ClipboardList size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'registrations' as const,
             onClick: () => setScreenAction('registrations'),
           },
         ]
       : []),
   ];
-
-  const elapsedMinutes = timerPreview.elapsedMinutes;
 
   const priorityCardNode = (
     <HomePreviewCard
@@ -1656,8 +2330,9 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
         tone: 'brown',
         title: l3(language, 'Chronomètre & Feuilles', 'Time Logs', 'سجل الساعات'),
         icon: <Clock size={20} strokeWidth={1.8} aria-hidden="true" />,
-        count: timeLogs.length,
-        countLabel: `${timeLogs.filter((t) => !t.isInvoiced).length} ${l3(language, 'à facturer', 'unbilled', 'غير مفوترة')}`,
+        statusHint: timerPreview.isRunning
+          ? l3(language, 'En cours', 'Live now', 'نشط الآن')
+          : { value: `${freelanceHealth.unbilledHours}h`, label: l3(language, 'saisies', 'logged', 'مسجلة') },
         items: timeLogs.slice(0, 3).map((tl) => ({
           id: tl.id,
           primary: tl.taskDescription,
@@ -1677,90 +2352,31 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
       roleKey={role}
       quickActions={quickActions}
       dashboardTarget={canAccessDashboard ? 'dashboard' : 'shop'}
+      dashboardIcon={
+        canAccessDashboard
+          ? <BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />
+          : <FileText size={18} strokeWidth={1.75} aria-hidden="true" />
+      }
       testId="home-freelance"
     >
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.freelance_solo}
         heroChildren={
-          <HomeAnchorCard
-            eyebrow={l3(language, 'STUDIO FREELANCE', 'FREELANCE STUDIO', 'العمل الحر')}
-            headline={(() => {
-              const overdueCount = invoices.filter((i) => i.status === 'Overdue').length;
-              const unpaidCount = invoices.filter((i) => i.status !== 'Paid').length;
-              if (timerPreview.isRunning) {
-                return l3(
-                  language,
-                  `${elapsedMinutes} MIN EN COURS`,
-                  `${elapsedMinutes} MIN LIVE`,
-                  `${elapsedMinutes} دقيقة الآن`
-                );
-              }
-              if (overdueCount > 0) {
-                return l3(
-                  language,
-                  `${overdueCount} FACTURE${overdueCount > 1 ? 'S' : ''} EN RETARD`,
-                  `${overdueCount} OVERDUE INVOICE${overdueCount > 1 ? 'S' : ''}`,
-                  `${overdueCount} فواتير متأخرة`
-                );
-              }
-              if (unpaidCount > 0) {
-                return l3(
-                  language,
-                  `${unpaidCount} FACTURE${unpaidCount > 1 ? 'S' : ''} OUVERTE${unpaidCount > 1 ? 'S' : ''}`,
-                  `${unpaidCount} OPEN INVOICE${unpaidCount > 1 ? 'S' : ''}`,
-                  `${unpaidCount} فواتير مفتوحة`
-                );
-              }
-              if (projects.length > 0) {
-                return l3(
-                  language,
-                  `${projects.length} PROJET${projects.length > 1 ? 'S' : ''} ACTIF${projects.length > 1 ? 'S' : ''}`,
-                  `${projects.length} ACTIVE PROJECT${projects.length > 1 ? 'S' : ''}`,
-                  `${projects.length} مشاريع نشطة`
-                );
-              }
-              return l3(language, 'STUDIO DISPONIBLE', 'STUDIO READY', 'المكتب جاهز');
-            })()}
-            summary={(() => {
-              const canSeeFinance = role === 'owner' || role === 'external_accountant';
-              const unbilledCount = timeLogs.filter((t) => !t.isInvoiced).length;
-              if (timerPreview.isRunning) {
-                return canSeeFinance
-                  ? l3(
-                      language,
-                      `Chronomètre actif sur « ${timerPreview.projectTitle} ». ${formatMoney(unpaidTotal, currency)} à encaisser.`,
-                      `Active timer running on "${timerPreview.projectTitle}". ${formatMoney(unpaidTotal, currency)} awaiting settlement.`,
-                      `المؤقت يعمل على "${timerPreview.projectTitle}". ${formatMoney(unpaidTotal, currency)} قيد التحصيل.`
-                    )
-                  : l3(
-                      language,
-                      `Chronomètre actif sur « ${timerPreview.projectTitle} » · ${projects.length} projet(s) et ${unbilledCount} session(s) enregistrée(s).`,
-                      `Active timer running on "${timerPreview.projectTitle}" · ${projects.length} project(s) and ${unbilledCount} logged session(s).`,
-                      `المؤقت يعمل على "${timerPreview.projectTitle}" · ${projects.length} مشاريع و${unbilledCount} ساعات مسجلة.`
-                    );
-              }
-              return canSeeFinance
-                ? l3(
-                    language,
-                    `${formatMoney(unpaidTotal, currency)} à encaisser · ${projects.length} projet(s) et ${unbilledCount} session(s) non facturée(s).`,
-                    `${formatMoney(unpaidTotal, currency)} awaiting settlement · ${projects.length} project(s) and ${unbilledCount} unbilled log(s).`,
-                    `${formatMoney(unpaidTotal, currency)} قيد التحصيل · ${projects.length} مشاريع و${unbilledCount} ساعات غير مفوترة.`
-                  )
-                : l3(
-                    language,
-                    `${projects.length} projet(s) actif(s) et ${unbilledCount} session(s) de suivi de temps enregistrée(s).`,
-                    `${projects.length} active project(s) and ${unbilledCount} logged time session(s).`,
-                    `${projects.length} مشاريع نشطة و${unbilledCount} ساعات عمل مسجلة.`
-                  );
-            })()}
-            stats={[
-              ...(role === 'owner' || role === 'external_accountant'
-                ? [{ value: invoices.filter((i) => i.status !== 'Paid').length, label: l3(language, 'À encaisser', 'Unpaid', 'غير محصلة') }]
-                : [{ value: proposals.filter((p) => p.status === 'Pending').length, label: l3(language, 'Devis', 'Quotes', 'العروض') }]),
-              { value: projects.length, label: l3(language, 'Projets', 'Projects', 'المشاريع') },
-              { value: timeLogs.filter((t) => !t.isInvoiced).length, label: l3(language, 'Non facturées', 'Unbilled', 'غير مفوترة') },
-            ]}
-            targetScreen={timerPreview.isRunning && canAccessAnalytics ? 'analytics' : canAccessDashboard ? 'dashboard' : 'shop'}
+          <HomeHealthCard
+            state={freelanceHealth.verdict}
+            headline={freelanceHealth.headline}
+            summary={freelanceHealth.summary}
+            appStatusLabel={freelanceHealth.appStatusLabel}
+            ctaLabel={
+              timerPreview.isRunning && canAccessAnalytics
+                ? l3(language, 'Voir le chrono', 'Open timer', 'عرض المؤقت')
+                : l3(language, 'Ouvrir les factures', 'Open invoices', 'فتح الفواتير')
+            }
+            onCtaClick={() =>
+              setScreenAction(timerPreview.isRunning && canAccessAnalytics ? 'analytics' : canAccessShop ? 'shop' : 'dashboard')
+            }
+            checks={freelanceHealth.checks}
+            stats={freelanceHealth.stats}
           />
         }
         priorityTitle={l3(language, 'Chronomètre & Feuilles de Temps', 'Recent Billable Hours', 'سجل الساعات')}
@@ -1780,8 +2396,7 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
               tone: 'terracotta',
               title: l3(language, 'Projets & Livrables', 'Projects & Deliverables', 'المشاريع والتسليمات'),
               icon: <Briefcase size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: projects.length,
-              countLabel: `${projects.length} ${l3(language, 'projets', 'projects', 'مشروع')}`,
+              statusHint: { value: String(freelanceHealth.activeCount), label: l3(language, 'actifs', 'active', 'نشطة') },
               items: projectRows,
               targetScreen: 'scheduler',
               emptyTitle: l3(language, 'Aucun projet actif.', 'No active projects.', 'لا توجد مشاريع.'),
@@ -1797,8 +2412,7 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
               tone: 'lavender',
               title: l3(language, 'Factures Clients', 'Invoices & Payments', 'فواتير العملاء'),
               icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: invoices.length,
-              countLabel: formatMoney(unpaidTotal, currency),
+              statusHint: { value: String(freelanceHealth.paidCount), label: l3(language, 'payées', 'paid', 'مدفوعة') },
               items: invoiceRows,
               targetScreen: 'shop',
               emptyTitle: l3(language, 'Aucune facture émise.', 'No invoices issued.', 'لا توجد فواتير.'),
@@ -1814,8 +2428,7 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
               tone: 'brown',
               title: l3(language, 'Devis & Propositions', 'Proposals & Quotes', 'عروض الأسعار'),
               icon: <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: proposals.length,
-              countLabel: `${proposals.filter((p) => p.status === 'Pending').length} ${l3(language, 'en attente', 'pending', 'قيد الانتظار')}`,
+              statusHint: { value: String(freelanceHealth.acceptedCount), label: l3(language, 'signés', 'won', 'مقبولة') },
               items: proposalRows,
               targetScreen: 'registrations',
               emptyTitle: l3(language, 'Aucun devis actif.', 'No proposals yet.', 'لا توجد عروض.'),
@@ -1831,8 +2444,10 @@ export const FreelanceHomeView: React.FC<HomeViewProps> = () => {
               tone: 'lavender',
               title: l3(language, 'Clients & Dépenses', 'Clients & Finance', 'العملاء والمالية'),
               icon: <Users size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: clients.length,
-              countLabel: `${clients.length} ${l3(language, 'clients', 'clients', 'عملاء')}`,
+              statusHint: {
+                value: String(freelanceHealth.retainerCount || clients.length),
+                label: l3(language, freelanceHealth.retainerCount > 0 ? 'abonnés' : 'clients', freelanceHealth.retainerCount > 0 ? 'retainer' : 'clients', 'عملاء'),
+              },
               items: clientRows,
               targetScreen: 'members',
               emptyTitle: l3(language, 'Aucun client enregistré.', 'No clients added.', 'لا يوجد عملاء.'),
@@ -1866,6 +2481,8 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
     warehouses,
     clients,
     products,
+    networkMode,
+    isSyncing,
   } = useAtriumSelector(
     (s) => ({
       role: s.activeTradingRole || 'gerant',
@@ -1876,6 +2493,8 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
       warehouses: selectCurrentWarehousesFromState(s),
       clients: selectCurrentB2bClientsFromState(s),
       products: selectCurrentProductsFromState(s),
+      networkMode: s.networkMode,
+      isSyncing: Boolean(s.isSyncing),
     }),
     shallowEqualObjects
   );
@@ -1948,13 +2567,151 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
     [language, currency, branchName, salesDocs, purchaseDocs, warehouses, clients, products]
   );
 
+  const tradingHealth = useMemo(() => {
+    const overLimitClients = clients.filter((c) => c.outstandingBalance > c.creditLimit);
+    const lowStockProducts = products.filter((p) => p.stockQuantity <= p.reorderLevel);
+    const unpaidSales = salesDocs.filter((d) => d.status !== 'Paid' && d.status !== 'Canceled');
+    const openPurchases = purchaseDocs.filter((p) => p.status !== 'Paid' && p.status !== 'Received');
+    const todaySalesTotal = sumTodayAmounts(
+      salesDocs,
+      (d) => d.date,
+      (d) => d.netToPay,
+      (d) => d.status !== 'Canceled'
+    );
+    const isFreshEmpty =
+      salesDocs.length === 0 && purchaseDocs.length === 0 && warehouses.length === 0 && clients.length === 0;
+    const appSync = buildAppSyncCheck(networkMode, isSyncing, language);
+
+    const checks: HomeHealthCheckItem[] = [
+      appSync.check,
+      {
+        id: 'trd-credit',
+        label: l3(language, 'Plafonds crédit', 'Credit limits', 'سقوف الائتمان'),
+        state: overLimitClients.length > 0 ? 'unhealthy' : 'healthy',
+        detail: `${overLimitClients.length} ${l3(language, 'dépassé(s)', 'over limit', 'تجاوز السقف')}`,
+        onClick: canAccessDirectory ? () => setScreenAction('trading_directory') : undefined,
+      },
+      {
+        id: 'trd-stock',
+        label: l3(language, 'Stock bas', 'Low stock', 'مخزون منخفض'),
+        state: lowStockProducts.length > 0 ? 'attention' : 'healthy',
+        detail: `${lowStockProducts.length} ${l3(language, 'article(s)', 'SKUs', 'صنف')}`,
+        onClick: canAccessInventory ? () => setScreenAction('trading_inventory') : undefined,
+      },
+      {
+        id: 'trd-unpaid',
+        label: l3(language, 'Ventes ouvertes', 'Unpaid sales', 'مبيعات معلقة'),
+        state: unpaidSales.length > 0 ? 'attention' : 'healthy',
+        detail: `${unpaidSales.length} · ${formatMoney(receivablesTotal, currency)}`,
+        onClick: canAccessFinance ? () => setScreenAction('trading_finance') : undefined,
+      },
+      {
+        id: 'trd-po',
+        label: l3(language, 'Achats en cours', 'Open POs', 'مشتريات مفتوحة'),
+        state: openPurchases.length > 0 ? 'attention' : 'healthy',
+        detail: `${openPurchases.length} ${l3(language, 'commande(s)', 'orders', 'طلبات')}`,
+        onClick: canAccessPurchases ? () => setScreenAction('trading_purchases') : undefined,
+      },
+    ];
+
+    const verdict = resolveHealthVerdict(checks, isFreshEmpty, appSync.isOffline);
+    const headline = getHealthVerdictHeadline(verdict, language);
+
+    const summary =
+      overLimitClients.length > 0
+        ? l3(
+            language,
+            `${overLimitClients.length} client(s) hors plafond (${formatMoney(receivablesTotal, currency)} d’encours), ${openPurchases.length} achat(s) ouvert(s) et ${lowStockProducts.length} alerte(s) de stock.`,
+            `${overLimitClients.length} account(s) over credit limit (${formatMoney(receivablesTotal, currency)} open), ${openPurchases.length} open PO(s), and ${lowStockProducts.length} low stock SKU(s).`,
+            `${overLimitClients.length} عملاء تجاوزوا السقف (${formatMoney(receivablesTotal, currency)} مستحقات)، ${openPurchases.length} مشتريات مفتوحة و${lowStockProducts.length} تنبيهات مخزون.`
+          )
+        : l3(
+            language,
+            `${formatMoney(receivablesTotal, currency)} d’encours B2B, ${openPurchases.length} achat(s) ouvert(s) et ${lowStockProducts.length} alerte(s) de stock.`,
+            `${formatMoney(receivablesTotal, currency)} open B2B receivables, ${openPurchases.length} open PO(s), and ${lowStockProducts.length} low stock SKU(s).`,
+            `${formatMoney(receivablesTotal, currency)} مستحقات عملاء، ${openPurchases.length} مشتريات مفتوحة و${lowStockProducts.length} تنبيهات مخزون.`
+          );
+
+    const stats: HomeHealthStat[] = [
+      {
+        id: 'trd-s-sales',
+        value: todaySalesTotal > 0 ? formatMoney(todaySalesTotal, currency) : salesDocs.length,
+        label: todaySalesTotal > 0
+          ? l3(language, 'Ventes du jour', 'Sales today', 'مبيعات اليوم')
+          : l3(language, 'Ventes B2B', 'Sales docs', 'المبيعات'),
+        onClick: canAccessSales ? () => setScreenAction('trading_sales') : undefined,
+      },
+      {
+        id: 'trd-s-credit',
+        value: overLimitClients.length,
+        label: l3(language, 'Plafonds', 'Over limit', 'تجاوز سقف'),
+        dropdownTitle: l3(language, 'Clients hors plafond', 'Over credit limit', 'عملاء تجاوزوا السقف'),
+        dropdownItems: overLimitClients.slice(0, 5).map((c) => ({
+          id: c.id,
+          primary: c.companyName,
+          secondary: c.city,
+          trailing: formatMoney(c.outstandingBalance, currency),
+          state: 'unhealthy',
+          onClick: () => setScreenAction('trading_directory'),
+        })),
+        dropdownEmptyLabel: l3(language, 'Aucun plafond dépassé', 'All accounts within limit', 'جميع الحسابات ضمن السقف'),
+        dropdownFooterLabel: l3(language, 'Répertoire B2B', 'Open directory', 'فتح الدليل'),
+        onDropdownFooterClick: () => setScreenAction('trading_directory'),
+      },
+      {
+        id: 'trd-s-low',
+        value: lowStockProducts.length,
+        label: l3(language, 'Stock bas', 'Low stock', 'مخزون منخفض'),
+        dropdownTitle: l3(language, 'Articles sous seuil', 'Low stock SKUs', 'أصناف منخفضة'),
+        dropdownItems: lowStockProducts.slice(0, 5).map((p) => ({
+          id: p.id,
+          primary: p.name,
+          secondary: p.sku,
+          trailing: `${p.stockQuantity} ${p.unit || ''}`.trim(),
+          state: p.stockQuantity <= 0 ? 'unhealthy' : 'attention',
+          onClick: () => setScreenAction('trading_inventory'),
+        })),
+        dropdownEmptyLabel: l3(language, 'Stocks à niveau', 'All SKUs stocked', 'المخزون متوفر'),
+        dropdownFooterLabel: l3(language, 'Ouvrir dépôts', 'Open stock', 'فتح المخزون'),
+        onDropdownFooterClick: () => setScreenAction('trading_inventory'),
+      },
+    ];
+
+    return {
+      verdict,
+      headline,
+      summary,
+      appStatusLabel: appSync.appStatusLabel,
+      checks,
+      stats,
+      openPurchasesCount: openPurchases.length,
+      unpaidSalesCount: unpaidSales.length,
+    };
+  }, [
+    clients,
+    products,
+    salesDocs,
+    purchaseDocs,
+    warehouses.length,
+    receivablesTotal,
+    currency,
+    language,
+    networkMode,
+    isSyncing,
+    canAccessDirectory,
+    canAccessInventory,
+    canAccessFinance,
+    canAccessPurchases,
+    canAccessSales,
+  ]);
+
   const quickActions: HomeQuickAction[] = [
     ...(canAccessSales
       ? [
           {
             id: 'trd-sales',
             label: l3(language, 'Facturation & Devis B2B', 'Sales & Invoices', 'المبيعات والفواتير'),
-            icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <FileText size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'trading_sales' as const,
             onClick: () => setScreenAction('trading_sales'),
           },
@@ -1965,7 +2722,7 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'trd-purchases',
             label: l3(language, 'Achats & Réceptions', 'Purchases & PO', 'المشتريات والاستلام'),
-            icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Truck size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'trading_purchases' as const,
             onClick: () => setScreenAction('trading_purchases'),
           },
@@ -1976,7 +2733,7 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
           {
             id: 'trd-inventory',
             label: l3(language, 'Dépôts & Bons de Stock', 'Warehouse Stock', 'المخازن والسندات'),
-            icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
+            icon: <Boxes size={16} strokeWidth={1.75} aria-hidden="true" />,
             targetScreen: 'trading_inventory' as const,
             onClick: () => setScreenAction('trading_inventory'),
           },
@@ -1997,8 +2754,7 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
         tone: 'brown',
         title: l3(language, 'Dépôts & Stocks', 'Warehouses & Stock', 'المخازن والسلع'),
         icon: <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />,
-        count: warehouses.length,
-        countLabel: `${products.length} ${l3(language, 'articles', 'SKUs', 'صنف')}`,
+        statusHint: { value: String(warehouses.length), label: l3(language, 'dépôts', 'depots', 'مخازن') },
         items: warehouseRows,
         targetScreen: tradingPriorityTarget,
         emptyTitle: l3(language, 'Aucun dépôt configuré.', 'No warehouses configured.', 'لا توجد مخازن.'),
@@ -2012,6 +2768,11 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
       roleKey={role}
       quickActions={quickActions}
       dashboardTarget={canAccessDashboard ? 'trading_dashboard' : tradingPriorityTarget}
+      dashboardIcon={
+        canAccessDashboard
+          ? <BarChart3 size={18} strokeWidth={1.75} aria-hidden="true" />
+          : <Boxes size={18} strokeWidth={1.75} aria-hidden="true" />
+      }
       onSetupStepAction={(stepId) => {
         if (stepId === 'trd_depots' && canAccessInventory) {
           setScreenAction('trading_inventory');
@@ -2024,57 +2785,15 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
       <HomeHeroRow
         ratio={CATEGORY_HOME_RATIO.trading_commercial}
         heroChildren={
-          <HomeAnchorCard
-            eyebrow={l3(language, 'NÉGOCE & GROS B2B', 'B2B WHOLESALE', 'التجارة والجملة')}
-            headline={(() => {
-              const overLimitCount = clients.filter((c) => c.outstandingBalance > c.creditLimit).length;
-              if (overLimitCount > 0) {
-                return l3(
-                  language,
-                  `${overLimitCount} PLAFOND${overLimitCount > 1 ? 'S' : ''} DÉPASSÉ${overLimitCount > 1 ? 'S' : ''}`,
-                  `${overLimitCount} OVER LIMIT`,
-                  `${overLimitCount} تجاوز سقف`
-                );
-              }
-              if (salesDocs.length > 0) {
-                return l3(
-                  language,
-                  `${salesDocs.length} VENTES B2B`,
-                  `${salesDocs.length} SALES DOCS`,
-                  `${salesDocs.length} وثائق بيع`
-                );
-              }
-              if (warehouses.length > 0) {
-                return l3(
-                  language,
-                  `${warehouses.length} DÉPÔTS ACTIFS`,
-                  `${warehouses.length} ACTIVE DEPOTS`,
-                  `${warehouses.length} مستودعات نشطة`
-                );
-              }
-              return l3(language, 'NÉGOCE PRÊT', 'TRADING READY', 'التجارة جاهزة');
-            })()}
-            summary={
-              ['gerant', 'directeur_commercial', 'branch_manager', 'comptable', 'credit_controller'].includes(role)
-                ? l3(
-                    language,
-                    `${formatMoney(receivablesTotal, currency)} d’encours clients B2B sur ${salesDocs.length} pièce(s) de vente et ${warehouses.length} dépôt(x).`,
-                    `${formatMoney(receivablesTotal, currency)} in open B2B receivables across ${salesDocs.length} sales document(s) and ${warehouses.length} depot(s).`,
-                    `${formatMoney(receivablesTotal, currency)} مستحقات عملاء عبر ${salesDocs.length} وثائق بيع و${warehouses.length} مستودعات.`
-                  )
-                : l3(
-                    language,
-                    `${salesDocs.length} pièce(s) de vente B2B, ${purchaseDocs.length} achat(s) et ${warehouses.length} dépôt(x) actif(s).`,
-                    `${salesDocs.length} B2B sales document(s), ${purchaseDocs.length} purchase order(s), and ${warehouses.length} active depot(s).`,
-                    `${salesDocs.length} وثائق بيع، ${purchaseDocs.length} مشتريات و${warehouses.length} مستودعات نشطة.`
-                  )
-            }
-            stats={[
-              { value: salesDocs.length, label: l3(language, 'Ventes B2B', 'Sales docs', 'المبيعات') },
-              { value: purchaseDocs.length, label: l3(language, 'Achats', 'Purchases', 'المشتريات') },
-              { value: warehouses.length, label: l3(language, 'Dépôts', 'Depots', 'المخازن') },
-            ]}
-            targetScreen={canAccessDashboard ? 'trading_dashboard' : tradingPriorityTarget}
+          <HomeHealthCard
+            state={tradingHealth.verdict}
+            headline={tradingHealth.headline}
+            summary={tradingHealth.summary}
+            appStatusLabel={tradingHealth.appStatusLabel}
+            ctaLabel={l3(language, 'Ouvrir les ventes', 'Open sales', 'فتح المبيعات')}
+            onCtaClick={() => setScreenAction(canAccessSales ? 'trading_sales' : tradingPriorityTarget)}
+            checks={tradingHealth.checks}
+            stats={tradingHealth.stats}
           />
         }
         priorityTitle={l3(language, 'Dépôts & Valorisation Stock', 'Warehouses & Stock', 'المخازن والسلع')}
@@ -2094,8 +2813,7 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
               tone: 'terracotta',
               title: l3(language, 'Ventes · Devis / BL / Factures', 'Commercial Sales Docs', 'المبيعات والفواتير'),
               icon: <FileText size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: salesDocs.length,
-              countLabel: `${salesDocs.length} ${l3(language, 'documents', 'docs', 'وثيقة')}`,
+              statusHint: { value: String(salesDocs.length), label: l3(language, 'pièces', 'docs', 'وثائق') },
               items: salesRows,
               targetScreen: 'trading_sales',
               emptyTitle: l3(language, 'Aucune pièce de vente.', 'No sales documents.', 'لا توجد فواتير بيع.'),
@@ -2111,8 +2829,7 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
               tone: 'lavender',
               title: l3(language, 'Achats & Fournisseurs', 'Purchases & Receiving', 'المشتريات والموردون'),
               icon: <Truck size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: purchaseDocs.length,
-              countLabel: `${purchaseDocs.length} ${l3(language, 'commandes', 'POs', 'طلب شراء')}`,
+              statusHint: { value: String(tradingHealth.openPurchasesCount), label: l3(language, 'en cours', 'open', 'مفتوحة') },
               items: purchaseRows,
               targetScreen: 'trading_purchases',
               emptyTitle: l3(language, 'Aucun bon d’achat.', 'No purchase orders yet.', 'لا توجد مشتريات.'),
@@ -2128,8 +2845,7 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
               tone: 'brown',
               title: l3(language, 'Répertoire Clients & NIF', 'B2B Partners Directory', 'دليل الشركاء'),
               icon: <Building2 size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: clients.length,
-              countLabel: `${clients.length} ${l3(language, 'comptes', 'partners', 'شريك')}`,
+              statusHint: { value: String(clients.length), label: l3(language, 'comptes', 'partners', 'شركاء') },
               items: partnerRows,
               targetScreen: 'trading_directory',
               emptyTitle: l3(language, 'Aucun partenaire B2B.', 'No B2B partners yet.', 'لا يوجد شركاء.'),
@@ -2145,8 +2861,7 @@ export const TradingHomeView: React.FC<HomeViewProps> = () => {
               tone: 'lavender',
               title: l3(language, 'Trésorerie & Échéances', 'Treasury & Catalog', 'الخزينة والكتالوج'),
               icon: <Wallet size={20} strokeWidth={1.8} aria-hidden="true" />,
-              count: formatMoney(receivablesTotal, currency),
-              countLabel: l3(language, 'À recouvrer', 'Outstanding', 'مستحق التحصيل'),
+              statusHint: { value: String(tradingHealth.unpaidSalesCount), label: l3(language, 'impayés', 'unpaid', 'معلقة') },
               items: salesRows.slice(0, 3),
               targetScreen: 'trading_finance',
               emptyTitle: l3(language, 'Aucune écriture active.', 'No treasury entries.', 'لا توجد قيود.'),

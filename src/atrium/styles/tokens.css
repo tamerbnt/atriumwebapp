@@ -374,32 +374,37 @@
   --chart-swatch-gap: 6px;
   --chart-bar-gap: var(--s1);
 
-  /* 10) Typography Families & Strict Scale (minimum 12px anywhere) */
-  --font-display: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
-  --font-sidebar: var(--font-ui);
+  /* 10) Typography Families & Strict Closed Allo Scale (minimum 12px anywhere) */
   --font-ui: 'Allo', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: var(--font-ui);
+  --font-sidebar: var(--font-ui);
   --atr-font-ui: var(--font-ui);
-  --atr-font-brand: var(--font-display);
+  --atr-font-brand: var(--font-ui);
 
-  --t-hero: 700 clamp(52px, 5vw, 76px)/1 var(--font-display);
-  --t-kpi: 700 clamp(42px, 3.89vw, 60px)/1 var(--font-display);
-  --t-kpi-m: 700 clamp(32px, 2.78vw, 44px)/1 var(--font-display);
-  --t-page: 700 clamp(34px, 3.056vw, 48px)/1.091 var(--font-display);
+  --t-hero: 600 clamp(1.75rem, 2.6vw, 2.5rem)/1.1 var(--font-ui);
+  --t-kpi: 600 clamp(1.5rem, 2.2vw, 2rem)/1.12 var(--font-ui);
+  --t-kpi-m: 600 clamp(1.375rem, 1.8vw, 1.5rem)/1.15 var(--font-ui);
+  --t-page: 600 clamp(1.75rem, 2.3vw, 2rem)/1.15 var(--font-ui);
   --t-dialog: 600 20px/24px var(--font-ui);
-  --t-pod: 600 17px/22px var(--font-ui);
+  --t-pod: 600 16px/22px var(--font-ui);
   --t-card: 600 15px/20px var(--font-ui);
-  --t-unit: 700 18px/24px var(--font-ui);
-  --t-body: 400 13px/18px var(--font-ui);
+  --t-row: 500 14.5px/1.35 var(--font-ui);
+  --t-unit: 600 18px/24px var(--font-ui);
+  --t-body: 400 14px/1.48 var(--font-ui);
   --t-label: 500 13px/18px var(--font-ui);
-  --t-btn: 500 13px/16px var(--font-ui);
+  --t-btn: 500 14px/16px var(--font-ui);
   --t-small: 500 12px/16px var(--font-ui);
   --t-cap: 400 12px/16px var(--font-ui);
 
-  --tr-display: 0.01em;
-  --tr-20: -0.013em;
-  --tr-18: -0.011em;
-  --tr-17: -0.009em;
-  --tr-15: -0.006em;
+  --tr-display: -0.025em;
+  --tr-hero: -0.03em;
+  --tr-kpi: -0.025em;
+  --tr-20: -0.02em;
+  --tr-18: -0.015em;
+  --tr-17: -0.02em;
+  --tr-15: -0.015em;
+  --tr-row: -0.01em;
+  --tr-btn: -0.005em;
   --tr-13: 0;
   --tr-12: 0;
 
@@ -5483,6 +5488,36 @@ html[data-pal='peach'].dark {
   --brand-on-dark: #FDA4AF;
   --text-dark-2: #D1B0B3;
   color-scheme: dark;
+}
+
+/* 11b) Semantic Contrast & Shared Neutral Control Chrome Tokens (all palettes) */
+:root,
+:where([data-theme='light'], [data-atrium-theme='light'], [data-mode='light']) {
+  --on-ok: #FFFFFF;
+  --seg-track: color-mix(in srgb, var(--ink) 6.5%, transparent);
+  --seg-thumb: var(--card);
+  --seg-thumb-shadow: 0 2px 5px rgba(0, 0, 0, 0.08), 0 0.5px 1px rgba(0, 0, 0, 0.06);
+  --seg-fg: color-mix(in srgb, var(--ink) 68%, transparent);
+  --seg-active-fg: var(--ink);
+  --ctl-track: color-mix(in srgb, var(--ink) 6.5%, transparent);
+  --ctl-track-h: color-mix(in srgb, var(--ink) 10.5%, transparent);
+  --ctl-track-on: color-mix(in srgb, var(--ink) 13.5%, transparent);
+  --ctl-track-fg: color-mix(in srgb, var(--ink) 68%, transparent);
+  --ctl-track-stroke: color-mix(in srgb, var(--ink) 4.5%, transparent);
+}
+
+:where([data-theme='dark'], [data-atrium-theme='dark'], [data-mode='dark'], .dark) {
+  --on-ok: var(--card);
+  --seg-track: color-mix(in srgb, var(--ink) 14%, transparent);
+  --seg-thumb: color-mix(in srgb, var(--ink) 18%, var(--card));
+  --seg-thumb-shadow: 0 2px 6px rgba(0, 0, 0, 0.36), 0 0.5px 1px rgba(0, 0, 0, 0.26);
+  --seg-fg: color-mix(in srgb, var(--ink) 68%, transparent);
+  --seg-active-fg: var(--ink);
+  --ctl-track: color-mix(in srgb, var(--ink) 14%, transparent);
+  --ctl-track-h: color-mix(in srgb, var(--ink) 20%, transparent);
+  --ctl-track-on: color-mix(in srgb, var(--ink) 24%, transparent);
+  --ctl-track-fg: color-mix(in srgb, var(--ink) 74%, transparent);
+  --ctl-track-stroke: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 /* 12) Compact Mode Token Overrides (strictly 6 overrides; everything else unchanged) */

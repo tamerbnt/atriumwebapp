@@ -56,6 +56,7 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -747,14 +748,14 @@ export const VenueTimelineView: React.FC = () => {
                               data-sq="ctl"
                               data-sq-border="solid"
                               className={`absolute top-2 bottom-2 z-10 px-2.5 py-2 cursor-pointer transition-all flex flex-col justify-center overflow-hidden text-left ${
-                                isCheckedIn
-                                  ? 'bg-purple-600/95 hover:bg-purple-600 text-white [--sq-stroke:#a855f7]'
-                                  : isConfirmed
-                                  ? 'bg-[var(--pri)]/95 hover:bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:var(--pri-h)]'
-                                  : isTentative
-                                  ? 'bg-amber-500/95 hover:bg-amber-500 text-white [--sq-stroke:#fbbf24]'
-                                  : 'bg-[var(--hero)] hover:opacity-90 text-[var(--hero-t)] [--sq-stroke:var(--hero-line)]'
-                              }`}
+ isCheckedIn
+ ? 'bg-purple-600/95 hover:bg-purple-600 text-white [--sq-stroke:#a855f7]'
+ : isConfirmed
+ ? 'bg-[var(--pri)]/95 hover:bg-[var(--pri)] text-[var(--on-pri)] [--sq-stroke:var(--pri-h)]'
+ : isTentative
+ ? 'bg-amber-500/95 hover:bg-amber-500 text-white [--sq-stroke:#fbbf24]'
+ : 'bg-[var(--hero)] hover:opacity-90 text-[var(--hero-t)] [--sq-stroke:var(--hero-line)]'
+ }`}
                             >
                               <div className="font-semibold t-small truncate leading-tight">
                                 {seg.continuesFromPriorDay ? '← ' : ''}
@@ -797,7 +798,7 @@ export const VenueTimelineView: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6 sm:gap-8">
       <ScreenHeaderBar
         icon={<CalendarIcon size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('venue_timeline_matrix_title')}
@@ -844,24 +845,8 @@ export const VenueTimelineView: React.FC = () => {
             )}
           </div>
         }
-        primaryAction={
-          canEditBookings
-            ? {
-                label: t('venue_btn_new_booking'),
-                onClick: () => {
-                  setBookingToEdit(null);
-                  setModalInitialUnitId(undefined);
-                  setModalInitialHour(undefined);
-                  setIsBookingModalOpen(true);
-                },
-                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                dataAction: 'new-timeline-booking',
-              }
-            : undefined
-        }
-      />
-
-      <ScreenKpiBanner
+        kpis={
+          <ScreenKpisDropdownFromBanner
         heading={
           isAr
             ? 'المخطط الزمني وإشغال القاعات'
@@ -909,10 +894,28 @@ export const VenueTimelineView: React.FC = () => {
           caption: currentBranch?.name || (isFr ? 'Chiffre prévisionnel' : 'Booked Turnover'),
         }}
       />
+        }
+        primaryAction={
+          canEditBookings
+            ? {
+                label: t('venue_btn_new_booking'),
+                onClick: () => {
+                  setBookingToEdit(null);
+                  setModalInitialUnitId(undefined);
+                  setModalInitialHour(undefined);
+                  setIsBookingModalOpen(true);
+                },
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                dataAction: 'new-timeline-booking',
+              }
+            : undefined
+        }
+      />
 
-      <ScreenPod>
+
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             displayViewMode === 'calendar'
               ? isAr
                 ? 'الجدول الزمني للقاعات'

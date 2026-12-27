@@ -41,6 +41,7 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -549,12 +550,12 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
         renderCell: (d) => (
           <span
             className={`inline-block px-2.5 py-1 rounded-full t-small font-semibold ${
-              d.status === 'Held'
-                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                : d.status === 'Released'
-                ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
-                : 'bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-300'
-            }`}
+ d.status === 'Held'
+ ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+ : d.status === 'Released'
+ ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
+ : 'bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-300'
+ }`}
           >
             {d.status === 'Held'
               ? t('venue_held_status')
@@ -597,7 +598,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6 sm:gap-8">
       {!embedded ? (
         <ScreenHeaderBar
           icon={<ShieldCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
@@ -614,23 +615,9 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
               {isAr ? 'تصدير CSV' : isFr ? 'Exporter CSV' : 'Export CSV'}
             </AtriumButton>
           }
-        />
-      ) : (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <AtriumButton
-            type="button"
-            variant="outline"
-            size="sm"
-            data-guide-action="finance-entry"
-            onClick={handleExportCautionCSV}
-            icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
-          >
-            {isAr ? 'تصدير CSV' : isFr ? 'Exporter CSV' : 'Export CSV'}
-          </AtriumButton>
-        </div>
-      )}
-
-      <ScreenKpiBanner
+        
+        kpis={
+          <ScreenKpisDropdownFromBanner
         heading={
           isAr
             ? 'الودائع الضامنة & سيولة الحسابات'
@@ -669,10 +656,27 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
           caption: currentBranch?.name || (isFr ? 'Complexe Principal' : 'Main Complex'),
         }}
       />
+        }
+      />
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <AtriumButton
+            type="button"
+            variant="outline"
+            size="sm"
+            data-guide-action="finance-entry"
+            onClick={handleExportCautionCSV}
+            icon={<Download size={16} strokeWidth={2} aria-hidden="true" />}
+          >
+            {isAr ? 'تصدير CSV' : isFr ? 'Exporter CSV' : 'Export CSV'}
+          </AtriumButton>
+        </div>
+      )}
 
-      <ScreenPod>
+
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             isAr
               ? 'سجل الودائع الضامنة'
               : isFr
@@ -855,7 +859,7 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
         </TabTransitionPanel>
       </ScreenPod>
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <div className="p-5 space-y-4">
           <h3 className="t-pod font-semibold text-[var(--ink)]">
             {t('venue_depth_ledger_title')}
@@ -1133,7 +1137,6 @@ export const VenueFinanceView: React.FC<VenueFinanceViewProps> = ({ embedded = f
           >
             <div className="px-6 py-4 border-b border-[var(--atr-divider)] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--danger-fg)]"><AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h3 className="font-semibold t-card text-[var(--ink)] text-start">
                   {t('venue_deduct_modal_title')}
                 </h3>

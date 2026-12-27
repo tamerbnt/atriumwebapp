@@ -38,7 +38,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -551,10 +553,10 @@ export const TradingPurchasesView: React.FC = () => {
           return (
             <span
               className={`px-2 py-1 rounded-[var(--r-check,6px)] t-small font-semibold inline-block ${
-                isOk
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
-                  : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-              }`}
+ isOk
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+ : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+ }`}
             >
               {doc.status === 'Paid'
                 ? isAr
@@ -672,7 +674,8 @@ export const TradingPurchasesView: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
         icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('trading_purchases_title', 'Achats')}
@@ -698,7 +701,7 @@ export const TradingPurchasesView: React.FC = () => {
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as PurchaseTab)}
         onTransitionSettle={tabTransition.notifySettled}
@@ -720,53 +723,55 @@ export const TradingPurchasesView: React.FC = () => {
         revealKey={tabTransition.revealKey}
         skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
       >
-      <div className="space-y-6">
+      <div className="flex flex-col gap-6 sm:gap-8">
         {tabTransition.settledTab !== 'facture_fournisseur' && (
-          <ScreenKpiBanner
-            heading={isAr ? 'مؤشرات التموين والمشتريات' : isEn ? 'Procurement Metrics' : 'Indicateurs Approvisionnement'}
-            language={language}
-            primaryCard={{
-              label: isAr ? 'طلبيات الشراء قيد التنفيذ' : "Commandes d'Achat (PO) Ouvertes",
-              count: metrics.pendingPoTtc,
-              formatValue: (v) => formatMoney(v, businessCurrency),
-              badgeText: `(${metrics.pendingPoCount} ${isAr ? 'جارية' : 'en cours'})`,
-              tone: 'terracotta',
-              title: isAr ? 'في انتظار الاستلام بالمستودع' : 'En attente de livraison quai fournisseur',
-              isActive: tabTransition.settledTab !== 'br' && statusFilter === 'Ordered',
-              onToggle:
-                tabTransition.settledTab !== 'br'
-                  ? () => setStatusFilter((prev) => (prev === 'Ordered' ? 'all' : 'Ordered'))
-                  : undefined,
-            }}
-            secondaryCard={{
-              label: isAr ? 'الاستلامات الفعلية بالمستودع' : 'Bons de Réception à Quai (BR)',
-              count: metrics.receivedBrTtc,
-              formatValue: (v) => formatMoney(v, businessCurrency),
-              badgeText: `${metrics.receivedBrCount} ${isAr ? 'استلامات' : 'réceptions'}`,
-              tone: 'emerald',
-              title: isAr ? 'تمت إضافة المخزون' : 'Stock incrémenté dans les dépôts désignés',
-              isActive: tabTransition.settledTab !== 'po' && statusFilter === 'Received',
-              onToggle:
-                tabTransition.settledTab !== 'po'
-                  ? () => setStatusFilter((prev) => (prev === 'Received' ? 'all' : 'Received'))
-                  : undefined,
-            }}
-            darkCard={{
-              label: isAr ? 'إجمالي تعهدات الشراء TTC' : 'Total Engagements Achats',
-              valueCount: metrics.totalPurchasesTtc,
-              valuePrefix: '',
-              formatValue: (v) => formatMoney(v, businessCurrency),
-              badgeCount: Math.round(metrics.receivedRatio),
-              badgePrefix: '',
-              badgeSuffix: isAr ? '% مستلم' : '% Livré',
-              caption: isAr ? 'تدفقات التموين متعدد المستودعات (TTC)' : 'Flux réapprovisionnement multi-dépôts (TTC)',
-            }}
-          />
+          <ScreenHeaderKpisPortal>
+            <ScreenKpisDropdownFromBanner
+              heading={isAr ? 'مؤشرات التموين والمشتريات' : isEn ? 'Procurement Metrics' : 'Indicateurs Approvisionnement'}
+              language={language}
+              primaryCard={{
+                label: isAr ? 'طلبيات الشراء قيد التنفيذ' : "Commandes d'Achat (PO) Ouvertes",
+                count: metrics.pendingPoTtc,
+                formatValue: (v) => formatMoney(v, businessCurrency),
+                badgeText: `(${metrics.pendingPoCount} ${isAr ? 'جارية' : 'en cours'})`,
+                tone: 'terracotta',
+                title: isAr ? 'في انتظار الاستلام بالمستودع' : 'En attente de livraison quai fournisseur',
+                isActive: tabTransition.settledTab !== 'br' && statusFilter === 'Ordered',
+                onToggle:
+                  tabTransition.settledTab !== 'br'
+                    ? () => setStatusFilter((prev) => (prev === 'Ordered' ? 'all' : 'Ordered'))
+                    : undefined,
+              }}
+              secondaryCard={{
+                label: isAr ? 'الاستلامات الفعلية بالمستودع' : 'Bons de Réception à Quai (BR)',
+                count: metrics.receivedBrTtc,
+                formatValue: (v) => formatMoney(v, businessCurrency),
+                badgeText: `${metrics.receivedBrCount} ${isAr ? 'استلامات' : 'réceptions'}`,
+                tone: 'emerald',
+                title: isAr ? 'تمت إضافة المخزون' : 'Stock incrémenté dans les dépôts désignés',
+                isActive: tabTransition.settledTab !== 'po' && statusFilter === 'Received',
+                onToggle:
+                  tabTransition.settledTab !== 'po'
+                    ? () => setStatusFilter((prev) => (prev === 'Received' ? 'all' : 'Received'))
+                    : undefined,
+              }}
+              darkCard={{
+                label: isAr ? 'إجمالي تعهدات الشراء TTC' : 'Total Engagements Achats',
+                valueCount: metrics.totalPurchasesTtc,
+                valuePrefix: '',
+                formatValue: (v) => formatMoney(v, businessCurrency),
+                badgeCount: Math.round(metrics.receivedRatio),
+                badgePrefix: '',
+                badgeSuffix: isAr ? '% مستلم' : '% Livré',
+                caption: isAr ? 'تدفقات التموين متعدد المستودعات (TTC)' : 'Flux réapprovisionnement multi-dépôts (TTC)',
+              }}
+            />
+          </ScreenHeaderKpisPortal>
         )}
 
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <ScreenCollectionToolbar
-            title={t('trading_purchases_docs_register', 'Registre des Achats')}
+            ariaLabel={t('trading_purchases_docs_register', 'Registre des Achats')}
             liveRegionText={`${sortedDocs.length} ${isAr ? 'مستند' : 'pièces'}`}
             language={language}
             searchQuery={searchQuery}
@@ -1112,7 +1117,6 @@ export const TradingPurchasesView: React.FC = () => {
         >
             <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Truck size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>
                   {purchaseDocType === 'facture_fournisseur'
                     ? isAr
@@ -1325,7 +1329,6 @@ export const TradingPurchasesView: React.FC = () => {
           <div dir={isRtl ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92dvh] overflow-hidden">
             <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-                <Wallet size={20} strokeWidth={1.8} className="text-emerald-600" aria-hidden="true" />
                 <span>{isAr ? 'تسديد فاتورة المورد' : isEn ? 'Pay Supplier Bill' : 'Régler Facture Fournisseur'}</span>
               </h2>
               <button type="button" onClick={() => setSettlingBillDoc(null)} aria-label="Fermer" className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer">
@@ -1378,5 +1381,6 @@ export const TradingPurchasesView: React.FC = () => {
 
       <CommercialDocPrintModal isOpen={!!printDoc} onClose={() => setPrintDoc(null)} document={printDoc} />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

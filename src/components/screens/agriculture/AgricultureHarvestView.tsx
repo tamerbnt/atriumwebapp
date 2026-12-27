@@ -1,24 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
-import {
-  Scale,
-  Plus,
-  Printer,
-  CheckCircle2,
-  X,
-  Download,
-  Edit,
-  Pin,
-  Save,
-  Check,
-  Users,
-  Coins,
-  Minus,
-  Package,
-  AlertTriangle,
-  Trash2,
-  QrCode,
-  Nfc,
-} from 'lucide-react';
+import { Scale, Plus, Printer, CheckCircle2, X, Download, Edit, Pin, Users, Coins, Minus, Package, AlertTriangle, Trash2, QrCode, Nfc } from 'lucide-react';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -64,7 +45,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -1071,7 +1054,8 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={
           activeMode === 'tickets' || activeMode === 'weighbridge' ? (
@@ -1170,7 +1154,7 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={activeMode}
         onValueChange={(val) => setActiveMode(val as 'tickets' | 'pointage' | 'stock' | 'weighbridge')}
         onTransitionSettle={modeTransition.notifySettled}
@@ -1226,85 +1210,89 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
         {displayMode === 'weighbridge' && canViewWeighbridgeTab ? (
           <AgricultureWholesaleView embedded />
         ) : (
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6 sm:gap-8">
           {displayMode === 'tickets' ? (
-            <ScreenKpiBanner
-              heading={
-                isAr
-                  ? 'إحصائيات الشحن والإنتاج المباع'
-                  : isEn
-                  ? 'Weighbridge Tonnage & Receipts'
-                  : 'Tonnage Expédié & Recettes Agricoles'
-              }
-              language={language}
-              primaryCard={{
-                label: isAr ? 'الحمولة الصافية الإجمالية' : 'Tonnage Net Sorti',
-                badgeText: 'Tonnes',
-                count: Math.round(totalNetKg / 100),
-                formatValue: (v) => `${(v / 10).toFixed(1)} t`,
-                tone: 'emerald',
-              }}
-              secondaryCard={{
-                label: isAr ? 'شحنات منقولة للأسواق' : 'Rotations Camion Validées',
-                badgeText: isAr ? 'وصل قبان' : 'Bons Pesée',
-                count: sortedTickets.length,
-                tone: 'terracotta',
-              }}
-              darkCard={{
-                label: isAr ? 'صافي مداخيل الجني' : 'Recettes Nettes Domaine',
-                badgeCount: 6,
-                badgePrefix: 'Com. ',
-                badgeSuffix: '%',
-                valueCount: Math.round(totalNetPayout),
-                valuePrefix: '',
-                formatValue: (v) => formatMoney(v, businessCurrency),
-                caption: isAr ? 'بعد خصم عمولة الوكيل 6%' : 'Marché de Gros · Commission 6% déduite',
-              }}
-            />
+            <ScreenHeaderKpisPortal>
+              <ScreenKpisDropdownFromBanner
+                heading={
+                  isAr
+                    ? 'إحصائيات الشحن والإنتاج المباع'
+                    : isEn
+                    ? 'Weighbridge Tonnage & Receipts'
+                    : 'Tonnage Expédié & Recettes Agricoles'
+                }
+                language={language}
+                primaryCard={{
+                  label: isAr ? 'الحمولة الصافية الإجمالية' : 'Tonnage Net Sorti',
+                  badgeText: 'Tonnes',
+                  count: Math.round(totalNetKg / 100),
+                  formatValue: (v) => `${(v / 10).toFixed(1)} t`,
+                  tone: 'emerald',
+                }}
+                secondaryCard={{
+                  label: isAr ? 'شحنات منقولة للأسواق' : 'Rotations Camion Validées',
+                  badgeText: isAr ? 'وصل قبان' : 'Bons Pesée',
+                  count: sortedTickets.length,
+                  tone: 'terracotta',
+                }}
+                darkCard={{
+                  label: isAr ? 'صافي مداخيل الجني' : 'Recettes Nettes Domaine',
+                  badgeCount: 6,
+                  badgePrefix: 'Com. ',
+                  badgeSuffix: '%',
+                  valueCount: Math.round(totalNetPayout),
+                  valuePrefix: '',
+                  formatValue: (v) => formatMoney(v, businessCurrency),
+                  caption: isAr ? 'بعد خصم عمولة الوكيل 6%' : 'Marché de Gros · Commission 6% déduite',
+                }}
+              />
+            </ScreenHeaderKpisPortal>
           ) : displayMode === 'pointage' ? (
-            <ScreenKpiBanner
-              heading={
-                isAr
-                  ? 'مؤشرات جني المحصول ودفتر حضور التاشرون'
-                  : 'Indicateurs de Récolte & Pointage des Tâcherons'
-              }
-              language={language}
-              primaryCard={{
-                label: isAr ? 'العمال الميدانيون الحاضرون' : 'Ouvriers & Tâcherons Actifs',
-                badgeText: isAr ? 'في الحقل' : 'En Rangs',
-                count: pointages.length,
-                tone: 'emerald',
-                isActive: pointageStatusFilter === 'all',
-                onToggle: () => setPointageStatusFilter('all'),
-              }}
-              secondaryCard={{
-                label: isAr ? 'إجمالي الصناديق المجنية' : 'Total Caisses Récoltées',
-                badgeText: isAr ? 'صندوق' : 'Caisses',
-                count: pointages.reduce((sum, p) => sum + p.cratesCollected, 0),
-                tone: 'terracotta',
-                isActive: pointageStatusFilter === 'unpaid',
-                onToggle: () =>
-                  setPointageStatusFilter((prev) => (prev === 'unpaid' ? 'all' : 'unpaid')),
-              }}
-              darkCard={{
-                label: isAr ? 'صافي مستحقات اليد العاملة' : 'Masse Salariale Nette Due',
-                badgeCount: pointages.filter((p) => !p.isPaid).length,
-                badgePrefix: '',
-                badgeSuffix: isAr ? 'معلق' : 'à régler',
-                valueCount: Math.round(
-                  pointages.reduce((sum, p) => sum + (p.isPaid ? 0 : p.netDueDzd), 0)
-                ),
-                valuePrefix: '',
-                formatValue: (v) => formatMoney(v, businessCurrency),
-                caption: isAr ? 'أجور في انتظار الصرف نقداً' : 'Muster Pay · Soldes caisse à verser',
-              }}
-            />
+            <ScreenHeaderKpisPortal>
+              <ScreenKpisDropdownFromBanner
+                heading={
+                  isAr
+                    ? 'مؤشرات جني المحصول ودفتر حضور التاشرون'
+                    : 'Indicateurs de Récolte & Pointage des Tâcherons'
+                }
+                language={language}
+                primaryCard={{
+                  label: isAr ? 'العمال الميدانيون الحاضرون' : 'Ouvriers & Tâcherons Actifs',
+                  badgeText: isAr ? 'في الحقل' : 'En Rangs',
+                  count: pointages.length,
+                  tone: 'emerald',
+                  isActive: pointageStatusFilter === 'all',
+                  onToggle: () => setPointageStatusFilter('all'),
+                }}
+                secondaryCard={{
+                  label: isAr ? 'إجمالي الصناديق المجنية' : 'Total Caisses Récoltées',
+                  badgeText: isAr ? 'صندوق' : 'Caisses',
+                  count: pointages.reduce((sum, p) => sum + p.cratesCollected, 0),
+                  tone: 'terracotta',
+                  isActive: pointageStatusFilter === 'unpaid',
+                  onToggle: () =>
+                    setPointageStatusFilter((prev) => (prev === 'unpaid' ? 'all' : 'unpaid')),
+                }}
+                darkCard={{
+                  label: isAr ? 'صافي مستحقات اليد العاملة' : 'Masse Salariale Nette Due',
+                  badgeCount: pointages.filter((p) => !p.isPaid).length,
+                  badgePrefix: '',
+                  badgeSuffix: isAr ? 'معلق' : 'à régler',
+                  valueCount: Math.round(
+                    pointages.reduce((sum, p) => sum + (p.isPaid ? 0 : p.netDueDzd), 0)
+                  ),
+                  valuePrefix: '',
+                  formatValue: (v) => formatMoney(v, businessCurrency),
+                  caption: isAr ? 'أجور في انتظار الصرف نقداً' : 'Muster Pay · Soldes caisse à verser',
+                }}
+              />
+            </ScreenHeaderKpisPortal>
           ) : null}
 
-          <ScreenPod>
+          <ScreenPod variant="plain">
           {displayMode !== 'stock' && (
             <ScreenCollectionToolbar
-              title={
+              ariaLabel={
                 displayMode === 'tickets'
                   ? isAr
                     ? 'سجل وصولات الجني والوزن (بونت باسكول)'
@@ -1525,10 +1513,10 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
                     </div>
                     <span
                       className={`t-small font-semibold px-2.5 py-1 rounded-full ${
-                        p.isPaid
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                      }`}
+ p.isPaid
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+ }`}
                     >
                       {p.isPaid ? (isAr ? 'تم الصرف ✓' : 'Réglé ✓') : isAr ? 'مستحق' : 'À payer'}
                     </span>
@@ -1795,10 +1783,10 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
                         </div>
                         <span
                           className={`t-small font-semibold px-2.5 py-1 rounded-full ${
-                            isLow
-                              ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          }`}
+ isLow
+ ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+ : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ }`}
                         >
                           {item.stockQuantity} {item.unit}
                         </span>
@@ -2167,13 +2155,6 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
         >
           <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
-              >
-                <Scale size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {ticketToEdit
                   ? isAr
@@ -2402,13 +2383,6 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
         >
           <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-9 h-9 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
-              >
-                <Users size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {isAr ? 'تسجيل حضور وجني لعامل' : 'Pointer un Ouvrier Saisonnier'}
               </h2>
@@ -2564,5 +2538,6 @@ export const AgricultureHarvestView: React.FC<AgricultureHarvestViewProps> = ({ 
         />
       )}
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

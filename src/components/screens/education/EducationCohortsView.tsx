@@ -44,6 +44,7 @@ import {
   KineticEmptyStateMotion,
   ScreenHeaderBar,
   ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -618,14 +619,14 @@ export const EducationCohortsView: React.FC = () => {
           return (
             <span
               className={`inline-flex items-center px-2.5 py-1 rounded-full t-small font-semibold ${
-                isEnrolling
-                  ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-                  : isRunning
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                  : isCompleted
-                  ? 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
-                  : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-              }`}
+ isEnrolling
+ ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
+ : isRunning
+ ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+ : isCompleted
+ ? 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
+ : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+ }`}
             >
               {cohort.status}
             </span>
@@ -674,23 +675,12 @@ export const EducationCohortsView: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
         icon={<GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('edu_cohorts_title')}
-        primaryAction={
-          canManageCohorts
-            ? {
-                label: t('edu_modal_add_cohort'),
-                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
-                onClick: openCreateCohortModal,
-                dataAction: 'add-course',
-              }
-            : undefined
-        }
-      />
-
-      <ScreenKpiBanner
+        kpis={
+          <ScreenKpisDropdownFromBanner
         heading={isAr ? 'طاقة استيعاب الأفواج والبرامج' : isEn ? 'Capacity & Cohorts Health' : 'Capacité & Santé des Cohortes'}
         language={language}
         primaryCard={{
@@ -723,10 +713,23 @@ export const EducationCohortsView: React.FC = () => {
           caption: isAr ? 'إجمالي الرسوم التعاقدية' : isEn ? 'Committed tuition volume' : 'Volume scolarité engagé',
         }}
       />
+        }
+        primaryAction={
+          canManageCohorts
+            ? {
+                label: t('edu_modal_add_cohort'),
+                icon: <Plus size={16} strokeWidth={2} aria-hidden="true" />,
+                onClick: openCreateCohortModal,
+                dataAction: 'add-course',
+              }
+            : undefined
+        }
+      />
 
-      <ScreenPod>
+
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={isAr ? 'الأفواج والبرامج الدراسية' : isEn ? 'Academic Cohorts' : 'Cohortes & Programmes'}
+          ariaLabel={isAr ? 'الأفواج والبرامج الدراسية' : isEn ? 'Academic Cohorts' : 'Cohortes & Programmes'}
           liveRegionText={`${sortedCohorts.length} cohortes`}
           language={language}
           searchQuery={searchQuery}
@@ -967,25 +970,25 @@ export const EducationCohortsView: React.FC = () => {
                         data-sq-border="solid"
                         onClick={() => handleToggleMilestone(cohort.id, idx)}
                         className={`w-full text-left rtl:text-right flex items-start gap-3 p-3 transition-all cursor-pointer disabled:cursor-default ${
-                          milestone.completed
-                            ? '[--sq-stroke:#a7f3d0] dark:[--sq-stroke:rgba(6,78,59,0.5)] bg-[#DDF5E8]/40 dark:bg-emerald-950/20'
-                            : 'bg-[var(--pod)]'
-                        }`}
+ milestone.completed
+ ? '[--sq-stroke:#a7f3d0] dark:[--sq-stroke:rgba(6,78,59,0.5)] bg-[#DDF5E8]/40 dark:bg-emerald-950/20'
+ : 'bg-[var(--pod)]'
+ }`}
                       >
                         <span
                           data-sq="check"
                           data-sq-border={milestone.completed ? 'none' : 'solid'}
                           className={`w-5 h-5 flex items-center justify-center shrink-0 mt-0.5 ${
-                            milestone.completed ? 'bg-emerald-600 text-white' : 'bg-[var(--card)]'
-                          }`}
+ milestone.completed ? 'bg-emerald-600 text-white' : 'bg-[var(--card)]'
+ }`}
                         >
                           {milestone.completed && <Check size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" />}
                         </span>
                         <div className="min-w-0">
                           <span
                             className={`font-semibold t-label block ${
-                              milestone.completed ? 'text-[var(--muted)] line-through' : 'text-[var(--ink)]'
-                            }`}
+ milestone.completed ? 'text-[var(--muted)] line-through' : 'text-[var(--ink)]'
+ }`}
                           >
                             {milestone.title}
                           </span>

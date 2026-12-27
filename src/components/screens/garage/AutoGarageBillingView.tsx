@@ -77,7 +77,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -1228,10 +1230,10 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
           return (
             <span
               className={`t-small px-2.5 py-1 rounded-full font-semibold ${
-                settled
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400'
-                  : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400'
-              }`}
+ settled
+ ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400'
+ : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400'
+ }`}
             >
               {settled ? (isAr ? 'مسوى' : 'Réglé & Livré') : isAr ? 'قيد التحصيل' : 'À Encaisser'}
             </span>
@@ -1305,10 +1307,10 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         renderCell: (inv) => (
           <span
             className={`px-2 py-1 rounded-full t-small font-semibold ${
-              inv.billingType === 'facture_dgi'
-                ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-                : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
-            }`}
+ inv.billingType === 'facture_dgi'
+ ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
+ : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
+ }`}
           >
             {inv.billingType === 'facture_dgi' ? 'Facture Fiscale DGI' : 'Bon de Caisse'}
           </span>
@@ -1556,7 +1558,8 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       {!embedded && (
         <ScreenHeaderBar
           icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
@@ -1582,7 +1585,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <BeadTabs
+        <BeadTabs calm
           value={activeScreenTab}
           onValueChange={(v) => setActiveScreenTab(v as 'orders' | 'fleets' | 'invoices')}
           onTransitionSettle={screenTabTransition.notifySettled}
@@ -1638,46 +1641,48 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         }
       >
       {displayScreenTab === 'orders' && (
-        <div className="space-y-6">
-        <ScreenKpiBanner
-          heading={isAr ? 'المؤشرات المالية والضريبية DGI' : isEn ? 'Billing & DGI Tax KPIs' : 'Trésorerie Caisse & Fiscalité DGI'}
-          language={language}
-          primaryCard={{
-            label: isAr ? 'أوامر محصّلة ومغلقة' : isEn ? 'Settled Orders' : 'Ordres Réglés & Livrés',
-            badgeText: isAr ? 'محصّل' : 'Encaissés',
-            count: settledOrdersCount,
-            isActive: billingFilter === 'settled',
-            onToggle: () => {
-              setActiveScreenTab('orders');
-              setBillingFilter((prev) => (prev === 'settled' ? 'all' : 'settled'));
-            },
-            tone: 'emerald',
-            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-          }}
-          secondaryCard={{
-            label: isAr ? 'مستحقات قيد التحصيل' : isEn ? 'Pending Collection' : 'En Attente Règlement',
-            badgeText: isAr ? 'مستحق' : 'À Encaisser',
-            count: pendingOrdersCount,
-            isActive: billingFilter === 'pending',
-            onToggle: () => {
-              setActiveScreenTab('orders');
-              setBillingFilter((prev) => (prev === 'pending' ? 'all' : 'pending'));
-            },
-            tone: 'terracotta',
-            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-          }}
-          darkCard={{
-            label: isAr ? 'إجمالي المداخيل والديون B2B' : isEn ? 'Revenue & B2B Receivables' : 'Chiffre Encaissé & Encours B2B',
-            badgeCount: timbreTotal,
-            badgeSuffix: ` ${businessCurrency} timbre`,
-            valueCount: settledAmount,
-            valueSuffix: ` ${businessCurrency}`,
-            caption: `${isAr ? 'ديون أساطيل B2B:' : 'Créances Flottes B2B:'} ${formatMoney(corporateFleetArTotal, businessCurrency)} · ${isAr ? 'الإجمالي المتوقع:' : 'Total OR:'} ${formatMoney(totalOrdersAmount, businessCurrency)}`,
-          }}
-        />
-        <ScreenPod>
+        <div className="flex flex-col gap-6 sm:gap-8">
+        <ScreenHeaderKpisPortal>
+          <ScreenKpisDropdownFromBanner
+            heading={isAr ? 'المؤشرات المالية والضريبية DGI' : isEn ? 'Billing & DGI Tax KPIs' : 'Trésorerie Caisse & Fiscalité DGI'}
+            language={language}
+            primaryCard={{
+              label: isAr ? 'أوامر محصّلة ومغلقة' : isEn ? 'Settled Orders' : 'Ordres Réglés & Livrés',
+              badgeText: isAr ? 'محصّل' : 'Encaissés',
+              count: settledOrdersCount,
+              isActive: billingFilter === 'settled',
+              onToggle: () => {
+                setActiveScreenTab('orders');
+                setBillingFilter((prev) => (prev === 'settled' ? 'all' : 'settled'));
+              },
+              tone: 'emerald',
+              filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+            }}
+            secondaryCard={{
+              label: isAr ? 'مستحقات قيد التحصيل' : isEn ? 'Pending Collection' : 'En Attente Règlement',
+              badgeText: isAr ? 'مستحق' : 'À Encaisser',
+              count: pendingOrdersCount,
+              isActive: billingFilter === 'pending',
+              onToggle: () => {
+                setActiveScreenTab('orders');
+                setBillingFilter((prev) => (prev === 'pending' ? 'all' : 'pending'));
+              },
+              tone: 'terracotta',
+              filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+            }}
+            darkCard={{
+              label: isAr ? 'إجمالي المداخيل والديون B2B' : isEn ? 'Revenue & B2B Receivables' : 'Chiffre Encaissé & Encours B2B',
+              badgeCount: timbreTotal,
+              badgeSuffix: ` ${businessCurrency} timbre`,
+              valueCount: settledAmount,
+              valueSuffix: ` ${businessCurrency}`,
+              caption: `${isAr ? 'ديون أساطيل B2B:' : 'Créances Flottes B2B:'} ${formatMoney(corporateFleetArTotal, businessCurrency)} · ${isAr ? 'الإجمالي المتوقع:' : 'Total OR:'} ${formatMoney(totalOrdersAmount, businessCurrency)}`,
+            }}
+          />
+        </ScreenHeaderKpisPortal>
+        <ScreenPod variant="plain">
           <ScreenCollectionToolbar
-            title={isAr ? 'أوامر التصليح للتسوية' : 'Ordres de Réparation à Encaisser'}
+            ariaLabel={isAr ? 'أوامر التصليح للتسوية' : 'Ordres de Réparation à Encaisser'}
             language={language}
             liveRegionText={`${sortedBillingOrders.length} ${isAr ? 'أمر' : 'OR'}`}
             searchQuery={searchQuery}
@@ -1766,7 +1771,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
       )}
 
       {displayScreenTab === 'fleets' && isFleetBillingEnabled && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="flex items-center justify-between gap-3 px-1">
             <h2 className="t-pod text-[var(--text-1)] dark:text-white">
               {isAr ? 'حسابات الأساطيل المتعاقدة B2B' : isEn ? 'B2B Fleet Accounts' : 'Comptes Flottes B2B'}
@@ -1852,8 +1857,8 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                       <div
                         style={{ width: `${percentUsed}%` }}
                         className={`h-full rounded-full transition-all ${
-                          isOverLimit ? 'bg-rose-500' : percentUsed > 75 ? 'bg-amber-500' : 'bg-[var(--pri)]'
-                        }`}
+ isOverLimit ? 'bg-rose-500' : percentUsed > 75 ? 'bg-amber-500' : 'bg-[var(--pri)]'
+ }`}
                       />
                     </div>
                     <div className="flex justify-between t-cap text-[var(--muted)] tabular-nums">
@@ -1972,9 +1977,9 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
       )}
 
       {displayScreenTab === 'invoices' && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <ScreenCollectionToolbar
-            title={isAr ? 'سجل الفواتير الصادرة' : 'Factures & Bons de Caisse Émis'}
+            ariaLabel={isAr ? 'سجل الفواتير الصادرة' : 'Factures & Bons de Caisse Émis'}
             language={language}
             liveRegionText={`${filteredInvoices.length} ${isAr ? 'فاتورة' : 'factures'}`}
             searchQuery={searchQuery}
@@ -2240,7 +2245,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
               </InspectorSection>
               {priceDrift.hasDrift && (
                 <InspectorSection index={1}>
-                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300/60 dark:border-amber-700/50 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300/60 dark:border-amber-700/50 t-small text-amber-800 dark:text-amber-300 flex items-start gap-2">
                     <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">
@@ -2351,13 +2356,6 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
             >
               <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    data-sq="tile"
-                    data-sq-border="none"
-                    className="w-9 h-9 shrink-0 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center"
-                  >
-                    <CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />
-                  </div>
                   <div className="min-w-0">
                     <h3 className="font-semibold t-label text-[var(--ink)] truncate">
                       {isAr ? 'تسوية المستحقات وإصدار الفاتورة' : 'Règlement Financier & Facturation'}
@@ -2395,8 +2393,8 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                     data-sq-border="none"
                     onClick={() => setBillingType('facture_dgi')}
                     className={`py-2 t-small font-semibold transition-all cursor-pointer ${
-                      billingType === 'facture_dgi' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'text-[var(--muted)]'
-                    }`}
+ billingType === 'facture_dgi' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'text-[var(--muted)]'
+ }`}
                   >
                     {`Facture DGI (${configuredTvaRate}% TVA)`}
                   </button>
@@ -2407,8 +2405,8 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                     data-sq-border="none"
                     onClick={() => setBillingType('bon_caisse')}
                     className={`py-2 t-small font-semibold transition-all cursor-pointer ${
-                      billingType === 'bon_caisse' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'text-[var(--muted)]'
-                    }`}
+ billingType === 'bon_caisse' ? 'bg-[var(--pri)] text-[var(--on-pri)]' : 'text-[var(--muted)]'
+ }`}
                   >
                     Bon de Caisse (Atelier)
                   </button>
@@ -2433,10 +2431,10 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                         data-sq-border={paymentMethod === pm.id ? 'solid' : 'none'}
                         onClick={() => setPaymentMethod(pm.id)}
                         className={`p-3 font-semibold text-center transition-all cursor-pointer ${
-                          paymentMethod === pm.id
-                            ? '[--sq-stroke:var(--pri)] bg-[var(--pri)]/10 text-[var(--brand-text)]'
-                            : 'bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)]'
-                        }`}
+ paymentMethod === pm.id
+ ? '[--sq-stroke:var(--pri)] bg-[var(--pri)]/10 text-[var(--brand-text)]'
+ : 'bg-[var(--chip)] text-[var(--atr-ink-2)] hover:bg-[var(--hover)]'
+ }`}
                       >
                         {pm.label}
                       </button>
@@ -2445,7 +2443,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                 </div>
 
                 {modalDrift.hasDrift && (
-                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300/60 dark:border-amber-700/50 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300/60 dark:border-amber-700/50 t-small text-amber-800 dark:text-amber-300 flex items-start gap-2">
                     <AlertTriangle size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">
@@ -2693,7 +2691,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
                     </div>
                   )}
                   {retainedPrintInvoice.tvaAmount === 0 && taxContext.isZeroTva && (
-                    <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                    <div className="t-small text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
                       {taxContext.legalNotice}
                     </div>
                   )}
@@ -2711,11 +2709,11 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
               </div>
               <div className="p-3 bg-neutral-50 rounded-[var(--r-ctl,12px)] t-cap text-black/75 italic border border-black/[0.09]">
                 Arrêté la présente facture à la somme de : {formatMoney(retainedPrintInvoice.netToPayDzd, businessCurrency)}.
-                <div className="not-italic text-[11px] text-black/70 mt-1">
+                <div className="not-italic t-small text-black/70 mt-1">
                   Garantie atelier : {(retainedPrintInvoice.warrantyDays ?? warrantyDays)} jours ou {(retainedPrintInvoice.warrantyKm ?? warrantyKm).toLocaleString()} km (pièces & main-d'œuvre).
                 </div>
                 {garagePrintTemplate.footerNote && (
-                  <div className="not-italic text-[11px] text-black/60 mt-1">{garagePrintTemplate.footerNote}</div>
+                  <div className="not-italic t-small text-black/60 mt-1">{garagePrintTemplate.footerNote}</div>
                 )}
               </div>
               <div className="flex justify-start pt-2">
@@ -2796,7 +2794,6 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         >
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2">
-              <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wallet size={20} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>Point de Caisse Journalier (Z de Caisse)</span>
             </h3>
             <button
@@ -2902,7 +2899,6 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
           >
             <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h3 className="font-semibold t-label text-[var(--ink)] flex items-center gap-2 min-w-0">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><RotateCcw size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span className="truncate">{isAr ? `إشعار دائن وإعادة فتح ${reopenTargetOrder.orderNumber}` : `Réouvrir ${reopenTargetOrder.orderNumber} via Avoir`}</span>
               </h3>
               <button
@@ -2995,7 +2991,7 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
       >
         <div className="flex flex-col max-h-[90dvh] bg-[var(--atr-pop)] text-[var(--ink)]">
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
-            <h3 className="t-h3 font-bold">
+            <h3 className="t-pod font-bold">
               {editingFleet
                 ? isAr ? 'تعديل حساب الأسطول B2B' : isEn ? 'Edit B2B Fleet Account' : 'Modifier le Compte Flotte B2B'
                 : isAr ? 'حساب أسطول B2B جديد' : isEn ? 'New B2B Fleet Account' : 'Nouveau Compte Flotte B2B'}
@@ -3188,11 +3184,8 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         {deleteFleetTarget && (
           <div className="bg-[var(--atr-pop)] text-[var(--ink)] p-6 space-y-4">
             <div className="flex items-start gap-3">
-              <span className="p-2 rounded-xl bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 shrink-0">
-                <AlertTriangle size={20} strokeWidth={2} aria-hidden="true" />
-              </span>
               <div className="space-y-1.5">
-                <h3 className="t-h3 font-bold">
+                <h3 className="t-pod font-bold">
                   {isAr ? 'حذف حساب الأسطول' : isEn ? 'Delete Fleet Account' : 'Supprimer le Compte Flotte'}
                 </h3>
                 <p className="t-small text-[var(--muted)]">
@@ -3267,5 +3260,6 @@ export const AutoGarageBillingView: React.FC<AutoGarageBillingViewProps> = ({ em
         filenameBase={shareInvoiceTarget ? `facture-${shareInvoiceTarget.invoiceNumber}` : 'facture-atelier'}
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

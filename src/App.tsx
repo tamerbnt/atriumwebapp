@@ -126,6 +126,7 @@ import {
   STAIRS_SWAP_DELAY_MS,
   STAIRS_EXIT_DURATION_MS,
   type StairsTransitionPhase,
+  type StairsTransitionTone,
 } from './components/auth/StairsTransitionCurtain';
 import { preloadOnboardingShowcaseImages } from './components/auth/onboardingShowcaseAssets';
 const FastSwitchModal = React.lazy(() =>
@@ -554,7 +555,11 @@ export default function App() {
     !requiresPasswordSetup &&
     !pendingInvite &&
     !hasRootSpaceSelection;
-  const showPowerOnboarding = isOnboardingOpen || showReturningPlayScreen;
+  const [isDevCategoryPreview, setIsDevCategoryPreview] = useState(false);
+  const [authPreviewView, setAuthPreviewView] = useState<'email_verify' | 'returning_play' | null>(null);
+  const showDevPreview = Boolean(import.meta.env.DEV && isDevCategoryPreview);
+  const showPowerOnboarding =
+    isOnboardingOpen || showReturningPlayScreen || showDevPreview || Boolean(authPreviewView);
 
   // When intro animation finishes or replay is requested
   useEffect(() => {
@@ -586,6 +591,7 @@ export default function App() {
     columnCount: number;
     phase: StairsTransitionPhase;
     direction: 'forward' | 'reverse';
+    tone: StairsTransitionTone;
   } | null>(null);
   const isNotificationsSuppressed = isIntroActive || Boolean(dashboardCurtain);
 
@@ -2937,6 +2943,7 @@ export default function App() {
       commitSwap: () => void,
       options?: {
         direction?: 'forward' | 'reverse';
+        tone?: StairsTransitionTone;
         preloadPromise?: Promise<unknown>;
         exitImmediatelyAfterCommit?: boolean;
       }
@@ -2959,6 +2966,7 @@ export default function App() {
       }
 
       const direction = options?.direction || 'forward';
+      const tone: StairsTransitionTone = options?.tone || 'light';
       const preloadPromise = options?.preloadPromise ?? Promise.resolve();
 
       isDashboardCurtainLockedRef.current = true;
@@ -2979,7 +2987,7 @@ export default function App() {
 
       const columnCount = window.innerWidth < 768 ? 5 : 6;
       const id = ++dashboardCurtainIdRef.current;
-      setDashboardCurtain({ id, columnCount, phase: 'enter', direction });
+      setDashboardCurtain({ id, columnCount, phase: 'enter', direction, tone });
 
       const scheduleTimer = (fn: () => void, ms: number) => {
         const timer = setTimeout(() => {
@@ -3114,34 +3122,9 @@ export default function App() {
     []
   );
 
-  const commitIntroToOnboarding = useCallback(() => {
-    try {
-      sessionStorage.setItem('atrium-intro-seen', '1');
-    } catch (err) {
-      console.warn('[App] Failed to store intro marker:', err);
-    }
-    setIsIntroActive(false);
+  const handleIntroRevealStart = useCallback(() => {
     setIsBootIntroPending(false);
-    try {
-      document.dispatchEvent(
-        new CustomEvent('atrium:introcomplete', { detail: { handledByApp: true } })
-      );
-    } catch (err) {
-      console.warn('[App] Failed to dispatch introcomplete event:', err);
-    }
   }, []);
-
-  const handleIntroStartTransition = useCallback(() => {
-    if (isDashboardCurtainLockedRef.current) {
-      commitIntroToOnboarding();
-      return;
-    }
-    runCurtainTransition(commitIntroToOnboarding, {
-      direction: 'forward',
-      preloadPromise: Promise.all([loadPowerOnboarding(), loadLoginScreen()]),
-      exitImmediatelyAfterCommit: true,
-    });
-  }, [commitIntroToOnboarding, runCurtainTransition]);
 
   const handleIntroComplete = useCallback(() => {
     setIsIntroActive(false);
@@ -3206,11 +3189,44 @@ export default function App() {
     );
   }, [runCurtainTransition]);
 
+  const handleReturnToAuthTransition = useCallback(
+    (commitReturnToAuth: () => void) => {
+      runCurtainTransition(commitReturnToAuth, {
+        direction: 'reverse',
+        tone: 'warm',
+        exitImmediatelyAfterCommit: true,
+      });
+    },
+    [runCurtainTransition]
+  );
+
   const handleSwitchAccountFromOnboarding = (prefillEmail?: string) => {
-    setHasEnteredWorkspace(false);
-    switchFromOnboardingToLoginAction(prefillEmail);
-    closeOnboarding();
+    const commitReturnToLogin = () => {
+      setHasEnteredWorkspace(false);
+      switchFromOnboardingToLoginAction(prefillEmail);
+      closeOnboarding();
+    };
+    runCurtainTransition(commitReturnToLogin, {
+      direction: 'reverse',
+      tone: 'warm',
+      preloadPromise: loadLoginScreen(),
+      exitImmediatelyAfterCommit: true,
+    });
   };
+
+  const handleStartOnboardingFromLogin = useCallback(() => {
+    runCurtainTransition(
+      () => {
+        openOnboarding();
+      },
+      {
+        direction: 'forward',
+        tone: 'warm',
+        preloadPromise: loadPowerOnboarding(),
+        exitImmediatelyAfterCommit: true,
+      }
+    );
+  }, [openOnboarding, runCurtainTransition]);
 
   const clearVerifyParam = useCallback(() => {
     setVerifyParamToken(null);
@@ -3286,44 +3302,78 @@ export default function App() {
       {/* Self-contained Atrium Intro Overlay mounted statically above all other content */}
       {isIntroActive && (
         <AtriumIntroOverlay
-          forcePlay={true}
-          onStartTransition={handleIntroStartTransition}
+          onRevealStart={handleIntroRevealStart}
           onComplete={handleIntroComplete}
         />
       )}
 
-      {isIntroActive && isBootIntroPending && !showPowerOnboarding && !requiresPasswordSetup && !pendingInvite && !hasRootSpaceSelection ? (
-        <div className="min-h-dvh w-full bg-[#0C0A09]" />
+      {isIntroActive && isBootIntroPending && isAuthenticated && !showPowerOnboarding && !requiresPasswordSetup && !pendingInvite && !hasRootSpaceSelection ? (
+        <div className="min-h-dvh w-full bg-[#FFFFFF]" />
       ) : isSupabaseConfigured() && requiresPasswordSetup ? (
-        <div className="min-h-dvh w-full bg-[#0C0A09]">
-          <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#0C0A09]" />}>
+        <div className="min-h-dvh w-full bg-[#FFFFFF]">
+          <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#FFFFFF]" />}>
             <CreatePasswordScreen />
           </React.Suspense>
         </div>
       ) : pendingInvite ? (
-        <div className="min-h-dvh w-full bg-[#0C0A09]">
-          <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#0C0A09]" />}>
+        <div className="min-h-dvh w-full bg-[#FFFFFF]">
+          <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#FFFFFF]" />}>
             <AcceptInviteScreen onAccepted={() => setHasEnteredWorkspace(true)} />
           </React.Suspense>
         </div>
       ) : showPowerOnboarding ? (
-        <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#0C0A09]" />}>
+        <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#FFFFFF]" />}>
           <PowerOnboardingScreen
+            key={
+              authPreviewView
+                ? `auth-preview-${authPreviewView}`
+                : showDevPreview
+                ? 'dev-step-0-preview'
+                : 'onboarding-main'
+            }
+            initialStep={0}
+            initialPreviewView={authPreviewView}
+            onExitPreview={() => setAuthPreviewView(null)}
             authLandingMode={
               showReturningPlayScreen ? 'returning_play' : 'onboarding'
             }
-            onComplete={handleCompleteOrSkipOnboarding}
-            onSkipToDashboard={handleCompleteOrSkipOnboarding}
-            onSwitchAccount={() => handleSwitchAccountFromOnboarding()}
-            onSwitchToLogin={(emailToPrefill) => handleSwitchAccountFromOnboarding(emailToPrefill)}
+            onComplete={() => {
+              if (showDevPreview) {
+                setIsDevCategoryPreview(false);
+                return;
+              }
+              handleCompleteOrSkipOnboarding();
+            }}
+            onSkipToDashboard={() => {
+              if (showDevPreview) {
+                setIsDevCategoryPreview(false);
+                return;
+              }
+              handleCompleteOrSkipOnboarding();
+            }}
+            onSwitchAccount={() => {
+              if (showDevPreview) {
+                setIsDevCategoryPreview(false);
+                return;
+              }
+              handleSwitchAccountFromOnboarding();
+            }}
+            onSwitchToLogin={(emailToPrefill) => {
+              if (showDevPreview) {
+                setIsDevCategoryPreview(false);
+                return;
+              }
+              handleSwitchAccountFromOnboarding(emailToPrefill);
+            }}
             onRequestDashboardTransition={handleRequestDashboardTransition}
+            onRequestBackToAuth={handleReturnToAuthTransition}
           />
         </React.Suspense>
       ) : !isAuthenticated ? (
-        <div className="min-h-dvh w-full bg-[#121110]">
-          <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#121110]" />}>
+        <div className="min-h-dvh w-full bg-[#FFFFFF]">
+          <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#FFFFFF]" />}>
             <LoginScreen
-              onStartOnboarding={openOnboarding}
+              onStartOnboarding={handleStartOnboardingFromLogin}
               onSignedInDirectly={() => setHasEnteredWorkspace(true)}
             />
           </React.Suspense>
@@ -3691,6 +3741,7 @@ export default function App() {
           columnCount={dashboardCurtain.columnCount}
           isAr={language === 'ar'}
           phase={dashboardCurtain.phase}
+          tone={dashboardCurtain.tone}
         />
       )}
 

@@ -444,6 +444,13 @@ export const authService = {
     }
   },
 
+  async verifyEmailOtp(
+    email: string,
+    token: string
+  ): Promise<{ user: User | null; session: Session | null; error: Error | null }> {
+    return this.verifySignupEmailOtp(email, token);
+  },
+
   async verifySignupEmailOtp(
     email: string,
     token: string

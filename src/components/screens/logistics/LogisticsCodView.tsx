@@ -41,7 +41,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -1105,10 +1107,10 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
           return (
             <span
               className={`t-small font-semibold px-2 py-1 rounded-full ${
-                isSettled
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-              }`}
+ isSettled
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+ : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+ }`}
             >
               {isSettled ? (isAr ? 'محوّل' : 'Viré') : isAr ? 'قيد التسوية' : 'À Régler'}
             </span>
@@ -1144,7 +1146,8 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       {!embedded && (
         <ScreenHeaderBar
           icon={<CreditCard size={20} strokeWidth={1.8} aria-hidden="true" />}
@@ -1169,7 +1172,7 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <BeadTabs
+        <BeadTabs calm
           value={activeTab}
           onValueChange={(val) => setActiveTab(val)}
           onTransitionSettle={tabTransition.notifySettled}
@@ -1258,51 +1261,53 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
         }
       >
       {displayTab === 'shipments' && (
-        <div className="space-y-6">
-          <ScreenKpiBanner
-            heading={
-              isAr
-                ? 'مؤشرات صندوق التحصيل وأموال التجار'
-                : isEn
-                ? 'COD Treasury & Merchant Payouts'
-                : 'Trésorerie des Encaissements & Reversements'
-            }
-            language={language}
-            primaryCard={{
-              label: isAr ? 'قيد التحويل للتجار' : isEn ? 'Pending Payouts' : 'À Régler aux Marchands',
-              badgeText: isAr ? 'قيد التسوية' : 'À Régler',
-              count: pendingCount,
-              tone: 'terracotta',
-              isActive: settlementFilter === 'Pending',
-              onToggle: () => {
-                setSettlementFilter((prev) => (prev === 'Pending' ? 'All' : 'Pending'));
-              },
-            }}
-            secondaryCard={{
-              label: isAr ? 'مستحقات محوّلة' : isEn ? 'Settled Parcels' : 'Colis Virés',
-              badgeText: isAr ? 'محوّل' : 'Virés',
-              count: settledCount,
-              tone: 'emerald',
-              isActive: settlementFilter === 'Settled',
-              onToggle: () => {
-                setSettlementFilter((prev) => (prev === 'Settled' ? 'All' : 'Settled'));
-              },
-            }}
-            darkCard={{
-              label: isAr ? 'صافي مستحقات المتاجر للتحويل' : isEn ? 'Net Merchant Payout' : 'Solde Net à Reverser',
-              badgeCount: totalShippingFees + totalCodFeeDeductions,
-              badgePrefix: 'Frais+COD ',
-              badgeSuffix: ` ${businessCurrency}`,
-              formatBadgeValue: (v) => Math.round(v).toLocaleString(),
-              valueCount: totalNetToMerchants,
-              formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
-              caption: isAr ? 'جاهز للتحويل البريدي CCP / BaridiMob' : 'Prêt pour virement CCP / BaridiMob',
-            }}
-          />
+        <div className="flex flex-col gap-6 sm:gap-8">
+          <ScreenHeaderKpisPortal>
+            <ScreenKpisDropdownFromBanner
+              heading={
+                isAr
+                  ? 'مؤشرات صندوق التحصيل وأموال التجار'
+                  : isEn
+                  ? 'COD Treasury & Merchant Payouts'
+                  : 'Trésorerie des Encaissements & Reversements'
+              }
+              language={language}
+              primaryCard={{
+                label: isAr ? 'قيد التحويل للتجار' : isEn ? 'Pending Payouts' : 'À Régler aux Marchands',
+                badgeText: isAr ? 'قيد التسوية' : 'À Régler',
+                count: pendingCount,
+                tone: 'terracotta',
+                isActive: settlementFilter === 'Pending',
+                onToggle: () => {
+                  setSettlementFilter((prev) => (prev === 'Pending' ? 'All' : 'Pending'));
+                },
+              }}
+              secondaryCard={{
+                label: isAr ? 'مستحقات محوّلة' : isEn ? 'Settled Parcels' : 'Colis Virés',
+                badgeText: isAr ? 'محوّل' : 'Virés',
+                count: settledCount,
+                tone: 'emerald',
+                isActive: settlementFilter === 'Settled',
+                onToggle: () => {
+                  setSettlementFilter((prev) => (prev === 'Settled' ? 'All' : 'Settled'));
+                },
+              }}
+              darkCard={{
+                label: isAr ? 'صافي مستحقات المتاجر للتحويل' : isEn ? 'Net Merchant Payout' : 'Solde Net à Reverser',
+                badgeCount: totalShippingFees + totalCodFeeDeductions,
+                badgePrefix: 'Frais+COD ',
+                badgeSuffix: ` ${businessCurrency}`,
+                formatBadgeValue: (v) => Math.round(v).toLocaleString(),
+                valueCount: totalNetToMerchants,
+                formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
+                caption: isAr ? 'جاهز للتحويل البريدي CCP / BaridiMob' : 'Prêt pour virement CCP / BaridiMob',
+              }}
+            />
+          </ScreenHeaderKpisPortal>
 
-          <ScreenPod>
+          <ScreenPod variant="plain">
           <ScreenCollectionToolbar
-            title={isAr ? 'طرود جاهزة لتسوية المستحقات' : 'Colis Livrés & Encaissements'}
+            ariaLabel={isAr ? 'طرود جاهزة لتسوية المستحقات' : 'Colis Livrés & Encaissements'}
             liveRegionText={`${sortedShipments.length} ${isAr ? 'طرد' : 'colis'}`}
             language={language}
             searchQuery={searchQuery}
@@ -1424,9 +1429,9 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
       )}
 
       {displayTab === 'discharges' && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <ScreenCollectionToolbar
-            title={
+            ariaLabel={
               isAr
                 ? 'محاضر تبرئة ذمة السائقين (Double-Lock Vault)'
                 : 'Registre des Billets de Décharge Chauffeurs'
@@ -1514,12 +1519,12 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
                 renderCell: (d) => (
                   <span
                     className={`tabular-nums font-semibold t-small ${
-                      d.discrepancyDzd === 0
-                        ? 'text-emerald-600'
-                        : d.discrepancyDzd < 0
-                        ? 'text-red-600'
-                        : 'text-blue-600'
-                    }`}
+ d.discrepancyDzd === 0
+ ? 'text-emerald-600'
+ : d.discrepancyDzd < 0
+ ? 'text-red-600'
+ : 'text-blue-600'
+ }`}
                   >
                     {d.discrepancyDzd === 0 ? `0 ${businessCurrency}` : `${d.discrepancyDzd} ${businessCurrency}`}
                   </span>
@@ -1532,10 +1537,10 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
                 renderCell: (d) => (
                   <span
                     className={`t-small font-semibold px-2 py-1 rounded-full ${
-                      d.status === 'Clean'
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                        : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
-                    }`}
+ d.status === 'Clean'
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+ : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+ }`}
                   >
                     {d.status === 'Clean' ? 'Décharge Conforme' : 'Manquant (Shortage)'}
                   </span>
@@ -1612,9 +1617,9 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
       )}
 
       {displayTab === 'remittances' && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <ScreenCollectionToolbar
-            title={
+            ariaLabel={
               isAr
                 ? 'دفعات التحويل البريدي للتجار (Algérie Poste & BaridiMob)'
                 : 'Lots de Règlements E-Commerçants'
@@ -1640,20 +1645,6 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
             onViewModeChange={setRemittanceViewMode}
             onViewTransitionSettle={remittanceViewTransition.notifySettled}
             showViewToggle
-            extraTrailingControls={
-              <button
-                type="button"
-                data-no-liquid="true"
-                data-sq="ctl"
-                data-sq-border="none"
-                onClick={() => setIsSfp01ModalOpen(true)}
-                className="w-[var(--btn-h,40px)] h-[var(--btn-h,40px)] bg-[var(--pri)] text-[var(--on-pri)] inline-flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer shrink-0"
-                title={isAr ? 'تصدير SFP 01' : 'Générer Fichier ASCII'}
-                aria-label={isAr ? 'تصدير SFP 01' : 'Générer Fichier ASCII'}
-              >
-                <Building2 size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-            }
             activeChips={remittanceActiveChips}
             onResetAllFilters={resetRemittanceAllFilters}
           />
@@ -1729,10 +1720,10 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
                 renderCell: (r) => (
                   <span
                     className={`t-small font-semibold px-2 py-1 rounded-full ${
-                      r.status === 'Executed'
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                    }`}
+ r.status === 'Executed'
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+ : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+ }`}
                   >
                     {r.status === 'Executed' ? 'Exécuté' : 'En Attente'}
                   </span>
@@ -1811,7 +1802,7 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
       )}
 
       {displayTab === 'driver_payroll' && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="flex items-center justify-between gap-3 px-1">
             <h2 className="t-pod text-[var(--text-1)] dark:text-white">
               {isAr ? 'أجور السائقين والمناديب (بيانات حية)' : 'Paie Chauffeurs & Livreurs (Agrégat Réel)'}
@@ -1836,10 +1827,10 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
                           data-sq="tile"
                           data-sq-border="none"
                           className={`w-9 h-9 flex items-center justify-center font-semibold shrink-0 ${
-                            driver.employmentType === 'salaried'
-                              ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
-                              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                          }`}
+ driver.employmentType === 'salaried'
+ ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+ : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+ }`}
                         >
                           {driver.employmentType === 'salaried' ? <Truck size={20} strokeWidth={1.8} aria-hidden="true" /> : <UserCheck size={20} strokeWidth={1.8} aria-hidden="true" />}
                         </div>
@@ -2282,5 +2273,6 @@ export const LogisticsCodView: React.FC<LogisticsCodViewProps> = ({ embedded = f
         }}
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

@@ -46,7 +46,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -783,7 +785,8 @@ export const AgricultureParcelsView: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Sprout size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'القطع' : isEn ? 'Parcels' : 'Parcelles'}
@@ -808,7 +811,7 @@ export const AgricultureParcelsView: React.FC = () => {
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={activeSection}
         onValueChange={(val) =>
           setActiveSection(val as 'parcelles' | 'irrigation' | 'profitability')
@@ -857,59 +860,61 @@ export const AgricultureParcelsView: React.FC = () => {
           />
         }
       >
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6 sm:gap-8">
           {displaySection === 'parcelles' && (
-            <ScreenKpiBanner
-              heading={
-                isAr
-                  ? 'توزيع الأراضي الزراعية ونظم الري'
-                  : isEn
-                  ? 'Estate Acreage & Irrigation Allocation'
-                  : 'Répartition du Domaine & Assolement'
-              }
-              language={language}
-              primaryCard={{
-                label: isAr ? 'القطع قيد الإنتاج الفعلي' : isEn ? 'Active Crops' : 'Cultures Actives en Terre',
-                badgeText: isAr ? 'نشط' : isEn ? 'Growing' : 'En Végétation',
-                count: activeCrops,
-                tone: 'emerald',
-                isActive: filterStatus === 'ActiveCrops',
-                onToggle: () =>
-                  setFilterStatus((prev) => (prev === 'ActiveCrops' ? 'All' : 'ActiveCrops')),
-              }}
-              secondaryCard={{
-                label: isAr
-                  ? 'المساحة المسقية بالتقطير'
-                  : isEn
-                  ? 'Drip Irrigated Ha'
-                  : 'Surfaces Goutte-à-Goutte',
-                badgeText: isAr ? 'بالتقطير' : 'Drip',
-                count: Math.round(dripSurface * 10),
-                formatValue: (v) => `${(v / 10).toFixed(1)} ha`,
-                tone: 'terracotta',
-                isActive: filterIrrigation === 'Drip',
-                onToggle: () => setFilterIrrigation((prev) => (prev === 'Drip' ? 'All' : 'Drip')),
-              }}
-              darkCard={{
-                label: isAr
-                  ? 'المساحة الكلية للمستثمرة'
-                  : isEn
-                  ? 'Total Estate Area'
-                  : 'Superficie Totale Domaine',
-                badgeCount: parcels.length,
-                badgePrefix: '',
-                badgeSuffix: isAr ? 'قطعة' : isEn ? 'parcels' : 'parcelles',
-                valueCount: Math.round(totalHectares * 10),
-                valuePrefix: '',
-                formatValue: (v) => `${(v / 10).toFixed(1)} ha`,
-                caption: isAr ? 'سجل المسح الفلاحي والموارد' : isEn ? 'Estate Cadastre & Irrigated Registry' : 'Agri-Exploitation · Parcellaire cadastral',
-              }}
-            />
+            <ScreenHeaderKpisPortal>
+              <ScreenKpisDropdownFromBanner
+                heading={
+                  isAr
+                    ? 'توزيع الأراضي الزراعية ونظم الري'
+                    : isEn
+                    ? 'Estate Acreage & Irrigation Allocation'
+                    : 'Répartition du Domaine & Assolement'
+                }
+                language={language}
+                primaryCard={{
+                  label: isAr ? 'القطع قيد الإنتاج الفعلي' : isEn ? 'Active Crops' : 'Cultures Actives en Terre',
+                  badgeText: isAr ? 'نشط' : isEn ? 'Growing' : 'En Végétation',
+                  count: activeCrops,
+                  tone: 'emerald',
+                  isActive: filterStatus === 'ActiveCrops',
+                  onToggle: () =>
+                    setFilterStatus((prev) => (prev === 'ActiveCrops' ? 'All' : 'ActiveCrops')),
+                }}
+                secondaryCard={{
+                  label: isAr
+                    ? 'المساحة المسقية بالتقطير'
+                    : isEn
+                    ? 'Drip Irrigated Ha'
+                    : 'Surfaces Goutte-à-Goutte',
+                  badgeText: isAr ? 'بالتقطير' : 'Drip',
+                  count: Math.round(dripSurface * 10),
+                  formatValue: (v) => `${(v / 10).toFixed(1)} ha`,
+                  tone: 'terracotta',
+                  isActive: filterIrrigation === 'Drip',
+                  onToggle: () => setFilterIrrigation((prev) => (prev === 'Drip' ? 'All' : 'Drip')),
+                }}
+                darkCard={{
+                  label: isAr
+                    ? 'المساحة الكلية للمستثمرة'
+                    : isEn
+                    ? 'Total Estate Area'
+                    : 'Superficie Totale Domaine',
+                  badgeCount: parcels.length,
+                  badgePrefix: '',
+                  badgeSuffix: isAr ? 'قطعة' : isEn ? 'parcels' : 'parcelles',
+                  valueCount: Math.round(totalHectares * 10),
+                  valuePrefix: '',
+                  formatValue: (v) => `${(v / 10).toFixed(1)} ha`,
+                  caption: isAr ? 'سجل المسح الفلاحي والموارد' : isEn ? 'Estate Cadastre & Irrigated Registry' : 'Agri-Exploitation · Parcellaire cadastral',
+                }}
+              />
+            </ScreenHeaderKpisPortal>
           )}
 
-          <ScreenPod>
+          <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             displaySection === 'irrigation'
               ? isAr
                 ? 'برنامج السقي وحصص المياه ANRH'
@@ -1093,8 +1098,8 @@ export const AgricultureParcelsView: React.FC = () => {
                       </span>
                       <span
                         className={`t-small font-semibold tabular-nums ${
-                          isHigh ? 'text-red-600 dark:text-red-400' : 'text-blue-600 dark:text-blue-400'
-                        }`}
+ isHigh ? 'text-red-600 dark:text-red-400' : 'text-blue-600 dark:text-blue-400'
+ }`}
                       >
                         {pct}% ANRH
                       </span>
@@ -1334,10 +1339,10 @@ export const AgricultureParcelsView: React.FC = () => {
                     </div>
                     <span
                       className={`t-small font-semibold px-2.5 py-1 rounded-full tabular-nums ${
-                        rep.grossMarginDzd >= 0
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          : 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300'
-                      }`}
+ rep.grossMarginDzd >= 0
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ : 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300'
+ }`}
                     >
                       {rep.marginPct}% marge
                     </span>
@@ -1369,10 +1374,10 @@ export const AgricultureParcelsView: React.FC = () => {
                       <span className="text-[var(--muted)]">Marge Nette: </span>
                       <span
                         className={`font-semibold ${
-                          rep.grossMarginDzd >= 0
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-red-600 dark:text-red-400'
-                        }`}
+ rep.grossMarginDzd >= 0
+ ? 'text-emerald-600 dark:text-emerald-400'
+ : 'text-red-600 dark:text-red-400'
+ }`}
                       >
                         {formatMoney(rep.grossMarginDzd, businessCurrency)} ({formatMoney(rep.profitPerHaDzd, businessCurrency)}/ha)
                       </span>
@@ -1629,5 +1634,6 @@ export const AgricultureParcelsView: React.FC = () => {
         initialData={parcelToEdit}
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

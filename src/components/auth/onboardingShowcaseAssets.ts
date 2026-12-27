@@ -85,7 +85,7 @@ export function preloadOnboardingShowcaseImages(): void {
 
   const useSmall = shouldUseSmallCandidate();
 
-  ONBOARDING_SHOWCASE_SLIDES.forEach((slide, index) => {
+  const loadSlide = (slide: OnboardingShowcaseSlide, index: number) => {
     const img = new Image();
     img.decoding = 'async';
     if ('fetchPriority' in img) {
@@ -107,7 +107,26 @@ export function preloadOnboardingShowcaseImages(): void {
     } else {
       img.onload = markReady;
     }
-  });
+  };
+
+  if (ONBOARDING_SHOWCASE_SLIDES.length > 0) {
+    loadSlide(ONBOARDING_SHOWCASE_SLIDES[0], 0);
+  }
+
+  const loadRest = () => {
+    for (let i = 1; i < ONBOARDING_SHOWCASE_SLIDES.length; i++) {
+      loadSlide(ONBOARDING_SHOWCASE_SLIDES[i], i);
+    }
+  };
+
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  };
+  if (typeof win.requestIdleCallback === 'function') {
+    win.requestIdleCallback(loadRest, { timeout: 500 });
+  } else {
+    window.setTimeout(loadRest, 180);
+  }
 }
 
 export function isShowcaseSlideDecoded(id: string): boolean {

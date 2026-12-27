@@ -49,7 +49,9 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   KineticEmptyStateMotion,
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -791,8 +793,8 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
               <div className="w-20 h-2 rounded-full bg-[var(--chip)] overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all ${
-                    rate >= minAttendancePercent ? 'bg-emerald-500' : rate >= warnAttendancePercent ? 'bg-amber-500' : 'bg-rose-500'
-                  }`}
+ rate >= minAttendancePercent ? 'bg-emerald-500' : rate >= warnAttendancePercent ? 'bg-amber-500' : 'bg-rose-500'
+ }`}
                   style={{ width: `${rate}%` }}
                 />
               </div>
@@ -814,12 +816,12 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
                 <span
                   key={rec.id}
                   className={`px-2 py-1 rounded-full t-small font-semibold ${
-                    rec.status === 'Present'
-                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                      : rec.status === 'Late'
-                      ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-                      : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
-                  }`}
+ rec.status === 'Present'
+ ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+ : rec.status === 'Late'
+ ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+ : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+ }`}
                 >
                   {rec.status === 'Present'
                     ? t('edu_roll_call_present')
@@ -893,7 +895,8 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       {!embedded ? (
         <ScreenHeaderBar
           icon={<Award size={20} strokeWidth={1.8} aria-hidden="true" />}
@@ -951,7 +954,7 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
         </div>
       ) : null}
 
-      <BeadTabs
+      <BeadTabs calm
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as ModeKey)}
         onTransitionSettle={tabTransition.notifySettled}
@@ -971,57 +974,61 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
           />
         }
       >
-        <div className="space-y-6">
+        <div className="flex flex-col gap-6 sm:gap-8">
           {displayTab === 'attendance' ? (
-            <ScreenKpiBanner
-              heading={isAr ? 'مؤشرات الحضور والانضباط الأكاديمي' : isEn ? 'Attendance Overview' : 'Assiduité & Santé Pédagogique'}
-              language={language}
-              primaryCard={{
-                label: t('edu_kpi_cohort_att_rate'),
-                count: cohortAttRate,
-                formatValue: (v) => `${v}%`,
-                badgeText: t('edu_verified_rate'),
-                tone: 'emerald',
-              }}
-              secondaryCard={{
-                label: t('edu_kpi_active_roster'),
-                count: cohortStudents.length,
-                badgeText: activeCohort?.scheduleSummary || 'Regular session',
-                tone: 'terracotta',
-              }}
-              darkCard={{
-                label: t('edu_kpi_sessions_logged', language, isAr ? 'سجلات الحضور' : isEn ? 'Attendance Records' : 'Relevés de Présence'),
-                valueCount: cohortAttendance.length,
-                badgeCount: cohortSessions.length,
-                badgeSuffix: isAr ? ' حصص' : isEn ? ' sessions' : ' séances',
-                caption: activeCohort?.scheduleSummary || (isAr ? 'متابعة الانضباط اليومي' : isEn ? 'Daily attendance tracking' : 'Suivi assiduité'),
-              }}
-            />
+            <ScreenHeaderKpisPortal>
+              <ScreenKpisDropdownFromBanner
+                heading={isAr ? 'مؤشرات الحضور والانضباط الأكاديمي' : isEn ? 'Attendance Overview' : 'Assiduité & Santé Pédagogique'}
+                language={language}
+                primaryCard={{
+                  label: t('edu_kpi_cohort_att_rate'),
+                  count: cohortAttRate,
+                  formatValue: (v) => `${v}%`,
+                  badgeText: t('edu_verified_rate'),
+                  tone: 'emerald',
+                }}
+                secondaryCard={{
+                  label: t('edu_kpi_active_roster'),
+                  count: cohortStudents.length,
+                  badgeText: activeCohort?.scheduleSummary || 'Regular session',
+                  tone: 'terracotta',
+                }}
+                darkCard={{
+                  label: t('edu_kpi_sessions_logged', language, isAr ? 'سجلات الحضور' : isEn ? 'Attendance Records' : 'Relevés de Présence'),
+                  valueCount: cohortAttendance.length,
+                  badgeCount: cohortSessions.length,
+                  badgeSuffix: isAr ? ' حصص' : isEn ? ' sessions' : ' séances',
+                  caption: activeCohort?.scheduleSummary || (isAr ? 'متابعة الانضباط اليومي' : isEn ? 'Daily attendance tracking' : 'Suivi assiduité'),
+                }}
+              />
+            </ScreenHeaderKpisPortal>
           ) : (
-            <ScreenKpiBanner
-              heading={isAr ? 'مؤشرات التقييم والنتائج' : isEn ? 'Gradebook & Academic Results' : 'Évaluations & Résultats Académiques'}
-              language={language}
-              primaryCard={{
-                label: t('edu_kpi_academic_perf'),
-                count: avgGrade,
-                formatValue: (v) => `${v}/${activeScale}`,
-                badgeText: `/${activeScale}`,
-                tone: 'emerald',
-              }}
-              secondaryCard={{
-                label: isAr ? 'التقييمات المسجلة' : isEn ? 'Recorded Assessments' : 'Notes Saisies',
-                count: cohortGrades.length,
-                badgeText: `${assessmentTitles.length} ${isAr ? 'اختبارات' : isEn ? 'exams' : 'épreuves'}`,
-                tone: 'terracotta',
-              }}
-              darkCard={{
-                label: t('edu_kpi_active_roster'),
-                valueCount: cohortStudents.length,
-                badgeCount: cohortGrades.length,
-                badgeSuffix: isAr ? ' تقييم' : ' notes',
-                caption: isAr ? `المعدل العام (سلم /${activeScale})` : `Moyenne pondérée (/${activeScale})`,
-              }}
-            />
+            <ScreenHeaderKpisPortal>
+              <ScreenKpisDropdownFromBanner
+                heading={isAr ? 'مؤشرات التقييم والنتائج' : isEn ? 'Gradebook & Academic Results' : 'Évaluations & Résultats Académiques'}
+                language={language}
+                primaryCard={{
+                  label: t('edu_kpi_academic_perf'),
+                  count: avgGrade,
+                  formatValue: (v) => `${v}/${activeScale}`,
+                  badgeText: `/${activeScale}`,
+                  tone: 'emerald',
+                }}
+                secondaryCard={{
+                  label: isAr ? 'التقييمات المسجلة' : isEn ? 'Recorded Assessments' : 'Notes Saisies',
+                  count: cohortGrades.length,
+                  badgeText: `${assessmentTitles.length} ${isAr ? 'اختبارات' : isEn ? 'exams' : 'épreuves'}`,
+                  tone: 'terracotta',
+                }}
+                darkCard={{
+                  label: t('edu_kpi_active_roster'),
+                  valueCount: cohortStudents.length,
+                  badgeCount: cohortGrades.length,
+                  badgeSuffix: isAr ? ' تقييم' : ' notes',
+                  caption: isAr ? `المعدل العام (سلم /${activeScale})` : `Moyenne pondérée (/${activeScale})`,
+                }}
+              />
+            </ScreenHeaderKpisPortal>
           )}
 
           {!isReadOnlyAuditor && selectedStudentIds.size > 0 && displayTab === 'attendance' && (
@@ -1083,9 +1090,9 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
             </div>
           )}
 
-          <ScreenPod>
+          <ScreenPod variant="plain">
             <ScreenCollectionToolbar
-              title={displayTab === 'attendance' ? t('edu_tab_rollcall') : t('edu_tab_gradebook')}
+              ariaLabel={displayTab === 'attendance' ? t('edu_tab_rollcall') : t('edu_tab_gradebook')}
               liveRegionText={`${sortedStudents.length} ${isAr ? 'طالب' : 'apprenants'}`}
               language={language}
               searchQuery={searchQuery}
@@ -1267,12 +1274,12 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
                   return stGrades.length > 0 ? (
                     <span
                       className={`font-semibold tabular-nums t-small ${
-                        avgPct >= 80
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : avgPct >= 50
-                          ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-rose-600 dark:text-rose-400'
-                      }`}
+ avgPct >= 80
+ ? 'text-emerald-600 dark:text-emerald-400'
+ : avgPct >= 50
+ ? 'text-amber-600 dark:text-amber-400'
+ : 'text-rose-600 dark:text-rose-400'
+ }`}
                     >
                       {avgOnScale} / {activeScale}
                     </span>
@@ -1676,5 +1683,6 @@ export const EducationAttendanceView: React.FC<EducationAttendanceViewProps> = (
         pages={reportCardPages || []}
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

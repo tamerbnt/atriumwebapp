@@ -67,7 +67,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -765,10 +767,10 @@ export const AutoGaragePartsView: React.FC<any> = () => {
             <div className="flex items-center gap-2">
               <span
                 className={`tabular-nums font-semibold t-small px-2 py-1 rounded-full ${
-                  isLow
-                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                }`}
+ isLow
+ ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+ : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ }`}
               >
                 {p.stockQuantity} u.
               </span>
@@ -920,7 +922,8 @@ export const AutoGaragePartsView: React.FC<any> = () => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Boxes size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'القطع' : isEn ? 'Parts' : 'Pièces'}
@@ -960,7 +963,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={activePartsTab}
         onValueChange={(v) => setActivePartsTab(v as 'caisse' | 'catalog' | 'purchasing' | 'warranties')}
         onTransitionSettle={partsTabTransition.notifySettled}
@@ -1026,49 +1029,51 @@ export const AutoGaragePartsView: React.FC<any> = () => {
       ) : displayPartsTab !== 'catalog' && (displayPartsTab !== 'purchasing' || perms.canViewSuppliers) ? (
         <AutoGaragePurchasingPanel mode={displayPartsTab === 'warranties' ? 'warranties' : 'purchasing'} language={language} />
       ) : (
-      <div className="space-y-6">
-      <ScreenKpiBanner
-        heading={
-          isAr ? 'مؤشرات المستودع والقطع الحرجة' : isEn ? 'Inventory & Stock Alerts' : 'Niveaux de Stock & Approvisionnement'
-        }
-        language={language}
-        primaryCard={{
-          label: isAr ? 'أصناف متوفرة بشكل طبيعي' : isEn ? 'Healthy Stock SKUs' : 'Références Conformes',
-          badgeText: isAr ? 'متوفرة' : isEn ? 'In Stock' : 'Stock OK',
-          count: normalStockCount,
-          isActive: categoryFilter === 'Healthy',
-          onToggle: () => setCategoryFilter((prev) => (prev === 'Healthy' ? 'All' : 'Healthy')),
-          tone: 'emerald',
-          filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-        }}
-        secondaryCard={{
-          label: isAr ? 'قطع تحت حد الأمان' : isEn ? 'Low Stock Alerts' : 'Alertes Réapprovisionnement',
-          badgeText: isAr ? 'حرج' : isEn ? 'Low Stock' : 'Seuil Bas',
-          count: lowStockCount,
-          isActive: categoryFilter === 'LowStock',
-          onToggle: () => setCategoryFilter((prev) => (prev === 'LowStock' ? 'All' : 'LowStock')),
-          tone: 'terracotta',
-          filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
-        }}
-        darkCard={{
-          label: isAr ? 'القيمة التقديرية للمخزون' : isEn ? 'Total Stock Valuation' : 'Valeur Estimée Stock',
-          badgeCount: totalStockUnits,
-          badgeSuffix: isAr ? ' وحدة' : ' u.',
-          valueCount: totalValuation,
-          valueSuffix: ` ${businessCurrency}`,
-          caption: isAr ? 'تقييم المخزون بسعر البيع الورشة' : 'Valorisation active prix vente atelier',
-        }}
-      />
-      <ScreenPod>
+      <div className="flex flex-col gap-6 sm:gap-8">
+      <ScreenHeaderKpisPortal>
+        <ScreenKpisDropdownFromBanner
+          heading={
+            isAr ? 'مؤشرات المستودع والقطع الحرجة' : isEn ? 'Inventory & Stock Alerts' : 'Niveaux de Stock & Approvisionnement'
+          }
+          language={language}
+          primaryCard={{
+            label: isAr ? 'أصناف متوفرة بشكل طبيعي' : isEn ? 'Healthy Stock SKUs' : 'Références Conformes',
+            badgeText: isAr ? 'متوفرة' : isEn ? 'In Stock' : 'Stock OK',
+            count: normalStockCount,
+            isActive: categoryFilter === 'Healthy',
+            onToggle: () => setCategoryFilter((prev) => (prev === 'Healthy' ? 'All' : 'Healthy')),
+            tone: 'emerald',
+            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+          }}
+          secondaryCard={{
+            label: isAr ? 'قطع تحت حد الأمان' : isEn ? 'Low Stock Alerts' : 'Alertes Réapprovisionnement',
+            badgeText: isAr ? 'حرج' : isEn ? 'Low Stock' : 'Seuil Bas',
+            count: lowStockCount,
+            isActive: categoryFilter === 'LowStock',
+            onToggle: () => setCategoryFilter((prev) => (prev === 'LowStock' ? 'All' : 'LowStock')),
+            tone: 'terracotta',
+            filteredLabel: isAr ? 'تمت التصفية' : 'Filtre actif',
+          }}
+          darkCard={{
+            label: isAr ? 'القيمة التقديرية للمخزون' : isEn ? 'Total Stock Valuation' : 'Valeur Estimée Stock',
+            badgeCount: totalStockUnits,
+            badgeSuffix: isAr ? ' وحدة' : ' u.',
+            valueCount: totalValuation,
+            valueSuffix: ` ${businessCurrency}`,
+            caption: isAr ? 'تقييم المخزون بسعر البيع الورشة' : 'Valorisation active prix vente atelier',
+          }}
+        />
+      </ScreenHeaderKpisPortal>
+      <ScreenPod variant="plain">
         {!perms.canManageCatalogue && (
-          <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 text-[12.5px] font-medium text-[var(--text-2)]">
+          <div className="mb-3 px-3.5 py-2 rounded-[10px] bg-[var(--atr-soft)] border border-[var(--atr-line)] flex items-center gap-2 t-cap font-medium text-[var(--text-2)]">
             <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" className="shrink-0" /></span>
             <span>{boutiqueStrings.readOnlyBanner}</span>
           </div>
         )}
 
         <ScreenCollectionToolbar
-          title={isAr ? 'كتالوج قطع الغيار' : isEn ? 'Spare Parts Catalog' : 'Catalogue Pièces de Rechange'}
+          ariaLabel={isAr ? 'كتالوج قطع الغيار' : isEn ? 'Spare Parts Catalog' : 'Catalogue Pièces de Rechange'}
           language={language}
           liveRegionText={`${sortedParts.length} ${isAr ? 'صنف' : 'références'}`}
           searchQuery={searchQuery}
@@ -1505,13 +1510,6 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         >
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-9 h-9 shrink-0 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold"
-              >
-                <Boxes size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
               <h2 className="t-card font-semibold text-[var(--ink)] truncate">
                 {partToEdit
                   ? isAr
@@ -1705,13 +1703,6 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         >
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-10 h-10 shrink-0 bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center font-semibold"
-              >
-                <Package size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
               <h2 className="t-card font-semibold text-[var(--ink)] truncate">
                 {isAr ? 'طلبية تموين من المورد (Bon de Commande)' : 'Bon de Commande Fournisseur Gros'}
               </h2>
@@ -1917,7 +1908,7 @@ export const AutoGaragePartsView: React.FC<any> = () => {
 
               <div className="divide-y divide-[var(--atr-divider)] border-t border-[var(--atr-divider)]">
                 {bulkRestockParts.map((part) => (
-                  <div key={part.id} className="py-2.5 flex items-center justify-between text-xs">
+                  <div key={part.id} className="py-2.5 flex items-center justify-between t-small">
                     <span className="font-medium text-[var(--ink)] truncate">
                       {part.sku} · {part.name}
                     </span>
@@ -2035,5 +2026,6 @@ export const AutoGaragePartsView: React.FC<any> = () => {
         }
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

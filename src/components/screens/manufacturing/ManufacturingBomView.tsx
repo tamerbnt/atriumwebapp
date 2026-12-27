@@ -1,22 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
-import {
-  Layers,
-  Plus,
-  Clock,
-  ShieldCheck,
-  Edit,
-  Pin,
-  X,
-  Save,
-  Check,
-  MapPin,
-  Eye,
-  Trash2,
-  GitBranch,
-  Lock,
-  Scissors,
-  FileText,
-} from 'lucide-react';
+import { Layers, Plus, Clock, ShieldCheck, Edit, Pin, X, Save, Check, MapPin, Eye, Trash2, GitBranch, Lock, FileText } from 'lucide-react';
 import {
   showToast,
   useAtriumSelector,
@@ -59,7 +42,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -539,7 +524,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
             <div className="min-w-0">
               <div className="tabular-nums font-semibold t-small text-[var(--ink)] flex items-center gap-1.5 flex-wrap">
                 <span>{b.bomCode}</span>
-                <span className="px-1.5 py-0.5 rounded bg-[var(--chip)] text-[11px] font-semibold">
+                <span className="px-1.5 py-0.5 rounded bg-[var(--chip)] t-small font-semibold">
                   v{b.version || 1}
                 </span>
                 {locked && (
@@ -612,10 +597,10 @@ export const ManufacturingBomView: React.FC<any> = () => {
         renderCell: (b) => (
           <span
             className={`inline-flex items-center px-2.5 py-1 rounded-full t-small font-semibold ${
-              b.isActive
-                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
-            }`}
+ b.isActive
+ ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+ : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
+ }`}
           >
             {b.isActive ? 'Active' : 'Inactif'}
           </span>
@@ -655,7 +640,8 @@ export const ManufacturingBomView: React.FC<any> = () => {
   const activeBranchInfo = activeBom ? resolveRecordBranch(activeBom, branchesById, currentBranch, language) : null;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Layers size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الوصفات' : isEn ? 'Recipes' : 'Recettes'}
@@ -671,7 +657,7 @@ export const ManufacturingBomView: React.FC<any> = () => {
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={bomSubTab}
         onValueChange={(v) => setBomSubTab(v as 'boms' | 'cutting')}
         onTransitionSettle={bomSubTabTransition.notifySettled}
@@ -700,11 +686,10 @@ export const ManufacturingBomView: React.FC<any> = () => {
         }
       >
       {displayBomSubTab === 'cutting' && isCuttingOptimizerEnabled && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="space-y-4" data-testid="mfg-cutting-optimizer-pod">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="t-pod font-semibold text-[var(--ink)] flex items-center gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Scissors size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>
                   {isAr
                     ? 'محرك تحسين التقطيع والتسعير (خشب / ألمنيوم / رخام / نسيج)'
@@ -956,42 +941,44 @@ export const ManufacturingBomView: React.FC<any> = () => {
       )}
 
       {displayBomSubTab === 'boms' && (
-      <div className="space-y-6">
-      <ScreenKpiBanner
-        heading={isAr ? 'هندسة المنتجات والمكونات المعيارية' : 'Ingénierie Produits & Standard de Coût'}
-        language={language}
-        primaryCard={{
-          label: isAr ? 'جداول المكونات السارية' : 'BOM Actives en Série',
-          badgeText: isAr ? 'جاهزة لإطلاق OF' : 'Actives',
-          count: activeBomsCount,
-          tone: 'emerald',
-          isActive: filterActive === 'Active',
-          onToggle: () => setFilterActive((prev) => (prev === 'Active' ? 'All' : 'Active')),
-        }}
-        secondaryCard={{
-          label: isAr ? 'تركيبات موقوفة / أرشيف' : 'BOM Suspendues / Inactives',
-          badgeText: isAr ? 'قيد المراجعة' : 'Inactives',
-          count: inactiveBomsCount,
-          tone: 'terracotta',
-          isActive: filterActive === 'Inactive',
-          onToggle: () => setFilterActive((prev) => (prev === 'Inactive' ? 'All' : 'Inactive')),
-        }}
-        darkCard={{
-          label: isAr ? 'متوسط تكلفة التصنيع المعيارية' : 'Coût Moyen Estimé (Prix Revient)',
-          badgeCount: totalComponents,
-          badgePrefix: '',
-          badgeSuffix: isAr ? 'مكون' : 'composants',
-          valueCount: avgCost,
-          valuePrefix: '',
-          valueSuffix: ` ${businessCurrency}`,
-          formatValue: (v) => formatMoney(v, businessCurrency),
-          caption: isAr ? 'تقدير معياري شامل للمواد وساعات التشغيل' : 'Matériaux & gammes opératoires',
-        }}
-      />
+      <div className="flex flex-col gap-6 sm:gap-8">
+      <ScreenHeaderKpisPortal>
+        <ScreenKpisDropdownFromBanner
+          heading={isAr ? 'هندسة المنتجات والمكونات المعيارية' : 'Ingénierie Produits & Standard de Coût'}
+          language={language}
+          primaryCard={{
+            label: isAr ? 'جداول المكونات السارية' : 'BOM Actives en Série',
+            badgeText: isAr ? 'جاهزة لإطلاق OF' : 'Actives',
+            count: activeBomsCount,
+            tone: 'emerald',
+            isActive: filterActive === 'Active',
+            onToggle: () => setFilterActive((prev) => (prev === 'Active' ? 'All' : 'Active')),
+          }}
+          secondaryCard={{
+            label: isAr ? 'تركيبات موقوفة / أرشيف' : 'BOM Suspendues / Inactives',
+            badgeText: isAr ? 'قيد المراجعة' : 'Inactives',
+            count: inactiveBomsCount,
+            tone: 'terracotta',
+            isActive: filterActive === 'Inactive',
+            onToggle: () => setFilterActive((prev) => (prev === 'Inactive' ? 'All' : 'Inactive')),
+          }}
+          darkCard={{
+            label: isAr ? 'متوسط تكلفة التصنيع المعيارية' : 'Coût Moyen Estimé (Prix Revient)',
+            badgeCount: totalComponents,
+            badgePrefix: '',
+            badgeSuffix: isAr ? 'مكون' : 'composants',
+            valueCount: avgCost,
+            valuePrefix: '',
+            valueSuffix: ` ${businessCurrency}`,
+            formatValue: (v) => formatMoney(v, businessCurrency),
+            caption: isAr ? 'تقدير معياري شامل للمواد وساعات التشغيل' : 'Matériaux & gammes opératoires',
+          }}
+        />
+      </ScreenHeaderKpisPortal>
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={isAr ? 'قوائم المكونات الصناعية والتركيبات (BOM)' : 'Nomenclatures Produits & Formules BOM'}
+          ariaLabel={isAr ? 'قوائم المكونات الصناعية والتركيبات (BOM)' : 'Nomenclatures Produits & Formules BOM'}
           liveRegionText={`${sortedBoms.length} BOM`}
           language={language}
           searchQuery={searchQuery}
@@ -1167,10 +1154,10 @@ export const ManufacturingBomView: React.FC<any> = () => {
                 </span>
                 <span
                   className={`t-small font-semibold px-2 py-1 rounded-full ${
-                    b.isActive
-                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                      : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
-                  }`}
+ b.isActive
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+ : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
+ }`}
                 >
                   {b.isActive ? 'Active' : 'Inactif'}
                 </span>
@@ -1426,9 +1413,6 @@ export const ManufacturingBomView: React.FC<any> = () => {
         >
           <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5">
-              <div data-sq="tile" data-sq-border="none" className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0">
-                <Layers size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {bomToEdit
                   ? isAr ? 'تعديل جدول المكونات (BOM)' : 'Modifier la Nomenclature'
@@ -1543,5 +1527,6 @@ export const ManufacturingBomView: React.FC<any> = () => {
         />
       )}
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

@@ -1,17 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  X,
-  Volume2,
-  VolumeX,
-  Maximize2,
-  Minimize2,
-  Activity,
-  ArrowRight,
-  Clock,
-  Building2,
-  Sparkles,
-  AlertCircle,
-} from 'lucide-react';
+import { X, Volume2, VolumeX, Maximize2, Minimize2, Activity, ArrowRight, Clock, Sparkles, AlertCircle } from 'lucide-react';
 import { MedicalConsultation, MedicalPractitioner } from '../../../types';
 import {
   useAtriumSelector,
@@ -159,7 +147,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
         className="w-full h-full bg-[#0C0C0E] text-white flex flex-col font-sans select-none overflow-hidden"
       >
       {/* Top TV Header Bar */}
-      <div className="h-20 bg-[#141416] border-b border-white/10 px-8 flex items-center justify-between shrink-0">
+      <div className="h-20 bg-[#141416] px-8 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-4">
           <div
             data-sq="tile-lg"
@@ -186,7 +174,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
           style={{ '--sq-stroke': 'rgba(255, 255, 255, 0.12)' } as React.CSSProperties}
           className="flex items-center gap-3 px-5 py-2 bg-white/5"
         >
-          <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+          <span className="inline-flex items-center justify-center shrink-0 text-[var(--ink)]"><Clock size={20} strokeWidth={1.8} aria-hidden="true" /></span>
           <div className="t-kpi-m uppercase tabular-nums text-white">
             {currentTime.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
           </div>
@@ -204,7 +192,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
               data-sq-border="solid"
               style={{ '--sq-stroke': 'rgba(245, 158, 11, 0.45)' } as React.CSSProperties}
               onClick={handleEnableAudio}
-              className="px-4 py-2 bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 t-small font-semibold flex items-center gap-2 transition-all cursor-pointer animate-bounce"
+              className="px-4 py-2 bg-white/10 text-[var(--warn-fg)] hover:bg-white/15 border border-white/15 t-small font-semibold flex items-center gap-2 transition-all cursor-pointer animate-bounce"
             >
               <VolumeX size={16} strokeWidth={2} aria-hidden="true" />
               <span>Activer le Son du Carillon</span>
@@ -239,10 +227,10 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
             }
             onClick={() => toggleEmergencyAlarm()}
             className={`px-4 py-2 t-small font-semibold flex items-center gap-2 transition-all cursor-pointer ${
-              isEmergencyAlarmActive
-                ? 'bg-rose-600 text-white animate-pulse'
-                : 'bg-white/5 text-white/70 hover:bg-white/10'
-            }`}
+ isEmergencyAlarmActive
+ ? 'bg-rose-600 text-white animate-pulse'
+ : 'bg-white/5 text-white/70 hover:bg-white/10'
+ }`}
             title="Déclencher / Arrêter l'alerte d'urgence médicale"
           >
             <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className={isEmergencyAlarmActive ? 'animate-spin' : ''} />
@@ -263,7 +251,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
             type="button"
             onClick={onClose}
             aria-label="Fermer mode TV"
-            className="p-3 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer"
+            className="p-3 rounded-full bg-white/10 border border-white/15 text-[var(--danger-fg)] hover:bg-white/15 transition-colors cursor-pointer"
             title="Quitter le mode TV"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
@@ -304,10 +292,10 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
                     } as React.CSSProperties
                   }
                   className={`p-8 transition-all duration-500 flex flex-col justify-between min-h-[380px] relative overflow-hidden ${
-                    isFlashing
-                      ? 'bg-gradient-to-br from-[#0D9488]/30 via-[#141416] to-[#d4522f]/20 scale-[1.01]'
-                      : 'bg-[#18181B]'
-                  }`}
+ isFlashing
+ ? 'bg-gradient-to-br from-[#0D9488]/30 via-[#141416] to-[#d4522f]/20 scale-[1.01]'
+ : 'bg-[#18181B]'
+ }`}
                 >
                 {/* Background ambient watermark */}
                 <div className="absolute right-[-20px] bottom-[-20px] opacity-5 pointer-events-none text-white">
@@ -347,7 +335,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
                   className="mt-8 p-6 bg-white/5 flex items-center justify-between backdrop-blur-md"
                 >
                   <div>
-                    <span className="t-small text-[var(--brand-text)] font-semibold block mb-1">
+                    <span className="t-small text-[var(--ink)] font-semibold block mb-1">
                       Veuillez vous présenter au
                     </span>
                     <div className="t-kpi-m uppercase text-white tracking-wide tabular-nums">
@@ -356,7 +344,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
                   </div>
 
                   <div className="flex items-center gap-4 text-right">
-                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" className="animate-pulse" /></span>
+                    <span className="inline-flex items-center justify-center shrink-0 text-[var(--ink)]"><ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" className="animate-pulse" /></span>
                     <div>
                       <span className="t-cap text-white/60 block">Médecin Praticien</span>
                       <div className="t-dialog font-semibold text-white">
@@ -411,8 +399,8 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
                       <span className="t-small tabular-nums font-semibold text-white/80">{doc.roomNumber}</span>
                       <span
                         className={`w-2 h-2 rounded-full ${
-                          isDocActive ? 'bg-amber-400 animate-ping' : doc.isAvailable ? 'bg-emerald-400' : 'bg-neutral-600'
-                        }`}
+ isDocActive ? 'bg-amber-400 animate-ping' : doc.isAvailable ? 'bg-emerald-400' : 'bg-neutral-600'
+ }`}
                       />
                     </div>
                     <div className="t-small font-semibold text-white truncate">{doc.fullName}</div>
@@ -432,15 +420,8 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
           className="col-span-5 flex flex-col justify-between bg-[#141416] p-6"
         >
           <div>
-            <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-4">
+            <div className="flex items-center justify-between pb-4 mb-4">
               <div className="flex items-center gap-2">
-                <div
-                  data-sq="ctl-sm"
-                  data-sq-border="none"
-                  className="w-8 h-8 bg-[var(--pri)]/20 text-[var(--brand-text)] flex items-center justify-center font-semibold"
-                >
-                  <Clock size={20} strokeWidth={1.8} aria-hidden="true" />
-                </div>
                 <div>
                   <h3 className="t-card font-semibold text-white">Prochains sur la Liste</h3>
                   <span className="t-cap text-white/60">Ordre d'Appel Estimé</span>
@@ -540,7 +521,7 @@ export const MedicalWaitingRoomTvModal: React.FC<MedicalWaitingRoomTvModalProps>
       </div>
 
       {/* Bottom Ticker Marquee */}
-      <div className="h-10 bg-[#0D9488]/15 border-t border-[#0D9488]/30 px-8 flex items-center justify-between t-small text-[#14B8A6] font-medium shrink-0">
+      <div className="h-10 bg-white/5 px-8 flex items-center justify-between t-small text-white/70 font-medium shrink-0">
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center justify-center shrink-0 text-[var(--ok-fg)]"><Sparkles size={20} strokeWidth={1.8} aria-hidden="true" /></span>
           <span>Informations Polyclinique:</span>

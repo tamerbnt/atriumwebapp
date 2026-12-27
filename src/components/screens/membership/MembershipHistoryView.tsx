@@ -12,8 +12,6 @@ import {
   AlertCircle,
   Ticket,
   ShieldCheck,
-  Dumbbell,
-  Calendar,
 } from 'lucide-react';
 import {
   useAtriumSelector,
@@ -45,6 +43,15 @@ import { AtriumButton } from '../../ui/AtriumButton';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { BeadTabs } from '../../ui/live/BeadTabs';
+import { ArchivedTasksHistoryPanel, useArchivedTasksCount } from '../../common/history/ArchivedTasksHistoryPanel';
+import { useHistoryTabRequest, useNotificationHistoryCount } from '../../common/history/historyNavigation';
+import { StaffHistorySubView } from '../../common/staff/StaffHistorySubView';
+
+const NotificationHistoryTab = React.lazy(() =>
+  import('../settings/NotificationHistoryTab').then((m) => ({
+    default: m.NotificationHistoryTab,
+  }))
+);
 import { t } from '../../../utils/i18n';
 import {
   EmbeddedUndoHistoryPanel,
@@ -54,7 +61,7 @@ import { PrintSheetModal, type PrintSheetPage } from '../../modals/PrintSheetMod
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -90,15 +97,20 @@ import {
 
 type ActivityCategory =
   | 'all'
+  | 'notifications'
+  | 'archived_tasks'
+  | 'staff_history'
+  | 'undos';
+
+type MembershipActivityStream =
   | 'pos'
   | 'subscriptions'
   | 'passes_courts'
-  | 'checkins_freezes'
-  | 'undos';
+  | 'checkins_freezes';
 
 interface MembershipActivityItem {
   id: string;
-  stream: Exclude<ActivityCategory, 'all' | 'undos'>;
+  stream: MembershipActivityStream;
   kindLabel: string;
   reference: string;
   partyName: string;
@@ -155,6 +167,10 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
     memberCheckIns,
     memberFreezeLogs,
     members,
+    allStaff,
+    staffPayrollRuns,
+    staffPayrollSlips,
+    staffAttendanceLogs,
     branches,
     currentBusinessId,
     currentBranchId,
@@ -174,6 +190,10 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       memberCheckIns: selectCurrentMemberCheckInsFromState(s),
       memberFreezeLogs: selectCurrentMemberFreezeLogsFromState(s),
       members: selectCurrentMembersFromState(s),
+      allStaff: s.staff,
+      staffPayrollRuns: s.staffPayrollRuns,
+      staffPayrollSlips: s.staffPayrollSlips,
+      staffAttendanceLogs: s.staffAttendanceLogs,
       branches: s.branches,
       currentBusinessId: s.currentBusinessId,
       currentBranchId: s.currentBranchId,
@@ -207,7 +227,15 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
   });
 
   const [activityCategory, setActivityCategory] = useState<ActivityCategory>('all');
+  const archivedTasksCount = useArchivedTasksCount(currentBusinessId, currentBranchId);
+  const notificationsCount = useNotificationHistoryCount(currentBusinessId, currentBranchId);
+  const handleRequestedHistoryTab = useCallback(
+    (tab: 'archived_tasks' | 'notifications') => setActivityCategory(tab),
+    []
+  );
+  useHistoryTabRequest(handleRequestedHistoryTab);
   const [searchQuery, setSearchQuery] = useState('');
+  const [streamFilter, setStreamFilter] = useState<'All' | MembershipActivityStream>('All');
   const [methodFilter, setMethodFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [branchFilter, setBranchFilter] = useState('All');
@@ -236,6 +264,19 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
   const branchesById = useMemo(() => buildBranchesByIdMap(branches), [branches]);
   const membersById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
   const unitsById = useMemo(() => new Map(rentableUnits.map((u) => [u.id, u])), [rentableUnits]);
+  const facilityStaff = useMemo(
+    () =>
+      (allStaff || []).filter((s) => {
+        if (s.facilityId && currentBranchId) {
+          return s.facilityId === currentBranchId || s.branchId === currentBranchId;
+        }
+        return true;
+      }),
+    [allStaff, currentBranchId]
+  );
+  const safePayrollRuns = staffPayrollRuns || [];
+  const safePayrollSlips = staffPayrollSlips || [];
+  const safeAttendanceLogs = staffAttendanceLogs || [];
 
   const memberPartyLookup = useMemo(() => {
     const ids = new Set<string>();
@@ -575,9 +616,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
   const filteredActivities = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return activityItems.filter((item) => {
-      if (activityCategory !== 'all' && activityCategory !== 'undos' && item.stream !== activityCategory) {
-        return false;
-      }
+      if (streamFilter !== 'All' && item.stream !== streamFilter) return false;
       if (statusFilter === 'Settled' && item.status !== 'Settled') return false;
       if (statusFilter === 'Refunded' && item.status !== 'Refunded') return false;
       if (methodFilter !== 'All' && item.tender !== methodFilter) return false;
@@ -593,7 +632,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       }
       return true;
     });
-  }, [activityItems, activityCategory, statusFilter, methodFilter, branchFilter, searchQuery]);
+  }, [activityItems, streamFilter, statusFilter, methodFilter, branchFilter, searchQuery]);
 
   const sortedActivities = useMemo(() => {
     return [...filteredActivities].sort((a, b) => {
@@ -679,6 +718,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
   }, [sortedActivities, businessCurrency]);
 
   const handleResetFilters = useCallback(() => {
+    setStreamFilter('All');
     setStatusFilter('All');
     setMethodFilter('All');
     setBranchFilter('All');
@@ -686,8 +726,12 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
     setIsFilterModalOpen(false);
   }, []);
 
-  const hasActiveAdvancedFilters = methodFilter !== 'All' || branchFilter !== 'All';
-  const activeFiltersCount = (methodFilter !== 'All' ? 1 : 0) + (branchFilter !== 'All' ? 1 : 0);
+  const hasActiveAdvancedFilters =
+    streamFilter !== 'All' || methodFilter !== 'All' || branchFilter !== 'All';
+  const activeFiltersCount =
+    (streamFilter !== 'All' ? 1 : 0) +
+    (methodFilter !== 'All' ? 1 : 0) +
+    (branchFilter !== 'All' ? 1 : 0);
 
   const columns = useMemo<ColumnDefinition<MembershipActivityItem>[]>(
     () => [
@@ -741,25 +785,25 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
           return (
             <span
               className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full t-small font-semibold ${
-                isRefunded
-                  ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
-                  : isPending
-                  ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
-                  : isLogged
-                  ? 'bg-[var(--chip)] text-[var(--ink)]'
-                  : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-              }`}
+ isRefunded
+ ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+ : isPending
+ ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+ : isLogged
+ ? 'bg-[var(--chip)] text-[var(--ink)]'
+ : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+ }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  isRefunded
-                    ? 'bg-rose-500'
-                    : isPending
-                    ? 'bg-amber-500'
-                    : isLogged
-                    ? 'bg-[var(--muted)]'
-                    : 'bg-emerald-500'
-                }`}
+ isRefunded
+ ? 'bg-rose-500'
+ : isPending
+ ? 'bg-amber-500'
+ : isLogged
+ ? 'bg-[var(--muted)]'
+ : 'bg-emerald-500'
+ }`}
               />
               {getStatusLabel(item.status)}
             </span>
@@ -774,12 +818,12 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
           <div className="tabular-nums">
             <span
               className={`t-label font-semibold tabular-nums block ${
-                item.status === 'Refunded'
-                  ? 'line-through text-[var(--muted)]'
-                  : item.isOutflow
-                  ? 'text-[var(--danger-fg)]'
-                  : 'text-[var(--ink)]'
-              }`}
+ item.status === 'Refunded'
+ ? 'line-through text-[var(--muted)]'
+ : item.isOutflow
+ ? 'text-[var(--danger-fg)]'
+ : 'text-[var(--ink)]'
+ }`}
             >
               {item.isMonetary || item.amountDzd > 0
                 ? `${item.isOutflow ? '-' : ''}${formatMoney(item.amountDzd, businessCurrency)}`
@@ -814,8 +858,37 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
     [isAr, isEn, activityItems.length, kpiMetrics.settledCount, kpiMetrics.refundedCount]
   );
 
+  const getStreamLabel = useCallback(
+    (stream: MembershipActivityStream) => {
+      if (stream === 'pos') return isAr ? 'نقطة البيع' : isEn ? 'Pro-Shop POS' : 'Boutique POS';
+      if (stream === 'subscriptions') return isAr ? 'الاشتراكات والرسوم' : isEn ? 'Subscriptions & Fees' : 'Cotisations & Frais';
+      if (stream === 'passes_courts') return isAr ? 'التذاكر والملاعب' : isEn ? 'Day Passes & Courts' : 'Entrées & Terrains';
+      return isAr ? 'الحضور والتجميد' : isEn ? 'Check-Ins & Freezes' : 'Passages & Gels';
+    },
+    [isAr, isEn]
+  );
+
   const filterSections = useMemo<KineticFilterSection[]>(
     () => [
+      {
+        id: 'stream',
+        label: isAr ? 'مصدر النشاط' : isEn ? 'Activity Type' : "Type d'activité",
+        value: streamFilter,
+        onChange: (val) => setStreamFilter(val as 'All' | MembershipActivityStream),
+        kind: 'tiles',
+        columns: 2,
+        options: [
+          {
+            value: 'All',
+            label: isAr ? 'كل النشاط' : isEn ? 'All Activity' : "Toute l'activité",
+            count: categoryCounts.all,
+          },
+          { value: 'pos', label: getStreamLabel('pos'), count: categoryCounts.pos },
+          { value: 'subscriptions', label: getStreamLabel('subscriptions'), count: categoryCounts.subscriptions },
+          { value: 'passes_courts', label: getStreamLabel('passes_courts'), count: categoryCounts.passes_courts },
+          { value: 'checkins_freezes', label: getStreamLabel('checkins_freezes'), count: categoryCounts.checkins_freezes },
+        ],
+      },
       {
         id: 'branch',
         label: isAr ? 'الفرع' : isEn ? 'Branch' : 'Branche',
@@ -847,11 +920,18 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
         ],
       },
     ],
-    [isAr, isEn, branchFilter, activityItems.length, branchOptionsWithCounts, methodFilter]
+    [isAr, isEn, streamFilter, categoryCounts, getStreamLabel, branchFilter, activityItems.length, branchOptionsWithCounts, methodFilter]
   );
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
     const chips: ActiveFilterChip[] = [];
+    if (streamFilter !== 'All') {
+      chips.push({
+        key: 'stream',
+        label: getStreamLabel(streamFilter),
+        onRemove: () => setStreamFilter('All'),
+      });
+    }
     if (branchFilter !== 'All') chips.push({ key: 'branch', label: branchFilter, onRemove: () => setBranchFilter('All') });
     if (methodFilter !== 'All') {
       chips.push({
@@ -861,7 +941,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       });
     }
     return chips;
-  }, [branchFilter, methodFilter, getLocalizedTender]);
+  }, [streamFilter, getStreamLabel, branchFilter, methodFilter, getLocalizedTender]);
 
   const getRowMeta = useCallback(
     (item: MembershipActivityItem): Partial<KineticRowData> => {
@@ -1055,7 +1135,7 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200 relative flex-1 min-h-0 flex flex-col">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200 relative flex-1 min-h-0">
       {refundSuccessToast && (
         <div className="sq-elev-card">
           <div
@@ -1077,6 +1157,50 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
       <ScreenHeaderBar
         icon={<History size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('history_sales_ledger', language)}
+        kpis={
+          <ScreenKpisDropdownFromBanner
+            heading={
+              isAr
+                ? 'التسويات المالية ومؤشرات التدقيق'
+                : isEn
+                ? 'Unified Activity & Audit'
+                : "Règlements unifiés & Piste d'audit"
+            }
+            language={language}
+            primaryCard={{
+              label: isAr ? 'صافي الحجم المحصل' : isEn ? 'Net Reconciled Volume' : 'Volume Net Encaissé',
+              badgeText: `↗ ${kpiMetrics.settledCount} ${isAr ? 'مسدد' : isEn ? 'settled' : 'encaissés'}`,
+              count: kpiMetrics.totalSettledAmount,
+              formatValue: (n) => formatMoney(n, businessCurrency),
+              tone: 'emerald',
+              isActive: statusFilter === 'Settled',
+              onToggle: () => {
+                if (activityCategory !== 'all') setActivityCategory('all');
+                setStatusFilter((p) => (p === 'Settled' ? 'All' : 'Settled'));
+              },
+            }}
+            secondaryCard={{
+              label: isAr ? 'نسبة الدفع النقدي' : isEn ? 'Cash Tender Ratio' : 'Part des espèces',
+              badgeText: `% ${isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces'}`,
+              count: kpiMetrics.cashShare,
+              tone: 'terracotta',
+              isActive: statusFilter === 'Refunded',
+              onToggle: () => {
+                if (activityCategory !== 'all') setActivityCategory('all');
+                setStatusFilter((p) => (p === 'Refunded' ? 'All' : 'Refunded'));
+              },
+            }}
+            darkCard={{
+              label: isAr ? 'إجمالي السجلات' : isEn ? 'Activity Records' : 'Écritures & Passages',
+              badgePrefix: '',
+              badgeCount: kpiMetrics.refundedCount,
+              badgeSuffix: isAr ? 'مسترجع' : isEn ? 'void/refund' : 'annulés/remb.',
+              valuePrefix: '',
+              valueCount: activityItems.length,
+              caption: `${currentBranch?.name || 'Atrium'} · ${isAr ? 'سجل موحد' : isEn ? 'Unified Stream' : 'Flux unifié'}`,
+            }}
+          />
+        }
         primaryAction={
           !isReadOnlyAuditor && canOpenShop
             ? {
@@ -1089,90 +1213,65 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
         }
       />
 
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'التسويات المالية ومؤشرات التدقيق'
-            : isEn
-            ? 'Unified Activity & Audit'
-            : "Règlements unifiés & Piste d'audit"
-        }
-        language={language}
-        primaryCard={{
-          label: isAr ? 'صافي الحجم المحصل' : isEn ? 'Net Reconciled Volume' : 'Volume Net Encaissé',
-          badgeText: `↗ ${kpiMetrics.settledCount} ${isAr ? 'مسدد' : isEn ? 'settled' : 'encaissés'}`,
-          count: kpiMetrics.totalSettledAmount,
-          formatValue: (n) => formatMoney(n, businessCurrency),
-          tone: 'emerald',
-          isActive: statusFilter === 'Settled',
-          onToggle: () => setStatusFilter((p) => (p === 'Settled' ? 'All' : 'Settled')),
-        }}
-        secondaryCard={{
-          label: isAr ? 'نسبة الدفع النقدي' : isEn ? 'Cash Tender Ratio' : 'Part des espèces',
-          badgeText: `% ${isAr ? 'نقداً' : isEn ? 'Cash' : 'Espèces'}`,
-          count: kpiMetrics.cashShare,
-          tone: 'terracotta',
-          isActive: statusFilter === 'Refunded',
-          onToggle: () => setStatusFilter((p) => (p === 'Refunded' ? 'All' : 'Refunded')),
-        }}
-        darkCard={{
-          label: isAr ? 'إجمالي السجلات' : isEn ? 'Activity Records' : 'Écritures & Passages',
-          badgePrefix: '',
-          badgeCount: kpiMetrics.refundedCount,
-          badgeSuffix: isAr ? 'مسترجع' : isEn ? 'void/refund' : 'annulés/remb.',
-          valuePrefix: '',
-          valueCount: activityItems.length,
-          caption: `${currentBranch?.name || 'Atrium'} · ${isAr ? 'سجل موحد' : isEn ? 'Unified Stream' : 'Flux unifié'}`,
-        }}
-      />
-
       <BeadTabs
+        calm
         value={activityCategory}
         onValueChange={(v) => setActivityCategory(v as ActivityCategory)}
         aria-label={isAr ? 'تصنيف السجل' : isEn ? 'Activity Categories' : 'Catégories d’activité'}
         options={[
           {
             value: 'all',
-            label: isAr ? 'كل النشاط' : isEn ? 'All Activity' : "Toute l'activité",
+            label: isAr ? 'الكل' : isEn ? 'All' : 'Tout',
             count: categoryCounts.all,
-            icon: <History size={15} strokeWidth={2} aria-hidden="true" />,
           },
           {
-            value: 'pos',
-            label: isAr ? 'نقطة البيع' : isEn ? 'Pro-Shop POS' : 'Boutique POS',
-            count: categoryCounts.pos,
-            icon: <Receipt size={15} strokeWidth={2} aria-hidden="true" />,
+            value: 'notifications',
+            label: isAr ? 'الإشعارات' : isEn ? 'Notifications' : 'Notifications',
+            count: notificationsCount,
           },
           {
-            value: 'subscriptions',
-            label: isAr ? 'الاشتراكات والرسوم' : isEn ? 'Subscriptions & Fees' : 'Cotisations & Frais',
-            count: categoryCounts.subscriptions,
-            icon: <Dumbbell size={15} strokeWidth={2} aria-hidden="true" />,
+            value: 'archived_tasks',
+            label: isAr ? 'أرشيف المهام' : isEn ? 'Task Archive' : 'Archive tâches',
+            count: archivedTasksCount,
           },
           {
-            value: 'passes_courts',
-            label: isAr ? 'التذاكر والملاعب' : isEn ? 'Day Passes & Courts' : 'Entrées & Terrains',
-            count: categoryCounts.passes_courts,
-            icon: <Ticket size={15} strokeWidth={2} aria-hidden="true" />,
-          },
-          {
-            value: 'checkins_freezes',
-            label: isAr ? 'الحضور والتجميد' : isEn ? 'Check-Ins & Freezes' : 'Passages & Gels',
-            count: categoryCounts.checkins_freezes,
-            icon: <Calendar size={15} strokeWidth={2} aria-hidden="true" />,
+            value: 'staff_history',
+            label: isAr ? 'الفريق والرواتب' : isEn ? 'Staff & Payroll' : 'Équipe & Paie',
+            count: safePayrollRuns.length + safeAttendanceLogs.length,
           },
           {
             value: 'undos',
-            label: isAr ? 'سجل التراجع' : isEn ? 'Undo Log' : 'Annulations',
+            label: isAr ? 'الإلغاءات' : isEn ? 'Undos' : 'Annulations',
             count: undoController.undoneCount,
-            icon: <RotateCcw size={15} strokeWidth={2} aria-hidden="true" />,
           },
         ]}
       />
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
+        {activityCategory === 'archived_tasks' ? (
+          <ArchivedTasksHistoryPanel
+            businessId={currentBusinessId}
+            branchId={currentBranchId}
+            language={language}
+          />
+        ) : activityCategory === 'notifications' ? (
+          <React.Suspense
+            fallback={<VerticalTabSkeleton preset="collection_table" rowCount={5} />}
+          >
+            <NotificationHistoryTab embedded />
+          </React.Suspense>
+        ) : activityCategory === 'staff_history' ? (
+          <StaffHistorySubView
+            staffList={facilityStaff}
+            payrollRuns={safePayrollRuns}
+            payrollSlips={safePayrollSlips}
+            attendanceLogs={safeAttendanceLogs}
+            language={language}
+          />
+        ) : (
+        <>
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             activityCategory === 'undos'
               ? undoController.title
               : isAr
@@ -1284,15 +1383,17 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
               emptyTitle={isAr ? 'لا توجد سجلات' : isEn ? 'No activity records found' : 'Aucune activité enregistrée'}
               emptyDescription={
                 isAr
-                  ? 'جرب تغيير التصنيف أو مسح المرشحات'
+                  ? 'جرب تغيير المرشحات أو مسح البحث.'
                   : isEn
-                  ? 'Try switching category tabs or clearing filters.'
-                  : 'Essayez de changer de filtre ou de catégorie.'
+                  ? 'Try adjusting or clearing your filters.'
+                  : 'Essayez de modifier ou de réinitialiser les filtres.'
               }
               onResetFilters={handleResetFilters}
               hasActiveFilters={hasActiveAdvancedFilters || statusFilter !== 'All' || searchQuery.trim().length > 0}
             />
           </TabTransitionPanel>
+        )}
+        </>
         )}
       </ScreenPod>
 
@@ -1510,13 +1611,6 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
             className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] flex flex-col overflow-hidden"
           >
             <div className="shrink-0 flex items-center gap-3 px-6 py-4 border-b border-[var(--atr-divider)]">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-9 h-9 bg-rose-100 dark:bg-rose-950 text-rose-600 flex items-center justify-center shrink-0"
-              >
-                <RotateCcw size={18} strokeWidth={1.8} aria-hidden="true" />
-              </div>
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {isAr ? 'تأكيد استرجاع المعاملة' : isEn ? 'Confirm Transaction Refund' : 'Confirmer le remboursement'}
               </h3>
@@ -1596,13 +1690,6 @@ export const MembershipHistoryView: React.FC = React.memo(() => {
             className="bg-[var(--atr-pop)] w-full [--sq-stroke:var(--sq-stroke-pop)] max-h-[92dvh] flex flex-col overflow-hidden"
           >
             <div className="shrink-0 flex items-center gap-3 px-6 py-4 border-b border-[var(--atr-divider)]">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-9 h-9 bg-rose-100 dark:bg-rose-950 text-rose-600 flex items-center justify-center shrink-0"
-              >
-                <RotateCcw size={18} strokeWidth={1.8} aria-hidden="true" />
-              </div>
               <div className="min-w-0">
                 <h3 className="t-card font-semibold text-[var(--ink)]">
                   {isAr ? 'استرجاع / إلغاء العملية' : isEn ? 'Refund Transaction' : 'Rembourser l’opération'}

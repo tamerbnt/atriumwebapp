@@ -15,10 +15,9 @@ import {
   Phone,
   Rocket,
   ShieldCheck,
-  Sparkles,
   X,
 } from 'lucide-react';
-import { Button, notifyModalValidationError } from '@/atrium/core';
+import { notifyModalValidationError } from '@/atrium/core';
 import { RollingDigits } from '@/atrium/charts';
 import {
   selectCurrentBusinessConfigFromState,
@@ -42,15 +41,13 @@ import {
   type PaidTierKey,
 } from '../../utils/membershipUpgradeContext';
 import { validateVoucherCode } from '../../utils/rules';
-import { INITIAL_PLANS } from '../../services/seedData';
-import { AtriumButton } from '../ui/AtriumButton';
-import { LabelInput } from '../ui/LabelInput';
-import { LiveSegmentedControl, type SegmentedOption } from '../ui/live/LiveSegmentedControl';
 import {
-  V7PaywallHeroArtwork,
-  V7PlanTierEmblem,
-} from '../common/V7MembershipArtwork';
-import type { BusinessCategory, SupportedLanguage } from '../../types/index';
+  CATEGORY_SHOWCASE_META,
+  getCategoryShowcaseLqip,
+  isCategoryPhotoDecoded,
+} from '../auth/categoryShowcaseAssets';
+import { AtriumBrandMark, HERO_FOCAL_POSITION } from '../modals/DesktopUpgradeModal';
+import type { BusinessCategory } from '../../types/index';
 
 export interface PaywallOnboardingContext {
   fullName?: string;
@@ -84,6 +81,8 @@ export interface PaywallScreenProps {
   /** When true (e.g. expired trial/subscription), blocks closing the paywall until a valid license key is activated. */
   locked?: boolean;
   onSignOut?: () => void;
+  /** Optional dev/preview category override so callers can preview every vertical without mutating the store. */
+  previewCategory?: BusinessCategory;
 }
 
 export const PaywallScreen: React.FC<PaywallScreenProps> = ({
@@ -98,10 +97,10 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   onLaunchOnboardingPlan,
   greetingEyebrow,
   greetingTitle,
-  greetingSubtext,
   isLaunching = false,
   locked = false,
   onSignOut,
+  previewCategory,
 }) => {
   const { redeemVoucherVerified } = useAtriumActions();
   const [isRedeeming, setIsRedeeming] = useState(false);
@@ -131,12 +130,14 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   );
 
   const isRtl = language === 'ar';
+  const isFr = language === 'fr';
   const isOnboardingMode = mode === 'onboarding';
   const activeCurrency = (
     currentBusinessConfig?.currency ||
     LICENSING_CONFIG.defaultCurrency
   ).toUpperCase();
   const effectiveCategory: BusinessCategory =
+    previewCategory ||
     (isOnboardingMode ? onboardingContext?.category : undefined) ||
     currentBusiness?.category ||
     'membership_session';
@@ -193,6 +194,47 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   const [copiedTier, setCopiedTier] = useState<PaidTierKey | null>(null);
   const [openFaqId, setOpenFaqId] = useState<string | null>('refund');
 
+  const photoMeta =
+    CATEGORY_SHOWCASE_META[ctx.category] || CATEGORY_SHOWCASE_META.membership_session;
+  const photoFocalPosition =
+    HERO_FOCAL_POSITION[ctx.category] || photoMeta?.objectPosition || '50% 28%';
+  const lqip = getCategoryShowcaseLqip(ctx.category);
+  const [photoLoaded, setPhotoLoaded] = useState(() => isCategoryPhotoDecoded(ctx.category));
+  const [displayedPhotoUrl, setDisplayedPhotoUrl] = useState<string | null>(
+    photoMeta?.imageUrl || null
+  );
+  const [displayedFocal, setDisplayedFocal] = useState<string>(photoFocalPosition);
+
+  useEffect(() => {
+    const nextUrl = photoMeta?.imageUrl || null;
+    if (!nextUrl) return;
+    if (isCategoryPhotoDecoded(ctx.category)) {
+      setDisplayedPhotoUrl(nextUrl);
+      setDisplayedFocal(photoFocalPosition);
+      setPhotoLoaded(true);
+      return;
+    }
+    setPhotoLoaded(false);
+    const img = new Image();
+    img.src = nextUrl;
+    let cancelled = false;
+    const commit = () => {
+      if (cancelled) return;
+      setDisplayedPhotoUrl(nextUrl);
+      setDisplayedFocal(photoFocalPosition);
+      setPhotoLoaded(true);
+    };
+    if (img.complete) {
+      commit();
+    } else {
+      img.onload = commit;
+      img.onerror = commit;
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [ctx.category, photoMeta?.imageUrl, photoFocalPosition]);
+
   useLayoutEffect(() => {
     onReady?.();
   }, [onReady]);
@@ -224,67 +266,48 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
   const faqs = useMemo(() => buildPaywallFaqs(activeCurrency), [activeCurrency]);
 
   const closeLabel =
-    language === 'ar'
+    isRtl
       ? 'إغلاق والعودة إلى لوحة التحكم'
-      : language === 'fr'
+      : isFr
       ? 'Fermer et revenir au tableau de bord'
       : 'Close and return to dashboard';
 
-  const billingOptions: SegmentedOption[] = useMemo(() => {
-    const annualSaveLabel =
-      previewSavings.annualDiscountPercent > 0
-        ? `-${previewSavings.annualDiscountPercent}%`
-        : undefined;
-    return [
+  const billingOptions = useMemo(
+    () => [
       {
-        value: 'monthly',
-        label: (
-          <span>
-            {language === 'ar' ? 'شهري' : language === 'fr' ? 'Mensuel' : 'Monthly'}
-          </span>
-        ),
-        'aria-label':
-          language === 'ar'
-            ? 'الفوترة الشهرية'
-            : language === 'fr'
-            ? 'Facturation mensuelle'
-            : 'Monthly billing',
+        value: 'monthly' as BillingCycleKey,
+        label: isRtl ? 'شهري' : isFr ? 'Mensuel' : 'Monthly',
+        ariaLabel: isRtl
+          ? 'الفوترة الشهرية'
+          : isFr
+          ? 'Facturation mensuelle'
+          : 'Monthly billing',
       },
       {
-        value: 'yearly',
-        label: (
-          <span>
-            {language === 'ar' ? 'سنوي' : language === 'fr' ? 'Annuel' : 'Annual'}
-          </span>
-        ),
-        count: annualSaveLabel,
-        'aria-label':
-          language === 'ar'
-            ? `الفوترة السنوية (${previewSavings.annualFreeMonths} أشهر مجاناً)`
-            : language === 'fr'
-            ? `Facturation annuelle (${previewSavings.annualFreeMonths} mois offerts)`
-            : `Annual billing (${previewSavings.annualFreeMonths} months free)`,
+        value: 'yearly' as BillingCycleKey,
+        label: isRtl ? 'سنوي' : isFr ? 'Annuel' : 'Annual',
+        badge:
+          previewSavings.annualDiscountPercent > 0
+            ? `−${previewSavings.annualDiscountPercent}%`
+            : undefined,
+        ariaLabel: isRtl
+          ? `الفوترة السنوية (${previewSavings.annualFreeMonths} أشهر مجاناً)`
+          : isFr
+          ? `Facturation annuelle (${previewSavings.annualFreeMonths} mois offerts)`
+          : `Annual billing (${previewSavings.annualFreeMonths} months free)`,
       },
       {
-        value: 'lifetime',
-        label: (
-          <span>
-            {language === 'ar'
-              ? 'مدى الحياة'
-              : language === 'fr'
-              ? 'Perpétuel'
-              : 'Lifetime'}
-          </span>
-        ),
-        'aria-label':
-          language === 'ar'
-            ? 'ترخيص مدى الحياة'
-            : language === 'fr'
-            ? 'Licence perpétuelle'
-            : 'Lifetime license',
+        value: 'lifetime' as BillingCycleKey,
+        label: isRtl ? 'مدى الحياة' : isFr ? 'Perpétuel' : 'Lifetime',
+        ariaLabel: isRtl
+          ? 'ترخيص مدى الحياة'
+          : isFr
+          ? 'Licence perpétuelle'
+          : 'Lifetime license',
       },
-    ];
-  }, [language, previewSavings.annualDiscountPercent, previewSavings.annualFreeMonths]);
+    ],
+    [isRtl, isFr, previewSavings.annualDiscountPercent, previewSavings.annualFreeMonths]
+  );
 
   const isTierCurrentExact = (tierKey: PaidTierKey) =>
     !isOnboardingMode &&
@@ -312,12 +335,11 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
         ...prev,
         [tierKey]: {
           success: false,
-          text:
-            language === 'ar'
-              ? `صيغة المفتاح غير صالحة. الصيغة: ${LICENSING_CONFIG.voucherFormatPattern}`
-              : language === 'fr'
-              ? `Format invalide. Attendu : ${LICENSING_CONFIG.voucherFormatPattern}`
-              : precheck.error || 'Invalid license key format.',
+          text: isRtl
+            ? `صيغة المفتاح غير صالحة. الصيغة: ${LICENSING_CONFIG.voucherFormatPattern}`
+            : isFr
+            ? `Format invalide. Attendu : ${LICENSING_CONFIG.voucherFormatPattern}`
+            : precheck.error || 'Invalid license key format.',
         },
       }));
       return;
@@ -331,12 +353,11 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
         ...prev,
         [tierKey]: {
           success: true,
-          text:
-            language === 'ar'
-              ? `تم التحقق من صيغة مفتاح ${spec.name}. جارٍ تشغيل المساحة والتحقق من الخادم...`
-              : language === 'fr'
-              ? `Format ${spec.name} valide. Lancement et vérification serveur...`
-              : `${spec.name} key accepted. Launching and verifying with server...`,
+          text: isRtl
+            ? `تم التحقق من صيغة مفتاح ${spec.name}. جارٍ تشغيل المساحة والتحقق من الخادم...`
+            : isFr
+            ? `Format ${spec.name} valide. Lancement et vérification serveur...`
+            : `${spec.name} key accepted. Launching and verifying with server...`,
         },
       }));
       onLaunchOnboardingPlan?.({
@@ -358,14 +379,14 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
           [tierKey]: {
             success: true,
             text: isAlreadyActive
-              ? language === 'ar'
+              ? isRtl
                 ? 'مفتاح الترخيص هذا مفعّل بالفعل على حسابك.'
-                : language === 'fr'
+                : isFr
                 ? 'Cette clé de licence est déjà active sur votre compte.'
                 : res.message || 'This license key is already active on your account.'
-              : language === 'ar'
+              : isRtl
               ? `تم تفعيل باقة ${res.plan?.name || ''} بنجاح! يمكنك إغلاق هذه الشاشة والعودة للعمل.`
-              : language === 'fr'
+              : isFr
               ? `Licence ${res.plan?.name || ''} activée avec succès ! Vos nouveaux quotas sont actifs.`
               : `${res.plan?.name || 'Plan'} license activated! Your expanded quotas are live.`,
           },
@@ -399,20 +420,20 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
         : spec.lifetimeDzd ?? spec.yearlyDzd;
     const cycleLabel =
       effectiveCycle === 'monthly'
-        ? language === 'ar'
+        ? isRtl
           ? 'شهري'
-          : language === 'fr'
+          : isFr
           ? 'Mensuel'
           : 'Monthly'
         : effectiveCycle === 'yearly'
-        ? language === 'ar'
+        ? isRtl
           ? `سنوي (${tierSavings.annualFreeMonths} أشهر مجاناً)`
-          : language === 'fr'
+          : isFr
           ? `Annuel (${tierSavings.annualFreeMonths} mois offerts)`
           : `Annual (${tierSavings.annualFreeMonths} months free)`
-        : language === 'ar'
+        : isRtl
         ? 'مدى الحياة (محدود السقف)'
-        : language === 'fr'
+        : isFr
         ? 'Perpétuel (plafonné)'
         : 'Lifetime (Capped)';
 
@@ -443,60 +464,39 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
     }, 2500);
   };
 
-  const outcomeHeadline =
-    language === 'ar'
-      ? `أدِر كل ${ctx.categoryFacilityLabel} وفروعك بنظام واحد دون انقطاع`
-      : language === 'fr'
-      ? `Pilotez votre ${ctx.categoryFacilityLabel.toLowerCase()} et chaque succursale sans angle mort`
-      : `Scale every ${ctx.categoryFacilityLabel.toLowerCase()} branch with zero blindspots`;
+  const outcomeHeadline = isRtl
+    ? `أدِر كل ${ctx.categoryFacilityLabel} وفروعك بنظام واحد دون انقطاع`
+    : isFr
+    ? `Pilotez votre ${ctx.categoryFacilityLabel.toLowerCase()} et chaque succursale sans angle mort`
+    : `Scale every ${ctx.categoryFacilityLabel.toLowerCase()} branch with zero blindspots`;
 
-  const fallbackLifetimeTier =
-    PAID_TIER_ORDER.find((key) => TIER_CATALOG_SPECS[key].lifetimeDzd !== null) ?? 'essential';
-  const lifetimeMultiplier =
-    previewSavings.lifetimeMonthsMultiplier ??
-    getTierCycleSavings(fallbackLifetimeTier).lifetimeMonthsMultiplier ??
-    0;
-
-  const anchorSubnote =
-    billingCycle === 'yearly'
-      ? language === 'ar'
-        ? `الدفع السنوي يمنحك ${previewSavings.annualFreeMonths} أشهر مجاناً مقارنة بالدفع الشهري (ادفع ${previewSavings.annualPaidMonths} شهراً واحصل على ${LICENSING_CONFIG.monthsPerYear} شهراً).`
-        : language === 'fr'
-        ? `La facturation annuelle vous offre ${previewSavings.annualFreeMonths} mois complets par an (payez ${previewSavings.annualPaidMonths} mois au lieu de ${LICENSING_CONFIG.monthsPerYear}).`
-        : `Annual billing includes ${previewSavings.annualFreeMonths} full months free across every tier—pay ${previewSavings.annualPaidMonths}× instead of ${LICENSING_CONFIG.monthsPerYear}×.`
-      : billingCycle === 'lifetime'
-      ? language === 'ar'
-        ? `ترخيص مدى الحياة يساوي ${lifetimeMultiplier} شهراً ويُلغي الفواتير المتكررة ضمن سقف الباقة. باقة ${TIER_CATALOG_SPECS.scale.name} متاحة شهرياً أو سنوياً فقط.`
-        : language === 'fr'
-        ? `La licence Perpétuelle équivaut à ${lifetimeMultiplier} mois et supprime les factures récurrentes dans la limite des quotas. ${TIER_CATALOG_SPECS.scale.name} est uniquement Mensuel / Annuel.`
-        : `Lifetime locks your quotas once at ${lifetimeMultiplier}× monthly with zero recurring renewals. ${TIER_CATALOG_SPECS.scale.name} is Monthly / Annual only.`
-      : language === 'ar'
-      ? `اشتراك شهري مرن بعملة ${activeCurrency} — أو حوّل إلى السنوي للحصول على ${previewSavings.annualFreeMonths} أشهر مجاناً.`
-      : language === 'fr'
-      ? `Engagement mensuel flexible en ${activeCurrency} — ou passez à l’Annuel pour profiter de ${previewSavings.annualFreeMonths} mois offerts.`
-      : `Flexible month-to-month ${activeCurrency} billing—or switch to Annual to get ${previewSavings.annualFreeMonths} months free.`;
-
-  const guaranteeText =
-    language === 'ar'
-      ? `ضمان استرداد ${LICENSING_CONFIG.refundGuaranteeDays} يوماً`
-      : language === 'fr'
-      ? `Garantie ${LICENSING_CONFIG.refundGuaranteeDays} jours`
-      : `${LICENSING_CONFIG.refundGuaranteeDays}-day ${activeCurrency} refund guarantee`;
+  const guaranteeText = isRtl
+    ? `ضمان استرداد ${LICENSING_CONFIG.refundGuaranteeDays} يوماً`
+    : isFr
+    ? `Garantie ${LICENSING_CONFIG.refundGuaranteeDays} jours`
+    : `${LICENSING_CONFIG.refundGuaranteeDays}-day ${activeCurrency} refund guarantee`;
 
   const heroHeadline = (isOnboardingMode && greetingTitle) || outcomeHeadline;
-  const heroSubtext = (isOnboardingMode && greetingSubtext) || ctx.sentence;
+  const activeFontFamily = isRtl ? "'Cairo', var(--font-ui)" : 'var(--font-ui)';
 
   return (
     <div
+      data-pal="default"
+      data-theme="light"
+      data-mode="light"
       data-paywall-screen="true"
       data-paywall-mode={mode}
       data-current-tier={ctx.currentTier}
       data-active-cycle={billingCycle}
       dir={isRtl ? 'rtl' : 'ltr'}
+      style={{
+        backgroundColor: '#FAF9F7',
+        fontFamily: activeFontFamily,
+      }}
       className={
         isOnboardingMode
-          ? 'relative w-full rounded-[var(--r-panel,28px)] overflow-hidden bg-[var(--app)] text-[var(--ink)] shadow-2xl border border-[var(--hero-line)]'
-          : 'fixed inset-0 z-[9960] overflow-y-auto overflow-x-hidden bg-[var(--app)] text-[var(--ink)]'
+          ? 'relative w-full rounded-[28px] overflow-hidden text-[#14110F] border border-[rgba(20,17,15,0.08)] shadow-[0_24px_60px_-24px_rgba(20,17,15,0.14)] antialiased'
+          : 'fixed inset-0 z-[9960] overflow-y-auto overflow-x-hidden text-[#14110F] antialiased'
       }
     >
       {/* Top-Corner Close (Standalone) OR Back to Profile (Onboarding) */}
@@ -508,15 +508,16 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
               data-paywall-back="true"
               data-no-liquid="true"
               onClick={onBackToProfile}
-              className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-full flex items-center gap-[var(--btn-sm-gap,6px)] text-[var(--hero-m)] hover:text-[var(--hero-t)] bg-[color-mix(in_srgb,var(--hero-base,var(--hero))_80%,transparent)] hover:bg-white/12 border border-[var(--hero-line)] backdrop-blur-md t-btn transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--hero-t)] focus-visible:outline-offset-2"
+              className="h-9 px-3.5 rounded-full flex items-center gap-1.5 text-[12.5px] font-medium text-[#14110F] bg-[#FFFFFF]/92 hover:bg-[#FFFFFF] border border-[rgba(20,17,15,0.10)] shadow-[0_4px_14px_-4px_rgba(20,17,15,0.12)] backdrop-blur-md transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#14110F] focus-visible:outline-offset-2"
             >
-              <ChevronLeft size={15} strokeWidth={2} aria-hidden="true" className={isRtl ? 'rotate-180' : ''} />
+              <ChevronLeft
+                size={15}
+                strokeWidth={2}
+                aria-hidden="true"
+                className={isRtl ? 'rotate-180' : ''}
+              />
               <span>
-                {language === 'ar'
-                  ? 'بيانات المؤسسة'
-                  : language === 'fr'
-                  ? 'Infos entreprise'
-                  : 'Business Info'}
+                {isRtl ? 'بيانات المؤسسة' : isFr ? 'Infos entreprise' : 'Business Info'}
               </span>
             </button>
           </div>
@@ -529,13 +530,9 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
               data-paywall-signout="true"
               data-no-liquid="true"
               onClick={onSignOut}
-              className="h-10 px-4 rounded-full flex items-center justify-center text-[var(--hero-t)] bg-[color-mix(in_srgb,var(--hero-base,var(--hero))_85%,transparent)] hover:bg-white/15 border border-[var(--hero-line)] backdrop-blur-md t-btn shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-full flex items-center justify-center text-[12.5px] font-medium text-[#14110F] bg-[#FFFFFF]/92 hover:bg-[#FFFFFF] border border-[rgba(20,17,15,0.10)] shadow-[0_6px_20px_-6px_rgba(20,17,15,0.14)] backdrop-blur-md transition-colors cursor-pointer"
             >
-              {language === 'ar'
-                ? 'تسجيل الخروج'
-                : language === 'fr'
-                ? 'Se déconnecter'
-                : 'Sign out'}
+              {isRtl ? 'تسجيل الخروج' : isFr ? 'Se déconnecter' : 'Sign out'}
             </button>
           </div>
         ) : null
@@ -548,167 +545,179 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
             aria-label={closeLabel}
             title={`${closeLabel} (Esc)`}
             onClick={onClose}
-            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--hero-m)] hover:text-[var(--hero-t)] bg-[color-mix(in_srgb,var(--hero-base,var(--hero))_80%,transparent)] hover:bg-white/12 border border-[var(--hero-line)] backdrop-blur-md shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--hero-t)] focus-visible:outline-offset-2"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-[#14110F] bg-[#FFFFFF]/92 hover:bg-[#FFFFFF] border border-[rgba(20,17,15,0.10)] shadow-[0_6px_20px_-6px_rgba(20,17,15,0.16)] backdrop-blur-md transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#14110F] focus-visible:outline-offset-2"
           >
             <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {/* 1. Full-Bleed V7 Obsidian Hero Screen with Centered Text & Seamless Bottom Dissolve */}
-      <header className="relative w-full overflow-hidden">
-        <V7PaywallHeroArtwork
-          variant="hero"
-          category={ctx.category}
-          activeTier={activePreviewTier}
-          accentHex={previewSpec.hex}
-          haloPalette={previewSpec.haloPalette}
-          isRtl={isRtl}
-          className="absolute inset-0 w-full h-full"
-        />
+      <main className="relative z-10 max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-20 sm:pb-24 flex flex-col gap-10 sm:gap-12">
+        {/* 1. Split Full-White Editorial Hero matching DesktopUpgradeModal */}
+        <header
+          style={{ backgroundColor: '#FFFFFF' }}
+          className="relative w-full rounded-[28px] border border-[rgba(20,17,15,0.08)] shadow-[0_24px_60px_-24px_rgba(20,17,15,0.12),0_4px_14px_-4px_rgba(20,17,15,0.04)] overflow-hidden"
+        >
+          <div className="flex flex-col-reverse md:flex-row items-stretch">
+            {/* LEFT COLUMN: Centered/editorial Atrium identity, headline, trust cues */}
+            <div className="min-w-0 md:w-[46%] shrink-0 px-6 sm:px-9 md:px-10 py-7 sm:py-9 flex flex-col items-center md:items-start text-center md:text-start justify-center gap-4">
+              <div className="flex items-center gap-2.5">
+                <AtriumBrandMark size={24} />
+                <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-2 gap-y-0.5 text-[12px] font-medium text-[#6E6A65]">
+                  {isOnboardingMode && greetingEyebrow && (
+                    <>
+                      <span className="font-semibold text-[#14110F]">{greetingEyebrow}</span>
+                      <span aria-hidden="true" className="opacity-35">·</span>
+                    </>
+                  )}
+                  <span className="font-semibold text-[#14110F]">
+                    {isRtl ? `أتريوم ${previewSpec.name}` : `Atrium ${previewSpec.name}`}
+                  </span>
+                  <span aria-hidden="true" className="opacity-35">·</span>
+                  <span>{ctx.categoryFacilityLabel}</span>
+                </div>
+              </div>
 
-        {/* Continuous atmospheric dissolve into page ground with soft lower depth */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-32 sm:h-40"
-          style={{
-            background:
-              'linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--app) 45%, transparent) 52%, var(--app) 100%)',
-          }}
-        />
+              {ctx.isAlertState && !isOnboardingMode && (
+                <div className="inline-flex items-center gap-2 text-[12.5px] font-medium" style={{ color: ctx.accentHex }}>
+                  <span
+                    aria-hidden="true"
+                    className="w-[7px] h-[7px] rounded-full shrink-0"
+                    style={{ backgroundColor: ctx.accentHex }}
+                  />
+                  <span>
+                    {isRtl
+                      ? 'الترقية مطلوبة للمتابعة'
+                      : isFr
+                      ? 'Déblocage de capacité prêt'
+                      : 'Capacity upgrade ready'}
+                  </span>
+                </div>
+              )}
 
-        <div className="relative z-10 max-w-[920px] mx-auto px-[var(--container-pad,20px)] pt-16 pb-24 sm:pt-20 sm:pb-28 flex flex-col items-center text-center gap-[var(--s4,16px)]">
-          <div
-            style={{ '--cascade-idx': 0, '--cascade-step': '40ms' } as React.CSSProperties}
-            className="onb-cascade-item flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 t-small uppercase tracking-[0.08em] text-[var(--hero-m)]"
-          >
-            {isOnboardingMode && greetingEyebrow ? (
-              <>
-                <span className="font-semibold text-[var(--brand-on-dark)]">
-                  {greetingEyebrow}
+              <h1
+                style={{
+                  fontFamily: activeFontFamily,
+                  textWrap: 'balance',
+                }}
+                className="normal-case text-[28px] sm:text-[34px] lg:text-[38px] font-semibold leading-[1.15] rtl:leading-[1.3] tracking-[-0.02em] rtl:tracking-normal text-[#14110F] max-w-[19ch]"
+              >
+                {heroHeadline}
+              </h1>
+
+              <div className="pt-1 flex flex-wrap items-center justify-center md:justify-start gap-x-5 gap-y-2.5 text-[12.5px] leading-[18px] font-medium text-[#4E4A46]">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck
+                    size={15}
+                    strokeWidth={1.9}
+                    className="shrink-0 text-[#1F6E4A]"
+                    aria-hidden="true"
+                  />
+                  <span>{guaranteeText}</span>
                 </span>
-                <span aria-hidden="true" className="opacity-40">
-                  ·
+                <span className="inline-flex items-center gap-1.5">
+                  <Globe
+                    size={15}
+                    strokeWidth={1.85}
+                    className="shrink-0 text-[#14110F]"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {isRtl
+                      ? 'موقع ويب لكل فرع مشمول'
+                      : isFr
+                      ? 'Site web par succursale inclus'
+                      : 'Website for every branch included'}
+                  </span>
                 </span>
-              </>
-            ) : null}
-            <span className="font-bold" style={{ color: previewSpec.hex }}>
-              {previewSpec.name}
-            </span>
-            <span aria-hidden="true" className="opacity-40">
-              ·
-            </span>
-            <span>{ctx.categoryFacilityLabel}</span>
-            {ctx.isAlertState && !isOnboardingMode && (
-              <>
-                <span aria-hidden="true" className="opacity-40">
-                  ·
+                <span className="inline-flex items-center gap-1.5">
+                  <KeyRound
+                    size={15}
+                    strokeWidth={1.85}
+                    className="shrink-0 text-[#14110F]"
+                    aria-hidden="true"
+                  />
+                  <span>{LICENSING_CONFIG.paymentRailsSummary[language]}</span>
                 </span>
-                <span className="font-semibold text-[color-mix(in_srgb,var(--danger-fg)_45%,var(--hero-t))]">
-                  {language === 'ar'
-                    ? 'الترقية مطلوبة للمتابعة'
-                    : language === 'fr'
-                    ? 'Déblocage requis'
-                    : 'Capacity upgrade ready'}
-                </span>
-              </>
-            )}
+              </div>
+            </div>
+
+            {/* RIGHT COLUMN: Inset framed landscape hero photo card preserving 16:9 composition */}
+            <div className="md:w-[54%] min-w-0 p-2.5 pb-0 md:p-3 flex">
+              <div
+                className="relative w-full aspect-[16/9] md:aspect-auto md:min-h-[320px] rounded-[20px] overflow-hidden ring-1 ring-inset ring-black/[0.06] select-none bg-[#100D0B]"
+                style={{
+                  backgroundImage: lqip ? `url(${lqip})` : undefined,
+                  backgroundSize: 'cover',
+                  backgroundPosition: photoFocalPosition,
+                }}
+              >
+                {displayedPhotoUrl && (
+                  <img
+                    src={displayedPhotoUrl}
+                    alt=""
+                    decoding="async"
+                    style={{
+                      objectPosition: displayedFocal,
+                    }}
+                    className={`w-full h-full object-cover transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:transform-none ${
+                      photoLoaded ? 'opacity-100 scale-100' : 'opacity-70 scale-[1.015]'
+                    }`}
+                  />
+                )}
+              </div>
+            </div>
           </div>
+        </header>
 
-          <h1
-            style={{ '--cascade-idx': 1, '--cascade-step': '45ms' } as React.CSSProperties}
-            className="onb-cascade-item t-page normal-case text-[var(--hero-t)] max-w-[24ch] drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]"
-          >
-            {heroHeadline}
-          </h1>
-
-          <p
-            style={{ '--cascade-idx': 2, '--cascade-step': '45ms' } as React.CSSProperties}
-            className="onb-cascade-item t-card font-normal leading-[1.6] text-[var(--hero-b)] max-w-[58ch] drop-shadow-[0_1px_12px_rgba(0,0,0,0.6)]"
-          >
-            {heroSubtext}
-          </p>
-
+        {/* 2. Calm Warm-Monochrome Billing Cadence Switcher */}
+        <section className="flex flex-col items-center text-center gap-3">
           <div
-            style={{ '--cascade-idx': 3, '--cascade-step': '45ms' } as React.CSSProperties}
-            className="onb-cascade-item pt-[var(--s1,4px)] flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 t-label text-[var(--hero-t)]"
+            role="radiogroup"
+            aria-label={isRtl ? 'دورة الفوترة' : isFr ? 'Cycle de facturation' : 'Billing cadence'}
+            className="inline-flex items-center p-1 rounded-full bg-[#FFFFFF] border border-[rgba(20,17,15,0.08)] shadow-[0_6px_20px_-8px_rgba(20,17,15,0.10)]"
           >
-            <span className="inline-flex items-center gap-[var(--s2,8px)]">
-              <ShieldCheck
-                size={17}
-                strokeWidth={2}
-                className="shrink-0 text-[color-mix(in_srgb,var(--ok-fg)_45%,var(--hero-t))]"
-                aria-hidden="true"
-              />
-              <span>{guaranteeText}</span>
-            </span>
-            <span className="inline-flex items-center gap-[var(--s2,8px)]">
-              <Globe
-                size={17}
-                strokeWidth={2}
-                className="shrink-0 text-[var(--brand-on-dark)]"
-                aria-hidden="true"
-              />
-              <span>
-                {language === 'ar'
-                  ? 'موقع ويب لكل فرع مشمول'
-                  : language === 'fr'
-                  ? 'Site web par succursale inclus'
-                  : 'Website for every branch included'}
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-[var(--s2,8px)]">
-              <KeyRound
-                size={17}
-                strokeWidth={2}
-                className="shrink-0 text-[color-mix(in_srgb,var(--info-fg)_45%,var(--hero-t))]"
-                aria-hidden="true"
-              />
-              <span>{LICENSING_CONFIG.paymentRailsSummary[language]}</span>
-            </span>
+            {billingOptions.map((opt) => {
+              const isActive = billingCycle === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={isActive}
+                  aria-label={opt.ariaLabel}
+                  data-no-liquid="true"
+                  onClick={() => setBillingCycle(opt.value)}
+                  className={`relative h-10 px-5 sm:px-6 rounded-full text-[13.5px] leading-[18px] font-medium tracking-normal inline-flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#14110F] focus-visible:outline-offset-2 ${
+                    isActive
+                      ? 'bg-[#14110F] text-[#FFFFFF] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_12px_-4px_rgba(20,17,15,0.32)]'
+                      : 'text-[#5C5752] hover:text-[#14110F]'
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {opt.badge && (
+                    <span
+                      className={`text-[12px] leading-[16px] font-semibold tabular-nums px-1.5 py-0.5 rounded-full ${
+                        isActive
+                          ? 'bg-white/15 text-[#A7E3C3]'
+                          : 'bg-[#EEF6F2] text-[#1F6E4A]'
+                      }`}
+                    >
+                      {opt.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
-        </div>
-      </header>
-
-      <main className="relative z-20 max-w-[1240px] mx-auto px-[var(--container-pad,20px)] -mt-10 sm:-mt-12 pb-[var(--s8,48px)] flex flex-col gap-[var(--section-gap,32px)] sm:gap-12">
-
-        {/* 2. Branded Atrium Segmented Switcher (Monthly ↔ Annual ↔ Lifetime) */}
-        <section className="flex flex-col items-center text-center gap-[var(--s3,12px)]">
-          <LiveSegmentedControl
-            size="lg"
-            className="seg-surface-white"
-            aria-label={
-              language === 'ar'
-                ? 'دورة الفوترة'
-                : language === 'fr'
-                ? 'Cycle de facturation'
-                : 'Billing cadence'
-            }
-            options={billingOptions}
-            value={billingCycle}
-            onValueChange={(val) => setBillingCycle(val as BillingCycleKey)}
-          />
-
-          <p
-            key={billingCycle}
-            className="atr-tab-reveal t-body text-[var(--muted)] max-w-[66ch]"
-          >
-            {anchorSubnote}
-          </p>
         </section>
 
-        {/* 3. 4-Tier Plan Cards with RollingDigits Pricing, Squircle Surfaces & Liquid Buttons */}
+        {/* 3. 4-Tier Plan Cards */}
         <section
-          aria-label={
-            language === 'ar'
-              ? 'خطط الأسعار'
-              : language === 'fr'
-              ? 'Formules et tarifs'
-              : 'Plans and pricing'
-          }
-          className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-[var(--s5,20px)] items-start"
+          aria-label={isRtl ? 'خطط الأسعار' : isFr ? 'Formules et tarifs' : 'Plans and pricing'}
+          className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 items-start"
         >
-          {PAID_TIER_ORDER.map((tierKey, tierIdx) => {
+          {PAID_TIER_ORDER.map((tierKey) => {
             const spec = TIER_CATALOG_SPECS[tierKey];
             const tierSavings = getTierCycleSavings(tierKey);
             const isCurrentExact = isTierCurrentExact(tierKey);
@@ -717,7 +726,9 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
             const isScaleOnLifetime = tierKey === 'scale' && billingCycle === 'lifetime';
             const voucherValue = voucherCodesByTier[tierKey] || '';
             const voucherStatus = voucherStatusByTier[tierKey];
-            const effectiveCycleForCard: BillingCycleKey = isScaleOnLifetime ? 'yearly' : billingCycle;
+            const effectiveCycleForCard: BillingCycleKey = isScaleOnLifetime
+              ? 'yearly'
+              : billingCycle;
             const isCopied = copiedTier === tierKey;
             const isCardFeatured = isDropdownOpen || spec.isRecommended;
 
@@ -734,795 +745,715 @@ export const PaywallScreen: React.FC<PaywallScreenProps> = ({
                 : '';
 
             const ctaText = isScaleOnLifetime
-              ? language === 'ar'
+              ? isRtl
                 ? `اختر السنوي وفعّل ${spec.name}`
-                : language === 'fr'
+                : isFr
                 ? `Choisir Annuel & Activer ${spec.name}`
                 : 'Choose Annual & Activate'
               : isDropdownOpen
-              ? language === 'ar'
+              ? isRtl
                 ? 'إخفاء خيارات التفعيل'
-                : language === 'fr'
+                : isFr
                 ? 'Masquer l’activation'
                 : 'Hide Activation Options'
               : isCurrentExact
-              ? language === 'ar'
+              ? isRtl
                 ? 'خطتك الحالية'
-                : language === 'fr'
+                : isFr
                 ? 'Formule actuelle'
                 : 'Current Plan'
-              : language === 'ar'
+              : isRtl
               ? `اختر باقة ${spec.name}`
-              : language === 'fr'
+              : isFr
               ? `Choisir ${spec.name}`
               : `Get ${spec.name}`;
 
-            const statusKickerClass = isCurrentExact
-              ? 'text-[var(--ok-fg)]'
+            const statusKickerText = isCurrentExact
+              ? isRtl
+                ? 'خطتك الحالية'
+                : isFr
+                ? 'Formule actuelle'
+                : 'Current active plan'
               : spec.isRecommended
-              ? 'text-[var(--brand-text)]'
-              : 'text-[var(--info-fg)]';
+              ? isRtl
+                ? 'الأكثر اختياراً'
+                : isFr
+                ? 'Recommandé'
+                : 'Most chosen'
+              : isRtl
+              ? 'يتضمن موقع ويب مخصّص'
+              : isFr
+              ? 'Site web sur mesure inclus'
+              : 'Includes custom website';
 
             return (
-              <div
+              <article
                 key={tierKey}
-                style={{ '--cascade-idx': tierIdx + 1, '--cascade-step': '45ms' } as React.CSSProperties}
-                className="sq-elev-card onb-cascade-item"
+                data-paywall-tier-card={tierKey}
+                data-paywall-current-plan={isCurrentExact ? 'true' : undefined}
+                aria-current={isCurrentExact ? 'true' : undefined}
+                onMouseEnter={() => setHoveredTier(tierKey)}
+                onMouseLeave={() => setHoveredTier((prev) => (prev === tierKey ? null : prev))}
+                style={{
+                  backgroundColor: isCurrentExact ? '#FBFDFC' : '#FFFFFF',
+                }}
+                className={`rounded-[22px] p-5 flex flex-col gap-5 border transition-all duration-200 ${
+                  isCurrentExact
+                    ? 'border-[#1F6E4A]/35 ring-1 ring-[#1F6E4A]/15 shadow-[0_14px_34px_-16px_rgba(31,110,74,0.22)]'
+                    : isCardFeatured
+                    ? 'border-[#14110F] ring-1 ring-[#14110F]/8 shadow-[0_22px_48px_-20px_rgba(20,17,15,0.18),0_4px_12px_-4px_rgba(20,17,15,0.05)]'
+                    : 'border-[rgba(20,17,15,0.08)] shadow-[0_10px_28px_-16px_rgba(20,17,15,0.10)] hover:border-[rgba(20,17,15,0.16)]'
+                }`}
               >
-                <article
-                  data-paywall-tier-card={tierKey}
-                  data-paywall-current-plan={isCurrentExact ? 'true' : undefined}
-                  aria-current={isCurrentExact ? 'true' : undefined}
-                  data-sq="card"
-                  data-sq-border="solid"
-                  onMouseEnter={() => setHoveredTier(tierKey)}
-                  onMouseLeave={() => setHoveredTier((prev) => (prev === tierKey ? null : prev))}
-                  className={`rounded-[var(--r-card,16px)] p-[var(--card-pad,20px)] flex flex-col gap-[var(--card-body-gap,20px)] transition-shadow duration-200 ${
-                    isCurrentExact
-                      ? 'bg-[color-mix(in_srgb,var(--ok-bg)_32%,var(--card))] [--sq-stroke:var(--ok-fg)] ring-2 ring-[var(--ok-fg)]/35 shadow-[0_12px_32px_-12px_color-mix(in_srgb,var(--ok-fg)_28%,transparent)]'
-                      : isCardFeatured
-                      ? 'bg-[var(--card)] [--sq-stroke:var(--pri)] ring-1 ring-[var(--pri)]/25'
-                      : 'bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)]'
-                  }`}
-                >
-                  {/* Header: V7 Emblem + Tier Name */}
-                  <div className="flex items-start justify-between gap-[var(--s3,12px)]">
-                    <div className="flex items-center gap-[var(--s3,12px)] min-w-0">
-                      <V7PlanTierEmblem
-                        tier={tierKey}
-                        accentHex={spec.hex}
-                        isSelected={isCurrentExact || isDropdownOpen || selectedTier === tierKey}
-                      />
-                      <div className="min-w-0">
-                        <h2 className="t-dialog font-bold text-[var(--ink)] truncate">
-                          {spec.name}
-                        </h2>
-                        <p className="t-cap text-[var(--muted)] leading-[1.35]">
-                          {spec.audienceTag[language] || spec.audienceTag.en}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                {/* Header: Clean Title Case plan name (no icon, no subtitle) */}
+                <div className="flex flex-col gap-1.5 min-h-[48px] justify-center">
+                  <h2
+                    style={{
+                      fontFamily: activeFontFamily,
+                    }}
+                    className="text-[20px] leading-[1.2] font-semibold tracking-[-0.013em] rtl:tracking-normal text-[#14110F] truncate"
+                  >
+                    {spec.name}
+                  </h2>
 
                   {(spec.isRecommended || isCurrentExact || spec.customWebsite) && (
                     <div
-                      className={`t-small font-bold uppercase tracking-[0.08em] -mt-2 flex items-center gap-1.5 ${statusKickerClass}`}
+                      className={`inline-flex items-center gap-1.5 text-[12px] leading-[16px] font-semibold tracking-normal ${
+                        isCurrentExact
+                          ? 'text-[#1F6E4A]'
+                          : spec.isRecommended
+                          ? 'text-[#CF5A2E]'
+                          : 'text-[#5C5752]'
+                      }`}
                     >
                       {isCurrentExact && (
-                        <CheckCircle2 size={14} strokeWidth={2.4} aria-hidden="true" className="shrink-0" />
+                        <CheckCircle2 size={14} strokeWidth={2.2} aria-hidden="true" className="shrink-0" />
                       )}
-                      <span>
-                        {isCurrentExact
-                          ? language === 'ar'
-                            ? 'خطتك الحالية'
-                            : language === 'fr'
-                            ? 'Formule actuelle'
-                            : 'Current active plan'
-                          : spec.isRecommended
-                          ? language === 'ar'
-                            ? 'موصى به للنمو'
-                            : language === 'fr'
-                            ? 'Recommandé'
-                            : 'Most chosen · Best value'
-                          : language === 'ar'
-                          ? 'يتضمن موقع ويب مخصّص'
-                          : language === 'fr'
-                          ? 'Site web sur mesure inclus'
-                          : 'Includes Custom Website'}
-                      </span>
+                      <span>{statusKickerText}</span>
                     </div>
                   )}
+                </div>
 
-                  {/* Price Anchoring Block with Atrium RollingDigits */}
-                  <div className="min-h-[84px] flex flex-col justify-center border-y border-[var(--atr-divider)] py-[var(--s3,12px)] tabular-nums">
-                    {billingCycle === 'monthly' && (
+                {/* Price Anchoring Block with RollingDigits */}
+                <div className="min-h-[82px] flex flex-col justify-center border-y border-[rgba(20,17,15,0.07)] py-3.5 tabular-nums">
+                  {billingCycle === 'monthly' && (
+                    <>
+                      <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                        <span
+                          className="text-[24px] leading-[1.2] font-semibold tracking-[-0.016em] text-[#14110F] whitespace-nowrap"
+                          aria-label={formattedActivePrice}
+                        >
+                          <RollingDigits
+                            value={formattedActivePrice}
+                            className="[&_.ax-roll-ch]:leading-[1.2] [&_.ax-roll-ch]:py-[1px]"
+                          />
+                        </span>
+                        <span className="text-[12.5px] leading-[18px] text-[#6E6A65] whitespace-nowrap">
+                          {isRtl ? '/ شهر' : isFr ? '/ mois' : '/ mo'}
+                        </span>
+                      </div>
+                      <span className="mt-1.5 text-[12px] leading-[17px] text-[#6E6A65]">
+                        {isRtl
+                          ? `أو ${formatLicensingAmount(spec.yearlyDzd, language, activeCurrency)} سنوياً (توفير ${tierSavings.annualFreeMonths} أشهر)`
+                          : isFr
+                          ? `ou ${formatLicensingAmount(spec.yearlyDzd, language, activeCurrency)} / an (${tierSavings.annualFreeMonths} mois offerts)`
+                          : `or ${formatLicensingAmount(spec.yearlyDzd, language, activeCurrency)}/yr (${tierSavings.annualFreeMonths} months free)`}
+                      </span>
+                    </>
+                  )}
+
+                  {billingCycle === 'yearly' && (
+                    <>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] leading-[16px]">
+                        <span className="line-through text-[#9A948D]">
+                          {formatLicensingAmount(
+                            tierSavings.annualFullAnchor,
+                            language,
+                            activeCurrency
+                          )}
+                        </span>
+                        <span className="font-semibold text-[#1F6E4A]">
+                          {isRtl
+                            ? `وفّر ${formatLicensingAmount(tierSavings.annualSavings, language, activeCurrency)}`
+                            : isFr
+                            ? `−${formatLicensingAmount(tierSavings.annualSavings, language, activeCurrency)}`
+                            : `Save ${formatLicensingAmount(tierSavings.annualSavings, language, activeCurrency)}`}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 mt-1">
+                        <span
+                          className="text-[24px] leading-[1.2] font-semibold tracking-[-0.016em] text-[#14110F] whitespace-nowrap"
+                          aria-label={formattedActivePrice}
+                        >
+                          <RollingDigits
+                            value={formattedActivePrice}
+                            className="[&_.ax-roll-ch]:leading-[1.2] [&_.ax-roll-ch]:py-[1px]"
+                          />
+                        </span>
+                        <span className="text-[12.5px] leading-[18px] text-[#6E6A65] whitespace-nowrap">
+                          {isRtl ? '/ سنة' : isFr ? '/ an' : '/ yr'}
+                        </span>
+                      </div>
+                    </>
+                  )}
+
+                  {billingCycle === 'lifetime' &&
+                    (activePriceAmount !== null ? (
                       <>
-                        <div className="flex items-baseline gap-1.5">
+                        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                           <span
-                            className="t-kpi-m font-bold text-[var(--ink)]"
+                            className="text-[24px] leading-[1.2] font-semibold tracking-[-0.016em] text-[#14110F] whitespace-nowrap"
                             aria-label={formattedActivePrice}
                           >
-                            <RollingDigits value={formattedActivePrice} />
-                          </span>
-                          <span className="t-cap text-[var(--muted)]">
-                            {language === 'ar' ? '/ شهر' : language === 'fr' ? '/ mois' : '/ mo'}
+                            <RollingDigits
+                              value={formattedActivePrice}
+                              className="[&_.ax-roll-ch]:leading-[1.2] [&_.ax-roll-ch]:py-[1px]"
+                            />
                           </span>
                         </div>
-                        <span className="mt-1 t-cap text-[var(--text-2)]">
-                          {language === 'ar'
-                            ? `أو ${formatLicensingAmount(spec.yearlyDzd, language, activeCurrency)} سنوياً (توفير ${tierSavings.annualFreeMonths} أشهر)`
-                            : language === 'fr'
-                            ? `ou ${formatLicensingAmount(spec.yearlyDzd, language, activeCurrency)} / an (${tierSavings.annualFreeMonths} mois offerts)`
-                            : `or ${formatLicensingAmount(spec.yearlyDzd, language, activeCurrency)}/yr (${tierSavings.annualFreeMonths} months free)`}
+                        <span className="mt-1.5 text-[12px] leading-[17px] text-[#6E6A65]">
+                          {isRtl
+                            ? `دفعة واحدة · يعادل ${tierSavings.lifetimeMonthsMultiplier} شهراً ضمن سقف الباقة`
+                            : isFr
+                            ? `Paiement unique · ${tierSavings.lifetimeMonthsMultiplier}× mensuel · plafonné`
+                            : `One-time payment · ${tierSavings.lifetimeMonthsMultiplier}-month break-even · capped`}
                         </span>
                       </>
-                    )}
-
-                    {billingCycle === 'yearly' && (
-                      <>
-                        <div className="flex items-center gap-[var(--s2,8px)] t-cap">
-                          <span className="line-through text-[var(--text-3)]">
-                            {formatLicensingAmount(
-                              tierSavings.annualFullAnchor,
-                              language,
-                              activeCurrency
-                            )}
-                          </span>
-                          <span className="font-semibold text-[var(--ok-fg)]">
-                            {language === 'ar'
-                              ? `وفّر ${formatLicensingAmount(tierSavings.annualSavings, language, activeCurrency)}`
-                              : language === 'fr'
-                              ? `−${formatLicensingAmount(tierSavings.annualSavings, language, activeCurrency)}`
-                              : `Save ${formatLicensingAmount(tierSavings.annualSavings, language, activeCurrency)}`}
-                          </span>
-                        </div>
-                        <div className="flex items-baseline gap-1.5 mt-0.5">
-                          <span
-                            className="t-kpi-m font-bold text-[var(--ink)]"
-                            aria-label={formattedActivePrice}
-                          >
-                            <RollingDigits value={formattedActivePrice} />
-                          </span>
-                          <span className="t-cap text-[var(--muted)]">
-                            {language === 'ar' ? '/ سنة' : language === 'fr' ? '/ an' : '/ yr'}
-                          </span>
-                        </div>
-                      </>
-                    )}
-
-                    {billingCycle === 'lifetime' &&
-                      (activePriceAmount !== null ? (
-                        <>
-                          <div className="flex items-baseline gap-1.5">
-                            <span
-                              className="t-kpi-m font-bold text-[var(--ink)]"
-                              aria-label={formattedActivePrice}
-                            >
-                              <RollingDigits value={formattedActivePrice} />
-                            </span>
-                          </div>
-                          <span className="mt-1 t-cap text-[var(--text-2)]">
-                            {language === 'ar'
-                              ? `دفعة واحدة · يعادل ${tierSavings.lifetimeMonthsMultiplier} شهراً ضمن سقف الباقة`
-                              : language === 'fr'
-                              ? `Paiement unique · ${tierSavings.lifetimeMonthsMultiplier}× mensuel · plafonné`
-                              : `One-time payment · ${tierSavings.lifetimeMonthsMultiplier}-month break-even · capped`}
-                          </span>
-                        </>
-                      ) : (
-                        <div className="flex flex-col gap-1">
-                          <span className="t-card font-bold text-[var(--ink)]">
-                            {language === 'ar'
-                              ? `مدى الحياة غير متاح لـ ${spec.name}`
-                              : language === 'fr'
-                              ? `Perpétuel non proposé sur ${spec.name}`
-                              : `Lifetime not offered on ${spec.name}`}
-                          </span>
-                          <span className="t-cap text-[var(--muted)]">
-                            {language === 'ar'
-                              ? `متاح شهرياً (${formatLicensingAmount(spec.monthlyDzd, language, activeCurrency)}) أو سنوياً (${formatLicensingAmount(spec.yearlyDzd, language, activeCurrency)})`
-                              : language === 'fr'
-                              ? `Disponible en Mensuel (${formatLicensingAmount(spec.monthlyDzd, language, activeCurrency)}) ou Annuel (${formatLicensingAmount(spec.yearlyDzd, language, activeCurrency)})`
-                              : `Available Monthly (${formatLicensingAmount(spec.monthlyDzd, language, activeCurrency)}) or Annual (${formatLicensingAmount(spec.yearlyDzd, language, activeCurrency)})`}
-                          </span>
-                        </div>
-                      ))}
-                  </div>
-
-                  {/* Quota Strip */}
-                  <div
-                    data-sq="card"
-                    data-sq-border="none"
-                    className="grid grid-cols-3 gap-[var(--s2,8px)] text-center py-[var(--s3,12px)] px-[var(--s2,8px)] rounded-[var(--r-row,12px)] bg-[var(--pod)] tabular-nums"
-                  >
-                    <div className="flex flex-col">
-                      <span className="t-card font-bold text-[var(--ink)]">
-                        {spec.maxBusinesses}
-                      </span>
-                      <span className="t-cap text-[var(--muted)]">
-                        {language === 'ar' ? 'منشآت' : language === 'fr' ? 'Commerces' : 'Businesses'}
-                      </span>
-                    </div>
-                    <div className="flex flex-col border-x border-[var(--atr-divider)]">
-                      <span className="t-card font-bold text-[var(--ink)]">
-                        {spec.maxBranches}
-                      </span>
-                      <span className="t-cap text-[var(--muted)]">
-                        {language === 'ar' ? 'فروع' : language === 'fr' ? 'Succursales' : 'Branches'}
-                      </span>
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="t-card font-bold text-[var(--ink)]">
-                        {spec.maxUsers}
-                      </span>
-                      <span className="t-cap text-[var(--muted)]">
-                        {language === 'ar' ? 'مستخدم' : language === 'fr' ? 'Utilisateurs' : 'Users'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Feature Highlights */}
-                  <ul className="flex flex-col gap-[var(--s2,8px)] t-body text-[var(--text-1)] min-h-[120px]">
-                    {(spec.unlockBullets[language] || spec.unlockBullets.en).map((bullet) => (
-                      <li key={bullet} className="flex items-start gap-[var(--s2,8px)]">
-                        <Check
-                          size={16}
-                          strokeWidth={2.2}
-                          aria-hidden="true"
-                          className="shrink-0 mt-0.5 text-[var(--ok-fg)]"
-                        />
-                        <span className="leading-[1.45]">{bullet}</span>
-                      </li>
+                    ) : (
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[14px] leading-[19px] font-semibold text-[#14110F]">
+                          {isRtl
+                            ? `مدى الحياة غير متاح لـ ${spec.name}`
+                            : isFr
+                            ? `Perpétuel non proposé sur ${spec.name}`
+                            : `Lifetime not offered on ${spec.name}`}
+                        </span>
+                        <span className="text-[12px] leading-[17px] text-[#6E6A65]">
+                          {isRtl
+                            ? `متاح شهرياً (${formatLicensingAmount(spec.monthlyDzd, language, activeCurrency)}) أو سنوياً (${formatLicensingAmount(spec.yearlyDzd, language, activeCurrency)})`
+                            : isFr
+                            ? `Disponible en Mensuel (${formatLicensingAmount(spec.monthlyDzd, language, activeCurrency)}) ou Annuel (${formatLicensingAmount(spec.yearlyDzd, language, activeCurrency)})`
+                            : `Available Monthly (${formatLicensingAmount(spec.monthlyDzd, language, activeCurrency)}) or Annual (${formatLicensingAmount(spec.yearlyDzd, language, activeCurrency)})`}
+                        </span>
+                      </div>
                     ))}
-                  </ul>
+                </div>
 
-                  {/* Atrium Primary CTA Button (Active Current Plan status when already in use) */}
-                  {isCurrentExact ? (
-                    <div
-                      data-paywall-tier-cta={tierKey}
-                      data-paywall-current-badge={tierKey}
-                      aria-current="true"
-                      data-sq="ctl"
-                      data-sq-border="solid"
-                      className="w-full h-[48px] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-[var(--ok-bg)] text-[var(--ok-fg)] [--sq-stroke:var(--ok-fg)] t-btn font-semibold flex items-center justify-center gap-[var(--btn-icon-gap,8px)] select-none"
-                    >
-                      <CheckCircle2 size={17} strokeWidth={2.2} aria-hidden="true" />
-                      <span>{ctaText}</span>
-                    </div>
-                  ) : (
-                    <Button
-                      type="button"
-                      tone={isCardFeatured ? 'accent' : 'outline'}
-                      size={48}
-                      shape="squircle"
-                      morph={false}
-                      data-sound="select"
-                      data-paywall-tier-cta={tierKey}
-                      aria-expanded={isDropdownOpen}
-                      onClick={() => handleTierCtaClick(tierKey)}
-                      leading={<Sparkles size={16} strokeWidth={2} aria-hidden="true" />}
-                      trailing={
-                        <ChevronDown
-                          size={16}
-                          strokeWidth={2.2}
-                          aria-hidden="true"
-                          className={`transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                            isDropdownOpen ? 'rotate-180' : 'rotate-0'
-                          }`}
-                        />
-                      }
-                      className="w-full"
-                    >
-                      {ctaText}
-                    </Button>
-                  )}
+                {/* 3-Column Capacity Strip matching DesktopUpgradeModal */}
+                <div className="grid grid-cols-3 divide-x divide-[rgba(20,17,15,0.08)] rtl:divide-x-reverse text-center py-3 px-1.5 rounded-[14px] bg-[#FAF9F7] tabular-nums">
+                  <div className="flex flex-col items-center gap-0.5 px-1">
+                    <span className="text-[18px] leading-[1.2] font-semibold tracking-[-0.011em] rtl:tracking-normal text-[#14110F]">
+                      {spec.maxBusinesses}
+                    </span>
+                    <span className="text-[12px] leading-[16px] text-[#6E6A65] truncate max-w-full">
+                      {isRtl ? 'منشآت' : isFr ? 'Commerces' : 'Businesses'}
+                    </span>
+                  </div>
+                  <div className="flex flex-col items-center gap-0.5 px-1">
+                    <span className="text-[18px] leading-[1.2] font-semibold tracking-[-0.011em] rtl:tracking-normal text-[#14110F]">
+                      {spec.maxBranches}
+                    </span>
+                    <span className="text-[12px] leading-[16px] text-[#6E6A65] truncate max-w-full">
+                      {isRtl ? 'فروع' : isFr ? 'Succursales' : 'Branches'}
+                    </span>
+                  </div>
+                  <div className="flex flex-col items-center gap-0.5 px-1">
+                    <span className="text-[18px] leading-[1.2] font-semibold tracking-[-0.011em] rtl:tracking-normal text-[#14110F]">
+                      {spec.maxUsers}
+                    </span>
+                    <span className="text-[12px] leading-[16px] text-[#6E6A65] truncate max-w-full">
+                      {isRtl ? 'مستخدم' : isFr ? 'Utilisateurs' : 'Users'}
+                    </span>
+                  </div>
+                </div>
 
-                  {/* Inline Dropdown Revealed on CTA Click: License Key + Ask for License Key (hidden for current active plan) */}
-                  {isDropdownOpen && !isCurrentExact && (
-                    <div
-                      data-paywall-dropdown={tierKey}
-                      className="atr-tab-reveal pt-[var(--s4,16px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s3,12px)]"
+                {/* Feature Highlights with bare monochrome check icons */}
+                <ul className="flex flex-col gap-2.5 text-[13px] leading-[1.45] text-[#4E4A46] min-h-[112px]">
+                  {(spec.unlockBullets[language] || spec.unlockBullets.en).map((bullet) => (
+                    <li key={bullet} className="flex items-start gap-2.5">
+                      <Check
+                        size={15}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                        className={`shrink-0 mt-[2px] ${
+                          isCurrentExact ? 'text-[#1F6E4A]' : 'text-[#14110F]'
+                        }`}
+                      />
+                      <span>{bullet}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                {/* Primary CTA / Current Active Plan Status */}
+                {isCurrentExact ? (
+                  <div
+                    data-paywall-tier-cta={tierKey}
+                    data-paywall-current-badge={tierKey}
+                    aria-current="true"
+                    className="w-full min-h-[46px] px-4 rounded-[13px] bg-[#EEF6F2] text-[#1F6E4A] border border-[#1F6E4A]/20 text-[13.5px] font-semibold flex items-center justify-center gap-2 select-none"
+                  >
+                    <CheckCircle2 size={16} strokeWidth={2.1} aria-hidden="true" />
+                    <span>{ctaText}</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    data-sound="select"
+                    data-paywall-tier-cta={tierKey}
+                    aria-expanded={isDropdownOpen}
+                    onClick={() => handleTierCtaClick(tierKey)}
+                    className={`w-full min-h-[46px] px-4 rounded-[13px] text-[13.5px] leading-[18px] font-semibold tracking-normal inline-flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#14110F] focus-visible:outline-offset-2 active:scale-[0.99] ${
+                      isCardFeatured
+                        ? 'bg-[#14110F] hover:bg-[#26221F] text-[#FFFFFF] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_20px_-8px_rgba(20,17,15,0.38)]'
+                        : 'bg-[#FFFFFF] hover:bg-[#FAF9F7] text-[#14110F] border border-[rgba(20,17,15,0.14)] hover:border-[rgba(20,17,15,0.28)]'
+                    }`}
+                  >
+                    <span>{ctaText}</span>
+                    <ChevronDown
+                      size={15}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                      className={`shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                        isDropdownOpen ? 'rotate-180' : 'rotate-0'
+                      }`}
+                    />
+                  </button>
+                )}
+
+                {/* Inline Dropdown: License Key + Ask for License Key (hidden for current active plan) */}
+                {isDropdownOpen && !isCurrentExact && (
+                  <div
+                    data-paywall-dropdown={tierKey}
+                    className="pt-4 border-t border-[rgba(20,17,15,0.08)] flex flex-col gap-3"
+                  >
+                    <form
+                      onSubmit={(e) => handleVoucherSubmit(tierKey, e)}
+                      className="flex flex-col gap-2.5"
                     >
-                      {/* Paid plans require a license key — no free trial on paid tiers */}
-                      <form
-                        onSubmit={(e) => handleVoucherSubmit(tierKey, e)}
-                        className="flex flex-col gap-[var(--s3,12px)]"
+                      <label
+                        htmlFor={`paywall-key-input-${tierKey}`}
+                        className="text-[12px] font-medium text-[#4E4A46]"
                       >
-                        <LabelInput
-                          id={`paywall-key-input-${tierKey}`}
-                          field="License Key"
-                          label={
-                            language === 'ar'
-                              ? `أدخل مفتاح ترخيص ${spec.name}`
-                              : language === 'fr'
-                              ? `Activer votre clé ${spec.name}`
-                              : `Enter ${spec.name} License Key`
+                        {isRtl
+                          ? `أدخل مفتاح ترخيص ${spec.name}`
+                          : isFr
+                          ? `Activer votre clé ${spec.name}`
+                          : `Enter ${spec.name} License Key`}
+                      </label>
+                      <input
+                        id={`paywall-key-input-${tierKey}`}
+                        type="text"
+                        value={voucherValue}
+                        onChange={(e) => {
+                          const next = e.target.value.toUpperCase();
+                          setVoucherCodesByTier((prev) => ({ ...prev, [tierKey]: next }));
+                          if (voucherStatusByTier[tierKey]) {
+                            setVoucherStatusByTier((prev) => ({
+                              ...prev,
+                              [tierKey]: undefined,
+                            }));
                           }
-                          value={voucherValue}
-                          onChange={(val) => {
-                            const next = val.toUpperCase();
-                            setVoucherCodesByTier((prev) => ({ ...prev, [tierKey]: next }));
-                            if (voucherStatusByTier[tierKey]) {
-                              setVoucherStatusByTier((prev) => ({
-                                ...prev,
-                                [tierKey]: undefined,
-                              }));
-                            }
-                          }}
-                          placeholder="ATR-GROWTH-YR-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"
-                          autoComplete="off"
-                          width="100%"
-                          height={40}
-                          corner={12}
-                        />
+                        }}
+                        placeholder="ATR-GROWTH-YR-XXXX-XXXX"
+                        autoComplete="off"
+                        dir="ltr"
+                        className="w-full h-10 px-3 rounded-[11px] bg-[#FAF9F7] border border-[rgba(20,17,15,0.12)] focus:border-[#14110F] focus:bg-[#FFFFFF] text-[12.5px] font-mono text-[#14110F] placeholder:text-[#9A948D] outline-none transition-colors"
+                      />
 
-                        <AtriumButton
-                          type="submit"
-                          variant="primary"
-                          size="md"
-                          morph={false}
-                          disabled={!voucherValue.trim() || isRedeeming}
-                          className="w-full"
+                      <button
+                        type="submit"
+                        data-no-liquid="true"
+                        disabled={!voucherValue.trim() || isRedeeming}
+                        className="w-full h-10 px-4 rounded-[11px] bg-[#14110F] hover:bg-[#26221F] disabled:opacity-40 disabled:cursor-not-allowed text-[#FFFFFF] text-[13px] font-semibold transition-colors cursor-pointer"
+                      >
+                        {isRtl
+                          ? 'تفعيل مفتاح الترخيص'
+                          : isFr
+                          ? 'Activer la licence'
+                          : 'Activate License Key'}
+                      </button>
+
+                      {voucherStatus && (
+                        <div
+                          role="status"
+                          className={`p-3 rounded-[11px] text-[12px] leading-[1.45] flex items-start gap-2 border ${
+                            voucherStatus.success
+                              ? 'bg-[#EEF6F2] text-[#1F6E4A] border-[#1F6E4A]/20'
+                              : 'bg-[#FDF4F2] text-[#9E2610] border-[#9E2610]/20'
+                          }`}
                         >
-                          {language === 'ar'
-                            ? 'تفعيل مفتاح الترخيص'
-                            : language === 'fr'
-                            ? 'Activer la licence'
-                            : 'Activate License Key'}
-                        </AtriumButton>
+                          {voucherStatus.success ? (
+                            <CheckCircle2 size={15} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-0.5" />
+                          ) : (
+                            <AlertCircle size={15} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-0.5" />
+                          )}
+                          <span>{voucherStatus.text}</span>
+                        </div>
+                      )}
+                    </form>
 
-                        {voucherStatus && (
-                          <div
-                            role="status"
-                            data-sq="card"
-                            data-sq-border="solid"
-                            className={`p-[var(--s3,12px)] rounded-[var(--r-row,12px)] t-cap flex items-start gap-[var(--s2,8px)] ${
-                              voucherStatus.success
-                                ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)] [--sq-stroke:var(--ok-fg)]'
-                                : 'bg-[var(--danger-bg)] text-[var(--danger-fg)] [--sq-stroke:var(--danger-bdr)]'
-                            }`}
-                          >
-                            {voucherStatus.success ? (
-                              <CheckCircle2
-                                size={16}
-                                strokeWidth={2.2}
-                                aria-hidden="true"
-                                className="shrink-0 mt-0.5"
-                              />
-                            ) : (
-                              <AlertCircle
-                                size={16}
-                                strokeWidth={2}
-                                aria-hidden="true"
-                                className="shrink-0 mt-0.5"
-                              />
-                            )}
-                            <span>{voucherStatus.text}</span>
-                          </div>
-                        )}
-                      </form>
-
-                      {/* Divider + "Ask for License Key" Button */}
-                      <div className="pt-[var(--s2,8px)] border-t border-[var(--atr-divider)] flex flex-col gap-[var(--s2,8px)]">
-                        <AtriumButton
-                          type="button"
-                          variant="secondary"
-                          size="md"
-                          morph={false}
-                          data-paywall-ask-key={tierKey}
-                          aria-expanded={isAskOpen}
-                          icon={<MessageCircle size={16} strokeWidth={2} aria-hidden="true" />}
-                          onClick={() =>
-                            setAskLicenseTier((prev) => (prev === tierKey ? null : tierKey))
-                          }
-                          className="w-full"
-                        >
-                          {language === 'ar'
+                    <div className="pt-2.5 border-t border-[rgba(20,17,15,0.07)] flex flex-col gap-2">
+                      <button
+                        type="button"
+                        data-no-liquid="true"
+                        data-paywall-ask-key={tierKey}
+                        aria-expanded={isAskOpen}
+                        onClick={() =>
+                          setAskLicenseTier((prev) => (prev === tierKey ? null : tierKey))
+                        }
+                        className="w-full h-9 px-3 rounded-[10px] bg-[#FAF9F7] hover:bg-[#F2EFEA] text-[#14110F] border border-[rgba(20,17,15,0.08)] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <MessageCircle size={14} strokeWidth={1.9} aria-hidden="true" />
+                        <span>
+                          {isRtl
                             ? 'اطلب مفتاح ترخيص'
-                            : language === 'fr'
+                            : isFr
                             ? 'Demander une clé de licence'
                             : 'Ask for License Key'}
-                        </AtriumButton>
+                        </span>
+                      </button>
 
-                        {isAskOpen && (
-                          <div
-                            data-paywall-ask-panel={tierKey}
-                            data-sq="card"
-                            data-sq-border="none"
-                            className="atr-tab-reveal p-[var(--s3,12px)] rounded-[var(--r-row,12px)] bg-[var(--pod)] flex flex-col gap-[var(--s3,12px)] t-cap"
-                          >
-                            <div className="flex flex-col gap-[var(--s1,4px)]">
-                              <span className="font-bold text-[var(--ink)] tabular-nums">
-                                {spec.name} ·{' '}
-                                {effectiveCycleForCard === 'monthly'
-                                  ? formatLicensingAmount(spec.monthlyDzd, language, activeCurrency) +
-                                    (language === 'ar' ? '/شهر' : language === 'fr' ? '/mois' : '/mo')
-                                  : effectiveCycleForCard === 'yearly'
-                                  ? formatLicensingAmount(spec.yearlyDzd, language, activeCurrency) +
-                                    (language === 'ar' ? '/سنة' : language === 'fr' ? '/an' : '/yr')
-                                  : formatLicensingAmount(
-                                      spec.lifetimeDzd ?? spec.yearlyDzd,
-                                      language,
-                                      activeCurrency
-                                    )}
-                              </span>
-                              <span className="text-[var(--muted)]">
-                                {LICENSING_CONFIG.acceptedRailsDetails[language]}
-                              </span>
-                            </div>
+                      {isAskOpen && (
+                        <div
+                          data-paywall-ask-panel={tierKey}
+                          className="p-3 rounded-[12px] bg-[#FAF9F7] border border-[rgba(20,17,15,0.06)] flex flex-col gap-2.5 text-[12px]"
+                        >
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-semibold text-[#14110F] tabular-nums">
+                              {spec.name} ·{' '}
+                              {effectiveCycleForCard === 'monthly'
+                                ? formatLicensingAmount(spec.monthlyDzd, language, activeCurrency) +
+                                  (isRtl ? '/شهر' : isFr ? '/mois' : '/mo')
+                                : effectiveCycleForCard === 'yearly'
+                                ? formatLicensingAmount(spec.yearlyDzd, language, activeCurrency) +
+                                  (isRtl ? '/سنة' : isFr ? '/an' : '/yr')
+                                : formatLicensingAmount(
+                                    spec.lifetimeDzd ?? spec.yearlyDzd,
+                                    language,
+                                    activeCurrency
+                                  )}
+                            </span>
+                            <span className="text-[#6E6A65] leading-[1.4]">
+                              {LICENSING_CONFIG.acceptedRailsDetails[language]}
+                            </span>
+                          </div>
 
-                            <div className="flex flex-col gap-[var(--s2,8px)]">
-                              {supportContact.whatsappDigits && (
+                          <div className="flex flex-col gap-2">
+                            {supportContact.whatsappDigits && (
+                              <a
+                                href={`https://wa.me/${supportContact.whatsappDigits}?text=${encodeURIComponent(
+                                  buildOrderSummary(tierKey, effectiveCycleForCard)
+                                )}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="w-full h-9 px-3 rounded-[10px] bg-[#EEF6F2] hover:bg-[#E1EFE7] text-[#1F6E4A] border border-[#1F6E4A]/20 text-[12.5px] font-semibold flex items-center justify-center gap-1.5 transition-colors"
+                              >
+                                <MessageCircle size={14} strokeWidth={2} aria-hidden="true" />
+                                <span>
+                                  WhatsApp{' '}
+                                  {supportContact.phoneDisplay
+                                    ? `(${supportContact.phoneDisplay})`
+                                    : ''}
+                                </span>
+                                <ExternalLink size={13} strokeWidth={2} aria-hidden="true" className="opacity-70 shrink-0" />
+                              </a>
+                            )}
+
+                            <div
+                              className={`grid gap-2 ${
+                                supportContact.phoneHref || supportContact.email
+                                  ? 'grid-cols-2'
+                                  : 'grid-cols-1'
+                              }`}
+                            >
+                              {supportContact.phoneHref && (
                                 <a
-                                  href={`https://wa.me/${supportContact.whatsappDigits}?text=${encodeURIComponent(
-                                    buildOrderSummary(tierKey, effectiveCycleForCard)
-                                  )}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  data-sq="ctl"
-                                  data-sq-border="solid"
-                                  className="w-full h-[var(--btn-h,40px)] px-[var(--btn-px,16px)] rounded-[var(--r-ctl,12px)] bg-[var(--ok-bg)] text-[var(--ok-fg)] [--sq-stroke:var(--ok-fg)] t-btn font-semibold flex items-center justify-center gap-[var(--btn-icon-gap,8px)]"
+                                  href={supportContact.phoneHref}
+                                  className="h-8 px-2.5 rounded-[9px] bg-[#FFFFFF] hover:bg-[#F3F1ED] text-[#14110F] border border-[rgba(20,17,15,0.10)] text-[12px] font-medium flex items-center justify-center gap-1.5 transition-colors"
                                 >
-                                  <MessageCircle size={15} strokeWidth={2} aria-hidden="true" />
-                                  <span>
-                                    WhatsApp{' '}
-                                    {supportContact.phoneDisplay
-                                      ? `(${supportContact.phoneDisplay})`
-                                      : ''}
-                                  </span>
-                                  <ExternalLink size={14} strokeWidth={2} aria-hidden="true" className="opacity-70 shrink-0" />
+                                  <Phone size={13} strokeWidth={1.9} aria-hidden="true" />
+                                  <span>{isRtl ? 'اتصال' : isFr ? 'Appeler' : 'Call'}</span>
                                 </a>
                               )}
 
-                              <div
-                                className={`grid gap-[var(--s2,8px)] ${
-                                  supportContact.phoneHref || supportContact.email
-                                    ? 'grid-cols-2'
-                                    : 'grid-cols-1'
-                                }`}
-                              >
-                                {supportContact.phoneHref && (
-                                  <a
-                                    href={supportContact.phoneHref}
-                                    data-sq="ctl-sm"
-                                    data-sq-border="solid"
-                                    className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-[var(--atr-soft)] hover:bg-[var(--hover)] text-[var(--ink)] [--sq-stroke:var(--line)] t-small flex items-center justify-center gap-[var(--btn-sm-gap,6px)]"
-                                  >
-                                    <Phone size={14} strokeWidth={2} aria-hidden="true" />
-                                    <span>
-                                      {language === 'ar'
-                                        ? 'اتصال'
-                                        : language === 'fr'
-                                        ? 'Appeler'
-                                        : 'Call'}
-                                    </span>
-                                  </a>
-                                )}
-
-                                {!supportContact.phoneHref && supportContact.email && (
-                                  <a
-                                    href={`mailto:${supportContact.email}?subject=${encodeURIComponent(
-                                      `Atrium ${spec.name} License`
-                                    )}&body=${encodeURIComponent(
-                                      buildOrderSummary(tierKey, effectiveCycleForCard)
-                                    )}`}
-                                    data-sq="ctl-sm"
-                                    data-sq-border="solid"
-                                    className="h-[var(--btn-sm-h,32px)] px-[var(--btn-sm-px,12px)] rounded-[var(--r-ctl-sm,10px)] bg-[var(--atr-soft)] hover:bg-[var(--hover)] text-[var(--ink)] [--sq-stroke:var(--line)] t-small flex items-center justify-center gap-[var(--btn-sm-gap,6px)]"
-                                  >
-                                    <Mail size={14} strokeWidth={2} aria-hidden="true" />
-                                    <span>
-                                      {language === 'ar'
-                                        ? 'بريد إلكتروني'
-                                        : language === 'fr'
-                                        ? 'E-mail'
-                                        : 'Email'}
-                                    </span>
-                                  </a>
-                                )}
-
-                                <AtriumButton
-                                  type="button"
-                                  variant="secondary"
-                                  size="sm"
-                                  morph={false}
-                                  icon={
-                                    isCopied ? (
-                                      <Check size={14} strokeWidth={2} aria-hidden="true" />
-                                    ) : (
-                                      <Copy size={14} strokeWidth={2} aria-hidden="true" />
-                                    )
-                                  }
-                                  onClick={() =>
-                                    handleCopyOrderSummary(tierKey, effectiveCycleForCard)
-                                  }
-                                  className="w-full"
+                              {!supportContact.phoneHref && supportContact.email && (
+                                <a
+                                  href={`mailto:${supportContact.email}?subject=${encodeURIComponent(
+                                    `Atrium ${spec.name} License`
+                                  )}&body=${encodeURIComponent(
+                                    buildOrderSummary(tierKey, effectiveCycleForCard)
+                                  )}`}
+                                  className="h-8 px-2.5 rounded-[9px] bg-[#FFFFFF] hover:bg-[#F3F1ED] text-[#14110F] border border-[rgba(20,17,15,0.10)] text-[12px] font-medium flex items-center justify-center gap-1.5 transition-colors"
                                 >
+                                  <Mail size={13} strokeWidth={1.9} aria-hidden="true" />
+                                  <span>{isRtl ? 'بريد' : isFr ? 'E-mail' : 'Email'}</span>
+                                </a>
+                              )}
+
+                              <button
+                                type="button"
+                                data-no-liquid="true"
+                                onClick={() =>
+                                  handleCopyOrderSummary(tierKey, effectiveCycleForCard)
+                                }
+                                className="h-8 px-2.5 rounded-[9px] bg-[#FFFFFF] hover:bg-[#F3F1ED] text-[#14110F] border border-[rgba(20,17,15,0.10)] text-[12px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                              >
+                                {isCopied ? (
+                                  <Check size={13} strokeWidth={2} aria-hidden="true" />
+                                ) : (
+                                  <Copy size={13} strokeWidth={1.9} aria-hidden="true" />
+                                )}
+                                <span>
                                   {isCopied
-                                    ? language === 'ar'
+                                    ? isRtl
                                       ? 'تم النسخ'
-                                      : language === 'fr'
+                                      : isFr
                                       ? 'Copié'
                                       : 'Copied'
-                                    : language === 'ar'
-                                    ? 'نسخ الطلب'
-                                    : language === 'fr'
+                                    : isRtl
+                                    ? 'نسخ'
+                                    : isFr
                                     ? 'Copier'
                                     : 'Copy Info'}
-                                </AtriumButton>
-                              </div>
+                                </span>
+                              </button>
                             </div>
                           </div>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </article>
-              </div>
+                  </div>
+                )}
+              </article>
             );
           })}
         </section>
 
+        {/* Onboarding 14-day Free Trial Bar */}
         {isOnboardingMode && onLaunchOnboardingPlan && (
-          <div className="sq-elev-card">
-            <div
-              data-paywall-trial-bar="true"
-              data-sq="card"
-              data-sq-border="solid"
-              className="rounded-[var(--r-card,16px)] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] px-[var(--card-pad,20px)] py-[var(--s4,16px)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s3,12px)]"
+          <div
+            data-paywall-trial-bar="true"
+            style={{ backgroundColor: '#FFFFFF' }}
+            className="rounded-[22px] border border-[rgba(20,17,15,0.08)] shadow-[0_10px_28px_-16px_rgba(20,17,15,0.10)] px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+              <span className="text-[15px] leading-[22px] font-semibold text-[#14110F]">
+                {isRtl
+                  ? 'تجربة مجانية 14 يوماً'
+                  : isFr
+                  ? 'Essai gratuit 14 jours'
+                  : '14-Day Free Trial'}
+              </span>
+              <span className="text-[13px] leading-[20px] font-semibold text-[#1F6E4A] tabular-nums">
+                0 {activeCurrency}
+              </span>
+            </div>
+            <button
+              type="button"
+              data-no-liquid="true"
+              data-paywall-free-trial-cta="true"
+              disabled={isLaunching}
+              onClick={() => {
+                onLaunchOnboardingPlan({
+                  planTier: 'free',
+                  billingCycle: 'monthly',
+                  isTrial: true,
+                });
+              }}
+              className="shrink-0 h-11 px-5 rounded-[12px] bg-[#14110F] hover:bg-[#26221F] disabled:opacity-50 text-[#FFFFFF] text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_6px_16px_-6px_rgba(20,17,15,0.34)] transition-colors cursor-pointer"
             >
-              <div className="flex flex-col gap-[var(--s1,4px)] min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="t-label font-bold text-[var(--ink)]">
-                    {language === 'ar'
-                      ? 'تجربة مجانية 14 يوماً'
-                      : language === 'fr'
-                      ? 'Essai gratuit 14 jours'
-                      : '14-Day Free Trial'}
-                  </span>
-                  <span className="t-small font-semibold text-[var(--ok-fg)] tabular-nums">
-                    0 {activeCurrency}
-                  </span>
-                </div>
-                <p className="t-cap text-[var(--muted)]">
-                  {language === 'ar'
-                    ? 'اختبر جميع المزايا مباشرة بدون بطاقة أو التزام، وفعّل باقتك أو رمز الترخيص في أي وقت.'
-                    : language === 'fr'
-                    ? 'Testez toutes les fonctionnalités sans carte ni engagement et activez votre licence quand vous êtes prêt.'
-                    : 'Explore all features with no card or commitment and activate a plan or license key anytime.'}
-                </p>
-              </div>
-              <AtriumButton
-                type="button"
-                variant="primary"
-                size="md"
-                morph={false}
-                data-paywall-free-trial-cta="true"
-                disabled={isLaunching}
-                icon={<Rocket size={16} strokeWidth={2} aria-hidden="true" />}
-                onClick={() => {
-                  onLaunchOnboardingPlan({
-                    planTier: 'free',
-                    billingCycle: 'monthly',
-                    isTrial: true,
-                  });
-                }}
-                className="shrink-0"
-              >
-                {language === 'ar'
+              <Rocket size={15} strokeWidth={1.9} aria-hidden="true" />
+              <span>
+                {isRtl
                   ? 'بدء تجربة مجانية 14 يوماً'
-                  : language === 'fr'
+                  : isFr
                   ? 'Démarrer l’essai 14 jours'
                   : 'Start 14-day free trial'}
-              </AtriumButton>
-            </div>
+              </span>
+            </button>
           </div>
         )}
 
         {/* 4. Full Feature Comparison Matrix */}
-        <div className="sq-elev-card">
-          <section
-            aria-labelledby="paywall-matrix-heading"
-            data-sq="panel"
-            data-sq-border="solid"
-            className="rounded-[var(--r-table,20px)] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] overflow-hidden"
-          >
-            <div className="px-[var(--card-pad,20px)] sm:px-7 py-[var(--s5,20px)] border-b border-[var(--atr-divider)] flex flex-col sm:flex-row sm:items-center justify-between gap-[var(--s2,8px)]">
-              <div className="flex flex-col gap-[var(--s1,4px)]">
-                <h2
-                  id="paywall-matrix-heading"
-                  className="t-dialog font-bold text-[var(--ink)]"
-                >
-                  {language === 'ar'
-                    ? 'مقارنة المزايا والحدود بين الباقات'
-                    : language === 'fr'
-                    ? 'Comparatif complet des capacités & sites web'
-                    : 'Complete Quota & Feature Matrix'}
-                </h2>
-                <p className="t-body text-[var(--muted)]">
-                  {language === 'ar'
-                    ? `كل باقة تشمل موقعاً إلكترونياً لكل فرع، مع موقع ويب مخصّص لباقة ${TIER_CATALOG_SPECS.scale.name} فقط.`
-                    : language === 'fr'
-                    ? `Chaque formule inclut un site web pour chaque succursale ; le site sur mesure est réservé à ${TIER_CATALOG_SPECS.scale.name}.`
-                    : `Every paid plan includes a website for every branch; bespoke custom websites are exclusive to ${TIER_CATALOG_SPECS.scale.name}.`}
-                </p>
-              </div>
-            </div>
+        <section
+          aria-labelledby="paywall-matrix-heading"
+          style={{ backgroundColor: '#FFFFFF' }}
+          className="rounded-[24px] border border-[rgba(20,17,15,0.08)] shadow-[0_14px_36px_-20px_rgba(20,17,15,0.12)] overflow-hidden"
+        >
+          <div className="px-6 sm:px-7 py-5 border-b border-[rgba(20,17,15,0.07)]">
+            <h2
+              id="paywall-matrix-heading"
+              style={{
+                fontFamily: activeFontFamily,
+              }}
+              className="text-[20px] sm:text-[22px] leading-[1.25] font-semibold tracking-[-0.014em] rtl:tracking-normal text-[#14110F]"
+            >
+              {isRtl
+                ? 'مقارنة المزايا والحدود بين الباقات'
+                : isFr
+                ? 'Comparatif complet des capacités & sites web'
+                : 'Complete Quota & Feature Matrix'}
+            </h2>
+          </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-start border-collapse t-body tabular-nums">
-                <thead>
-                  <tr className="border-b border-[var(--atr-divider)] bg-[var(--pod)]">
-                    <th className="py-[var(--s3,12px)] px-[var(--s5,20px)] text-start font-semibold text-[var(--text-2)] min-w-[200px]">
-                      {language === 'ar' ? 'الميزة' : language === 'fr' ? 'Fonctionnalité' : 'Feature'}
-                    </th>
+          <div className="overflow-x-auto">
+            <table className="w-full text-start border-collapse text-[13.5px] leading-[20px] tabular-nums">
+              <thead>
+                <tr className="border-b border-[rgba(20,17,15,0.07)] bg-[#FAF9F7]">
+                  <th className="py-3.5 px-6 text-start text-[12.5px] leading-[18px] font-semibold tracking-normal text-[#6E6A65] min-w-[200px]">
+                    {isRtl ? 'الميزة' : isFr ? 'Fonctionnalité' : 'Feature'}
+                  </th>
+                  {PAID_TIER_ORDER.map((tierKey) => {
+                    const spec = TIER_CATALOG_SPECS[tierKey];
+                    const isColCurrent = isTierCurrentExact(tierKey);
+                    return (
+                      <th
+                        key={tierKey}
+                        data-paywall-matrix-col={tierKey}
+                        data-paywall-matrix-current={isColCurrent ? 'true' : undefined}
+                        className={`py-3.5 px-4 text-start text-[13px] leading-[18px] font-semibold tracking-normal whitespace-nowrap min-w-[130px] ${
+                          isColCurrent ? 'bg-[#EEF6F2] text-[#1F6E4A]' : 'text-[#14110F]'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>{spec.name}</span>
+                          {isColCurrent && (
+                            <span className="text-[12px] leading-[16px] font-semibold">
+                              ({isRtl ? 'الحالية' : isFr ? 'Actuelle' : 'Current'})
+                            </span>
+                          )}
+                        </span>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {matrixRows.map((row) => (
+                  <tr
+                    key={row.key}
+                    className="border-b border-[rgba(20,17,15,0.06)] last:border-b-0 hover:bg-[#FAF9F7]/70 transition-colors"
+                  >
+                    <td className="py-3.5 px-6 font-medium text-[#3E3A36]">
+                      {row.label[language] || row.label.en}
+                    </td>
                     {PAID_TIER_ORDER.map((tierKey) => {
-                      const spec = TIER_CATALOG_SPECS[tierKey];
+                      const val = row.values[tierKey];
+                      const isDash = val === '—';
                       const isColCurrent = isTierCurrentExact(tierKey);
+                      const isScaleHighlight = row.highlightScale && tierKey === 'scale';
                       return (
-                        <th
+                        <td
                           key={tierKey}
-                          data-paywall-matrix-col={tierKey}
-                          data-paywall-matrix-current={isColCurrent ? 'true' : undefined}
-                          className={`py-[var(--s3,12px)] px-[var(--s4,16px)] text-start font-bold whitespace-nowrap min-w-[130px] ${
-                            isColCurrent
-                              ? 'bg-[color-mix(in_srgb,var(--ok-bg)_45%,transparent)] text-[var(--ok-fg)]'
-                              : 'text-[var(--ink)]'
+                          className={`py-3.5 px-4 ${isColCurrent ? 'bg-[#EEF6F2]/50 ' : ''}${
+                            isDash
+                              ? 'text-[#B5AEA6]'
+                              : isScaleHighlight
+                              ? 'font-semibold text-[#CF5A2E]'
+                              : 'font-medium text-[#14110F]'
                           }`}
                         >
-                          <span className="inline-flex items-center gap-1.5">
-                            <span>{spec.name}</span>
-                            {isColCurrent && (
-                              <span className="t-small font-semibold uppercase tracking-[0.06em]">
-                                ({language === 'ar'
-                                  ? 'الحالية'
-                                  : language === 'fr'
-                                  ? 'Actuelle'
-                                  : 'Current'})
-                              </span>
-                            )}
-                          </span>
-                        </th>
+                          {isDash ? (
+                            <span
+                              className="inline-flex items-center gap-1"
+                              aria-label="Not included"
+                            >
+                              <Minus size={14} strokeWidth={2} aria-hidden="true" />
+                            </span>
+                          ) : (
+                            val
+                          )}
+                        </td>
                       );
                     })}
                   </tr>
-                </thead>
-                <tbody>
-                  {matrixRows.map((row) => (
-                    <tr
-                      key={row.key}
-                      className="border-b border-[var(--atr-divider)] last:border-b-0 hover:bg-[var(--hover)] transition-colors"
-                    >
-                      <td className="py-[var(--s3,12px)] px-[var(--s5,20px)] font-medium text-[var(--text-1)]">
-                        {row.label[language] || row.label.en}
-                      </td>
-                      {PAID_TIER_ORDER.map((tierKey) => {
-                        const val = row.values[tierKey];
-                        const isDash = val === '—';
-                        const isColCurrent = isTierCurrentExact(tierKey);
-                        const isScaleHighlight = row.highlightScale && tierKey === 'scale';
-                        return (
-                          <td
-                            key={tierKey}
-                            className={`py-[var(--s3,12px)] px-[var(--s4,16px)] ${
-                              isColCurrent ? 'bg-[color-mix(in_srgb,var(--ok-bg)_28%,transparent)] ' : ''
-                            }${
-                              isDash
-                                ? 'text-[var(--text-3)]'
-                                : isScaleHighlight
-                                ? 'font-bold text-[var(--brand-text)]'
-                                : 'font-semibold text-[var(--ink)]'
-                            }`}
-                          >
-                            {isDash ? (
-                              <span
-                                className="inline-flex items-center gap-1"
-                                aria-label="Not included"
-                              >
-                                <Minus size={14} strokeWidth={2} aria-hidden="true" />
-                              </span>
-                            ) : (
-                              val
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-        {/* 5. Kinetic FAQ Accordion */}
+        {/* 5. Grouped Inset FAQ Accordion */}
         <section
           aria-labelledby="paywall-faq-heading"
-          className="flex flex-col gap-[var(--s4,16px)] pb-[var(--s8,32px)]"
+          className="flex flex-col gap-4 pb-6"
         >
-          <div className="flex flex-col gap-[var(--s1,4px)]">
+          <div className="px-1">
             <h2
               id="paywall-faq-heading"
-              className="t-dialog font-bold text-[var(--ink)]"
+              style={{
+                fontFamily: activeFontFamily,
+              }}
+              className="text-[20px] sm:text-[22px] leading-[1.25] font-semibold tracking-[-0.014em] rtl:tracking-normal text-[#14110F]"
             >
-              {language === 'ar'
+              {isRtl
                 ? 'أسئلة شائعة حول الاسترداد، الدفع والبيانات'
-                : language === 'fr'
+                : isFr
                 ? `Questions fréquentes : remboursement, paiement ${activeCurrency} & données`
                 : `Answers on Refunds, Local ${activeCurrency} Payment & Data Ownership`}
             </h2>
-            <p className="t-body text-[var(--muted)]">
-              {language === 'ar'
-                ? 'شفافية كاملة قبل اختيار خطتك.'
-                : language === 'fr'
-                ? 'Tout ce qu’il faut savoir avant d’activer votre licence.'
-                : 'Clear terms before you commit.'}
-            </p>
           </div>
 
-          <div className="flex flex-col gap-[var(--card-gap,12px)]">
+          <div
+            style={{ backgroundColor: '#FFFFFF' }}
+            className="rounded-[24px] border border-[rgba(20,17,15,0.08)] shadow-[0_14px_36px_-20px_rgba(20,17,15,0.10)] divide-y divide-[rgba(20,17,15,0.07)] overflow-hidden"
+          >
             {faqs.map((faq) => {
               const isOpen = openFaqId === faq.id;
               return (
-                <div key={faq.id} className="sq-elev-card">
-                  <div
-                    data-paywall-faq={faq.id}
-                    data-expanded={isOpen ? 'true' : 'false'}
-                    data-sq="card"
-                    data-sq-border="solid"
-                    className="rounded-[var(--r-card,16px)] bg-[var(--card)] [--sq-stroke:var(--sq-stroke-card)] overflow-hidden transition-colors"
+                <div
+                  key={faq.id}
+                  data-paywall-faq={faq.id}
+                  data-expanded={isOpen ? 'true' : 'false'}
+                  className="transition-colors"
+                >
+                  <button
+                    type="button"
+                    data-no-liquid="true"
+                    aria-expanded={isOpen}
+                    aria-controls={`paywall-faq-panel-${faq.id}`}
+                    onClick={() =>
+                      setOpenFaqId((prev) => (prev === faq.id ? null : faq.id))
+                    }
+                    className={`w-full min-h-[58px] px-6 py-4 text-start flex items-center justify-between gap-4 cursor-pointer transition-colors ${
+                      isOpen ? 'bg-[#FAF9F7]/80' : 'hover:bg-[#FAF9F7]/60'
+                    }`}
                   >
-                    <button
-                      type="button"
-                      data-no-liquid="true"
-                      aria-expanded={isOpen}
-                      aria-controls={`paywall-faq-panel-${faq.id}`}
-                      onClick={() =>
-                        setOpenFaqId((prev) => (prev === faq.id ? null : faq.id))
-                      }
-                      className={`w-full min-h-[56px] px-[var(--s5,20px)] py-[var(--s3,12px)] text-start flex items-center justify-between gap-[var(--s3,12px)] cursor-pointer transition-colors ${
+                    <span className="text-[14.5px] font-medium text-[#14110F] leading-[1.4]">
+                      {faq.question[language] || faq.question.en}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 ${
                         isOpen
-                          ? 'bg-[var(--atr-hl)]/55 hover:bg-[var(--atr-hl)]/75'
-                          : 'hover:bg-[var(--hover)]'
+                          ? 'bg-[#14110F] text-[#FFFFFF]'
+                          : 'bg-[#FAF9F7] text-[#14110F] border border-[rgba(20,17,15,0.08)]'
                       }`}
                     >
-                      <span className="t-label font-semibold text-[var(--ink)] leading-[1.4]">
-                        {faq.question[language] || faq.question.en}
-                      </span>
-                      <span
+                      <ChevronDown
+                        size={15}
+                        strokeWidth={2}
                         aria-hidden="true"
-                        data-sq="ctl-sm"
-                        data-sq-border="none"
-                        className={`w-8 h-8 rounded-[var(--r-ctl-sm,10px)] flex items-center justify-center shrink-0 transition-colors duration-150 ${
-                          isOpen
-                            ? 'bg-[var(--pri)] text-[var(--on-pri)]'
-                            : 'bg-[var(--chip)] text-[var(--ink)]'
+                        className={`transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                          isOpen ? 'rotate-180' : 'rotate-0'
                         }`}
-                      >
-                        <ChevronDown
-                          size={16}
-                          strokeWidth={2}
-                          aria-hidden="true"
-                          className={`transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                            isOpen ? 'rotate-180' : 'rotate-0'
-                          }`}
-                        />
-                      </span>
-                    </button>
+                      />
+                    </span>
+                  </button>
 
-                    <div
-                      id={`paywall-faq-panel-${faq.id}`}
-                      aria-hidden={!isOpen}
-                      className={`grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-                        isOpen
-                          ? 'grid-rows-[1fr] opacity-100'
-                          : 'grid-rows-[0fr] opacity-0 pointer-events-none invisible'
-                      }`}
-                    >
-                      <div className="overflow-hidden min-h-0">
-                        <div className="px-[var(--s5,20px)] py-[var(--s4,16px)] t-body leading-[1.6] text-[var(--text-2)] border-t border-[var(--atr-divider)] bg-[var(--pod)]/55">
-                          {faq.answer[language] || faq.answer.en}
-                        </div>
+                  <div
+                    id={`paywall-faq-panel-${faq.id}`}
+                    aria-hidden={!isOpen}
+                    className={`grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                      isOpen
+                        ? 'grid-rows-[1fr] opacity-100'
+                        : 'grid-rows-[0fr] opacity-0 pointer-events-none invisible'
+                    }`}
+                  >
+                    <div className="overflow-hidden min-h-0">
+                      <div className="px-6 pb-5 pt-1 text-[13.5px] leading-[1.62] text-[#5C5752] bg-[#FAF9F7]/80">
+                        {faq.answer[language] || faq.answer.en}
                       </div>
                     </div>
                   </div>

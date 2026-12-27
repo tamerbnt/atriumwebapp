@@ -1,23 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
-import {
-  Building,
-  MapPin,
-  CheckCircle2,
-  HardHat,
-  FileSpreadsheet,
-  BookOpen,
-  Download,
-  Edit,
-  Pin,
-  TrendingUp,
-  Briefcase,
-  ShieldAlert,
-  Wrench,
-  Check,
-  Plus,
-  QrCode,
-  Printer,
-} from 'lucide-react';
+import { Building, MapPin, HardHat, FileSpreadsheet, BookOpen, Download, Edit, Pin, TrendingUp, Check, Plus, QrCode, Printer } from 'lucide-react';
 import {
   useAtriumSelector,
   useAtriumActions,
@@ -59,7 +41,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -1127,7 +1111,8 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<HardHat size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الورشات' : isEn ? 'Sites' : 'Chantiers'}
@@ -1198,7 +1183,7 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={siteWorkspaceTab}
         onValueChange={(v) => setSiteWorkspaceTab(v as typeof siteWorkspaceTab)}
         onTransitionSettle={siteTabTransition.notifySettled}
@@ -1240,11 +1225,10 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         <ContractorBillingView embedded />
       )}
       {displaySiteTab === 'tenders' && hasFullBoqTenders && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="p-4 space-y-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Briefcase size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h2 className="t-label font-semibold text-[var(--ink)]">
                   {isAr ? 'مناقصات المشاريع ودراسة الأسعار' : 'Appels d’Offres, Études de Prix & Avenants'}
                 </h2>
@@ -1324,11 +1308,10 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
       )}
 
       {displaySiteTab === 'guarantees' && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="p-4 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><ShieldAlert size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h2 className="t-label font-semibold text-[var(--ink)]">
                   {isAr ? 'الكفالات البنكية ومراحل التخطيط' : 'Cautions Bancaires & Jalons Planning'}
                 </h2>
@@ -1409,11 +1392,10 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
       )}
 
       {displaySiteTab === 'quick_trades' && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="p-4 space-y-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Wrench size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <h2 className="t-label font-semibold text-[var(--ink)]">
                   {isAr ? 'وضع التدخل السريع (كهرباء / سباكة)' : 'Mode Léger Électricité / Plomberie — Devis & Interventions Sans BOQ'}
                 </h2>
@@ -1468,54 +1450,56 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
       )}
 
       {displaySiteTab === 'sites' && (
-      <div className="space-y-6">
-        <ScreenKpiBanner
-          heading={
-            isAr
-              ? 'توزيع الورشات والالتزامات التعاقدية'
-              : isEn
-              ? 'Operational Sites & BTP Portfolio'
-              : 'Suivi Opérationnel & Engagements BTP'
-          }
-          language={language}
-          primaryCard={{
-            label: isAr ? 'الورشات النشطة قيد الإنجاز' : isEn ? 'Active Sites' : 'Chantiers en Cours',
-            badgeText: isAr ? 'نشط' : 'En Cours',
-            count: activeCount,
-            tone: 'terracotta',
-            isActive: filterStatus === 'InProgress',
-            onToggle: () =>
-              setFilterStatus((prev) => (prev === 'InProgress' ? 'All' : 'InProgress')),
-          }}
-          secondaryCard={{
-            label: isAr
-              ? 'الاستلامات المؤقتة والنهائية'
-              : isEn
-              ? 'Handovers'
-              : 'Réceptions & Clôtures',
-            badgeText: isAr ? 'مُسلّم' : 'Réception',
-            count: handoverCount,
-            tone: 'emerald',
-            isActive: filterStatus === 'ProvisionalHandover',
-            onToggle: () =>
-              setFilterStatus((prev) =>
-                prev === 'ProvisionalHandover' ? 'All' : 'ProvisionalHandover'
-              ),
-          }}
-          darkCard={{
-            label: isAr ? 'إجمالي محفظة الصفقات' : isEn ? 'Contract Portfolio' : 'Montant Total Engagé',
-            badgeCount: totalRetentionDzd,
-            badgePrefix: 'Ret. ',
-            badgeSuffix: ` ${businessCurrency}`,
-            formatBadgeValue: (v) => Math.round(v).toLocaleString(),
-            valueCount: totalContractDzd,
-            formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
-            caption: isAr ? 'ضمان مالي محتجز 5%' : 'Marchés BTP & retenues de garantie',
-          }}
-        />
-      <ScreenPod>
+      <div className="flex flex-col gap-6 sm:gap-8">
+        <ScreenHeaderKpisPortal>
+          <ScreenKpisDropdownFromBanner
+            heading={
+              isAr
+                ? 'توزيع الورشات والالتزامات التعاقدية'
+                : isEn
+                ? 'Operational Sites & BTP Portfolio'
+                : 'Suivi Opérationnel & Engagements BTP'
+            }
+            language={language}
+            primaryCard={{
+              label: isAr ? 'الورشات النشطة قيد الإنجاز' : isEn ? 'Active Sites' : 'Chantiers en Cours',
+              badgeText: isAr ? 'نشط' : 'En Cours',
+              count: activeCount,
+              tone: 'terracotta',
+              isActive: filterStatus === 'InProgress',
+              onToggle: () =>
+                setFilterStatus((prev) => (prev === 'InProgress' ? 'All' : 'InProgress')),
+            }}
+            secondaryCard={{
+              label: isAr
+                ? 'الاستلامات المؤقتة والنهائية'
+                : isEn
+                ? 'Handovers'
+                : 'Réceptions & Clôtures',
+              badgeText: isAr ? 'مُسلّم' : 'Réception',
+              count: handoverCount,
+              tone: 'emerald',
+              isActive: filterStatus === 'ProvisionalHandover',
+              onToggle: () =>
+                setFilterStatus((prev) =>
+                  prev === 'ProvisionalHandover' ? 'All' : 'ProvisionalHandover'
+                ),
+            }}
+            darkCard={{
+              label: isAr ? 'إجمالي محفظة الصفقات' : isEn ? 'Contract Portfolio' : 'Montant Total Engagé',
+              badgeCount: totalRetentionDzd,
+              badgePrefix: 'Ret. ',
+              badgeSuffix: ` ${businessCurrency}`,
+              formatBadgeValue: (v) => Math.round(v).toLocaleString(),
+              valueCount: totalContractDzd,
+              formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
+              caption: isAr ? 'ضمان مالي محتجز 5%' : 'Marchés BTP & retenues de garantie',
+            }}
+          />
+        </ScreenHeaderKpisPortal>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             isAr
               ? 'دليل الورشات والمشاريع'
               : isEn
@@ -2014,5 +1998,6 @@ export const ContractorSitesView: React.FC<ContractorSitesViewProps> = ({ initia
         />
       )}
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

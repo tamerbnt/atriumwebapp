@@ -16,6 +16,7 @@ export interface OnboardingBackdropProps {
   className?: string;
   dir?: 'ltr' | 'rtl';
   isLaunching?: boolean;
+  calmChroma?: number;
   customTokens?: {
     base?: string;
     ember?: string;
@@ -34,7 +35,7 @@ export interface OnboardingBackdropProps {
  */
 export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
   children,
-  variant = 'dark',
+  variant = 'light',
   stageMode = 'auth',
   ribPitch = 14,
   ribOpacity,
@@ -42,13 +43,15 @@ export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
   className = '',
   dir,
   isLaunching = false,
+  calmChroma = 0,
   customTokens,
 }) => {
   const safeRib = Math.min(Math.max(ribPitch, 12), 20);
   const safeBlur = Math.min(Math.max(blur, 2), 4);
+  const defaultBase = variant === 'light' ? '#FFFFFF' : '#050203';
 
   const styleOverrides: React.CSSProperties = {
-    '--ob-base': customTokens?.base ?? '#050203',
+    '--ob-base': customTokens?.base ?? defaultBase,
     '--ob-rib': `${safeRib}px`,
     '--ob-blur': `${safeBlur}px`,
     ...(ribOpacity !== undefined ? { '--ob-rib-opacity': String(ribOpacity) } : {}),
@@ -63,15 +66,15 @@ export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
     <div
       className={`onboarding-backdrop onboarding-backdrop--${variant} ${className}`}
       data-pal="default"
-      data-theme="dark"
-      data-mode="dark"
+      data-theme={variant}
+      data-mode={variant}
       data-stage={stageMode}
       data-launching={isLaunching ? 'true' : undefined}
       style={styleOverrides}
       dir={dir}
     >
       <div className="onboarding-layer-base" aria-hidden="true" />
-      <ThermalGradientCanvas stageMode={stageMode} dir={dir} />
+      <ThermalGradientCanvas stageMode={stageMode} variant={variant} dir="ltr" calmChroma={calmChroma} />
       <div className="onboarding-layer-veil pointer-events-none" aria-hidden="true" />
       <div className="onboarding-backdrop-content">{children}</div>
     </div>

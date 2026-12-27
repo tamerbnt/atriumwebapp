@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Button, Segmented } from '@/atrium/core';
 import { EmptyState } from '../../../atrium/components/EmptyState';
+import { ScreenLinkRow } from '../../common/ScreenLink';
 import {
   KineticEmptyStateMotion,
   KineticSlideOverInspector,
@@ -36,7 +37,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { toAlgiersDateString } from '../../../utils/categoryContextRegistry';
-import type { AtriumTask, StaffMember, TaskPriority, TaskStatus } from '../../../types/index';
+import type { AtriumTask, StaffMember, TaskPriority, TaskRoutineTemplate, TaskStatus } from '../../../types/index';
 
 export interface TaskSlideOverInspectorProps {
   isOpen: boolean;
@@ -59,6 +60,9 @@ export interface TaskSlideOverInspectorProps {
   onRemoveChecklistItem: (task: AtriumTask, itemId: string) => void;
   onAddComment: (task: AtriumTask, body: string, mentionStaffId?: string) => Promise<void> | void;
   onJumpToLink: (task: AtriumTask) => void;
+  routineTemplate?: TaskRoutineTemplate | null;
+  onToggleRoutineActive?: (template: TaskRoutineTemplate) => void;
+  onDeleteRoutine?: (template: TaskRoutineTemplate) => void;
   onDelete: (task: AtriumTask) => void;
   onCopied?: (text: string) => void;
   isReadOnly?: boolean;
@@ -85,6 +89,9 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
   onRemoveChecklistItem,
   onAddComment,
   onJumpToLink,
+  routineTemplate,
+  onToggleRoutineActive,
+  onDeleteRoutine,
   onDelete,
   onCopied,
   isReadOnly = false,
@@ -170,6 +177,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
 
   return (
     <KineticSlideOverInspector<AtriumTask>
+      chromeVariant="calm"
       isOpen={isOpen}
       item={task}
       allItems={allTasks}
@@ -209,17 +217,17 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
 
         if (currentTab === 'checklist') {
           return (
-            <div className="flex flex-col gap-[var(--s4,16px)]">
+            <div className="flex flex-col gap-6">
               <InspectorSection
                 index={0}
-                title={L('Checklist Progress', 'Progression des étapes', 'تقدم الخطوات')}
+                title={L('Checklist progress', 'Progression des étapes', 'تقدم الخطوات')}
                 action={
-                  <span className="t-small font-semibold tabular-nums text-[var(--brand-text)]">
+                  <span className="t-label font-medium tabular-nums text-[var(--muted)]">
                     {doneCount}/{totalSteps} ({pct}%)
                   </span>
                 }
               >
-                <InspectorCard className="!py-3 space-y-2">
+                <InspectorCard className="!py-4 space-y-2">
                   <InspectorProgressBar
                     percent={pct}
                     tone={pct === 100 ? 'ok' : isOverdue ? 'danger' : 'accent'}
@@ -281,19 +289,19 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                         >
                           <span
                             className={`w-5 h-5 rounded-md grid place-items-center shrink-0 border transition-colors ${
-                              step.done
-                                ? 'bg-[var(--ok-bg)] border-[var(--ok-fg)]/40 text-[var(--ok-fg)]'
-                                : 'border-[var(--atr-divider)] bg-[var(--chip)] text-transparent'
-                            }`}
+ step.done
+ ? 'bg-[var(--ok-bg)] border-[var(--ok-fg)]/40 text-[var(--ok-fg)]'
+ : 'border-[var(--atr-divider)] bg-[var(--chip)] text-transparent'
+ }`}
                           >
                             <Check size={16} strokeWidth={2} aria-hidden="true" />
                           </span>
                           <span
                             className={`t-small truncate ${
-                              step.done
-                                ? 'line-through text-[var(--muted)]'
-                                : 'text-[var(--ink)]'
-                            }`}
+ step.done
+ ? 'line-through text-[var(--muted)]'
+ : 'text-[var(--ink)]'
+ }`}
                           >
                             {step.label}
                           </span>
@@ -563,8 +571,19 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                   value={item.linkLabel || item.linkType || L('None', 'Aucun', 'لا يوجد')}
                   copyText={item.linkLabel || item.linkId || undefined}
                   onCopied={onCopied}
-                  isLast
+                  isLast={!canJumpToLink(item)}
                 />
+                {canJumpToLink(item) && (
+                  <div className="-mx-4 sm:-mx-5 -mb-1 border-t border-[var(--atr-divider)]">
+                    <ScreenLinkRow
+                      size="sm"
+                      title={L('Open Linked Record', 'Ouvrir le dossier lié', 'فتح السجل المرتبط')}
+                      hint={item.linkLabel || item.linkType || undefined}
+                      onClick={() => onJumpToLink(item)}
+                      className="!rounded-none"
+                    />
+                  </div>
+                )}
               </InspectorCard>
             </InspectorSection>
 
@@ -572,7 +591,7 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
               index={3}
               title={L('Assigned Team (Multi-Staff)', 'Équipe assignée (Multi-membres)', 'الفريق المكلف')}
               action={
-                <span className="px-2 py-0.5 rounded-full bg-[var(--atr-hl)] text-[var(--brand-text)] t-cap font-bold tabular-nums">
+                <span className="px-2 py-0.5 rounded-full bg-[var(--chip)] text-[var(--ink)] t-cap font-bold tabular-nums">
                   {assignedIds.size}
                 </span>
               }
@@ -599,10 +618,10 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                           if (!isReadOnly) onToggleAssignee(item, member.id);
                         }}
                         className={`px-3 py-2 flex items-center justify-between gap-2 text-start cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
-                          isAssigned
-                            ? 'bg-[var(--card)] [--sq-stroke:var(--pri)] text-[var(--ink)]'
-                            : 'bg-[var(--chip)] [--sq-stroke:var(--line)] text-[var(--muted)]'
-                        }`}
+ isAssigned
+ ? 'bg-[var(--card)] [--sq-stroke:var(--pri)] text-[var(--ink)]'
+ : 'bg-[var(--chip)] [--sq-stroke:var(--line)] text-[var(--muted)]'
+ }`}
                       >
                         <div className="min-w-0">
                           <div className="t-small font-semibold truncate">{member.fullName}</div>
@@ -610,10 +629,10 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                         </div>
                         <span
                           className={`w-5 h-5 rounded-md grid place-items-center shrink-0 border ${
-                            isAssigned
-                              ? 'bg-[var(--pri)] border-[var(--pri)] text-[var(--on-pri)]'
-                              : 'border-[var(--atr-divider)] text-transparent'
-                          }`}
+ isAssigned
+ ? 'bg-[var(--pri)] border-[var(--ink)] text-[var(--on-pri)]'
+ : 'border-[var(--atr-divider)] text-transparent'
+ }`}
                         >
                           <Check size={16} strokeWidth={2} aria-hidden="true" />
                         </span>
@@ -640,6 +659,67 @@ export const TaskSlideOverInspector: React.FC<TaskSlideOverInspectorProps> = Rea
                 )}
               />
             </InspectorSection>
+
+            {routineTemplate && (
+              <InspectorSection
+                index={5}
+                title={L('Routine schedule', 'Planification de la routine', 'جدولة الروتين')}
+              >
+                <InspectorCard>
+                  <InspectorKeyValue
+                    label={L('Frequency', 'Fréquence', 'التكرار')}
+                    value={
+                      routineTemplate.frequency === 'weekdays'
+                        ? L('Weekdays', 'Jours ouvrés', 'أيام العمل')
+                        : routineTemplate.frequency === 'weekly'
+                        ? L('Weekly', 'Hebdomadaire', 'أسبوعي')
+                        : L('Daily', 'Quotidienne', 'يومي')
+                    }
+                  />
+                  <InspectorKeyValue
+                    label={L('Time', 'Heure', 'الوقت')}
+                    value={routineTemplate.timeOfDay || '09:00'}
+                  />
+                  <InspectorKeyValue
+                    label={L('Status', 'Statut', 'الحالة')}
+                    value={
+                      routineTemplate.isActive
+                        ? L('Active', 'Active', 'نشط')
+                        : L('Paused', 'En pause', 'متوقف')
+                    }
+                    tone={routineTemplate.isActive ? 'ok' : 'default'}
+                    isLast={isReadOnly}
+                  />
+                  {!isReadOnly && (onToggleRoutineActive || onDeleteRoutine) && (
+                    <div className="pt-3 flex items-center gap-2">
+                      {onToggleRoutineActive && (
+                        <Button
+                          type="button"
+                          tone="soft"
+                          size="sm"
+                          onClick={() => onToggleRoutineActive(routineTemplate)}
+                        >
+                          {routineTemplate.isActive
+                            ? L('Pause routine', 'Mettre en pause', 'إيقاف مؤقت')
+                            : L('Resume routine', 'Reprendre', 'استئناف')}
+                        </Button>
+                      )}
+                      {onDeleteRoutine && (
+                        <Button
+                          type="button"
+                          tone="ghost"
+                          size="sm"
+                          leading={<Trash2 size={14} strokeWidth={1.9} aria-hidden="true" />}
+                          onClick={() => onDeleteRoutine(routineTemplate)}
+                        >
+                          {L('Delete routine', 'Supprimer la routine', 'حذف الروتين')}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </InspectorCard>
+              </InspectorSection>
+            )}
 
             {!isReadOnly && (
               <InspectorWideButton

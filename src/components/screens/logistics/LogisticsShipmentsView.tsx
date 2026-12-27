@@ -43,6 +43,7 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -685,17 +686,17 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
           return (
             <span
               className={`inline-flex items-center gap-2 px-3 py-1 rounded-full t-small font-semibold ${
-                isDelivered
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400'
-                  : isOut
-                  ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400'
-                  : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
-              }`}
+ isDelivered
+ ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400'
+ : isOut
+ ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400'
+ : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
+ }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  isDelivered ? 'bg-emerald-500' : isOut ? 'bg-amber-500' : 'bg-neutral-400'
-                }`}
+ isDelivered ? 'bg-emerald-500' : isOut ? 'bg-amber-500' : 'bg-neutral-400'
+ }`}
               />
               {isDelivered
                 ? isAr ? 'تم التوصيل' : 'Livré'
@@ -735,22 +736,12 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الطرود' : isEn ? 'Parcels' : 'Colis'}
-        primaryAction={
-          canManageShipments
-            ? {
-                label: isAr ? 'طرد جديد' : isEn ? 'New Shipment' : 'Nouveau Colis',
-                onClick: handleOpenAdd,
-                dataAction: 'add-shipment',
-              }
-            : undefined
-        }
-      />
-
-      <ScreenKpiBanner
+        kpis={
+          <ScreenKpisDropdownFromBanner
         heading={
           isAr
             ? 'مؤشرات التوزيع والتحصيل النقدي'
@@ -785,10 +776,22 @@ export const LogisticsShipmentsView: React.FC<any> = () => {
           caption: isAr ? 'أموال مستحقة للتسوية مع التجار' : 'À reverser aux commerçants',
         }}
       />
+        }
+        primaryAction={
+          canManageShipments
+            ? {
+                label: isAr ? 'طرد جديد' : isEn ? 'New Shipment' : 'Nouveau Colis',
+                onClick: handleOpenAdd,
+                dataAction: 'add-shipment',
+              }
+            : undefined
+        }
+      />
 
-      <ScreenPod>
+
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={isAr ? 'دليل الطرود' : isEn ? 'Shipments Registry' : 'Registre des Colis'}
+          ariaLabel={isAr ? 'دليل الطرود' : isEn ? 'Shipments Registry' : 'Registre des Colis'}
           liveRegionText={`${sortedShipments.length} ${isAr ? 'طرد' : 'colis'}`}
           language={language}
           searchQuery={searchQuery}

@@ -42,6 +42,7 @@ import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
   ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -726,8 +727,8 @@ export const ContractorBoqView: React.FC<any> = () => {
                 </span>
                 <span
                   className={`tabular-nums t-small font-semibold ${
-                    isOverrun ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--brand-text)]'
-                  }`}
+ isOverrun ? 'text-rose-600 dark:text-rose-400' : 'text-[var(--brand-text)]'
+ }`}
                 >
                   {pct}%
                 </span>
@@ -735,8 +736,8 @@ export const ContractorBoqView: React.FC<any> = () => {
               <div className="w-full h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
-                    isOverrun ? 'bg-rose-500' : 'bg-[var(--pri)]'
-                  }`}
+ isOverrun ? 'bg-rose-500' : 'bg-[var(--pri)]'
+ }`}
                   style={{ width: `${Math.min(100, pct)}%` }}
                 />
               </div>
@@ -795,32 +796,12 @@ export const ContractorBoqView: React.FC<any> = () => {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'الكميات' : isEn ? 'Estimates' : 'Devis'}
-        primaryAction={
-          canEditBoq
-            ? {
-                label: isAr ? 'إضافة بند' : isEn ? 'New Item' : 'Nouveau Poste',
-                onClick: openCreateModal,
-                dataAction: 'add-boq-item',
-              }
-            : undefined
-        }
-        secondaryActions={
-          <AtriumButton
-            variant="secondary"
-            size="sm"
-            onClick={() => setIsPriceRevisionModalOpen(true)}
-            icon={<Calculator size={16} strokeWidth={2} aria-hidden="true" />}
-          >
-            {isAr ? 'مراجعة الأسعار (CCAG)' : 'Révision Prix CCAG'}
-          </AtriumButton>
-        }
-      />
-
-      <ScreenKpiBanner
+        kpis={
+          <ScreenKpisDropdownFromBanner
         heading={
           isAr
             ? 'التقييم المالي والإنجاز الكمي للمشروع'
@@ -856,10 +837,32 @@ export const ContractorBoqView: React.FC<any> = () => {
           caption: isAr ? 'مطابق لدفتر الشروط' : 'Contrôlé au métré (Attachements)',
         }}
       />
+        }
+        primaryAction={
+          canEditBoq
+            ? {
+                label: isAr ? 'إضافة بند' : isEn ? 'New Item' : 'Nouveau Poste',
+                onClick: openCreateModal,
+                dataAction: 'add-boq-item',
+              }
+            : undefined
+        }
+        secondaryActions={
+          <AtriumButton
+            variant="secondary"
+            size="sm"
+            onClick={() => setIsPriceRevisionModalOpen(true)}
+            icon={<Calculator size={16} strokeWidth={2} aria-hidden="true" />}
+          >
+            {isAr ? 'مراجعة الأسعار (CCAG)' : 'Révision Prix CCAG'}
+          </AtriumButton>
+        }
+      />
 
-      <ScreenPod>
+
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             isAr
               ? 'قائمة بنود المقايسة والتسعير التعاقدي'
               : 'Nomenclature des Postes & Relevés Métrés'
@@ -1164,13 +1167,6 @@ export const ContractorBoqView: React.FC<any> = () => {
         >
           <div className="shrink-0 px-6 py-4 flex items-center justify-between border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-9 h-9 bg-orange-50 dark:bg-orange-950/40 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
-              >
-                <ClipboardList size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
               <div>
                 <h2 className="t-card font-semibold text-[var(--ink)]">
                   {itemToEdit

@@ -41,7 +41,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -699,10 +701,10 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
         renderCell: (m) => (
           <span
             className={`inline-flex items-center px-2 py-1 rounded-full t-small font-semibold ${
-              m.status === 'Completed'
-                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                : 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-            }`}
+ m.status === 'Completed'
+ ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+ : 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
+ }`}
           >
             {m.status === 'Completed' ? (isAr ? 'مكتملة' : 'Clôturée') : isAr ? 'في التوزيع' : 'En Tournée'}
           </span>
@@ -737,7 +739,8 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200">
       <ScreenHeaderBar
         icon={<Truck size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={isAr ? 'المسارات' : isEn ? 'Routes' : 'Tournées'}
@@ -753,7 +756,7 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
       />
 
       {canViewCodTab && (
-        <BeadTabs
+        <BeadTabs calm
           value={workspaceTab}
           onValueChange={(val) => setWorkspaceTab(val as 'manifests' | 'cod')}
           onTransitionSettle={workspaceTransition.notifySettled}
@@ -780,46 +783,48 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
         {settledWorkspaceTab === 'cod' && canViewCodTab ? (
           <LogisticsCodView embedded />
         ) : (
-          <div className="space-y-6">
+          <div className="flex flex-col gap-6 sm:gap-8">
 
-      <ScreenKpiBanner
-        heading={
-          isAr
-            ? 'حمولة الأسطول ومبالغ التحصيل الميداني'
-            : isEn
-            ? 'Fleet Activity & Courier COD'
-            : 'Activité Flotte & Encaissement Livreur'
-        }
-        language={language}
-        primaryCard={{
-          label: isAr ? 'المسارات في التوزيع' : isEn ? 'Active Dispatches' : 'Tournées Actives',
-          badgeText: isAr ? 'توزيع' : 'Tournée',
-          count: dispatchedCount,
-          tone: 'terracotta',
-          isActive: filterStatus === 'Dispatched',
-          onToggle: () => setFilterStatus((prev) => (prev === 'Dispatched' ? 'All' : 'Dispatched')),
-        }}
-        secondaryCard={{
-          label: isAr ? 'المسارات المكتملة' : isEn ? 'Completed Routes' : 'Tournées Clôturées',
-          badgeText: isAr ? 'مكتملة' : 'Clôturées',
-          count: completedTournees,
-          tone: 'emerald',
-          isActive: filterStatus === 'Completed',
-          onToggle: () => setFilterStatus((prev) => (prev === 'Completed' ? 'All' : 'Completed')),
-        }}
-        darkCard={{
-          label: isAr ? 'مجموع مبالغ COD المطلوبة' : isEn ? 'Expected COD' : 'Encaissements COD',
-          badgeCount: totalParcelsInManifests,
-          badgeSuffix: isAr ? ' طرد' : ' colis',
-          valueCount: totalCodInManifests,
-          formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
-          caption: isAr ? 'تحت عهدة السائقين' : 'Bordereaux scellés',
-        }}
-      />
+      <ScreenHeaderKpisPortal>
+        <ScreenKpisDropdownFromBanner
+          heading={
+            isAr
+              ? 'حمولة الأسطول ومبالغ التحصيل الميداني'
+              : isEn
+              ? 'Fleet Activity & Courier COD'
+              : 'Activité Flotte & Encaissement Livreur'
+          }
+          language={language}
+          primaryCard={{
+            label: isAr ? 'المسارات في التوزيع' : isEn ? 'Active Dispatches' : 'Tournées Actives',
+            badgeText: isAr ? 'توزيع' : 'Tournée',
+            count: dispatchedCount,
+            tone: 'terracotta',
+            isActive: filterStatus === 'Dispatched',
+            onToggle: () => setFilterStatus((prev) => (prev === 'Dispatched' ? 'All' : 'Dispatched')),
+          }}
+          secondaryCard={{
+            label: isAr ? 'المسارات المكتملة' : isEn ? 'Completed Routes' : 'Tournées Clôturées',
+            badgeText: isAr ? 'مكتملة' : 'Clôturées',
+            count: completedTournees,
+            tone: 'emerald',
+            isActive: filterStatus === 'Completed',
+            onToggle: () => setFilterStatus((prev) => (prev === 'Completed' ? 'All' : 'Completed')),
+          }}
+          darkCard={{
+            label: isAr ? 'مجموع مبالغ COD المطلوبة' : isEn ? 'Expected COD' : 'Encaissements COD',
+            badgeCount: totalParcelsInManifests,
+            badgeSuffix: isAr ? ' طرد' : ' colis',
+            valueCount: totalCodInManifests,
+            formatValue: (v) => formatMoney(Math.round(v), businessCurrency),
+            caption: isAr ? 'تحت عهدة السائقين' : 'Bordereaux scellés',
+          }}
+        />
+      </ScreenHeaderKpisPortal>
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={
+          ariaLabel={
             isAr
               ? 'بيانات الشحن وأوراق الطريق الرسمية'
               : isEn
@@ -1099,14 +1104,14 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--pri)] text-[var(--on-pri)] text-[11px] font-semibold shrink-0">
+                              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--pri)] text-[var(--on-pri)] t-small font-semibold shrink-0">
                                 {stop.stopIndex}
                               </span>
                               <span className="font-semibold text-[var(--ink)] truncate">
                                 {stop.trackingCode}
                               </span>
                               {stop.deliveryMode === 'StopDesk' && (
-                                <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 text-[10px] font-semibold">
+                                <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 t-small font-semibold">
                                   Stop-Desk
                                 </span>
                               )}
@@ -1277,13 +1282,6 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
         >
           <div className="flex items-center justify-between border-b border-[var(--atr-divider)] px-6 py-4 shrink-0">
             <div className="flex items-center gap-2.5">
-              <div
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] flex items-center justify-center font-semibold"
-              >
-                <Truck size={20} strokeWidth={1.8} aria-hidden="true" />
-              </div>
               <h2 className="t-card font-semibold text-[var(--ink)]">
                 {manifestToEdit
                   ? isAr ? 'تعديل ورقة الطريق' : 'Modifier le Manifeste'
@@ -1397,5 +1395,6 @@ export const LogisticsManifestsView: React.FC<LogisticsManifestsViewProps> = ({ 
         }}
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

@@ -1,20 +1,5 @@
 import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
-import {
-  FileText,
-  Plus,
-  Printer,
-  Edit,
-  Trash2,
-  Truck,
-  Download,
-  ArrowRight,
-  X,
-  CheckCircle,
-  Layers,
-  Mail,
-  ShoppingBag,
-  Wallet,
-} from 'lucide-react';
+import { FileText, Plus, Printer, Edit, Trash2, Truck, Download, ArrowRight, X, CheckCircle, Mail, ShoppingBag, Wallet } from 'lucide-react';
 import { SendEmailSidePanel } from '../../common/messaging/SendEmailSidePanel';
 import { ClickToWhatsAppButton } from '../../common/messaging/ClickToWhatsAppButton';
 import {
@@ -72,7 +57,9 @@ import { TabTransitionPanel } from '../../ui/skeleton/TabTransitionPanel';
 import { VerticalTabSkeleton } from '../../ui/skeleton/TabSkeletons';
 import {
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenHeaderKpisScope,
+  ScreenHeaderKpisPortal,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   ScreenCollectionToolbar,
   ActiveFilterChip,
@@ -782,16 +769,16 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
           return (
             <span
               className={`inline-flex items-center px-2 py-1 rounded-[var(--r-check,6px)] t-small font-semibold ${
-                isPaid
-                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
-                  : isDelivered
-                  ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
-                  : isPartial
-                  ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300'
-                  : isValidated
-                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-                  : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
-              }`}
+ isPaid
+ ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+ : isDelivered
+ ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+ : isPartial
+ ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300'
+ : isValidated
+ ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+ : 'bg-[var(--chip)] text-[var(--atr-ink-2)]'
+ }`}
             >
               {localizeStatus(doc.status, language)}
             </span>
@@ -926,7 +913,8 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
+    <ScreenHeaderKpisScope>
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200" dir={isRtl ? 'rtl' : 'ltr'}>
       <ScreenHeaderBar
         icon={<FileText size={20} strokeWidth={1.8} aria-hidden="true" />}
         title={t('trading_sales_title', 'Ventes')}
@@ -985,7 +973,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
         }
       />
 
-      <BeadTabs
+      <BeadTabs calm
         value={salesMode}
         onValueChange={(val) => setSalesMode(val as 'caisse' | 'documents' | 'rounds' | 'receivables')}
         onTransitionSettle={salesTabTransition.notifySettled}
@@ -1025,7 +1013,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
           }
         />
       ) : driverRoundsEnabled && salesTabTransition.settledTab === 'rounds' ? (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h3 className="t-pod font-semibold text-[var(--ink)]">
               {isAr ? 'جولات التوزيع الميداني ومطابقة التحصيل' : isEn ? 'Field Delivery Rounds & Collection Reconciliation' : 'Tournées de Livraison & Rapprochement Cash'}
@@ -1107,12 +1095,12 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                         <td className="py-2.5 px-3">
                           <span
                             className={`px-2 py-0.5 rounded-[var(--r-check,6px)] t-small font-semibold ${
-                              round.status === 'completed'
-                                ? STATUS_PILL_OK
-                                : round.status === 'in_progress'
-                                ? STATUS_PILL_INFO
-                                : STATUS_PILL_WARN
-                            }`}
+ round.status === 'completed'
+ ? STATUS_PILL_OK
+ : round.status === 'in_progress'
+ ? STATUS_PILL_INFO
+ : STATUS_PILL_WARN
+ }`}
                           >
                             {round.status}
                           </span>
@@ -1137,7 +1125,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
       ) : (
         <>
 
-      <BeadTabs
+      <BeadTabs calm
         value={activeTab}
         onValueChange={(val) => setActiveTab(val as TabKey)}
         onTransitionSettle={docTabTransition.notifySettled}
@@ -1155,51 +1143,53 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
       <TabTransitionPanel
         isSwitching={docTabTransition.isSwitching}
         revealKey={docTabTransition.revealKey}
-        className="space-y-6"
+        className="flex flex-col gap-6 sm:gap-8"
         skeleton={<VerticalTabSkeleton preset={viewMode === 'grid' ? 'collection_grid' : 'collection_table'} />}
       >
       {(docTabTransition.settledTab === 'all' ||
         docTabTransition.settledTab === 'facture' ||
         docTabTransition.settledTab === 'bl') && (
-        <ScreenKpiBanner
-          heading={isAr ? 'مؤشرات دورة المبيعات' : isEn ? 'Sales Pipeline Metrics' : 'Indicateurs Cycle de Vente'}
-          language={language}
-          primaryCard={{
-            label: isAr ? 'إجمالي المبيعات المفوترة HT' : 'Facturation Nette H.T.',
-            count: metrics.totalInvoicedHt,
-            formatValue: (v) => formatMoney(v, businessCurrency),
-            badgeText: `${metrics.invoicesCount} ${isAr ? 'فاتورة' : 'factures'} · ${metrics.recoveryRate.toFixed(0)}%`,
-            tone: 'emerald',
-            title: isAr ? 'تصفية حسب الفواتير' : 'Filtrer sur les factures',
-            isActive: docTabTransition.settledTab === 'facture',
-            onToggle: () => setActiveTab((prev) => (prev === 'facture' ? 'all' : 'facture')),
-          }}
-          secondaryCard={{
-            label: isAr ? 'سندات التسليم غير المفوترة' : 'BLs Livrés Non Facturés',
-            count: metrics.unbilledBlAmount,
-            formatValue: (v) => formatMoney(v, businessCurrency),
-            badgeText: `(${metrics.unbilledBlCount} ${isAr ? 'في الانتظار' : 'en attente'})`,
-            tone: 'terracotta',
-            title: isAr ? 'تصفية حسب سندات التسليم' : 'Filtrer sur les BLs',
-            isActive: docTabTransition.settledTab === 'bl',
-            onToggle: () => setActiveTab((prev) => (prev === 'bl' ? 'all' : 'bl')),
-          }}
-          darkCard={{
-            label: isAr ? 'الفواتير المستحقة غير المسددة' : 'Créances Clients Exigibles',
-            valueCount: metrics.totalUnpaidAmount,
-            valuePrefix: '',
-            formatValue: (v) => formatMoney(v, businessCurrency),
-            badgeCount: metrics.unpaidInvoicesCount,
-            badgePrefix: '',
-            badgeSuffix: isAr ? 'مفتوحة' : 'en attente',
-            caption: isAr ? 'مستحقات تجارية مفتوحة (TTC)' : 'Échéances commerciales ouvertes (TTC)',
-          }}
-        />
+        <ScreenHeaderKpisPortal>
+          <ScreenKpisDropdownFromBanner
+            heading={isAr ? 'مؤشرات دورة المبيعات' : isEn ? 'Sales Pipeline Metrics' : 'Indicateurs Cycle de Vente'}
+            language={language}
+            primaryCard={{
+              label: isAr ? 'إجمالي المبيعات المفوترة HT' : 'Facturation Nette H.T.',
+              count: metrics.totalInvoicedHt,
+              formatValue: (v) => formatMoney(v, businessCurrency),
+              badgeText: `${metrics.invoicesCount} ${isAr ? 'فاتورة' : 'factures'} · ${metrics.recoveryRate.toFixed(0)}%`,
+              tone: 'emerald',
+              title: isAr ? 'تصفية حسب الفواتير' : 'Filtrer sur les factures',
+              isActive: docTabTransition.settledTab === 'facture',
+              onToggle: () => setActiveTab((prev) => (prev === 'facture' ? 'all' : 'facture')),
+            }}
+            secondaryCard={{
+              label: isAr ? 'سندات التسليم غير المفوترة' : 'BLs Livrés Non Facturés',
+              count: metrics.unbilledBlAmount,
+              formatValue: (v) => formatMoney(v, businessCurrency),
+              badgeText: `(${metrics.unbilledBlCount} ${isAr ? 'في الانتظار' : 'en attente'})`,
+              tone: 'terracotta',
+              title: isAr ? 'تصفية حسب سندات التسليم' : 'Filtrer sur les BLs',
+              isActive: docTabTransition.settledTab === 'bl',
+              onToggle: () => setActiveTab((prev) => (prev === 'bl' ? 'all' : 'bl')),
+            }}
+            darkCard={{
+              label: isAr ? 'الفواتير المستحقة غير المسددة' : 'Créances Clients Exigibles',
+              valueCount: metrics.totalUnpaidAmount,
+              valuePrefix: '',
+              formatValue: (v) => formatMoney(v, businessCurrency),
+              badgeCount: metrics.unpaidInvoicesCount,
+              badgePrefix: '',
+              badgeSuffix: isAr ? 'مفتوحة' : 'en attente',
+              caption: isAr ? 'مستحقات تجارية مفتوحة (TTC)' : 'Échéances commerciales ouvertes (TTC)',
+            }}
+          />
+        </ScreenHeaderKpisPortal>
       )}
 
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={t('trading_sales_docs_register', 'Registre des Ventes')}
+          ariaLabel={t('trading_sales_docs_register', 'Registre des Ventes')}
           liveRegionText={`${sortedDocs.length} ${isAr ? 'مستند' : 'pièces'}`}
           language={language}
           searchQuery={searchQuery}
@@ -1634,7 +1624,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
                   <button
                     type="button"
                     onClick={() => setEmailCommercialDoc(doc)}
-                    className="min-h-[44px] px-3.5 rounded-xl bg-[var(--card)] border border-[var(--line)] text-xs font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:bg-[var(--hover)] cursor-pointer"
+                    className="min-h-[44px] px-3.5 rounded-xl bg-[var(--card)] border border-[var(--line)] t-small font-semibold text-[var(--ink)] inline-flex items-center gap-1.5 hover:bg-[var(--hover)] cursor-pointer"
                   >
                     <Mail size={16} aria-hidden="true" className="text-[var(--pri)] shrink-0" />
                     <span>{isAr ? 'إرسال بريد' : isEn ? 'Send email' : 'Envoyer e-mail'}</span>
@@ -1654,7 +1644,7 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
       />
 
       {salesTabTransition.settledTab === 'documents' && unifiedDocuments.length > 0 && (
-        <ScreenPod>
+        <ScreenPod variant="plain">
           <div className="flex items-center justify-between mb-3">
             <span className="t-label font-semibold text-[var(--ink)]">
               {isAr ? 'سجل الفوترة الموحد' : isEn ? 'Unified Invoicing Register' : 'Registre Facturation Unifiée'}
@@ -1729,7 +1719,6 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
           <div dir={isRtl ? 'rtl' : 'ltr'} data-sq="panel" data-sq-border="solid" className="relative w-full bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] flex flex-col max-h-[92dvh] overflow-hidden">
             <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
               <h2 className="t-card font-semibold text-[var(--ink)] flex items-center gap-2">
-                <span className="inline-flex items-center justify-center shrink-0 text-[var(--brand-text)]"><Layers size={20} strokeWidth={1.8} aria-hidden="true" /></span>
                 <span>Conversion Partielle · {partialSourceDoc.docNumber}</span>
               </h2>
               <button type="button" aria-label="Fermer" onClick={() => setPartialSourceDoc(null)} className="p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer">
@@ -2108,5 +2097,6 @@ export const TradingSalesView: React.FC<TradingSalesViewProps> = ({ initialTab }
         }
       />
     </div>
+    </ScreenHeaderKpisScope>
   );
 };

@@ -74,10 +74,10 @@ describe('Sidebar 1B Layout, Contextual Groups, Live Badges & Bottom Switcher', 
     expect(html).toContain('lucide-chevron-right');
 
     // Exact 4 groups in 1B order
-    const idxPrincipal = html.indexOf('PRINCIPAL');
-    const idxClub = html.indexOf('>CLUB<');
-    const idxGestion = html.indexOf('GESTION');
-    const idxSysteme = html.indexOf('SYSTÈME');
+    const idxPrincipal = html.indexOf('Principal');
+    const idxClub = html.indexOf('>Club<');
+    const idxGestion = html.indexOf('Gestion');
+    const idxSysteme = html.indexOf('Système');
     expect(idxPrincipal).toBeGreaterThan(-1);
     expect(idxClub).toBeGreaterThan(idxPrincipal);
     expect(idxGestion).toBeGreaterThan(idxClub);
@@ -126,9 +126,9 @@ describe('Sidebar 1B Layout, Contextual Groups, Live Badges & Bottom Switcher', 
     actions.setActiveMembershipRole('staff');
 
     const html = renderToStaticMarkup(<Sidebar open onOpenChange={() => {}} />);
-    expect(html).toContain('PRINCIPAL');
-    expect(html).toContain('>CLUB<');
-    expect(html).not.toContain('SYSTÈME');
+    expect(html).toContain('Principal');
+    expect(html).toContain('>Club<');
+    expect(html).not.toContain('Système');
   });
 
   it('keeps desktop Arabic RTL sidebar on-screen without unscoped rtl:translate-x-full overriding lg:translate-x-0', () => {
@@ -1566,7 +1566,7 @@ describe('Settings Universal Search & Progressive Disclosure', () => {
     expect(restrictedTheme[0].focusSection).toBe('pref_theme');
   });
 
-  it('renders SettingsAccordionRow with aria-expanded, compact summary, and keepMounted support', () => {
+  it('renders SettingsAccordionRow with aria-expanded, omitted summary subtitle, and keepMounted support', () => {
     const collapsedHtml = renderToStaticMarkup(
       <SettingsAccordionRow
         id="pref_theme"
@@ -1582,7 +1582,7 @@ describe('Settings Universal Search & Progressive Disclosure', () => {
     expect(collapsedHtml).toContain('aria-expanded="false"');
     expect(collapsedHtml).toContain('data-expanded="false"');
     expect(collapsedHtml).toContain('Theme &amp; Palette');
-    expect(collapsedHtml).toContain('Dark · Terracotta');
+    expect(collapsedHtml).not.toContain('Dark · Terracotta');
     expect(collapsedHtml).toContain('INNER_THEME_CONTROLS');
 
     const expandedHtml = renderToStaticMarkup(

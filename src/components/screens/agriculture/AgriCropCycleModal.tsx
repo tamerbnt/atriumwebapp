@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Sprout, Check, ChevronDown } from 'lucide-react';
+import { X, Check, ChevronDown } from 'lucide-react';
 import { Button } from '@/atrium/core';
 import { LabelInput } from '../../ui/LabelInput';
 import { LabelSelect } from '../../ui/LabelSelect';
@@ -202,15 +202,8 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
         dir={isAr ? 'rtl' : 'ltr'}
         className="bg-[var(--atr-pop)] [--sq-stroke:var(--sq-stroke-pop)] w-full flex flex-col max-h-[90dvh] overflow-hidden"
       >
-        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
+        <div className="shrink-0 flex items-center justify-between px-6 py-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div
-              data-sq="tile"
-              data-sq-border="none"
-              className="w-10 h-10 bg-[var(--pri)]/15 text-[var(--brand-text)] flex items-center justify-center font-semibold shrink-0"
-            >
-              <Sprout size={20} strokeWidth={1.8} aria-hidden="true" />
-            </div>
             <h2 className="t-dialog font-semibold text-[var(--ink)] truncate">
               {cycleToEdit
                 ? (isAr ? 'تعديل دورة المحصول الفلاحي' : 'Modifier le Cycle de Culture')
@@ -279,8 +272,8 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
               </div>
             </div>
 
-            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
-              <div className="t-small font-semibold text-[var(--brand-text)]">
+            <div className="pt-4 space-y-3">
+              <div className="t-small font-semibold text-[var(--ink)]">
                 {isAr ? 'المساحة، التواريخ والمردود المستهدف' : 'Surface, Calendrier & Rendement Cible'}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 tabular-nums">
@@ -335,7 +328,7 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
               <FiscalDateWarningBanner dateIso={sowingDate} compact />
             </div>
 
-            <div className="pt-4 border-t border-[var(--atr-divider)] space-y-3">
+            <div className="pt-4 space-y-3">
               <button
                 type="button"
                 aria-expanded={showSeedsAndCosts}
@@ -456,7 +449,7 @@ export const AgriCropCycleModal: React.FC<AgriCropCycleModalProps> = ({
             </div>
           </div>
 
-          <div className="shrink-0 flex items-center justify-end gap-2.5 px-6 py-4 bg-[var(--atr-pop)] border-t border-[var(--atr-divider)]">
+          <div className="shrink-0 flex items-center justify-end gap-2.5 px-6 py-4 bg-[var(--atr-pop)]">
             <Button tone="soft" size={40} onClick={onClose} type="button">
               {isAr ? 'إلغاء' : 'Annuler'}
             </Button>

@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState, useEffect } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Pin, Star } from 'lucide-react';
 import { KineticRowFan, KineticRowFanAction } from './KineticRowFan';
 import {
   KineticDetailIsland,
@@ -31,6 +31,7 @@ export interface KineticRowData {
   branchName: string;
   branchCode?: string;
   isPinned?: boolean;
+  isFavorite?: boolean;
   notes?: string;
   detailCol1?: KineticDetailColumn;
   detailCol2?: KineticDetailColumn;
@@ -54,6 +55,8 @@ export interface KineticRowProps {
   isOpen?: boolean;
   isExpanded?: boolean;
   isPinned?: boolean;
+  isFavorite?: boolean;
+  language?: string;
   registerRowRefs?: (id: string, refs: KineticRowDomRefs | null) => void;
   onSelect?: (id: string, e: React.MouseEvent) => void;
   onToggleExpand?: (id: string) => void;
@@ -185,6 +188,8 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
   isOpen = false,
   isExpanded = false,
   isPinned = false,
+  isFavorite = false,
+  language = 'fr',
   registerRowRefs,
   onSelect,
   onToggleExpand,
@@ -262,7 +267,8 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
       data-expanded={isExpanded ? 'true' : undefined}
       className={`row select-none ${className}`}
       onClick={(e) => {
-        if ((e.target as HTMLElement).closest('button')) return;
+        const target = e.target as HTMLElement;
+        if (target.closest('button, .dc, .det')) return;
         onOpenDetails?.(rowIdStr, rowRef.current);
       }}
     >
@@ -273,12 +279,12 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
         data-sq-border="solid"
         data-sq-stroke-w={isSelected && !isOpen ? '1.5' : undefined}
         className={`slab ${
-          isOpen
-            ? '!bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
-            : isSelected
-            ? 'bg-[var(--card)] [--sq-stroke:var(--pri)]'
-            : 'bg-[var(--card)] [--sq-stroke:var(--sq-css-row)]'
-        }`}
+ isOpen
+ ? '!bg-[var(--atr-hl)] [--sq-stroke:var(--pri)]'
+ : isSelected
+ ? 'bg-[var(--card)] [--sq-stroke:var(--pri)]'
+ : 'bg-[var(--card)] [--sq-stroke:var(--sq-css-row)]'
+ }`}
       />
 
       {/* 2. Expanding 4-Column Detail Island (.det + .dc) */}
@@ -286,6 +292,7 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
         detRef={detRef}
         dcRef={dcRef}
         rowHeight={rowHeight}
+        language={language}
         renderContent={shouldRenderDetail}
         column1={row.detailCol1}
         column2={row.detailCol2}
@@ -314,10 +321,10 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
             onSelect?.(rowIdStr, e);
           }}
           className={`cb c-cb relative w-[var(--check,20px)] h-[var(--check,20px)] grid place-items-center p-0 cursor-pointer ${
-            isSelected
-              ? 'bg-[var(--pri)] [--sq-stroke:var(--pri)] text-[var(--on-pri)]'
-              : 'bg-[var(--card)] [--sq-stroke:var(--line)] hover:[--sq-stroke:var(--pri)] text-transparent'
-          }`}
+ isSelected
+ ? 'bg-[var(--pri)] [--sq-stroke:var(--pri)] text-[var(--on-pri)]'
+ : 'bg-[var(--card)] [--sq-stroke:var(--line)] hover:[--sq-stroke:var(--pri)] text-transparent'
+ }`}
         >
           <span className="inline-flex items-center justify-center shrink-0 text-[var(--on-pri)]">
             <Check size={16} strokeWidth={2.4} data-icon-role="checklist-check" aria-hidden="true" className={`transition-opacity duration-120 ${isSelected ? 'opacity-100' : 'opacity-0'}`} />
@@ -345,18 +352,36 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
                     e.stopPropagation();
                     onOpenDetails?.(rowIdStr, e.currentTarget);
                   }}
-                  className="nm border-0 bg-transparent p-0 text-left rtl:text-right t-label font-bold text-[var(--ink)] hover:text-[var(--brand-text)] truncate cursor-pointer"
+                  className="nm border-0 bg-transparent p-0 text-left rtl:text-right t-row leading-[1.35] font-medium tracking-[-0.01em] text-[var(--ink)] hover:text-[var(--brand-text)] truncate cursor-pointer"
                 >
                   {row.title}
                 </button>
-                {(isPinned || row.isPinned || row.vipBadge) && (
-                  <span className="inline-flex items-center h-[var(--badge-h,22px)] t-small text-[var(--warn-fg)] bg-[var(--warn-bg)] px-[var(--badge-px,6px)] rounded-full shrink-0">
-                    {row.vipBadge || 'VIP'}
+                {(isPinned || row.isPinned) && (
+                  <Pin
+                    size={12.5}
+                    strokeWidth={1.9}
+                    aria-label="Pinned"
+                    data-row-pin-icon="true"
+                    className="shrink-0 text-[var(--muted)] fill-[var(--muted)]/20 opacity-80"
+                  />
+                )}
+                {(isFavorite || row.isFavorite) && (
+                  <Star
+                    size={13}
+                    strokeWidth={1.8}
+                    aria-label="Favorite"
+                    data-row-favorite-icon="true"
+                    className="shrink-0 text-[var(--warn-fg)] fill-current"
+                  />
+                )}
+                {row.vipBadge && (
+                  <span className="inline-flex items-center h-[22px] t-label font-medium text-[var(--warn-fg)] bg-[var(--warn-bg)] px-2 rounded-full shrink-0">
+                    {row.vipBadge}
                   </span>
                 )}
               </span>
               {row.subline && (
-                <small className="t-cap tabular-nums text-[var(--text-3)] dark:text-[var(--text-dark-2)] truncate">
+                <small className="t-label leading-[1.35] tabular-nums text-[var(--muted)] truncate">
                   {row.subline}
                 </small>
               )}
@@ -370,9 +395,9 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
             row.statusNode
           ) : (
             <span
-              className={`pill inline-flex items-center gap-[var(--pill-gap,6px)] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-small whitespace-nowrap ${statusPillClass}`}
+              className={`pill inline-flex items-center gap-[6px] h-[var(--pill-h,24px)] px-[var(--pill-px,10px)] rounded-full t-label font-medium whitespace-nowrap ${statusPillClass}`}
             >
-              <i className="w-[var(--pill-dot,6px)] h-[var(--pill-dot,6px)] rounded-full bg-current shrink-0" />
+              <i className="w-[6px] h-[6px] rounded-full bg-current shrink-0" />
               {row.statusLabel}
             </span>
           )}
@@ -380,14 +405,14 @@ const KineticRowInner: React.FC<KineticRowProps> = ({
 
         {/* Track 4: Metric / Date Pair (.dt.c-dt) */}
         {row.metricNode ? (
-          <div className="dt c-dt min-w-0 flex flex-col gap-[var(--name-sub-gap,2px)] max-w-full">{row.metricNode}</div>
+          <div className="dt c-dt min-w-0 flex flex-col gap-[2px] max-w-full">{row.metricNode}</div>
         ) : (
-          <span className="dt c-dt flex flex-col gap-[var(--name-sub-gap,2px)] min-w-0 max-w-full">
-            <b className="t-label font-semibold tabular-nums text-[var(--ink)] truncate">
+          <span className="dt c-dt flex flex-col gap-[2px] min-w-0 max-w-full">
+            <b className="t-body leading-[1.3] font-medium tabular-nums text-[var(--ink)] truncate">
               {row.metricPrimary}
             </b>
             {row.metricSecondary && (
-              <small className="t-cap tabular-nums text-[var(--muted)] truncate">
+              <small className="t-label leading-[1.3] tabular-nums text-[var(--muted)] truncate">
                 {row.metricSecondary}
               </small>
             )}
@@ -434,6 +459,8 @@ export function areRowPropsEqual(prev: KineticRowProps, next: KineticRowProps): 
   if (prev.isOpen !== next.isOpen) return false;
   if (prev.isExpanded !== next.isExpanded) return false;
   if (prev.isPinned !== next.isPinned) return false;
+  if (prev.isFavorite !== next.isFavorite) return false;
+  if (prev.language !== next.language) return false;
   if (prev.className !== next.className) return false;
   if (prev.secondaryLabel !== next.secondaryLabel) return false;
   if (prev.secondaryIcon !== next.secondaryIcon) return false;
@@ -460,6 +487,7 @@ export function areRowPropsEqual(prev: KineticRowProps, next: KineticRowProps): 
       pr.branchName !== nr.branchName ||
       pr.branchCode !== nr.branchCode ||
       pr.isPinned !== nr.isPinned ||
+      pr.isFavorite !== nr.isFavorite ||
       pr.vipBadge !== nr.vipBadge ||
       pr.avatarText !== nr.avatarText ||
       pr.avatarColor !== nr.avatarColor ||

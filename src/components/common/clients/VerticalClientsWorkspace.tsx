@@ -1,28 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AlertTriangle,
-  Building2,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  CreditCard,
-  Edit,
-  ExternalLink,
-  Eye,
-  Mail,
-  MessageCircle,
-  Phone,
-  Plus,
-  Printer,
-  QrCode,
-  Send,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  UserCheck,
-  Users,
-  X,
-} from 'lucide-react';
+import { Building2, CheckCircle2, ChevronDown, Clock, Edit, ExternalLink, Eye, Mail, MessageCircle, Phone, Plus, Printer, QrCode, Send, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react';
 import {
   selectCurrentBranchFromState,
   selectCurrentBusinessConfigFromState,
@@ -103,7 +80,7 @@ import {
   KineticSlideOverInspector,
   ScreenCollectionToolbar,
   ScreenHeaderBar,
-  ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   ScreenPod,
   buildBranchesByIdMap,
   downloadCsvSafe,
@@ -145,7 +122,7 @@ export interface VerticalClientsWorkspaceProps {
   tableName: VerticalClientTableName;
   sourceVertical: string;
   entityType: CrmLinkEntityType;
-  headerIcon: React.ReactNode;
+  headerIcon?: React.ReactNode;
   title: string;
   subtitle?: string;
   singularLabel: string;
@@ -1837,11 +1814,39 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
   const filterKey = `${roleFilter}|${statusFilter}|${branchFilter}|${wilayaFilter}|${rfmFilter}|${smartPreset}|${searchQuery}`;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200 relative">
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200 relative">
       <ScreenHeaderBar
-        icon={headerIcon}
         title={title}
         secondaryActions={headerSecondaryActions}
+        kpis={
+          <ScreenKpisDropdownFromBanner
+            heading={`${pluralLabel} · ${L('CRM & Retention', 'CRM & Fidélisation', 'إدارة العملاء')}`}
+            language={language}
+            primaryCard={{
+              label: primaryKpiLabel || L(`Active ${pluralLabel}`, `Base active ${pluralLabel.toLowerCase()}`, `قاعدة ${pluralLabel} النشطة`),
+              badgeText: `↗ ${vipCount} VIP`,
+              count: activeCount,
+              isActive: statusFilter === 'Active',
+              onToggle: () => setStatusFilter((s) => (s === 'Active' ? 'All' : 'Active')),
+            }}
+            secondaryCard={{
+              label: secondaryKpiLabel || L('Follow-up / Balance Due', 'Relances & Soldes ouverts', 'متابعة / أرصدة مفتوحة'),
+              badgeText: L('Requires action', 'Action requise', 'يتطلب متابعة'),
+              count: attentionCount,
+              tone: 'terracotta',
+              isActive: statusFilter === 'Attention',
+              onToggle: () => setStatusFilter((s) => (s === 'Attention' ? 'All' : 'Attention')),
+            }}
+            darkCard={{
+              label: darkKpiLabel || L('Portfolio Outstanding / Value', 'Encours & Valeur Portefeuille', 'قيمة المحفظة / الرصيد'),
+              badgeCount: clients.length,
+              badgeSuffix: ` ${pluralLabel.toLowerCase()}`,
+              valueCount: totalBalanceDzd,
+              valueSuffix: ` ${tenantCurrency}`,
+              caption: L('Synced to CRM 360° & Smart Pass ID', 'Synchronisé CRM 360° & Smart Pass', 'متزامن مع CRM 360° والبطاقة الذكية'),
+            }}
+          />
+        }
         primaryAction={
           isReadOnlyAuditor
             ? undefined
@@ -1854,36 +1859,9 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         }
       />
 
-      <ScreenKpiBanner
-        heading={`${pluralLabel} · ${L('CRM & Retention', 'CRM & Fidélisation', 'إدارة العملاء')}`}
-        language={language}
-        primaryCard={{
-          label: primaryKpiLabel || L(`Active ${pluralLabel}`, `Base active ${pluralLabel.toLowerCase()}`, `قاعدة ${pluralLabel} النشطة`),
-          badgeText: `↗ ${vipCount} VIP`,
-          count: activeCount,
-          isActive: statusFilter === 'Active',
-          onToggle: () => setStatusFilter((s) => (s === 'Active' ? 'All' : 'Active')),
-        }}
-        secondaryCard={{
-          label: secondaryKpiLabel || L('Follow-up / Balance Due', 'Relances & Soldes ouverts', 'متابعة / أرصدة مفتوحة'),
-          badgeText: L('Requires action', 'Action requise', 'يتطلب متابعة'),
-          count: attentionCount,
-          isActive: statusFilter === 'Attention',
-          onToggle: () => setStatusFilter((s) => (s === 'Attention' ? 'All' : 'Attention')),
-        }}
-        darkCard={{
-          label: darkKpiLabel || L('Portfolio Outstanding / Value', 'Encours & Valeur Portefeuille', 'قيمة المحفظة / الرصيد'),
-          badgeCount: clients.length,
-          badgeSuffix: ` ${pluralLabel.toLowerCase()}`,
-          valueCount: totalBalanceDzd,
-          valueSuffix: ` ${tenantCurrency}`,
-          caption: L('Synced to CRM 360° & Smart Pass ID', 'Synchronisé CRM 360° & Smart Pass', 'متزامن مع CRM 360° والبطاقة الذكية'),
-        }}
-      />
-
-      <ScreenPod>
+      <ScreenPod variant="plain">
         <ScreenCollectionToolbar
-          title={pluralLabel}
+          ariaLabel={pluralLabel}
           liveRegionText={`${filteredClients.length} ${pluralLabel.toLowerCase()}`}
           language={language}
           searchQuery={searchQuery}
@@ -2031,6 +2009,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
 
       {/* Slide-Over 360° CRM Inspector matching MembershipMembersView */}
       <KineticSlideOverInspector<VerticalClientRecord>
+        chromeVariant="calm"
         isOpen={Boolean(activeInspectedClient)}
         item={activeInspectedClient}
         allItems={filteredClients}
@@ -2354,13 +2333,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         >
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5">
-              <span
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] grid place-items-center"
-              >
-                <Users size={20} strokeWidth={1.8} aria-hidden="true" />
-              </span>
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {editingClient
                   ? `${L('Edit', 'Modifier', 'تعديل')} ${singularLabel}`
@@ -2431,7 +2403,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
               />
 
               <div className="sm:col-span-2">
-                <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-xl bg-[var(--panel)] border border-[var(--line)] cursor-pointer text-xs font-medium text-[var(--ink)]">
+                <label className="flex items-center gap-2.5 min-h-[44px] px-3 py-2 rounded-xl bg-[var(--panel)] border border-[var(--line)] cursor-pointer t-small font-medium text-[var(--ink)]">
                   <input
                     type="checkbox"
                     checked={fConsentContact}
@@ -2745,13 +2717,6 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
         >
           <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[var(--atr-divider)]">
             <div className="flex items-center gap-2.5">
-              <span
-                data-sq="tile"
-                data-sq-border="none"
-                className="w-9 h-9 bg-[var(--atr-hl)] text-[var(--brand-text)] dark:text-[var(--brand-on-dark)] grid place-items-center"
-              >
-                <Send size={20} strokeWidth={1.8} aria-hidden="true" />
-              </span>
               <h3 className="t-card font-semibold text-[var(--ink)]">
                 {L('Bulk Omnichannel Campaign', 'Campagne Omnicanale Groupée', 'حملة تواصل جماعية')}
               </h3>
@@ -2852,7 +2817,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                         className="p-3 bg-[var(--panel)] space-y-2"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-[var(--ink)] tabular-nums">
+                          <span className="t-small font-semibold text-[var(--ink)] tabular-nums">
                             {L(
                               `${sentCount} of ${eligibleClients.length} sent`,
                               `${sentCount} sur ${eligibleClients.length} envoyé(s)`,
@@ -2868,13 +2833,13 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                                   block: 'center',
                                 })
                               }
-                              className="min-h-[36px] px-3 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
+                              className="min-h-[36px] px-3 rounded-lg bg-emerald-600 text-white t-small font-semibold cursor-pointer"
                             >
                               {L('Next client', 'Client suivant', 'العميل التالي')}
                             </button>
                           )}
                         </div>
-                        <p className="text-xs text-[var(--muted)] m-0">
+                        <p className="t-small text-[var(--muted)] m-0">
                           {L(
                             'WhatsApp opens one chat at a time with the message prefilled — you tap Send manually in WhatsApp.',
                             'WhatsApp s’ouvre un contact à la fois avec le message pré-rempli — vous validez l’envoi dans WhatsApp.',
@@ -2900,7 +2865,7 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                               ref={(el) => {
                                 waRowRefs.current[client.id] = el;
                               }}
-                              className="p-3 rounded-xl bg-[var(--panel)] border border-[var(--line)] space-y-2 text-xs"
+                              className="p-3 rounded-xl bg-[var(--panel)] border border-[var(--line)] space-y-2 t-small"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="min-w-0">
@@ -2911,12 +2876,12 @@ export const VerticalClientsWorkspace: React.FC<VerticalClientsWorkspaceProps> =
                                 </div>
                                 <span
                                   className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold ${
-                                    rowState === 'sent'
-                                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                      : rowState === 'opened'
-                                      ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                                      : 'bg-[var(--chip)] text-[var(--muted)]'
-                                  }`}
+ rowState === 'sent'
+ ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+ : rowState === 'opened'
+ ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+ : 'bg-[var(--chip)] text-[var(--muted)]'
+ }`}
                                 >
                                   {rowState === 'sent' ? (
                                     <CheckCircle2 size={12} aria-hidden="true" />

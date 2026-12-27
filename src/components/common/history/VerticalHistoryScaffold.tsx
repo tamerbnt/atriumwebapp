@@ -4,6 +4,20 @@ import {
   EmbeddedUndoHistoryPanel,
   useUndoToolbarController,
 } from '../../ui/EmbeddedUndoHistoryPanel';
+import {
+  ArchivedTasksHistoryPanel,
+  useArchivedTasksCount,
+} from './ArchivedTasksHistoryPanel';
+import {
+  useHistoryTabRequest,
+  useNotificationHistoryCount,
+} from './historyNavigation';
+
+const NotificationHistoryTab = React.lazy(() =>
+  import('../../screens/settings/NotificationHistoryTab').then((m) => ({
+    default: m.NotificationHistoryTab,
+  }))
+);
 import { UniversalDataCollection, ColumnDefinition } from '../../ui/collection';
 import { SegmentedOption } from '../../ui/live/LiveSegmentedControl';
 import { BeadTabs } from '../../ui/live/BeadTabs';
@@ -15,7 +29,7 @@ import { SkeletonCollectionScreen } from '../../ui/skeleton/StructuralSkeletons'
 import {
   ScreenHeaderBar,
   ScreenHeaderPrimaryAction,
-  ScreenKpiBanner,
+  ScreenKpisDropdownFromBanner,
   KpiFilterCardConfig,
   KpiDarkCardConfig,
   ScreenPod,
@@ -149,7 +163,16 @@ export function VerticalHistoryScaffold<T>({
   const isAr = language === 'ar';
   const isEn = language === 'en';
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
-  const [sectionTab, setSectionTab] = useState<'history' | 'annulations'>('history');
+  const [sectionTab, setSectionTab] = useState<'history' | 'annulations' | 'archived_tasks' | 'notifications'>('history');
+  const archivedTasksCount = useArchivedTasksCount(businessId, branchId);
+  const notificationsCount = useNotificationHistoryCount(businessId, branchId);
+  const handleRequestedHistoryTab = React.useCallback(
+    (tab: 'archived_tasks' | 'notifications') => {
+      setSectionTab(tab);
+    },
+    []
+  );
+  useHistoryTabRequest(handleRequestedHistoryTab);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
   const [drawerOpenerEl, setDrawerOpenerEl] = useState<HTMLElement | null>(null);
   const filterButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -161,11 +184,21 @@ export function VerticalHistoryScaffold<T>({
     language,
   });
 
-  const isAnnulationsTab = statusValue === 'annulations' || sectionTab === 'annulations';
-  const activeHistoryTab: 'history' | 'annulations' = isAnnulationsTab ? 'annulations' : 'history';
+  const isArchivedTasksTab = sectionTab === 'archived_tasks';
+  const isNotificationsTab = sectionTab === 'notifications';
+  const isAnnulationsTab = !isArchivedTasksTab && !isNotificationsTab && (statusValue === 'annulations' || sectionTab === 'annulations');
+  const activeHistoryTab: 'history' | 'annulations' | 'archived_tasks' | 'notifications' = isArchivedTasksTab
+    ? 'archived_tasks'
+    : isNotificationsTab
+    ? 'notifications'
+    : isAnnulationsTab
+    ? 'annulations'
+    : 'history';
   const tabTransition = useTabTransition(activeHistoryTab, { kind: 'bead' });
   const displayHistoryTab = tabTransition.settledTab;
   const isSettledAnnulationsTab = displayHistoryTab === 'annulations';
+  const isSettledArchivedTasksTab = displayHistoryTab === 'archived_tasks';
+  const isSettledNotificationsTab = displayHistoryTab === 'notifications';
   const viewTransition = useTabTransition(viewMode, { kind: 'segmented', preserveLayoutBetween: COLLECTION_MORPH_MODES });
   const displayViewMode = viewTransition.settledTab;
 
@@ -196,13 +229,43 @@ export function VerticalHistoryScaffold<T>({
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200 relative" dir={isRtl ? 'rtl' : 'ltr'}>
-      <ScreenHeaderBar icon={icon} title={title} primaryAction={primaryAction} />
+    <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-200 relative" dir={isRtl ? 'rtl' : 'ltr'}>
+      <ScreenHeaderBar
+        icon={icon}
+        title={title}
+        kpis={
+          <ScreenKpisDropdownFromBanner
+            heading={kpiHeading}
+            language={language}
+            primaryCard={{
+              ...primaryCard,
+              onToggle: primaryCard.onToggle
+                ? () => {
+                    if (sectionTab !== 'history') setSectionTab('history');
+                    primaryCard.onToggle?.();
+                  }
+                : undefined,
+            }}
+            secondaryCard={{
+              ...secondaryCard,
+              onToggle: secondaryCard.onToggle
+                ? () => {
+                    if (sectionTab !== 'history') setSectionTab('history');
+                    secondaryCard.onToggle?.();
+                  }
+                : undefined,
+            }}
+            darkCard={darkCard}
+          />
+        }
+        primaryAction={primaryAction}
+      />
 
       <BeadTabs
+        calm
         value={activeHistoryTab}
         onValueChange={(val) => {
-          const next = val as 'history' | 'annulations';
+          const next = val as 'history' | 'annulations' | 'archived_tasks' | 'notifications';
           setSectionTab(next);
           if (next === 'history' && statusValue === 'annulations') {
             onStatusChange(String(statusOptions[0]?.value ?? 'all'));
@@ -213,8 +276,18 @@ export function VerticalHistoryScaffold<T>({
         options={[
           {
             value: 'history',
-            label: isAr ? 'سجل العمليات' : isEn ? 'Records' : 'Registre',
+            label: isAr ? 'الكل' : isEn ? 'All' : 'Tout',
             count: totalItemCount ?? items.length,
+          },
+          {
+            value: 'notifications',
+            label: isAr ? 'الإشعارات' : isEn ? 'Notifications' : 'Notifications',
+            count: notificationsCount,
+          },
+          {
+            value: 'archived_tasks',
+            label: isAr ? 'أرشيف المهام' : isEn ? 'Task Archive' : 'Archive tâches',
+            count: archivedTasksCount,
           },
           {
             value: 'annulations',
@@ -241,21 +314,25 @@ export function VerticalHistoryScaffold<T>({
           />
         }
       >
-        <div className="space-y-6">
-          {displayHistoryTab !== 'annulations' && (
-            <ScreenKpiBanner
-              heading={kpiHeading}
-              language={language}
-              primaryCard={primaryCard}
-              secondaryCard={secondaryCard}
-              darkCard={darkCard}
-            />
-          )}
-
-          <ScreenPod>
+        <div className="flex flex-col gap-6 sm:gap-8">
+          <ScreenPod variant="plain">
+        {isSettledArchivedTasksTab ? (
+          <ArchivedTasksHistoryPanel
+            businessId={businessId}
+            branchId={branchId}
+            language={language}
+          />
+        ) : isSettledNotificationsTab ? (
+          <React.Suspense
+            fallback={<VerticalTabSkeleton preset="collection_table" rowCount={5} />}
+          >
+            <NotificationHistoryTab embedded />
+          </React.Suspense>
+        ) : (
+        <>
 
         <ScreenCollectionToolbar
-          title={isSettledAnnulationsTab ? undoController.title : podTitle}
+          ariaLabel={isSettledAnnulationsTab ? undoController.title : podTitle}
           liveRegionText={isSettledAnnulationsTab ? undoController.liveRegionText : `${items.length} ${entityPluralLabel}`}
           language={language}
           searchQuery={searchQuery}
@@ -363,13 +440,15 @@ export function VerticalHistoryScaffold<T>({
           />
         )}
         </TabTransitionPanel>
+                  </>
+        )}
           </ScreenPod>
         </div>
       </TabTransitionPanel>
 
       {filterSections.length > 0 && (
         <KineticFilterModal
-          isOpen={isFilterModalOpen && !isAnnulationsTab}
+          isOpen={isFilterModalOpen && !isAnnulationsTab && !isArchivedTasksTab && !isNotificationsTab}
           onClose={() => setIsFilterModalOpen(false)}
           triggerRef={filterButtonRef}
           language={language}

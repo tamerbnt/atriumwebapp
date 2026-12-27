@@ -55,9 +55,26 @@ export default defineConfig({
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
-        maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['**/*_hero_*.webp', '**/assets/*_hero_*.webp'],
         navigateFallbackDenylist: [/^\/api\//, /^\/s\//, /^\/c\//],
+        runtimeCaching: [
+          {
+            urlPattern: /\.(?:webp|png|jpg|jpeg|svg|woff2)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'atrium-media-cache',
+              expiration: {
+                maxEntries: 120,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+        ],
       },
     }),
   ],
@@ -88,8 +105,20 @@ export default defineConfig({
               test: /[\\/]node_modules[\\/]lucide-react[\\/]/,
             },
             {
+              name: 'vendor-scan',
+              test: /[\\/]node_modules[\\/]@zxing[\\/]/,
+            },
+            {
+              name: 'vendor-sanitize',
+              test: /[\\/]node_modules[\\/]sanitize-html[\\/]/,
+            },
+            {
+              name: 'vendor-validation',
+              test: /[\\/]node_modules[\\/](zod|libphonenumber-js)[\\/]/,
+            },
+            {
               name: 'vendor-utils',
-              test: /[\\/]node_modules[\\/](zod|libphonenumber-js|qrcode|@zxing|fflate|sanitize-html)[\\/]/,
+              test: /[\\/]node_modules[\\/](qrcode|fflate)[\\/]/,
             },
           ],
         },
