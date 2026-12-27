@@ -50,6 +50,7 @@ import {
   User,
 } from 'lucide-react';
 import { previewSoundLevel } from '../../utils/soundEngine';
+import { DesktopNotificationsCard } from './settings/DesktopNotificationsCard';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
 import {
   useAtriumSelector,
@@ -2625,6 +2626,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {/* Desktop / Browser Notifications (Level 1) */}
+                <DesktopNotificationsCard language={language} />
               </div>
             </SettingsAccordionRow>
           </div>

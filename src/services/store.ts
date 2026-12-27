@@ -4,9 +4,15 @@ import {
   isNotificationInInbox,
   isNotificationInWorkspace,
   normalizeLegacyNotification,
+  resolveNotificationNavigation,
   resolveServerNotificationId,
   upsertGroupedNotification,
 } from '../utils/notificationCenter';
+import {
+  closeAllDesktopNotifications,
+  closeDesktopNotificationById,
+  dispatchBrowserNotification,
+} from '../utils/browserNotifications';
 import { invokeSearchCacheReset } from '../utils/search/searchCacheRegistry';
 import { emitGuideAction, guideController } from '../guide/guideStore';
 import { notifyModalActionFeedback } from '../atrium/motion/modalMorphContext';
@@ -6695,6 +6701,7 @@ export function clearAuthTransitionErrorAction() {
 }
 
 export function logoutAction(options?: { skipRemoteSignOut?: boolean }) {
+  closeAllDesktopNotifications();
   flushAllPendingLocalStorageAndVault();
   invokeSearchCacheReset();
   clearScanLookupMemory();
@@ -7401,6 +7408,9 @@ export function switchFacilityAction(
 ) {
   const prevBusinessId = globalState.currentBusinessId;
   const prevBranchId = globalState.currentBranchId;
+  if (businessId && prevBusinessId && businessId !== prevBusinessId) {
+    closeAllDesktopNotifications();
+  }
   if (prevBranchId) {
     captureWorkspaceSnapshotForBranch(prevBranchId);
   }
@@ -13303,6 +13313,9 @@ export function resumeToast(id: string) {
 }
 
 export function markNotificationAsRead(id: string, read = true): string | null {
+  if (read) {
+    closeDesktopNotificationById(id);
+  }
   const now = Date.now();
   let serverId: string | null = null;
   globalState = {
@@ -13318,6 +13331,7 @@ export function markNotificationAsRead(id: string, read = true): string | null {
 }
 
 export function markAllNotificationsAsRead(): string[] {
+  closeAllDesktopNotifications();
   const bizId = globalState.currentBusinessId || '';
   const branchId = globalState.currentBranchId || bizId;
   const now = Date.now();
@@ -13342,6 +13356,7 @@ export function markAllNotificationsAsRead(): string[] {
 }
 
 export function archiveNotification(id: string): string | null {
+  closeDesktopNotificationById(id);
   const now = Date.now();
   let serverId: string | null = null;
   globalState = {
@@ -13362,6 +13377,7 @@ export function archiveNotification(id: string): string | null {
 }
 
 export function clearAllNotifications(): string[] {
+  closeAllDesktopNotifications();
   const bizId = globalState.currentBusinessId || '';
   const branchId = globalState.currentBranchId || bizId;
   const now = Date.now();
@@ -13407,10 +13423,41 @@ export function removeNotification(id: string): string | null {
   return archiveNotification(id);
 }
 
+function triggerDesktopNotificationForItem(
+  notif: AppNotification,
+  isBackfill: boolean
+): void {
+  dispatchBrowserNotification(notif, {
+    activeBusinessId: globalState.currentBusinessId || '',
+    isBackfill,
+    silent: true,
+    onClick: (clicked) => {
+      if (!clicked.read) {
+        markNotificationAsRead(clicked.id, true);
+      }
+      const activeBiz = selectCurrentBusinessFromState(globalState);
+      const activeCategory = activeBiz?.category || 'membership_session';
+      const permState = buildPermissionStateFromAppState(globalState);
+      const nav = resolveNotificationNavigation(
+        clicked,
+        activeCategory,
+        permState,
+        globalState.language
+      );
+      if (nav.allowed && nav.targetScreen) {
+        setScreenAction(nav.targetScreen as ActiveScreen);
+      } else if (clicked.targetScreen) {
+        setScreenAction(clicked.targetScreen as ActiveScreen);
+      }
+    },
+  });
+}
+
 export function mergeRemoteNotifications(
   items: AppNotification[],
   expectedBusinessId?: string,
-  expectedBranchId?: string
+  expectedBranchId?: string,
+  options?: { live?: boolean }
 ): void {
   if (!Array.isArray(items) || items.length === 0) return;
   const activeBiz = globalState.currentBusinessId || '';
@@ -13425,14 +13472,19 @@ export function mergeRemoteNotifications(
 
   let nextList = globalState.notifications || [];
   let changed = false;
+  const isLive = Boolean(options?.live);
   for (let i = 0; i < items.length; i++) {
     const normalized = normalizeLegacyNotification(items[i]);
     if (!normalized) continue;
+    const prevIds = new Set(nextList.map((n) => n.id));
     const res = upsertGroupedNotification(nextList, normalized, {
       isRemoteHydration: true,
     });
     nextList = res.list;
     changed = true;
+    if (isLive && !normalized.read && !prevIds.has(normalized.id)) {
+      triggerDesktopNotificationForItem(normalized, false);
+    }
   }
   if (changed) {
     globalState = {
@@ -13460,13 +13512,18 @@ export function addNotification(
 
   const newNotif: AppNotification = {
     id: resolvedId,
+    businessId: notification.businessId || globalState.currentBusinessId || '',
+    branchId: notification.branchId || globalState.currentBranchId || globalState.currentBusinessId || '',
     title: notification.title,
     message: notification.message,
     type: notification.type || 'info',
     category: notification.category || 'activity',
+    kind: notification.kind,
+    groupKey: notification.groupKey,
     read: notification.read ?? false,
     createdAt: notification.createdAt || Date.now(),
     targetScreen: notification.targetScreen,
+    navTarget: notification.navTarget,
     action: notification.action,
   };
 
@@ -13476,6 +13533,7 @@ export function addNotification(
   };
   if (!newNotif.read) {
     playNotificationSound();
+    triggerDesktopNotificationForItem(newNotif, false);
   }
   notify();
   return newNotif;

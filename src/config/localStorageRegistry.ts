@@ -366,6 +366,8 @@ export const LOCAL_STORAGE_REGISTRY: readonly LocalStorageKeyEntry[] = [
   { key: 'atrium_task_filters_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Saved team task filters per business workspace' },
   { key: 'atrium_notifications_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Unified notification inbox cache (in-app + delivery logs)' },
   { key: 'atrium_notification_prefs_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Per-staff notification kind and channel preferences' },
+  { key: 'atrium_desktop_notif_prefs_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Per-device browser Notification API master toggle and preferences' },
+  { key: 'atrium_desktop_notif_claims_v1', scope: 'ui_preference', preserveOnCacheReset: false, notes: 'Short-lived multi-tab deduplication claim map for browser Notification popups' },
   { key: 'atrium_websites_cache_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Cached business website studio draft, published snapshot, and catalog items' },
   { key: 'atrium_site_submissions_cache_v1', scope: 'offline_sync', preserveOnCacheReset: false, notes: 'Cached Fatora-grade website orders, bookings, and inquiries inbox' },
   { key: 'atrium_pwa_install_dismissed_v1', scope: 'ui_preference', preserveOnCacheReset: true, notes: 'Dismissal timestamp for PWA install banner' },
