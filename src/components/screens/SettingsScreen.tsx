@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { isDesktopRuntime } from '../../desktop/bridge';
 import {
   DESKTOP_DOWNLOAD_CONFIG,
@@ -105,6 +105,7 @@ const loadSettingsGuideDocsTab = () => import('./settings/SettingsGuideDocsTab')
 const loadSettingsModulesTab = () => import('./settings/SettingsModulesTab');
 const loadSettingsRolesAccessTab = () => import('./settings/SettingsRolesAccessTab');
 const loadSettingsEmailIntegrationsTab = () => import('./settings/SettingsEmailIntegrationsTab');
+const loadSettingsAiAgentPanel = () => import('./settings/SettingsAiAgentPanel');
 const loadSettingsMessagingTab = () => import('./settings/SettingsMessagingTab');
 const loadSettingsProfileTab = () => import('./settings/SettingsProfileTab');
 const loadSettingsPlanTab = () => import('./settings/SettingsPlanTab');
@@ -138,6 +139,9 @@ const SettingsRolesAccessTab = React.lazy(() =>
 );
 const SettingsEmailIntegrationsTab = React.lazy(() =>
   loadSettingsEmailIntegrationsTab().then((m) => ({ default: m.SettingsEmailIntegrationsTab }))
+);
+const SettingsAiAgentPanel = React.lazy(() =>
+  loadSettingsAiAgentPanel().then((m) => ({ default: m.SettingsAiAgentPanel }))
 );
 const SettingsMessagingTab = React.lazy(() =>
   loadSettingsMessagingTab().then((m) => ({ default: m.SettingsMessagingTab }))
@@ -516,6 +520,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     staffId: actingStaffSession?.staffId || null,
     userId: currentUser?.id || account?.id || null,
   });
+
+  const [integrationsSubTab, setIntegrationsSubTab] = useState<'email' | 'ai_agent'>(() =>
+    settingsFocusSection && settingsFocusSection.startsWith('ai_agent') ? 'ai_agent' : 'email'
+  );
+
+  useEffect(() => {
+    if (settingsFocusSection && settingsFocusSection.startsWith('ai_agent')) {
+      setIntegrationsSubTab('ai_agent');
+    } else if (settingsFocusSection === 'brevo_email') {
+      setIntegrationsSubTab('email');
+    }
+  }, [settingsFocusSection]);
 
   const handleSettingsTabChange = useCallback(
     (val: string) => {
@@ -1248,11 +1264,50 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {displayTab === 'integrations' && isOwnerSession && (
-        <SettingsEmailIntegrationsTab
-          isViewOnly={isSettingsViewOnly}
-          focusSection={settingsFocusSection}
-          onClearFocus={clearSettingsFocusSection}
-        />
+        <div className="space-y-4">
+          <div className="inline-flex rounded-xl border border-[var(--line)] bg-[var(--bg)] p-1">
+            <button
+              type="button"
+              onClick={() => setIntegrationsSubTab('email')}
+              className={`min-h-[40px] rounded-lg px-4 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
+                integrationsSubTab === 'email'
+                  ? 'bg-[var(--card)] text-[var(--ink)] shadow-xs'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {language === 'ar' ? 'البريد الإلكتروني' : language === 'fr' ? 'E-mail (Brevo)' : 'Email'}
+            </button>
+            <button
+              type="button"
+              onMouseEnter={() => preloadTabModule(loadSettingsAiAgentPanel)}
+              onClick={() => setIntegrationsSubTab('ai_agent')}
+              className={`min-h-[40px] rounded-lg px-4 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
+                integrationsSubTab === 'ai_agent'
+                  ? 'bg-[var(--card)] text-[var(--ink)] shadow-xs'
+                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
+              }`}
+            >
+              {language === 'ar'
+                ? 'وكلاء الذكاء الاصطناعي'
+                : language === 'fr'
+                ? 'Agents IA (MCP)'
+                : 'AI Agent Access'}
+            </button>
+          </div>
+          {integrationsSubTab === 'email' ? (
+            <SettingsEmailIntegrationsTab
+              isViewOnly={isSettingsViewOnly}
+              focusSection={settingsFocusSection}
+              onClearFocus={clearSettingsFocusSection}
+            />
+          ) : (
+            <SettingsAiAgentPanel
+              isViewOnly={isSettingsViewOnly}
+              focusSection={settingsFocusSection}
+              onClearFocus={clearSettingsFocusSection}
+            />
+          )}
+        </div>
       )}
 
       {displayTab === 'messaging' && (

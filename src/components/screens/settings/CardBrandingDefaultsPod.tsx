@@ -7,6 +7,7 @@ import {
   CreditCard,
   Eye,
   FlipHorizontal2,
+  History,
   ImagePlus,
   Palette,
   RotateCcw,
@@ -41,6 +42,7 @@ import { LabelInput } from '../../ui/LabelInput';
 import { LiveSwitch } from '../../ui/live/LiveSwitch';
 import { CardCanvasPreview, type CardCanvasPreviewHandle } from '../../common/cards/CardCanvasPreview';
 import { SettingsAccordionRow } from './SettingsAccordionRow';
+import { DesignHistoryDrawer } from '../../common/design/DesignHistoryDrawer';
 import { deleteSiteAssetByUrl, uploadSanitizedLogoToSiteAssets } from '../../../utils/logoStorageHelper';
 
 interface CardBrandingDefaultsPodProps {
@@ -70,6 +72,8 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
   const isEn = language === 'en';
   const locale: CardLocale = isAr ? 'ar' : isEn ? 'en' : 'fr';
   const L = (en: string, fr: string, ar: string) => (isAr ? ar : isEn ? en : fr);
+
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const [seriesTab, setSeriesTab] = useState<CardSeries>(() => {
     const cur = getCardTemplateByKey(branding.defaultTemplateKey);
@@ -254,14 +258,25 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
       keepMounted={false}
       inlineControl={
         canEdit && isExpanded ? (
-          <AtriumButton
-            type="button"
-            size="sm"
-            onClick={handleSaveDefaults}
-            icon={<Save size={16} strokeWidth={2} aria-hidden="true" />}
-          >
-            {L('Save Card Defaults', 'Enregistrer charte', 'حفظ التصميم')}
-          </AtriumButton>
+          <div className="flex items-center gap-2">
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setHistoryOpen(true)}
+              icon={<History size={15} strokeWidth={2} aria-hidden="true" />}
+            >
+              {L('History', 'Historique', 'السجل')}
+            </AtriumButton>
+            <AtriumButton
+              type="button"
+              size="sm"
+              onClick={handleSaveDefaults}
+              icon={<Save size={16} strokeWidth={2} aria-hidden="true" />}
+            >
+              {L('Save Card Defaults', 'Enregistrer charte', 'حفظ التصميم')}
+            </AtriumButton>
+          </div>
         ) : undefined
       }
     >
@@ -788,6 +803,19 @@ export const CardBrandingDefaultsPod: React.FC<CardBrandingDefaultsPodProps> = (
             </div>
           </div>
       </div>
+      <DesignHistoryDrawer
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        businessId={currentBusiness.id}
+        surface="card_branding"
+        targetId="default"
+        language={language}
+        canRestore={canEdit}
+        onRestored={() => {
+          setHistoryOpen(false);
+          if (typeof window !== 'undefined') window.location.reload();
+        }}
+      />
     </SettingsAccordionRow>
   );
 };

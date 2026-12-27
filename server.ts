@@ -6,6 +6,30 @@ import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import compression from 'compression';
 import { createClient } from '@supabase/supabase-js';
+import { z } from 'zod';
+import {
+  ALLOWED_AGENT_SCOPES,
+  BLOCKED_AGENT_CAPABILITIES,
+  MCP_PROTOCOL_VERSION,
+  SUPPORTED_MCP_PROTOCOL_VERSIONS,
+  authenticateAgentKey,
+  buildAgentPresetsForCategory,
+  evictAgentKeyCache,
+  generateAgentApiKey,
+  handleMcpJsonRpcRequest,
+  type AgentDbClientLike,
+} from './src/server/aiAgentMcp';
+import {
+  DESIGN_TX_TTL_MS,
+  hashPreviewToken,
+  measureAiJsonBytes,
+  renderDesignPreviewHtml,
+  stripReservedDraftKeys,
+  verifyDesignWriteAllowed,
+  type DesignDiffItem,
+  type DesignSurface,
+} from './src/server/aiAgentDesignMcp';
+import { shouldRedactExternalNotificationText } from './src/utils/categoryContextRegistry';
 import {
   clearPinLockoutPersistent,
   getPinLockStatusPersistent,
@@ -50,6 +74,7 @@ import {
   getPublicSiteForBusinessAsync,
   getPublicSiteOwnerBusinessIdFromSupabase,
   hydratePublicSitesFromSupabase,
+  hydrateSingleSiteFromSupabase,
   listAllPublicSites,
   listSubmissionsForSiteAsync,
   lookupCustomerTrackingStatusAsync,
@@ -6330,6 +6355,1083 @@ async function createApp() {
     } catch (err) {
       console.error('[Email Integration DELETE] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
       res.status(500).json({ ok: false, errorCode: 'network_error' });
+    }
+  });
+
+  // =========================================================================
+  // RESTRICTED AI AGENT ACCESS (REMOTE MCP + SCOPED AGENT KEYS + AUDIT LOGS)
+  // =========================================================================
+  let cachedMcpAdminClient: AgentDbClientLike | null = null;
+  let cachedMcpAdminKeySig = '';
+  const getMcpAdminClient = (): AgentDbClientLike | null => {
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+    const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (!supabaseUrl || !serviceRoleKey) {
+      cachedMcpAdminClient = null;
+      cachedMcpAdminKeySig = '';
+      return null;
+    }
+    const sig = `${supabaseUrl}::${serviceRoleKey.slice(0, 8)}:${serviceRoleKey.length}`;
+    if (!cachedMcpAdminClient || cachedMcpAdminKeySig !== sig) {
+      cachedMcpAdminClient = createClient(supabaseUrl, serviceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      cachedMcpAdminKeySig = sig;
+    }
+    return cachedMcpAdminClient;
+  };
+
+  const resolvePublicOrigin = (req: Request): string => {
+    const fwdProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const proto = fwdProto === 'https' || fwdProto === 'http' ? fwdProto : req.protocol || 'https';
+    const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    const validHost = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(rawHost) ? rawHost : '';
+    return validHost ? `${proto}://${validHost}` : '';
+  };
+
+  const CreateAgentKeySchema = z
+    .object({
+      businessId: z.string().uuid(),
+      branchId: z.string().uuid().nullable().optional(),
+      label: z.string().trim().min(2).max(80),
+      presetKey: z
+        .enum(['daily_briefing', 'finance_watch', 'sector_ops', 'proposal_assistant', 'custom'])
+        .optional()
+        .default('daily_briefing'),
+      scopes: z.array(z.string().trim()).min(1).max(16),
+      rateLimitPerMinute: z.number().int().min(10).max(300).optional().default(60),
+      expiresInDays: z.union([z.literal(30), z.literal(90), z.literal(365)]).optional().default(90),
+      maskPii: z.boolean().optional().default(true),
+      stepUpToken: z.string().trim().min(10).max(512),
+    })
+    .strict();
+
+  // RFC 9728 Protected Resource Metadata (discovery readiness for Claude / ChatGPT connectors)
+  app.get('/.well-known/oauth-protected-resource', (req, res) => {
+    const origin = resolvePublicOrigin(req);
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.json({
+      resource: `${origin}/api/mcp`,
+      bearer_methods_supported: ['header'],
+      scopes_supported: Array.from(ALLOWED_AGENT_SCOPES),
+      resource_documentation: `${origin}/api/mcp/info`,
+      authentication_notes:
+        'Use an Atrium Agent API key (Authorization: Bearer atr_agent_...) generated in Settings -> Integrations -> AI Agent Access.',
+    });
+  });
+
+  app.get('/api/mcp/info', (req, res) => {
+    const origin = resolvePublicOrigin(req);
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.json({
+      ok: true,
+      name: 'atrium-restricted-mcp',
+      protocolVersion: MCP_PROTOCOL_VERSION,
+      supportedProtocolVersions: Array.from(SUPPORTED_MCP_PROTOCOL_VERSIONS),
+      transport: 'streamable-http',
+      endpoint: `${origin}/api/mcp`,
+      authScheme: 'Bearer atr_agent_...',
+      readOnlyDefault: true,
+      blockedActions: BLOCKED_AGENT_CAPABILITIES,
+    });
+  });
+
+  // Per MCP Streamable HTTP spec: stateless server returns 405 on GET/DELETE instead of SPA HTML fallback
+  app.get('/api/mcp', (_req, res) => {
+    res.setHeader('Allow', 'POST');
+    res.status(405).json({
+      jsonrpc: '2.0',
+      id: null,
+      error: { code: -32000, message: 'Method Not Allowed. Send MCP JSON-RPC requests via HTTP POST.' },
+    });
+  });
+  app.delete('/api/mcp', (_req, res) => {
+    res.setHeader('Allow', 'POST');
+    res.status(405).json({
+      jsonrpc: '2.0',
+      id: null,
+      error: { code: -32000, message: 'Method Not Allowed. Stateless server does not hold persistent sessions.' },
+    });
+  });
+
+  // Streamable HTTP Remote MCP endpoint (strictly Bearer atr_agent_..., never query-string tokens)
+  app.post('/api/mcp', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Vary', 'Authorization');
+    // Explicitly reject tokens passed via URL query strings
+    if (req.query.api_key || req.query.token || req.query.key || req.query.access_token) {
+      res.status(400).json({
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32600, message: 'Pass the agent key via Authorization: Bearer header, never in the URL.' },
+      });
+      return;
+    }
+
+    const ip = getClientIp(req);
+    const ipRl = await checkCardScanRateLimitPersistent(`mcp_ip:${ip}`, 240);
+    if (!ipRl.allowed) {
+      res.setHeader('Retry-After', String(ipRl.retryAfterSec));
+      res.status(429).json({
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32029, message: 'Too many requests from this IP.' },
+      });
+      return;
+    }
+
+    const authHeader = String(req.headers.authorization || '');
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const deps = {
+      getAdminClient: getMcpAdminClient,
+      verifyAutoIdToken: (token: string) => verifyAutoIdToken(token) as Record<string, unknown>,
+      publicOrigin: resolvePublicOrigin(req),
+    };
+
+    const authResult = await authenticateAgentKey(bearer, deps);
+    if (!authResult.ok) {
+      const origin = resolvePublicOrigin(req);
+      if (authResult.status === 401 && origin) {
+        res.setHeader(
+          'WWW-Authenticate',
+          `Bearer realm="atrium-mcp", resource_metadata="${origin}/.well-known/oauth-protected-resource"`
+        );
+      } else if (authResult.status === 401) {
+        res.setHeader('WWW-Authenticate', 'Bearer realm="atrium-mcp"');
+      }
+      res.status(authResult.status).json({
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32001, message: authResult.message, data: { code: authResult.code } },
+      });
+      return;
+    }
+
+    const clientAgent = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : undefined;
+
+    // Support bounded JSON-RPC 2.0 batch requests (max 10 items) per MCP Streamable HTTP spec
+    if (Array.isArray(req.body)) {
+      if (req.body.length === 0 || req.body.length > 10) {
+        res.status(400).json({
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32600, message: 'JSON-RPC batch must contain between 1 and 10 items.' },
+        });
+        return;
+      }
+      const batchResponses: Record<string, unknown>[] = [];
+      let maxStatus = 200;
+      for (const item of req.body) {
+        const one = await handleMcpJsonRpcRequest({
+          rawBody: item,
+          ctx: authResult.ctx,
+          clientAgent,
+          deps,
+        });
+        if (one.headers) {
+          for (const [k, v] of Object.entries(one.headers)) {
+            res.setHeader(k, v);
+          }
+        }
+        if (one.status === 429) maxStatus = 429;
+        if (one.status !== 202 && one.body !== null) {
+          batchResponses.push(one.body);
+        }
+      }
+      if (batchResponses.length === 0) {
+        res.status(202).end();
+        return;
+      }
+      res.status(maxStatus).json(batchResponses);
+      return;
+    }
+
+    const mcpResp = await handleMcpJsonRpcRequest({
+      rawBody: req.body,
+      ctx: authResult.ctx,
+      clientAgent,
+      deps,
+    });
+    if (mcpResp.headers) {
+      for (const [k, v] of Object.entries(mcpResp.headers)) {
+        res.setHeader(k, v);
+      }
+    }
+    if (mcpResp.status === 202 || mcpResp.body === null) {
+      res.status(202).end();
+      return;
+    }
+    res.status(mcpResp.status).json(mcpResp.body);
+  });
+
+  // Owner-only: category-aware presets & blocked capabilities summary
+  app.get('/api/integrations/ai-agent/presets', requireOwnerSession, async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : '';
+      if (!businessId) {
+        res.status(400).json({ ok: false, errorCode: 'invalid_input', error: 'businessId is required.' });
+        return;
+      }
+      const authz = await resolveBusinessAuthorization({ req, businessId });
+      if (!authz.allowed) {
+        res.status(authz.statusCode || 403).json({ ok: false, errorCode: authz.errorCode, error: authz.error });
+        return;
+      }
+      const admin = getMcpAdminClient();
+      if (!admin) {
+        res.status(503).json({ ok: false, errorCode: 'service_unavailable', error: 'Server database is not configured.' });
+        return;
+      }
+      const { data: biz } = await admin
+        .from('businesses')
+        .select('id, name, category')
+        .eq('id', businessId)
+        .maybeSingle();
+      const category = String(biz?.category || 'pos_inventory');
+      const origin = resolvePublicOrigin(req);
+      res.json({
+        ok: true,
+        category,
+        sensitiveVertical: shouldRedactExternalNotificationText(category),
+        mcpEndpoint: `${origin}/api/mcp`,
+        protocolVersion: MCP_PROTOCOL_VERSION,
+        presets: buildAgentPresetsForCategory(category),
+        availableScopes: Array.from(ALLOWED_AGENT_SCOPES),
+        blockedCapabilities: BLOCKED_AGENT_CAPABILITIES,
+      });
+    } catch (err) {
+      console.error('[AI Agent Presets GET] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'server_error', error: 'Unable to load AI agent presets.' });
+    }
+  });
+
+  // Owner-only: list agent keys (NEVER returns key_hash)
+  app.get('/api/integrations/ai-agent/keys', requireOwnerSession, async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : '';
+      if (!businessId) {
+        res.status(400).json({ ok: false, errorCode: 'invalid_input', error: 'businessId is required.' });
+        return;
+      }
+      const authz = await resolveBusinessAuthorization({ req, businessId });
+      if (!authz.allowed) {
+        res.status(authz.statusCode || 403).json({ ok: false, errorCode: authz.errorCode, error: authz.error });
+        return;
+      }
+      const admin = getMcpAdminClient();
+      if (!admin) {
+        res.status(503).json({ ok: false, errorCode: 'service_unavailable', error: 'Server database is not configured.' });
+        return;
+      }
+      const { data: rows, error } = await admin
+        .from('platform_api_keys')
+        .select(
+          'id, account_id, business_id, branch_id, label, key_prefix, scopes, rate_limit_per_minute, mask_pii, preset_key, status, expires_at, last_used_at, revoked_at, created_at, updated_at'
+        )
+        .eq('business_id', businessId)
+        .is('deleted_at', null)
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (error) {
+        res.status(500).json({ ok: false, errorCode: 'db_error', error: 'Unable to load AI agent keys.' });
+        return;
+      }
+
+      // Compute today's allowed/blocked counts in a single bounded query
+      const startOfDayIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const countsByKey = new Map<string, { callsToday: number; blockedToday: number }>();
+      try {
+        const { data: logRows } = await admin
+          .from('agent_tool_audit_logs')
+          .select('api_key_id, outcome')
+          .eq('business_id', businessId)
+          .gte('occurred_at', startOfDayIso)
+          .limit(2000);
+        for (const lr of Array.isArray(logRows) ? logRows : []) {
+          const kid = String(lr.api_key_id || '');
+          if (!kid) continue;
+          const prev = countsByKey.get(kid) || { callsToday: 0, blockedToday: 0 };
+          prev.callsToday += 1;
+          if (lr.outcome !== 'allowed') prev.blockedToday += 1;
+          countsByKey.set(kid, prev);
+        }
+      } catch {
+        // Non-fatal if audit migration isn't applied yet
+      }
+
+      const keys = (Array.isArray(rows) ? rows : []).map((r: any) => {
+        const stats = countsByKey.get(String(r.id)) || { callsToday: 0, blockedToday: 0 };
+        return {
+          id: String(r.id),
+          accountId: String(r.account_id || ''),
+          businessId: String(r.business_id || ''),
+          branchId: r.branch_id ? String(r.branch_id) : undefined,
+          label: String(r.label || ''),
+          keyPrefix: String(r.key_prefix || ''),
+          scopes: Array.isArray(r.scopes) ? r.scopes : [],
+          rateLimitPerMinute: Number(r.rate_limit_per_minute ?? 60),
+          maskPii: r.mask_pii !== false,
+          presetKey: r.preset_key ? String(r.preset_key) : undefined,
+          status: r.status === 'revoked' ? 'revoked' : 'active',
+          expiresAt: r.expires_at || undefined,
+          lastUsedAt: r.last_used_at || undefined,
+          revokedAt: r.revoked_at || undefined,
+          createdAt: String(r.created_at || ''),
+          updatedAt: String(r.updated_at || ''),
+          callsToday: stats.callsToday,
+          blockedToday: stats.blockedToday,
+        };
+      });
+
+      res.json({ ok: true, keys });
+    } catch (err) {
+      console.error('[AI Agent Keys GET] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'server_error', error: 'Unable to load AI agent keys.' });
+    }
+  });
+
+  // Owner-only: create scoped AI agent key (requires recent password step-up token)
+  app.post('/api/integrations/ai-agent/keys', requireOwnerSession, async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const parsed = CreateAgentKeySchema.safeParse(req.body || {});
+      if (!parsed.success) {
+        res.status(400).json({ ok: false, errorCode: 'invalid_input', error: 'Please check the agent configuration fields.' });
+        return;
+      }
+      const { businessId, branchId, label, presetKey, scopes, rateLimitPerMinute, expiresInDays, maskPii, stepUpToken } =
+        parsed.data;
+
+      const authz = await resolveBusinessAuthorization({ req, businessId, branchId: branchId || null });
+      if (!authz.allowed) {
+        res.status(authz.statusCode || 403).json({ ok: false, errorCode: authz.errorCode, error: authz.error });
+        return;
+      }
+
+      const authedReq = req as AuthedRequest;
+      const stepCheck = verifyStepUpToken(stepUpToken, businessId, authedReq.authUserId);
+      if (!stepCheck.valid) {
+        res.status(403).json({
+          ok: false,
+          errorCode: 'step_up_required',
+          error: 'Please confirm your account password to create an AI agent key.',
+        });
+        return;
+      }
+
+      const safeScopes = Array.from(
+        new Set(scopes.filter((s) => ALLOWED_AGENT_SCOPES.has(s as any)))
+      );
+      if (safeScopes.length === 0) {
+        res.status(400).json({ ok: false, errorCode: 'invalid_scopes', error: 'Select at least one valid permission.' });
+        return;
+      }
+
+      const admin = getMcpAdminClient();
+      if (!admin) {
+        res.status(503).json({ ok: false, errorCode: 'service_unavailable', error: 'Server database is not configured.' });
+        return;
+      }
+
+      // Fetch real business account_id & validate optional branch belongs to business
+      const { data: biz, error: bizErr } = await admin
+        .from('businesses')
+        .select('id, account_id, is_active, deleted_at')
+        .eq('id', businessId)
+        .maybeSingle();
+      if (bizErr || !biz || biz.deleted_at || biz.is_active === false) {
+        res.status(404).json({ ok: false, errorCode: 'business_not_found', error: 'Workspace not found or inactive.' });
+        return;
+      }
+      if (branchId) {
+        const { data: br } = await admin
+          .from('branches')
+          .select('id, business_id, is_active, deleted_at')
+          .eq('id', branchId)
+          .maybeSingle();
+        if (!br || br.deleted_at || br.is_active === false || br.business_id !== businessId) {
+          res.status(400).json({ ok: false, errorCode: 'invalid_branch', error: 'Selected branch is invalid or inactive.' });
+          return;
+        }
+      }
+
+      // Cap active keys per workspace to prevent credential sprawl
+      const { count: activeCount } = await admin
+        .from('platform_api_keys')
+        .select('id', { count: 'exact', head: true })
+        .eq('business_id', businessId)
+        .eq('status', 'active')
+        .is('deleted_at', null);
+      if (Number(activeCount ?? 0) >= 25) {
+        res.status(409).json({
+          ok: false,
+          errorCode: 'key_limit_reached',
+          error: 'Maximum of 25 active AI agent keys per workspace. Revoke an unused key first.',
+        });
+        return;
+      }
+
+      const generated = generateAgentApiKey();
+      const nowIso = new Date().toISOString();
+      const expiresAtIso = new Date(Date.now() + expiresInDays * 86_400_000).toISOString();
+
+      const { data: inserted, error: insertErr } = await admin
+        .from('platform_api_keys')
+        .insert({
+          account_id: biz.account_id,
+          business_id: businessId,
+          branch_id: branchId || null,
+          label,
+          key_prefix: generated.keyPrefix,
+          key_hash: generated.keyHash,
+          scopes: safeScopes,
+          rate_limit_per_minute: rateLimitPerMinute,
+          mask_pii: maskPii,
+          preset_key: presetKey,
+          status: 'active',
+          expires_at: expiresAtIso,
+          created_at: nowIso,
+          updated_at: nowIso,
+        })
+        .select(
+          'id, account_id, business_id, branch_id, label, key_prefix, scopes, rate_limit_per_minute, mask_pii, preset_key, status, expires_at, created_at, updated_at'
+        )
+        .single();
+
+      if (insertErr || !inserted) {
+        console.error('[AI Agent Key POST] insert error:', redactSecrets(insertErr?.message || 'unknown'));
+        res.status(500).json({ ok: false, errorCode: 'db_error', error: 'Unable to save AI agent key.' });
+        return;
+      }
+
+      const origin = resolvePublicOrigin(req);
+      res.status(201).json({
+        ok: true,
+        // Shown ONCE ONLY — server stores SHA-256 hash only
+        plaintextKey: generated.plaintextKey,
+        mcpEndpoint: `${origin}/api/mcp`,
+        key: {
+          id: String(inserted.id),
+          accountId: String(inserted.account_id),
+          businessId: String(inserted.business_id),
+          branchId: inserted.branch_id ? String(inserted.branch_id) : undefined,
+          label: String(inserted.label),
+          keyPrefix: String(inserted.key_prefix),
+          scopes: Array.isArray(inserted.scopes) ? inserted.scopes : safeScopes,
+          rateLimitPerMinute: Number(inserted.rate_limit_per_minute ?? rateLimitPerMinute),
+          maskPii: inserted.mask_pii !== false,
+          presetKey: inserted.preset_key ? String(inserted.preset_key) : undefined,
+          status: 'active',
+          expiresAt: inserted.expires_at || expiresAtIso,
+          createdAt: String(inserted.created_at || nowIso),
+          updatedAt: String(inserted.updated_at || nowIso),
+          callsToday: 0,
+          blockedToday: 0,
+        },
+      });
+    } catch (err) {
+      console.error('[AI Agent Key POST] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'server_error', error: 'Unable to create AI agent key.' });
+    }
+  });
+
+  // Owner-only: instant key revocation + immediate cache eviction
+  app.post('/api/integrations/ai-agent/keys/:keyId/revoke', requireOwnerSession, async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const keyId = String(req.params.keyId || '').trim();
+      const businessId = typeof req.body?.businessId === 'string' ? req.body.businessId.trim() : '';
+      if (!keyId || !businessId) {
+        res.status(400).json({ ok: false, errorCode: 'invalid_input', error: 'keyId and businessId are required.' });
+        return;
+      }
+      const authz = await resolveBusinessAuthorization({ req, businessId });
+      if (!authz.allowed) {
+        res.status(authz.statusCode || 403).json({ ok: false, errorCode: authz.errorCode, error: authz.error });
+        return;
+      }
+      const admin = getMcpAdminClient();
+      if (!admin) {
+        res.status(503).json({ ok: false, errorCode: 'service_unavailable', error: 'Server database is not configured.' });
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const { data: updated, error } = await admin
+        .from('platform_api_keys')
+        .update({ status: 'revoked', revoked_at: nowIso, updated_at: nowIso })
+        .eq('id', keyId)
+        .eq('business_id', businessId)
+        .select('id, status, revoked_at')
+        .maybeSingle();
+      if (error || !updated) {
+        res.status(404).json({ ok: false, errorCode: 'key_not_found', error: 'AI agent key not found.' });
+        return;
+      }
+      evictAgentKeyCache(keyId);
+      res.json({ ok: true, id: String(updated.id), status: 'revoked', revokedAt: updated.revoked_at || nowIso });
+    } catch (err) {
+      console.error('[AI Agent Key REVOKE] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'server_error', error: 'Unable to revoke AI agent key.' });
+    }
+  });
+
+  // Owner-only: paginated agent activity log
+  app.get('/api/integrations/ai-agent/logs', requireOwnerSession, async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : '';
+      const keyId = typeof req.query.keyId === 'string' ? req.query.keyId.trim() : '';
+      const outcome = typeof req.query.outcome === 'string' ? req.query.outcome.trim() : 'all';
+      const limit = Math.min(100, Math.max(1, Number(req.query.limit || 40)));
+      if (!businessId) {
+        res.status(400).json({ ok: false, errorCode: 'invalid_input', error: 'businessId is required.' });
+        return;
+      }
+      const authz = await resolveBusinessAuthorization({ req, businessId });
+      if (!authz.allowed) {
+        res.status(authz.statusCode || 403).json({ ok: false, errorCode: authz.errorCode, error: authz.error });
+        return;
+      }
+      const admin = getMcpAdminClient();
+      if (!admin) {
+        res.status(503).json({ ok: false, errorCode: 'service_unavailable', error: 'Server database is not configured.' });
+        return;
+      }
+      let q = admin
+        .from('agent_tool_audit_logs')
+        .select('id, api_key_id, key_prefix, branch_id, tool_name, outcome, latency_ms, row_count, cost_units, error_code, client_agent, occurred_at')
+        .eq('business_id', businessId)
+        .order('occurred_at', { ascending: false })
+        .limit(limit);
+      if (keyId) q = q.eq('api_key_id', keyId);
+      if (outcome === 'allowed') q = q.eq('outcome', 'allowed');
+      else if (outcome === 'blocked') q = q.in('outcome', ['denied_scope', 'denied_branch', 'denied_module', 'denied_subscription', 'invalid_input', 'conflict']);
+      else if (outcome === 'conflict') q = q.eq('outcome', 'conflict');
+      else if (outcome === 'rate_limited') q = q.eq('outcome', 'rate_limited');
+      else if (outcome === 'error') q = q.eq('outcome', 'error');
+
+      const { data, error } = await q;
+      if (error) {
+        const missing = error.code === '42P01' || error.code === 'PGRST205';
+        res.json({ ok: true, logs: [], migrationPending: missing });
+        return;
+      }
+      const logs = (Array.isArray(data) ? data : []).map((r: any) => ({
+        id: String(r.id),
+        apiKeyId: r.api_key_id ? String(r.api_key_id) : undefined,
+        keyPrefix: r.key_prefix ? String(r.key_prefix) : undefined,
+        branchId: r.branch_id ? String(r.branch_id) : undefined,
+        toolName: String(r.tool_name || ''),
+        outcome: String(r.outcome || 'allowed'),
+        latencyMs: Number(r.latency_ms ?? 0),
+        rowCount: Number(r.row_count ?? 0),
+        costUnits: Number(r.cost_units ?? 1),
+        errorCode: r.error_code ? String(r.error_code) : undefined,
+        clientAgent: r.client_agent ? String(r.client_agent) : undefined,
+        occurredAt: String(r.occurred_at || ''),
+      }));
+      res.json({ ok: true, logs });
+    } catch (err) {
+      console.error('[AI Agent Logs GET] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, errorCode: 'server_error', error: 'Unable to load activity logs.' });
+    }
+  });
+
+  // =========================================================================
+  // CANVA-LEVEL DESIGN MCP — PREVIEW, HISTORY/UNDO & ATOMIC PUBLISH APPROVAL
+  // =========================================================================
+
+  // Private short-lived draft preview (revocation-aware, noindex, no-store, strict CSP)
+  app.get('/api/mcp/design-preview/:token', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+    );
+    const token = String(req.params.token || '').trim();
+    if (!token || !/^dprv_[A-Za-z0-9_-]{24,64}$/.test(token)) {
+      res.status(404).type('text/plain').send('Preview link not found or expired.');
+      return;
+    }
+    const admin = getMcpAdminClient();
+    if (!admin) {
+      res.status(503).type('text/plain').send('Preview service unavailable.');
+      return;
+    }
+    try {
+      const tokenHash = hashPreviewToken(token);
+      const { data: tx, error } = await admin
+        .from('agent_design_transactions')
+        .select('id, api_key_id, business_id, business_category, surface, base_version, status, preview_expires_at, working_snapshot, diff_summary')
+        .eq('preview_token_hash', tokenHash)
+        .eq('status', 'open')
+        .maybeSingle();
+
+      if (error || !tx) {
+        res.status(404).type('text/plain').send('Preview link is invalid, already committed, or expired.');
+        return;
+      }
+      if (!tx.preview_expires_at || Date.parse(String(tx.preview_expires_at)) <= Date.now()) {
+        res.status(410).type('text/plain').send('Preview link has expired.');
+        return;
+      }
+      // Verify the issuing API key is still active (revoking key kills preview immediately!)
+      const { data: keyRow } = await admin
+        .from('platform_api_keys')
+        .select('status, expires_at, deleted_at')
+        .eq('id', tx.api_key_id)
+        .maybeSingle();
+      if (
+        !keyRow ||
+        keyRow.deleted_at ||
+        keyRow.status !== 'active' ||
+        (keyRow.expires_at && Date.parse(String(keyRow.expires_at)) <= Date.now())
+      ) {
+        res.status(410).type('text/plain').send('Preview link was revoked.');
+        return;
+      }
+      const { data: biz } = await admin
+        .from('businesses')
+        .select('name, display_name')
+        .eq('id', tx.business_id)
+        .maybeSingle();
+      const langParam = String(req.query.lang || 'fr');
+      const lang = langParam === 'ar' ? 'ar' : langParam === 'en' ? 'en' : 'fr';
+      const html = renderDesignPreviewHtml({
+        surface: tx.surface as DesignSurface,
+        businessName: String(biz?.display_name || biz?.name || 'Workspace'),
+        category: String(tx.business_category || 'pos_inventory'),
+        baseVersion: Number(tx.base_version || 1),
+        workingSnapshot: (tx.working_snapshot || {}) as Record<string, unknown>,
+        diffSummary: Array.isArray(tx.diff_summary) ? (tx.diff_summary as DesignDiffItem[]) : [],
+        expiresAtIso: String(tx.preview_expires_at),
+        lang,
+      });
+      res.status(200).type('text/html; charset=utf-8').send(html);
+    } catch (err) {
+      console.error('[Design Preview] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).type('text/plain').send('Unable to render preview.');
+    }
+  });
+
+  // Owner/Tenant authenticated: list immutable design snapshots for Studio History Drawer
+  app.get('/api/mcp/design-history', requireValidUserIfConfigured, async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : '';
+      const surface = typeof req.query.surface === 'string' ? req.query.surface.trim() : '';
+      const targetId = typeof req.query.targetId === 'string' ? req.query.targetId.trim() : 'default';
+      if (!businessId || !['website_site', 'print_template', 'card_branding'].includes(surface)) {
+        res.status(400).json({ ok: false, error: 'Valid businessId and surface are required.' });
+        return;
+      }
+      const authz = await resolveBusinessAuthorization({ req, businessId });
+      if (!authz.allowed) {
+        res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied.' });
+        return;
+      }
+      const admin = getMcpAdminClient();
+      if (!admin) {
+        res.status(503).json({ ok: false, error: 'Server database is not configured.' });
+        return;
+      }
+      const { data, error } = await admin
+        .from('agent_design_snapshots')
+        .select('id, version_number, author_type, author_label, api_key_prefix, summary, diff_summary, restored_from_snapshot_id, created_at')
+        .eq('business_id', businessId)
+        .eq('surface', surface)
+        .eq('target_id', targetId)
+        .order('created_at', { ascending: false })
+        .limit(25);
+      if (error) {
+        const missing = error.code === '42P01' || error.code === 'PGRST205';
+        res.json({ ok: true, snapshots: [], migrationPending: missing });
+        return;
+      }
+      res.json({
+        ok: true,
+        snapshots: (Array.isArray(data) ? data : []).map((s: any) => ({
+          id: String(s.id),
+          versionNumber: Number(s.version_number || 1),
+          authorType: String(s.author_type || 'ai_agent'),
+          authorLabel: String(s.author_label || 'AI Agent'),
+          apiKeyPrefix: s.api_key_prefix ? String(s.api_key_prefix) : undefined,
+          summary: String(s.summary || ''),
+          diffSummary: Array.isArray(s.diff_summary) ? s.diff_summary : [],
+          restoredFromSnapshotId: s.restored_from_snapshot_id ? String(s.restored_from_snapshot_id) : undefined,
+          createdAt: String(s.created_at || ''),
+        })),
+      });
+    } catch (err) {
+      console.error('[Design History GET] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, error: 'Unable to load design history.' });
+    }
+  });
+
+  // Owner-authenticated: 1-click Undo creating a brand-new immutable version
+  app.post('/api/mcp/design-history/:snapshotId/restore', requireOwnerSession, async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const snapshotId = String(req.params.snapshotId || '').trim();
+      const businessId = typeof req.body?.businessId === 'string' ? req.body.businessId.trim() : '';
+      if (!UUID_RE.test(snapshotId) || !businessId) {
+        res.status(400).json({ ok: false, error: 'Valid snapshotId and businessId are required.' });
+        return;
+      }
+      const authz = await resolveBusinessAuthorization({ req, businessId });
+      if (!authz.allowed || !authz.ownerUserId) {
+        res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied.' });
+        return;
+      }
+      if (!UUID_RE.test(authz.ownerUserId)) {
+        res.status(400).json({ ok: false, error: 'Authenticated owner account ID is invalid for restore.' });
+        return;
+      }
+      const admin = getMcpAdminClient();
+      if (!admin) {
+        res.status(503).json({ ok: false, error: 'Server database is not configured.' });
+        return;
+      }
+      const { data: snap } = await admin
+        .from('agent_design_snapshots')
+        .select('*')
+        .eq('id', snapshotId)
+        .eq('business_id', businessId)
+        .maybeSingle();
+      if (!snap) {
+        res.status(404).json({ ok: false, error: 'Snapshot not found.' });
+        return;
+      }
+      const surface = String(snap.surface) as DesignSurface;
+      const targetId = String(snap.target_id);
+      let baseVersion = 1;
+      if (surface === 'website_site') {
+        const { data: row } = await admin.from('sites').select('version').eq('id', targetId).eq('business_id', businessId).maybeSingle();
+        baseVersion = Math.max(1, Number(row?.version ?? 1));
+      } else if (surface === 'print_template') {
+        const { data: row } = await admin.from('platform_print_templates').select('version').eq('id', targetId).eq('business_id', businessId).maybeSingle();
+        baseVersion = Math.max(1, Number(row?.version ?? 1));
+      } else {
+        const { data: row } = await admin.from('business_configs').select('version').eq('business_id', businessId).maybeSingle();
+        baseVersion = Math.max(1, Number(row?.version ?? 1));
+      }
+      const cleanSnap = stripReservedDraftKeys((snap.snapshot || {}) as Record<string, unknown>);
+      const { data: bizMeta } = await admin.from('businesses').select('category').eq('id', businessId).maybeSingle();
+      const { data: txRow, error: txErr } = await admin
+        .from('agent_design_transactions')
+        .insert({
+          account_id: String(snap.account_id),
+          business_id: businessId,
+          branch_id: snap.branch_id || null,
+          api_key_id: authz.ownerUserId,
+          key_prefix: 'owner',
+          surface,
+          target_id: targetId,
+          business_category: String(bizMeta?.category || 'pos_inventory'),
+          base_version: baseVersion,
+          create_new: false,
+          base_snapshot: cleanSnap,
+          working_snapshot: cleanSnap,
+          operations_log: ['owner_restore'],
+          diff_summary: [{ path: '*', before: `v${baseVersion}`, after: `restored v${snap.version_number}`, label: 'Restored by owner' }],
+          operation_count: 1,
+          patch_bytes: measureAiJsonBytes(cleanSnap),
+          status: 'open',
+          expires_at: new Date(Date.now() + DESIGN_TX_TTL_MS).toISOString(),
+        })
+        .select('id')
+        .single();
+      if (txErr || !txRow) {
+        res.status(500).json({ ok: false, error: 'Unable to open restore session.' });
+        return;
+      }
+      if (typeof admin.rpc !== 'function') {
+        res.status(503).json({ ok: false, error: 'Atomic restore RPC is unavailable.' });
+        return;
+      }
+      const { data: rpcRes, error: rpcErr } = await admin.rpc('commit_agent_design_transaction', {
+        p_tx_id: txRow.id,
+        p_account_id: String(snap.account_id),
+        p_business_id: businessId,
+        p_branch_id: snap.branch_id || null,
+        p_api_key_id: authz.ownerUserId,
+        p_key_prefix: 'owner',
+        p_author_label: 'Owner',
+        p_summary: `Restored v${snap.version_number}`,
+      });
+      if (rpcErr || !rpcRes?.ok) {
+        res.status(rpcRes?.errorCode === 'conflict_stale_version' ? 409 : 500).json({
+          ok: false,
+          errorCode: rpcRes?.errorCode || rpcErr?.code || 'restore_failed',
+          error: 'Could not restore snapshot (design may have been modified concurrently).',
+        });
+        return;
+      }
+      res.json({ ok: true, result: rpcRes });
+    } catch (err) {
+      console.error('[Design Restore] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, error: 'Unable to restore snapshot.' });
+    }
+  });
+
+  // Owner-authenticated: list pending AI website publish requests
+  app.get('/api/mcp/design-approvals', requireOwnerSession, async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const businessId = typeof req.query.businessId === 'string' ? req.query.businessId.trim() : '';
+      if (!businessId) {
+        res.status(400).json({ ok: false, error: 'businessId is required.' });
+        return;
+      }
+      const authz = await resolveBusinessAuthorization({ req, businessId });
+      if (!authz.allowed) {
+        res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied.' });
+        return;
+      }
+      const admin = getMcpAdminClient();
+      if (!admin) {
+        res.status(503).json({ ok: false, error: 'Server database is not configured.' });
+        return;
+      }
+      const { data, error } = await admin
+        .from('platform_approval_requests')
+        .select('id, entity_id, entity_label, reason, status, requested_by_name, decided_by_name, decision_note, created_at, decided_at')
+        .eq('business_id', businessId)
+        .eq('action_scope', 'design:publish_website')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) {
+        res.json({ ok: true, approvals: [] });
+        return;
+      }
+      res.json({
+        ok: true,
+        approvals: (Array.isArray(data) ? data : []).map((r: any) => ({
+          id: String(r.id),
+          siteId: String(r.entity_id || ''),
+          label: String(r.entity_label || ''),
+          reason: String(r.reason || ''),
+          status: String(r.status || 'pending'),
+          requestedByName: String(r.requested_by_name || 'AI Agent'),
+          createdAt: String(r.created_at || ''),
+        })),
+      });
+    } catch (err) {
+      console.error('[Design Approvals GET] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, error: 'Unable to load publish approvals.' });
+    }
+  });
+
+  // Owner-authenticated: atomic fail-closed Approve & Publish (or Reject)
+  const inFlightDesignApprovalIds = new Set<string>();
+  app.post('/api/mcp/design-approvals/:requestId/decide', requireOwnerSession, async (req, res) => {
+    const reqIdForLock = String(req.params.requestId || '').trim();
+    if (inFlightDesignApprovalIds.has(reqIdForLock)) {
+      res.status(409).json({ ok: false, error: 'This approval decision is already being processed.' });
+      return;
+    }
+    inFlightDesignApprovalIds.add(reqIdForLock);
+    try {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const requestId = reqIdForLock;
+      const decision = String(req.body?.decision || '').trim();
+      const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 300) : null;
+      const businessId = typeof req.body?.businessId === 'string' ? req.body.businessId.trim() : '';
+
+      if (!UUID_RE.test(requestId) || !businessId || !['approved', 'rejected'].includes(decision)) {
+        res.status(400).json({ ok: false, error: 'Valid requestId, businessId, and decision are required.' });
+        return;
+      }
+      const authz = await resolveBusinessAuthorization({ req, businessId });
+      if (!authz.allowed || !authz.ownerUserId) {
+        res.status(authz.statusCode || 403).json({ ok: false, error: authz.error || 'Access denied.' });
+        return;
+      }
+      const admin = getMcpAdminClient();
+      if (!admin) {
+        res.status(503).json({ ok: false, error: 'Server database is not configured.' });
+        return;
+      }
+      const { data: approval } = await admin
+        .from('platform_approval_requests')
+        .select('*')
+        .eq('id', requestId)
+        .eq('business_id', businessId)
+        .eq('action_scope', 'design:publish_website')
+        .maybeSingle();
+
+      if (!approval) {
+        res.status(404).json({ ok: false, error: 'Publish approval request not found.' });
+        return;
+      }
+      if (approval.status !== 'pending') {
+        res.status(409).json({ ok: false, error: `Approval is already ${approval.status}.` });
+        return;
+      }
+
+      if (decision === 'rejected') {
+        const { data: rejectedRow, error: rejectErr } = await admin
+          .from('platform_approval_requests')
+          .update({
+            status: 'rejected',
+            decided_by_name: 'Owner',
+            decision_note: note,
+            decided_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', requestId)
+          .eq('status', 'pending')
+          .select('id')
+          .maybeSingle();
+        if (rejectErr) {
+          res.status(500).json({ ok: false, error: 'Unable to reject publish approval.' });
+          return;
+        }
+        if (!rejectedRow) {
+          res.status(409).json({ ok: false, error: 'Approval was already decided concurrently.' });
+          return;
+        }
+        res.json({ ok: true, status: 'rejected' });
+        return;
+      }
+
+      const { data: bizCatRow } = await admin.from('businesses').select('category').eq('id', businessId).maybeSingle();
+      // FAIL-CLOSED entitlement check before publishing live
+      const writeGate = await verifyDesignWriteAllowed(
+        admin as AgentDbClientLike,
+        {
+          apiKeyId: 'owner-approval',
+          keyPrefix: 'owner',
+          keyLabel: 'Owner',
+          accountId: String(approval.account_id),
+          businessId,
+          branchId: approval.branch_id || null,
+          category: (bizCatRow?.category || 'pos_inventory') as any,
+          businessName: '',
+          scopes: new Set(),
+          rateLimitPerMinute: 60,
+          maskPii: true,
+          disabledModules: new Set(),
+          isSensitiveVertical: false,
+        },
+        { requireWebsiteFeature: true }
+      );
+      if (!writeGate.allowed) {
+        res.status(writeGate.statusCode).json({
+          ok: false,
+          errorCode: writeGate.errorCode,
+          error: writeGate.message,
+        });
+        return;
+      }
+
+      const siteId = String(approval.entity_id || '');
+      const { data: siteRow } = await admin
+        .from('sites')
+        .select('*')
+        .eq('id', siteId)
+        .eq('business_id', businessId)
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (!siteRow) {
+        res.status(404).json({ ok: false, error: 'Target website no longer exists.' });
+        return;
+      }
+
+      // Guard against stale approval if draft changed after request
+      const versionMatch = /\(v(\d+)\)/.exec(String(approval.entity_label || ''));
+      const requestedVersion = versionMatch ? Number(versionMatch[1]) : null;
+      const liveDraftVersion = Math.max(1, Number(siteRow.version ?? 1));
+      if (requestedVersion !== null && requestedVersion !== liveDraftVersion) {
+        res.status(409).json({
+          ok: false,
+          errorCode: 'approval_draft_changed',
+          error: `Draft changed from v${requestedVersion} to v${liveDraftVersion} since this request was created. Review the latest draft before publishing.`,
+        });
+        return;
+      }
+
+      const hydrated = await hydrateSingleSiteFromSupabase(siteId);
+      if (!hydrated) {
+        res.status(404).json({ ok: false, error: 'Unable to load website snapshot for publishing.' });
+        return;
+      }
+      const nextVerNum = (hydrated.versions?.reduce((m, v) => Math.max(m, v.versionNumber), 0) || 0) + 1;
+      const publishedId = crypto.randomUUID();
+      const publishedAtIso = new Date().toISOString();
+      const publishDraft = stripReservedDraftKeys((siteRow.draft_content || {}) as Record<string, unknown>);
+      const nextPublishedRecord: BusinessSiteRecord = {
+        ...hydrated,
+        status: 'published',
+        publishedVersionId: publishedId,
+        publishedVersionNumber: nextVerNum,
+        publishedAt: publishedAtIso,
+        draftContent: {
+          ...hydrated.draftContent,
+          ...publishDraft,
+        } as BusinessSiteRecord['draftContent'],
+        versions: [
+          {
+            id: publishedId,
+            siteId,
+            versionNumber: nextVerNum,
+            snapshot: {
+              businessName: hydrated.businessName,
+              draftContent: publishDraft,
+            } as any,
+            publishedByStaffId: null,
+            publishedAt: publishedAtIso,
+          },
+          ...(hydrated.versions || []),
+        ].slice(0, 20),
+      };
+
+      const syncRes = await syncPublicSiteSnapshotToServerAsync(nextPublishedRecord);
+      if (!syncRes.persisted) {
+        res.status(500).json({ ok: false, error: syncRes.error || 'Failed to publish site snapshot.' });
+        return;
+      }
+
+      // Only mark approved AFTER live publish succeeds!
+      const { data: approvedRow, error: approveErr } = await admin
+        .from('platform_approval_requests')
+        .update({
+          status: 'approved',
+          decided_by_name: 'Owner',
+          decision_note: note || `Published live as v${nextVerNum}`,
+          decided_at: publishedAtIso,
+          updated_at: publishedAtIso,
+        })
+        .eq('id', requestId)
+        .eq('status', 'pending')
+        .select('id')
+        .maybeSingle();
+      if (approveErr) {
+        res.status(500).json({ ok: false, error: 'Published live, but failed to record approval status.' });
+        return;
+      }
+      if (!approvedRow) {
+        res.status(409).json({ ok: false, error: 'Approval was already decided concurrently.' });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        status: 'approved',
+        siteId,
+        publishedVersionId: publishedId,
+        publishedVersionNumber: nextVerNum,
+        publishedAt: publishedAtIso,
+      });
+    } catch (err) {
+      console.error('[Design Approval Decide] error:', redactSecrets(err instanceof Error ? err.message : String(err)));
+      res.status(500).json({ ok: false, error: 'Unable to publish approved website draft.' });
+    } finally {
+      inFlightDesignApprovalIds.delete(reqIdForLock);
     }
   });
 

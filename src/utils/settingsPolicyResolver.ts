@@ -50,13 +50,17 @@ export function isRemindersEligibleCategory(
 }
 
 export function isPlatformApiVisibleForCategory(
+  _category: BusinessCategory | string | undefined
+): boolean {
+  return true;
+}
+
+export function isPlatformGovernanceEligibleCategory(
   category: BusinessCategory | string | undefined
 ): boolean {
   const cat = normalizeCategoryKey(category);
   return cat !== 'freelance_solo';
 }
-
-export const isPlatformGovernanceEligibleCategory = isPlatformApiVisibleForCategory;
 
 export function isBranchesDevicesVisibleForCategory(
   category: BusinessCategory | string | undefined,

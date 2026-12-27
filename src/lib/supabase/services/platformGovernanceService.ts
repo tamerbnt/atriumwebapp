@@ -168,9 +168,12 @@ export function mapApiKeyFromDb(row: any): PlatformApiKey {
     branchId: row.branch_id || undefined,
     label: row.label || '',
     keyPrefix: row.key_prefix || '',
-    keyHash: row.key_hash || '',
+    // Never leak key_hash into browser state; verification runs strictly server-side.
+    keyHash: '',
     scopes: Array.isArray(row.scopes) ? (row.scopes as PlatformApiScope[]) : [],
-    rateLimitPerMinute: Number(row.rate_limit_per_minute ?? 120),
+    rateLimitPerMinute: Number(row.rate_limit_per_minute ?? 60),
+    maskPii: row.mask_pii !== false,
+    presetKey: row.preset_key || undefined,
     status: row.status === 'revoked' ? 'revoked' : 'active',
     expiresAt: row.expires_at || undefined,
     lastUsedAt: row.last_used_at || undefined,
@@ -195,7 +198,8 @@ export function mapWebhookFromDb(row: any): PlatformWebhook {
       ? (row.subscribed_events as PlatformWebhookEventType[])
       : [],
     signingSecretMasked: row.signing_secret_masked || '',
-    signingSecretHash: row.signing_secret_hash || '',
+    // Never leak signing_secret_hash into browser state.
+    signingSecretHash: '',
     status: row.status === 'paused' ? 'paused' : 'active',
     maxRetries: Number(row.max_retries ?? 5),
     version: row.version != null ? Number(row.version) : undefined,
@@ -290,8 +294,6 @@ export const platformGovernanceService = {
       attRows,
       cfRows,
       ptRows,
-      keyRows,
-      whRows,
       delivRows,
     ] = await Promise.all([
       fetchTable('platform_approval_rules'),
@@ -299,10 +301,10 @@ export const platformGovernanceService = {
       fetchTable('platform_attachments'),
       fetchTable('platform_custom_fields'),
       fetchTable('platform_print_templates'),
-      fetchTable('platform_api_keys'),
-      fetchTable('platform_webhooks'),
       fetchTable('platform_webhook_deliveries'),
     ]);
+    const keyRows: any[] = [];
+    const whRows: any[] = [];
     return {
       rules: ruleRows.map(mapApprovalRuleFromDb),
       requests: reqRows.map(mapApprovalRequestFromDb),
@@ -538,35 +540,15 @@ export const platformGovernanceService = {
     );
   },
 
-  async upsertApiKey(key: PlatformApiKey): Promise<MutateResult> {
-    return await syncCoordinator.mutateOrQueueUpsert(
-      'platform_api_keys',
-      {
-        id: toValidUuid(key.id),
-        account_id: toValidUuid(key.accountId),
-        business_id: toValidUuid(key.businessId),
-        branch_id: key.branchId ? toValidUuid(key.branchId) : null,
-        label: key.label,
-        key_prefix: key.keyPrefix,
-        key_hash: key.keyHash,
-        scopes: key.scopes,
-        rate_limit_per_minute: key.rateLimitPerMinute,
-        status: key.status,
-        expires_at: key.expiresAt || null,
-        last_used_at: key.lastUsedAt || null,
-        revoked_at: key.revokedAt || null,
-        created_by_staff_id: key.createdByStaffId ? toValidUuid(key.createdByStaffId) : null,
-        version: key.version ?? 1,
-        created_at: key.createdAt,
-        updated_at: key.updatedAt,
-      },
-      {
-        onConflict: 'id',
-        expectedVersion: key.version ?? 1,
-        entityType: 'platform_api_key',
-        entityLabel: key.label,
-      }
-    );
+  async upsertApiKey(_key: PlatformApiKey): Promise<MutateResult> {
+    // API keys MUST be created/revoked online via /api/integrations/ai-agent/keys.
+    // Client-side offline queueing of key material or hashes is intentionally blocked.
+    return {
+      success: false,
+      queued: false,
+      permanentError: true,
+      error: 'API keys must be managed online via the secure server endpoint.',
+    };
   },
 
   async upsertWebhook(wh: PlatformWebhook): Promise<MutateResult> {

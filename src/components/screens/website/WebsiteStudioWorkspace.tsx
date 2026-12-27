@@ -47,6 +47,7 @@ import {
   SettingsAccordionRow,
   useSettingsExpandGroup,
 } from '../settings/SettingsAccordionRow';
+import { DesignHistoryDrawer } from '../../common/design/DesignHistoryDrawer';
 import { getWebsiteStrings } from '../../../website/resources/i18n';
 import {
   populateAllEmptyCustomSections,
@@ -430,6 +431,7 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
   const [inspectedSubmissionId, setInspectedSubmissionId] = useState<string | null>(null);
   const [inspectedCatalogId, setInspectedCatalogId] = useState<string | null>(null);
   const [isPreviewDrawerOpen, setIsPreviewDrawerOpen] = useState(false);
+  const [isDesignHistoryOpen, setIsDesignHistoryOpen] = useState(false);
 
   // Design tab organization
   const [designSubTab, setDesignSubTab] = useState<'brand' | 'theme' | 'modules' | 'content'>('brand');
@@ -2750,6 +2752,15 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
                   type="button"
                   tone="soft"
                   size="md"
+                  leading={<History size={16} strokeWidth={2} aria-hidden="true" />}
+                  onClick={() => setIsDesignHistoryOpen(true)}
+                >
+                  {L('Draft History', 'Historique IA', 'سجل التعديلات')}
+                </Button>
+                <Button
+                  type="button"
+                  tone="soft"
+                  size="md"
                   leading={<PanelRightOpen size={16} strokeWidth={2} aria-hidden="true" />}
                   onClick={(e) => {
                     drawerOpenerRef.current = e.currentTarget;
@@ -4463,6 +4474,20 @@ export const WebsiteStudioWorkspace: React.FC<WebsiteStudioWorkspaceProps> = ({ 
         onCopied={(txt) =>
           showToast({ type: 'success', title: L('Copied', 'Copié', 'تم النسخ'), message: txt })
         }
+      />
+
+      <DesignHistoryDrawer
+        open={isDesignHistoryOpen}
+        onClose={() => setIsDesignHistoryOpen(false)}
+        businessId={site.businessId}
+        surface="website_site"
+        targetId={site.id}
+        language={language}
+        canRestore={site.status !== 'suspended'}
+        onRestored={() => {
+          setIsDesignHistoryOpen(false);
+          if (typeof window !== 'undefined') window.location.reload();
+        }}
       />
     </div>
   );
