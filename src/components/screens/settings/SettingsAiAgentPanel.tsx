@@ -31,6 +31,7 @@ import {
   useAtriumSelector,
 } from '../../../services/store';
 import { Toggle } from '@/atrium/core';
+import { BeadTabs } from '../../ui/live/BeadTabs';
 import { Modal } from '../../ui/Modal';
 import { AtriumButton } from '../../ui/AtriumButton';
 import { authenticatedFetch, parseJsonSafe } from '../../../lib/supabase/authenticatedFetch';
@@ -940,63 +941,52 @@ export const SettingsAiAgentPanel: React.FC<SettingsAiAgentPanelProps> = ({
   }
 
   return (
-    <div ref={rootRef} className="space-y-5" data-settings-section="ai_agent_access">
-      {/* Header Row */}
-      <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] p-5">
+    <div ref={rootRef} className="flex flex-col gap-8" data-settings-section="ai_agent_access">
+      {/* Calm flat container — separated purely by typography and spacing */}
+      <section className="rounded-[var(--r-panel,24px)] bg-[var(--card)] p-6 sm:p-8 flex flex-col gap-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2">
-              <Bot size={20} strokeWidth={1.8} className="text-[var(--pri)] shrink-0" aria-hidden="true" />
-              <h3 className="text-base font-semibold text-[var(--ink)]">
-                {L('AI Agent Access', 'Accès Agents IA', 'ربط وكلاء الذكاء الاصطناعي')}
-              </h3>
-            </div>
-            <p className="text-sm text-[var(--muted)] max-w-2xl">
-              {L(
-                'Connect Claude, ChatGPT, Cursor, or n8n using restricted, revocable keys. Agents only see the exact areas you allow — destructive actions stay blocked.',
-                'Connectez Claude, ChatGPT, Cursor ou n8n via des clés limitées et révocables. Les agents ne voient que les zones autorisées — toute suppression reste bloquée.',
-                'اربط Claude أو ChatGPT أو Cursor أو n8n بمفاتيح مقيدة وقابلة للإيقاف الفوري. لا يرى الوكيل إلا ما تسمح به وتبقى الإجراءات الحساسة محظورة.'
-              )}
-            </p>
-            <p className="text-xs text-[var(--muted)] tabular-nums pt-0.5">
-              {activeCount} {L('active', 'actifs', 'نشط')} · {keys.length} {L('total keys', 'clés au total', 'إجمالي المفاتيح')} ·{' '}
-              {L('Max 25 active', 'Max 25 actives', 'الحد الأقصى 25')}
-            </p>
+          <div className="min-w-0 flex items-baseline gap-3 flex-wrap">
+            <h3 className="t-pod text-[var(--ink)]">
+              {L('AI Agents', 'Agents IA', 'وكلاء الذكاء الاصطناعي')}
+            </h3>
+            <span className="t-cap text-[var(--muted)] tabular-nums">
+              {activeCount} {L('active', 'actifs', 'نشط')} · {keys.length} {L('total', 'total', 'إجمالي')}
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <AtriumButton
               type="button"
               variant="secondary"
               size="sm"
-              className="min-h-[44px] whitespace-nowrap shrink-0"
+              className="min-h-[40px] whitespace-nowrap shrink-0"
               onClick={() => openLogs('')}
             >
-              <Activity size={16} aria-hidden="true" />
-              {L('Activity Log', 'Journal d’activité', 'سجل النشاط')}
+              <Activity size={15} aria-hidden="true" />
+              {L('Activity', 'Activité', 'النشاط')}
             </AtriumButton>
             <AtriumButton
               type="button"
               variant="primary"
               size="sm"
-              className="min-h-[44px] whitespace-nowrap shrink-0"
+              className="min-h-[40px] whitespace-nowrap shrink-0"
               disabled={!isOnline || isViewOnly || loading}
               onClick={openCreateWizard}
             >
-              <Plus size={16} aria-hidden="true" />
-              {L('Connect AI Agent', 'Connecter un agent IA', 'ربط وكيل ذكاء اصطناعي')}
+              <Plus size={15} aria-hidden="true" />
+              {L('Connect agent', 'Connecter un agent', 'ربط وكيل')}
             </AtriumButton>
           </div>
         </div>
 
         {/* Sensitive vertical notice (medical / legal) */}
         {sensitiveVertical && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-[var(--line)] bg-[var(--chip)] px-3.5 py-2.5 text-xs text-[var(--ink)]">
-            <ShieldCheck size={16} className="mt-0.5 shrink-0 text-[var(--pri)]" aria-hidden="true" />
+          <div className="flex items-start gap-2.5 rounded-2xl bg-[var(--chip)] px-4 py-3 t-small text-[var(--ink)]">
+            <ShieldCheck size={16} className="mt-0.5 shrink-0 text-[var(--ink)]" aria-hidden="true" />
             <span>
               {L(
-                'Automatic privacy protection is active for this sector: clinical notes, diagnoses, prescriptions, and confidential file contents are automatically removed before any AI agent reads data.',
-                'La protection renforcée est active pour ce secteur : notes cliniques, diagnostics, ordonnances et dossiers confidentiels sont automatiquement masqués avant tout accès IA.',
-                'الحماية التلقائية مفعّلة لهذا النشاط: تتم إزالة الملاحظات السريرية والتشخيصات والملفات السرية تلقائياً قبل أن يقرأها أي وكيل.'
+                'Clinical notes and confidential files are automatically redacted before AI access.',
+                'Les notes cliniques et dossiers confidentiels sont masqués automatiquement.',
+                'تتم إزالة الملاحظات السريرية والملفات السرية تلقائياً قبل أي وصول للوكيل.'
               )}
             </span>
           </div>
@@ -1004,332 +994,298 @@ export const SettingsAiAgentPanel: React.FC<SettingsAiAgentPanelProps> = ({
 
         {/* Honest offline notice */}
         {!isOnline && (
-          <div className="mt-4 flex items-center gap-2.5 rounded-lg border border-[var(--line)] bg-[var(--chip)] px-3.5 py-2.5 text-xs text-[var(--ink)]">
-            <WifiOff size={15} className="shrink-0 text-[var(--muted)]" aria-hidden="true" />
+          <div className="flex items-center gap-2.5 rounded-2xl bg-[var(--chip)] px-4 py-3 t-small text-[var(--muted)]">
+            <WifiOff size={15} className="shrink-0" aria-hidden="true" />
             <span>
               {L(
-                'You are offline. Creating or revoking AI agent keys requires an active internet connection.',
-                'Vous êtes hors ligne. Créer ou révoquer une clé d’agent IA nécessite une connexion internet.',
-                'أنت غير متصل بالإنترنت. إنشاء أو إيقاف مفاتيح الوكلاء يتطلب اتصالاً مباشراً.'
+                'Offline — managing keys requires a connection.',
+                'Hors ligne — la gestion des clés nécessite une connexion.',
+                'غير متصل — إدارة المفاتيح تتطلب اتصالاً.'
               )}
             </span>
           </div>
         )}
-      </div>
 
-      {/* Pending Website Publish Requests (always visible even when keys are revoked/empty) */}
-      {designApprovals.length > 0 && (
-        <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] overflow-hidden">
-          <div className="border-b border-[var(--line)] px-4 py-3 flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-[var(--ink)]">
+        {/* Pending Website Publish Requests */}
+        {designApprovals.length > 0 && (
+          <div className="flex flex-col gap-3">
+            <h4 className="t-card font-semibold text-[var(--ink)] tabular-nums">
               {L(
-                `Pending Website Publish Requests (${designApprovals.length})`,
-                `Publications de site en attente (${designApprovals.length})`,
-                `طلبات نشر الموقع المعلقة (${designApprovals.length})`
+                `Pending publishes (${designApprovals.length})`,
+                `Publications en attente (${designApprovals.length})`,
+                `طلبات نشر معلقة (${designApprovals.length})`
               )}
-            </span>
-          </div>
-          <div className="divide-y divide-[var(--line)]">
-            {designApprovals.map((req) => (
-              <div
-                key={req.id}
-                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="text-sm font-medium text-[var(--ink)]">{req.label}</div>
-                  <p className="text-xs text-[var(--muted)] break-words">{req.reason}</p>
-                  <div className="text-xs text-[var(--muted)] tabular-nums">
-                    {req.requestedByName} · {formatDateTimeShort(req.createdAt, language)}
+            </h4>
+            <div className="flex flex-col gap-1">
+              {designApprovals.map((req) => (
+                <div
+                  key={req.id}
+                  className="px-3 py-3 rounded-xl hover:bg-[var(--hover)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="t-small font-medium text-[var(--ink)]">{req.label}</div>
+                    <p className="t-cap text-[var(--muted)] break-words">{req.reason}</p>
+                    <div className="t-cap text-[var(--muted)] tabular-nums">
+                      {req.requestedByName} · {formatDateTimeShort(req.createdAt, language)}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <AtriumButton
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="min-h-[38px]"
+                      disabled={isViewOnly || Boolean(decidingApprovalId)}
+                      onClick={() => void handleDecideDesignApproval(req.id, 'rejected')}
+                    >
+                      {L('Reject', 'Refuser', 'رفض')}
+                    </AtriumButton>
+                    <AtriumButton
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      className="min-h-[38px]"
+                      disabled={isViewOnly || Boolean(decidingApprovalId)}
+                      onClick={() => void handleDecideDesignApproval(req.id, 'approved')}
+                    >
+                      {decidingApprovalId === req.id ? (
+                        <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Check size={14} aria-hidden="true" />
+                      )}
+                      {L('Approve', 'Valider', 'موافقة')}
+                    </AtriumButton>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <AtriumButton
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="min-h-[44px] sm:min-h-[36px]"
-                    disabled={isViewOnly || Boolean(decidingApprovalId)}
-                    onClick={() => void handleDecideDesignApproval(req.id, 'rejected')}
-                  >
-                    {L('Reject', 'Refuser', 'رفض')}
-                  </AtriumButton>
-                  <AtriumButton
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    className="min-h-[44px] sm:min-h-[36px]"
-                    disabled={isViewOnly || Boolean(decidingApprovalId)}
-                    onClick={() => void handleDecideDesignApproval(req.id, 'approved')}
-                  >
-                    {decidingApprovalId === req.id ? (
-                      <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Check size={14} aria-hidden="true" />
-                    )}
-                    {L('Approve & Publish', 'Valider & publier', 'موافقة ونشر')}
-                  </AtriumButton>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Main Content Area */}
-      {loading ? (
-        <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] p-5 space-y-3" aria-busy="true">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-12 w-full rounded-lg bg-[var(--chip)] animate-pulse" />
-          ))}
-        </div>
-      ) : loadError ? (
-        <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] p-6 flex flex-col items-center justify-center text-center gap-3">
-          <AlertTriangle size={22} className="text-[var(--atr-danger)]" aria-hidden="true" />
-          <p className="text-sm text-[var(--ink)]">{loadError}</p>
-          <AtriumButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="min-h-[44px]"
-            onClick={() => void fetchData()}
-          >
-            <RefreshCw size={15} aria-hidden="true" />
-            {L('Try again', 'Réessayer', 'إعادة المحاولة')}
-          </AtriumButton>
-        </div>
-      ) : keys.length === 0 ? (
-        /* Clear 3-step empty state */
-        <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] p-8 text-center space-y-6">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--chip)] text-[var(--pri)]">
-            <Bot size={24} strokeWidth={1.7} aria-hidden="true" />
-          </div>
-          <div className="space-y-1.5 max-w-lg mx-auto">
-            <h4 className="text-base font-semibold text-[var(--ink)]">
-              {L('No AI agents connected yet', 'Aucun agent IA connecté', 'لا يوجد وكلاء ذكاء اصطناعي متصلون بعد')}
-            </h4>
-            <p className="text-sm text-[var(--muted)]">
-              {L(
-                'Let your preferred AI answer daily questions from your real Atrium data without handing over admin access.',
-                'Laissez votre IA répondre aux questions du quotidien à partir de vos données Atrium sans jamais céder les droits administrateur.',
-                'دع مساعدك الذكي يجيب عن أسئلتك اليومية من بياناتك الفعلية دون منحه صلاحيات المدير.'
-              )}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-start max-w-3xl mx-auto pt-1">
-            {[
-              {
-                num: '1',
-                title: L('Pick what it can see', 'Choisissez l’accès', 'اختر ما يمكنه رؤيته'),
-                desc: L(
-                  'Select a ready preset for your business sector and lock it to one branch if needed.',
-                  'Choisissez un profil prêt pour votre secteur et limitez-le à une agence si besoin.',
-                  'اختر قالباً جاهزاً لنشاطك وحدده بفرع معين إذا أردت.'
-                ),
-              },
-              {
-                num: '2',
-                title: L('Paste into your AI', 'Collez dans votre IA', 'الصق الإعداد في مساعدك'),
-                desc: L(
-                  'Copy the one-time setup snippet into Claude, ChatGPT, Cursor, or n8n.',
-                  'Copiez la configuration unique dans Claude, ChatGPT, Cursor ou n8n.',
-                  'انسخ إعداد الاتصال لمرة واحدة إلى Claude أو ChatGPT أو Cursor أو n8n.'
-                ),
-              },
-              {
-                num: '3',
-                title: L('Turn off anytime', 'Coupez à tout moment', 'أوقفه في أي وقت'),
-                desc: L(
-                  'See every allowed and blocked request in real time, and revoke any key in one click.',
-                  'Consultez chaque requête autorisée ou bloquée et révoquez une clé en un clic.',
-                  'راقب كل طلب مسموح أو محظور وأوقف أي مفتاح بنقرة واحدة.'
-                ),
-              },
-            ].map((step) => (
-              <div key={step.num} className="rounded-lg border border-[var(--line)] bg-[var(--bg)] p-4 space-y-1">
-                <div className="text-xs font-semibold text-[var(--pri)] tabular-nums">
-                  {L(`Step ${step.num}`, `Étape ${step.num}`, `الخطوة ${step.num}`)}
-                </div>
-                <div className="text-sm font-medium text-[var(--ink)]">{step.title}</div>
-                <p className="text-xs text-[var(--muted)] leading-relaxed">{step.desc}</p>
-              </div>
+        {/* Main Content Area */}
+        {loading ? (
+          <div className="flex flex-col gap-3" aria-busy="true">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-12 w-full rounded-xl bg-[var(--chip)] animate-pulse" />
             ))}
           </div>
-          <div>
+        ) : loadError ? (
+          <div className="py-10 flex flex-col items-center justify-center text-center gap-3">
+            <AlertTriangle size={20} className="text-[var(--atr-danger)]" aria-hidden="true" />
+            <p className="t-small text-[var(--ink)]">{loadError}</p>
+            <AtriumButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="min-h-[40px]"
+              onClick={() => void fetchData()}
+            >
+              <RefreshCw size={14} aria-hidden="true" />
+              {L('Retry', 'Réessayer', 'إعادة المحاولة')}
+            </AtriumButton>
+          </div>
+        ) : keys.length === 0 ? (
+          <div className="py-8 flex flex-col items-start gap-6 max-w-2xl">
+            <div className="flex flex-col gap-1.5">
+              <h4 className="t-card font-semibold text-[var(--ink)]">
+                {L('No agents connected', 'Aucun agent connecté', 'لا يوجد وكلاء متصلون')}
+              </h4>
+              <p className="t-small text-[var(--muted)]">
+                {L(
+                  'Connect Claude, ChatGPT, Cursor, or n8n with scoped, revocable keys.',
+                  'Connectez Claude, ChatGPT, Cursor ou n8n avec des clés limitées et révocables.',
+                  'اربط Claude أو ChatGPT أو Cursor أو n8n بمفاتيح مقيدة وقابلة للإيقاف.'
+                )}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
+              {[
+                {
+                  num: '1',
+                  title: L('Scope access', 'Définir l’accès', 'حدد الصلاحية'),
+                },
+                {
+                  num: '2',
+                  title: L('Copy setup snippet', 'Copier la config', 'انسخ الإعداد'),
+                },
+                {
+                  num: '3',
+                  title: L('Revoke anytime', 'Révoquer librement', 'أوقفه بأي وقت'),
+                },
+              ].map((step) => (
+                <div key={step.num} className="flex flex-col gap-1">
+                  <span className="t-cap text-[var(--muted)] tabular-nums">
+                    {L(`Step ${step.num}`, `Étape ${step.num}`, `الخطوة ${step.num}`)}
+                  </span>
+                  <span className="t-small font-medium text-[var(--ink)]">{step.title}</span>
+                </div>
+              ))}
+            </div>
             <AtriumButton
               type="button"
               variant="primary"
               size="md"
-              className="min-h-[44px]"
+              className="min-h-[40px]"
               disabled={!isOnline || isViewOnly}
               onClick={openCreateWizard}
             >
-              <Plus size={16} aria-hidden="true" />
-              {L('Connect your first AI Agent', 'Connecter mon premier agent IA', 'ربط أول وكيل ذكاء اصطناعي')}
+              <Plus size={15} aria-hidden="true" />
+              {L('Connect agent', 'Connecter un agent', 'ربط وكيل')}
             </AtriumButton>
           </div>
-        </div>
-      ) : (
-        /* Connected Agents Table */
-        <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] overflow-hidden">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-[var(--line)] p-4">
-            <div className="relative flex-1 max-w-sm">
-              <Search
-                size={15}
-                className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 text-[var(--muted)]"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={L('Search by name or prefix…', 'Rechercher par nom ou préfixe…', 'ابحث بالاسم أو البادئة…')}
-                className="w-full min-h-[44px] rounded-lg border border-[var(--line)] bg-[var(--bg)] ps-9 pe-3 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-[var(--pri)]/40"
-              />
-            </div>
-            <div className="inline-flex rounded-lg border border-[var(--line)] bg-[var(--bg)] p-0.5 self-start sm:self-auto">
-              {(
-                [
+        ) : (
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative flex-1 max-w-sm">
+                <Search
+                  size={15}
+                  className="pointer-events-none absolute top-1/2 -translate-y-1/2 start-3 text-[var(--muted)]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={L('Search agents…', 'Rechercher…', 'بحث…')}
+                  className="w-full min-h-[40px] rounded-xl bg-[var(--hover)] ps-9 pe-3 t-small text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/20"
+                />
+              </div>
+              <BeadTabs
+                calm
+                variant="compact"
+                value={statusFilter}
+                onValueChange={(v) => setStatusFilter(v as 'all' | 'active' | 'revoked')}
+                aria-label={L('Filter agents by status', 'Filtrer par statut', 'تصفية حسب الحالة')}
+                className="!w-auto"
+                options={[
                   { id: 'all', label: L('All', 'Tous', 'الكل') },
                   { id: 'active', label: L('Active', 'Actifs', 'النشطة') },
-                  { id: 'revoked', label: L('Revoked / Expired', 'Inactifs', 'الموقوفة') },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setStatusFilter(opt.id)}
-                  className={`min-h-[38px] rounded-md px-3 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-                    statusFilter === opt.id
-                      ? 'bg-[var(--card)] text-[var(--ink)] shadow-xs'
-                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+                  { id: 'revoked', label: L('Inactive', 'Inactifs', 'الموقوفة') },
+                ]}
+              />
             </div>
-          </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-start border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--line)] bg-[var(--bg)] text-xs font-medium text-[var(--muted)]">
-                  <th className="py-2.5 px-4 text-start whitespace-nowrap">{L('Agent', 'Agent', 'الوكيل')}</th>
-                  <th className="py-2.5 px-3 text-start whitespace-nowrap">{L('Branch', 'Agence', 'الفرع')}</th>
-                  <th className="py-2.5 px-3 text-start whitespace-nowrap">{L('Access', 'Profil', 'الصلاحية')}</th>
-                  <th className="py-2.5 px-3 text-start whitespace-nowrap">{L('Expires', 'Expiration', 'الانتهاء')}</th>
-                  <th className="py-2.5 px-3 text-start whitespace-nowrap">{L('Last used', 'Dernier appel', 'آخر استخدام')}</th>
-                  <th className="py-2.5 px-3 text-end whitespace-nowrap tabular-nums">{L('24h calls', 'Appels 24h', 'طلبات 24س')}</th>
-                  <th className="py-2.5 px-3 text-end whitespace-nowrap tabular-nums">{L('Blocked', 'Bloqués', 'محظور')}</th>
-                  <th className="py-2.5 px-4 text-end whitespace-nowrap">{L('Actions', 'Actions', 'إجراءات')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--line)]">
-                {filteredKeys.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-8 px-4 text-center text-sm text-[var(--muted)]">
-                      {L('No agent keys match your filter.', 'Aucune clé ne correspond au filtre.', 'لا توجد مفاتيح مطابقة للبحث.')}
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-start border-collapse">
+                <thead>
+                  <tr className="t-cap font-medium text-[var(--muted)]">
+                    <th className="py-2.5 px-3 text-start whitespace-nowrap">{L('Agent', 'Agent', 'الوكيل')}</th>
+                    <th className="py-2.5 px-3 text-start whitespace-nowrap">{L('Branch', 'Agence', 'الفرع')}</th>
+                    <th className="py-2.5 px-3 text-start whitespace-nowrap">{L('Access', 'Profil', 'الصلاحية')}</th>
+                    <th className="py-2.5 px-3 text-start whitespace-nowrap">{L('Expires', 'Expiration', 'الانتهاء')}</th>
+                    <th className="py-2.5 px-3 text-start whitespace-nowrap">{L('Last used', 'Dernier appel', 'آخر استخدام')}</th>
+                    <th className="py-2.5 px-3 text-end whitespace-nowrap tabular-nums">{L('24h calls', 'Appels 24h', 'طلبات 24س')}</th>
+                    <th className="py-2.5 px-3 text-end whitespace-nowrap tabular-nums">{L('Blocked', 'Bloqués', 'محظور')}</th>
+                    <th className="py-2.5 px-3 text-end whitespace-nowrap">{L('Actions', 'Actions', 'إجراءات')}</th>
                   </tr>
-                ) : (
-                  filteredKeys.map((row) => {
-                    const expired = row.status === 'active' && isExpiredIso(row.expiresAt);
-                    const isRevoked = row.status === 'revoked';
-                    const statusText = isRevoked
-                      ? L('Revoked', 'Révoquée', 'موقوف')
-                      : expired
-                      ? L('Expired', 'Expirée', 'منتهي')
-                      : L('Active', 'Active', 'نشط');
-                    const branchText = row.branchId
-                      ? branchNameById.get(row.branchId) || L('Locked branch', 'Agence verrouillée', 'فرع محدد')
-                      : L('All branches', 'Toutes agences', 'كل الفروع');
+                </thead>
+                <tbody>
+                  {filteredKeys.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-8 px-3 text-center t-small text-[var(--muted)]">
+                        {L('No matching keys.', 'Aucune clé correspondante.', 'لا توجد مفاتيح مطابقة.')}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredKeys.map((row) => {
+                      const expired = row.status === 'active' && isExpiredIso(row.expiresAt);
+                      const isRevoked = row.status === 'revoked';
+                      const statusText = isRevoked
+                        ? L('Revoked', 'Révoquée', 'موقوف')
+                        : expired
+                        ? L('Expired', 'Expirée', 'منتهي')
+                        : L('Active', 'Active', 'نشط');
+                      const branchText = row.branchId
+                        ? branchNameById.get(row.branchId) || L('Locked branch', 'Agence verrouillée', 'فرع محدد')
+                        : L('All branches', 'Toutes agences', 'كل الفروع');
 
-                    return (
-                      <tr key={row.id} className="hover:bg-[var(--bg)]/60 transition-colors">
-                        <td className="py-3 px-4 min-w-[180px]">
-                          <div className="font-medium text-[var(--ink)]">{row.label}</div>
-                          <div className="text-xs text-[var(--muted)] tabular-nums mt-0.5 flex flex-wrap items-center gap-x-1.5">
-                            <span dir="ltr" className="font-mono">{row.keyPrefix}…</span>
-                            <span aria-hidden="true">·</span>
-                            <span className={isRevoked || expired ? 'text-[var(--muted)]' : 'text-[var(--pri)] font-medium'}>
-                              {statusText}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 text-[var(--ink)] whitespace-nowrap">{branchText}</td>
-                        <td className="py-3 px-3 text-[var(--ink)] whitespace-nowrap">
-                          {presetLabel(row.presetKey)}
-                          <span className="text-xs text-[var(--muted)]"> · {row.scopes.length}</span>
-                        </td>
-                        <td className="py-3 px-3 text-[var(--muted)] tabular-nums whitespace-nowrap">
-                          {formatDateShort(row.expiresAt, language)}
-                        </td>
-                        <td className="py-3 px-3 text-[var(--muted)] tabular-nums whitespace-nowrap">
-                          {row.lastUsedAt ? formatDateTimeShort(row.lastUsedAt, language) : L('Never', 'Jamais', 'أبداً')}
-                        </td>
-                        <td className="py-3 px-3 text-end tabular-nums text-[var(--ink)]">{row.callsToday}</td>
-                        <td
-                          className={`py-3 px-3 text-end tabular-nums ${
-                            row.blockedToday > 0 ? 'text-[var(--atr-danger)] font-medium' : 'text-[var(--muted)]'
-                          }`}
-                        >
-                          {row.blockedToday}
-                        </td>
-                        <td className="py-3 px-4 text-end whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openLogs(row.id)}
-                              className="min-h-[38px] rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--chip)] whitespace-nowrap shrink-0 transition-colors"
-                            >
-                              {L('Activity', 'Journal', 'السجل')}
-                            </button>
-                            {!isRevoked && !expired && (
+                      return (
+                        <tr key={row.id} className="hover:bg-[var(--hover)] transition-colors">
+                          <td className="py-3 px-3 min-w-[180px] rounded-s-xl">
+                            <div className="font-medium text-[var(--ink)]">{row.label}</div>
+                            <div className="t-cap text-[var(--muted)] tabular-nums mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                              <span dir="ltr" className="font-mono">{row.keyPrefix}…</span>
+                              <span aria-hidden="true">·</span>
+                              <span className={isRevoked || expired ? 'text-[var(--muted)]' : 'text-[var(--ink)] font-medium'}>
+                                {statusText}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 text-[var(--ink)] whitespace-nowrap">{branchText}</td>
+                          <td className="py-3 px-3 text-[var(--ink)] whitespace-nowrap">
+                            {presetLabel(row.presetKey)}
+                            <span className="t-cap text-[var(--muted)]"> · {row.scopes.length}</span>
+                          </td>
+                          <td className="py-3 px-3 text-[var(--muted)] tabular-nums whitespace-nowrap">
+                            {formatDateShort(row.expiresAt, language)}
+                          </td>
+                          <td className="py-3 px-3 text-[var(--muted)] tabular-nums whitespace-nowrap">
+                            {row.lastUsedAt ? formatDateTimeShort(row.lastUsedAt, language) : L('Never', 'Jamais', 'أبداً')}
+                          </td>
+                          <td className="py-3 px-3 text-end tabular-nums text-[var(--ink)]">{row.callsToday}</td>
+                          <td
+                            className={`py-3 px-3 text-end tabular-nums ${
+                              row.blockedToday > 0 ? 'text-[var(--atr-danger)] font-medium' : 'text-[var(--muted)]'
+                            }`}
+                          >
+                            {row.blockedToday}
+                          </td>
+                          <td className="py-3 px-3 text-end whitespace-nowrap rounded-e-xl">
+                            <div className="inline-flex items-center gap-1.5">
                               <button
                                 type="button"
-                                disabled={!isOnline || isViewOnly}
-                                onClick={() => {
-                                  setRevokeError(null);
-                                  setRevokeTarget(row);
-                                }}
-                                className="min-h-[38px] rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 text-xs font-medium text-[var(--atr-danger)] hover:bg-[var(--chip)] disabled:opacity-50 whitespace-nowrap shrink-0 transition-colors"
+                                onClick={() => openLogs(row.id)}
+                                className="min-h-[34px] rounded-lg bg-[var(--chip)] px-3 t-cap font-medium text-[var(--ink)] hover:opacity-80 whitespace-nowrap shrink-0 transition-opacity cursor-pointer"
                               >
-                                {L('Revoke', 'Révoquer', 'إيقاف')}
+                                {L('Activity', 'Journal', 'السجل')}
                               </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                              {!isRevoked && !expired && (
+                                <button
+                                  type="button"
+                                  disabled={!isOnline || isViewOnly}
+                                  onClick={() => {
+                                    setRevokeError(null);
+                                    setRevokeTarget(row);
+                                  }}
+                                  className="min-h-[34px] rounded-lg bg-[var(--bad-bg)] px-3 t-cap font-medium text-[var(--bad-fg)] hover:opacity-80 disabled:opacity-45 whitespace-nowrap shrink-0 transition-opacity cursor-pointer"
+                                >
+                                  {L('Revoke', 'Révoquer', 'إيقاف')}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Always-visible server endpoint & protection summary */}
-      <div className="rounded-xl border border-[var(--line)] bg-[var(--card)] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="text-xs font-medium text-[var(--muted)]">
-            {L('Remote MCP Server URL', 'Adresse du serveur MCP distant', 'عنوان خادم MCP البعيد')}
+        {/* Remote MCP Server URL */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-2">
+          <div className="min-w-0">
+            <div className="t-cap font-medium text-[var(--muted)]">
+              {L('MCP Server URL', 'URL du serveur MCP', 'عنوان خادم MCP')}
+            </div>
+            <div dir="ltr" className="t-small font-mono text-[var(--ink)] truncate mt-0.5">
+              {mcpEndpoint || `${window.location.origin}/api/mcp`}
+            </div>
           </div>
-          <div dir="ltr" className="text-sm font-mono text-[var(--ink)] truncate mt-0.5">
-            {mcpEndpoint || `${window.location.origin}/api/mcp`}
-          </div>
+          <button
+            type="button"
+            onClick={() => void copyText('endpoint', mcpEndpoint || `${window.location.origin}/api/mcp`)}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[38px] rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] px-3.5 t-cap font-medium text-[var(--ink)] whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
+          >
+            {copiedId === 'endpoint' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+            {copiedId === 'endpoint'
+              ? L('Copied', 'Copié', 'تم النسخ')
+              : L('Copy URL', 'Copier l’URL', 'نسخ الرابط')}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => void copyText('endpoint', mcpEndpoint || `${window.location.origin}/api/mcp`)}
-          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-lg border border-[var(--line)] bg-[var(--bg)] px-3.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--chip)] whitespace-nowrap shrink-0 self-start sm:self-auto"
-        >
-          {copiedId === 'endpoint' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-          {copiedId === 'endpoint'
-            ? L('Copied', 'Copié', 'تم النسخ')
-            : L('Copy URL', 'Copier l’URL', 'نسخ الرابط')}
-        </button>
-      </div>
+      </section>
 
       {/* Create AI Agent Multi-Step Modal */}
       <Modal

@@ -97,9 +97,9 @@ function mapErrorCodeToFriendlyText(
       );
     case 'daily_limit_reached':
       return L(
-        'Today’s Brevo sending quota (300/day) has been reached. Sending resumes automatically tomorrow.',
-        'Le quota quotidien Brevo (300/jour) est atteint. Les envois reprendront demain.',
-        'تم بلوغ الحد اليومي لإرسال Brevo (300/يوم). سيستأنف الإرسال تلقائياً غداً.'
+        'Today’s Brevo sending quota has been reached. Sending resumes automatically tomorrow.',
+        'Le quota quotidien Brevo est atteint. Les envois reprendront demain.',
+        'تم بلوغ الحد اليومي لإرسال Brevo. سيستأنف الإرسال تلقائياً غداً.'
       );
     case 'key_revoked':
       return L(
@@ -738,786 +738,737 @@ export const SettingsEmailIntegrationsTab: React.FC<SettingsEmailIntegrationsTab
       data-testid="settings-email-integrations-tab"
       data-guide-target="settings-brevo"
       dir={isAr ? 'rtl' : 'ltr'}
-      className="flex flex-col gap-[var(--card-gap,12px)]"
+      className="flex flex-col gap-8"
     >
-      {/* Card Header + Status Chip */}
-      <div className="sq-elev-card">
-        <div
-          data-sq="panel"
-          className="bg-[var(--panel)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s4,16px)]"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span
-                data-testid="email-integration-status-chip"
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full t-cap font-semibold ${statusMeta.cls}`}
-              >
-                {statusMeta.icon}
-                <span>{statusMeta.label}</span>
-              </span>
-            </div>
-
-            {!wizardOpen && activeConnection?.status !== 'connected' && !effectiveViewOnly && (
-              <button
-                type="button"
-                onClick={() => {
-                  setWizardStep(activeConnection?.wizardStep || 1);
-                  setWizardOpen(true);
-                }}
-                className="min-h-[44px] px-4 rounded-[var(--r-ctl,12px)] bg-[var(--card)] text-[var(--ink)] border border-[color-mix(in_srgb,var(--ink)_18%,transparent)] hover:bg-[var(--hover)] dark:bg-white dark:text-[#0F0F0F] dark:border-transparent dark:hover:bg-white/90 t-btn font-semibold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pri)]"
-              >
-                <KeyRound size={16} aria-hidden="true" />
-                <span>{L('Connect Brevo', 'Connecter Brevo', 'ربط Brevo')}</span>
-              </button>
-            )}
+      {/* Calm flat section — separated purely by typography and whitespace */}
+      <section className="rounded-[var(--r-panel,24px)] bg-[var(--card)] p-6 sm:p-8 flex flex-col gap-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <h2 className="t-pod text-[var(--ink)]">
+              {L('Email (Brevo)', 'E-mail (Brevo)', 'البريد الإلكتروني (Brevo)')}
+            </h2>
+            <span
+              data-testid="email-integration-status-chip"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full t-cap font-medium ${statusMeta.cls}`}
+            >
+              {statusMeta.icon}
+              <span>{statusMeta.label}</span>
+            </span>
           </div>
 
-          {loading && (
-            <div className="flex items-center gap-2 p-4 rounded-xl bg-[var(--card)] border border-[var(--line)] t-small text-[var(--muted)]">
-              <Loader2 size={18} className="animate-spin shrink-0" aria-hidden="true" />
-              <span>{L('Loading email integration...', 'Chargement de l’intégration e-mail...', 'جاري تحميل إعدادات البريد...')}</span>
-            </div>
-          )}
-
-          {loadError && !loading && (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-[var(--bad-bg)] text-[var(--bad-fg)] t-small"
+          {!wizardOpen && activeConnection?.status !== 'connected' && !effectiveViewOnly && (
+            <button
+              type="button"
+              onClick={() => {
+                setWizardStep(activeConnection?.wizardStep || 1);
+                setWizardOpen(true);
+              }}
+              className="min-h-[40px] px-4 rounded-[12px] bg-[var(--ink)] text-[var(--card)] hover:opacity-90 t-btn font-semibold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
             >
-              <div className="flex items-center gap-2">
-                <AlertTriangle size={18} aria-hidden="true" />
-                <span>{loadError}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => void fetchEmailState()}
-                className="min-h-[44px] px-3 rounded-lg border border-current font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <RefreshCw size={15} aria-hidden="true" />
-                <span>{L('Retry', 'Réessayer', 'إعادة المحاولة')}</span>
-              </button>
-            </div>
+              <KeyRound size={15} aria-hidden="true" />
+              <span>{L('Connect Brevo', 'Connecter Brevo', 'ربط Brevo')}</span>
+            </button>
           )}
+        </div>
 
-          {/* Reconnect Banner when key revoked / needs_attention */}
-          {!loading && activeConnection?.status === 'needs_attention' && (
-            <div
-              role="alert"
-              data-testid="email-reconnect-banner"
-              className="p-4 rounded-xl bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-fg)]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        {loading && (
+          <div className="flex items-center gap-2.5 py-4 t-small text-[var(--muted)]">
+            <Loader2 size={16} className="animate-spin shrink-0" aria-hidden="true" />
+            <span>{L('Loading…', 'Chargement…', 'جاري التحميل…')}</span>
+          </div>
+        )}
+
+        {loadError && !loading && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-[var(--bad-bg)] text-[var(--bad-fg)] t-small"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>{loadError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void fetchEmailState()}
+              className="min-h-[36px] px-3 rounded-xl bg-[var(--card)] text-[var(--ink)] font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <div className="flex items-start gap-2.5">
-                <AlertTriangle size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
-                <div className="flex flex-col gap-0.5">
-                  <span className="t-small font-semibold">
-                    {L('Reconnect your email', 'Reconnectez votre e-mail', 'أعد ربط بريدك الإلكتروني')}
-                  </span>
-                  <span className="t-cap">
-                    {mapErrorCodeToFriendlyText(activeConnection.lastErrorCode || 'key_revoked', L)}
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setWizardStep(activeConnection.lastErrorCode === 'sender_not_verified' ? 2 : 3);
-                  setWizardOpen(true);
-                }}
-                className="min-h-[44px] px-4 rounded-xl bg-[var(--warn-fg)] text-white t-btn font-semibold shrink-0 cursor-pointer"
-              >
-                {L('Reconnect now', 'Reconnecter maintenant', 'إعادة الربط الآن')}
-              </button>
-            </div>
-          )}
+              <RefreshCw size={14} aria-hidden="true" />
+              <span>{L('Retry', 'Réessayer', 'إعادة المحاولة')}</span>
+            </button>
+          </div>
+        )}
 
-          {/* Connected Summary */}
-          {!loading && activeConnection && activeConnection.status === 'connected' && (
-            <div className="flex flex-col gap-4 p-4 rounded-[var(--r-card,16px)] bg-[var(--card)] border border-[var(--line)]">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className="flex flex-col gap-0.5">
-                  <span className="t-cap text-[var(--muted)]">{L('Sender', 'Expéditeur', 'المُرسِل')}</span>
-                  <span className="t-small font-semibold text-[var(--ink)] truncate">
-                    {activeConnection.senderName}
+        {/* Reconnect Banner when key revoked / needs_attention */}
+        {!loading && activeConnection?.status === 'needs_attention' && (
+          <div
+            role="alert"
+            data-testid="email-reconnect-banner"
+            className="p-4 rounded-2xl bg-[var(--warn-bg)] text-[var(--warn-fg)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="flex flex-col gap-0.5">
+                <span className="t-small font-semibold">
+                  {L('Reconnect required', 'Reconnexion requise', 'يلزم إعادة الربط')}
+                </span>
+                <span className="t-cap">
+                  {mapErrorCodeToFriendlyText(activeConnection.lastErrorCode || 'key_revoked', L)}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setWizardStep(activeConnection.lastErrorCode === 'sender_not_verified' ? 2 : 3);
+                setWizardOpen(true);
+              }}
+              className="min-h-[38px] px-4 rounded-xl bg-[var(--ink)] text-[var(--card)] t-btn font-semibold shrink-0 cursor-pointer"
+            >
+              {L('Reconnect', 'Reconnecter', 'إعادة الربط')}
+            </button>
+          </div>
+        )}
+
+        {/* Connected Summary — borderless grid separated by whitespace */}
+        {!loading && activeConnection && activeConnection.status === 'connected' && (
+          <div className="flex flex-col gap-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="flex flex-col gap-1 min-w-0">
+                <span className="t-cap text-[var(--muted)]">{L('Sender', 'Expéditeur', 'المُرسِل')}</span>
+                <span className="t-small font-semibold text-[var(--ink)] truncate">
+                  {activeConnection.senderName}
+                </span>
+                <span className="t-cap text-[var(--muted)] truncate">{activeConnection.senderEmail}</span>
+                {activeConnection.replyToEmail && (
+                  <span className="t-cap text-[var(--muted)] truncate">
+                    {L('Reply-To', 'Réponse', 'الرد')}: {activeConnection.replyToEmail}
                   </span>
-                  <span className="t-cap text-[var(--muted)] truncate">{activeConnection.senderEmail}</span>
-                  {activeConnection.replyToEmail && (
-                    <span className="t-cap text-[var(--muted)] truncate">
-                      {L('Reply-To:', 'Réponse :', 'الرد إلى:')} {activeConnection.replyToEmail}
-                    </span>
-                  )}
+                )}
+              </div>
+              <div className="flex flex-col gap-1 min-w-0">
+                <span className="t-cap text-[var(--muted)]">{L('API Key', 'Clé API', 'مفتاح API')}</span>
+                <span className="t-small tabular-nums font-semibold text-[var(--ink)]">
+                  {activeConnection.keyHint || '••••'}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1 min-w-0">
+                <span className="t-cap text-[var(--muted)]">{L('Last tested', 'Dernier test', 'آخر فحص')}</span>
+                <span className="t-small font-semibold text-[var(--ink)] tabular-nums">
+                  {activeConnection.lastTestedAt
+                    ? new Date(activeConnection.lastTestedAt).toLocaleString()
+                    : '—'}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="t-cap text-[var(--muted)]">{L('Sent today', 'Envoyés aujourd’hui', 'المرسل اليوم')}</span>
+                  <span className="t-small font-semibold tabular-nums text-[var(--ink)]">
+                    {activeConnection.dailyLimit > 0
+                      ? `${activeConnection.sentTodayCount} / ${activeConnection.dailyLimit}`
+                      : activeConnection.sentTodayCount}
+                  </span>
                 </div>
-                <div className="flex flex-col gap-0.5">
-                  <span className="t-cap text-[var(--muted)]">{L('API Key (masked)', 'Clé API (masquée)', 'مفتاح API (مخفي)')}</span>
-                  <span className="t-small tabular-nums font-semibold text-[var(--ink)]">
-                    {activeConnection.keyHint || 'xkeysib-••••'}
-                  </span>
-                  <span className="t-cap text-[var(--muted)]">
-                    {L('Stored encrypted in Vault', 'Chiffrée dans Supabase Vault', 'محفوظ بشكل مشفر')}
-                  </span>
-                </div>
-                <div className="flex flex-col gap-0.5">
-                  <span className="t-cap text-[var(--muted)]">{L('Last tested', 'Dernier test', 'آخر فحص')}</span>
-                  <span className="t-small font-semibold text-[var(--ink)]">
-                    {activeConnection.lastTestedAt
-                      ? new Date(activeConnection.lastTestedAt).toLocaleString()
-                      : '—'}
-                  </span>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="t-cap text-[var(--muted)]">{L('Sent today', 'Envoyés aujourd’hui', 'المرسل اليوم')}</span>
-                    <span className="t-small font-semibold tabular-nums text-[var(--ink)]">
-                      {activeConnection.sentTodayCount} / {activeConnection.dailyLimit || 300}
-                    </span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-[var(--chip)] overflow-hidden">
+                {activeConnection.dailyLimit > 0 && (
+                  <div className="w-full h-1.5 rounded-full bg-[var(--chip)] overflow-hidden">
                     <div
-                      className="h-full bg-[var(--pri)] transition-all"
+                      className="h-full bg-[var(--ink)] transition-all"
                       style={{
                         width: `${Math.min(
                           100,
                           Math.round(
-                            (activeConnection.sentTodayCount / Math.max(1, activeConnection.dailyLimit || 300)) * 100
+                            (activeConnection.sentTodayCount / activeConnection.dailyLimit) * 100
                           )
                         )}%`,
                       }}
                     />
                   </div>
-                </div>
-              </div>
-
-              {/* Used by businesses badge */}
-              {usedByLabels.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--line)]">
-                  <span className="t-cap font-semibold text-[var(--muted)] inline-flex items-center gap-1">
-                    <Building2 size={14} aria-hidden="true" />
-                    {L('Used by:', 'Utilisé par :', 'مستخدم في:')}
-                  </span>
-                  {usedByLabels.map((lbl) => (
-                    <span
-                      key={lbl}
-                      className="px-2 py-0.5 rounded-md bg-[var(--chip)] text-[var(--ink)] t-cap font-medium"
-                    >
-                      {lbl}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {/* Send Test Email + Action Buttons */}
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2 border-t border-[var(--line)]">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 min-w-0">
-                  <input
-                    type="email"
-                    value={testEmailAddress}
-                    onChange={(e) => setTestEmailAddress(e.target.value)}
-                    placeholder="you@company.com"
-                    aria-label={L('Recipient for test email', 'Destinataire du test', 'بريد استلام الرسالة التجريبية')}
-                    className="min-h-[44px] px-3 rounded-xl bg-[var(--panel)] border border-[var(--line)] t-small text-[var(--ink)] w-full sm:max-w-[260px]"
-                  />
-                  <button
-                    type="button"
-                    disabled={sendingTestEmail || effectiveViewOnly}
-                    onClick={() => void handleSendTestEmailToMe()}
-                    className="min-h-[44px] px-4 rounded-xl bg-[var(--tile)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn font-semibold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
-                  >
-                    {sendingTestEmail ? (
-                      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Send size={16} aria-hidden="true" />
-                    )}
-                    <span>{L('Send test email', 'Envoyer un test', 'إرسال بريد تجريبي')}</span>
-                  </button>
-                </div>
-
-                {!effectiveViewOnly && (
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setWizardStep(3);
-                        setWizardErrorCode(null);
-                        setWizardSuccessMsg(null);
-                        setWizardOpen(true);
-                      }}
-                      className="min-h-[44px] px-3.5 rounded-xl border border-[var(--line)] bg-[var(--panel)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <KeyRound size={15} aria-hidden="true" />
-                      <span>{L('Update key', 'Mettre à jour la clé', 'تحديث المفتاح')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDisconnectConn(activeConnection)}
-                      className="min-h-[44px] px-3.5 rounded-xl bg-[var(--bad-bg)] text-[var(--bad-fg)] t-btn font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Trash2 size={15} aria-hidden="true" />
-                      <span>{L('Disconnect', 'Déconnecter', 'فصل الحساب')}</span>
-                    </button>
-                  </div>
                 )}
               </div>
-
-              {testEmailStatus && (
-                <div
-                  aria-live="polite"
-                  className={`p-3 rounded-xl t-small flex items-center gap-2 ${
- testEmailStatus.type === 'success'
- ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
- : 'bg-[var(--bad-bg)] text-[var(--bad-fg)]'
- }`}
-                >
-                  {testEmailStatus.type === 'success' ? (
-                    <CheckCircle2 size={16} aria-hidden="true" />
-                  ) : (
-                    <AlertTriangle size={16} aria-hidden="true" />
-                  )}
-                  <span>{testEmailStatus.text}</span>
-                </div>
-              )}
             </div>
-          )}
 
-          {/* Multi-business / Multi-branch Sharing Control */}
-          {!loading && emailState && (activeBusinesses.length > 1 || branches.length > 1) && (
-            <div className="p-4 rounded-[var(--r-card,16px)] bg-[var(--card)] border border-[var(--line)] flex flex-col gap-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex flex-col gap-0.5">
-                  <span className="t-small font-semibold text-[var(--ink)]">
-                    {L(
-                      'Use one connection for all my businesses & branches',
-                      'Utiliser une seule connexion pour toutes mes entreprises et agences',
-                      'استخدام اتصال واحد لجميع منشآتي وفروعي'
-                    )}
+            {usedByLabels.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="t-cap font-medium text-[var(--muted)] inline-flex items-center gap-1.5">
+                  <Building2 size={14} aria-hidden="true" />
+                  {L('Used by', 'Utilisé par', 'مستخدم في')}
+                </span>
+                {usedByLabels.map((lbl) => (
+                  <span
+                    key={lbl}
+                    className="px-2.5 py-0.5 rounded-full bg-[var(--chip)] text-[var(--ink)] t-cap font-medium"
+                  >
+                    {lbl}
                   </span>
-                  <span className="t-cap text-[var(--muted)]">
-                    {L(
-                      'Share your Brevo sender and 300/day quota globally, or assign specific businesses separately.',
-                      'Partagez votre expéditeur et le quota de 300/jour globalement, ou affectez par entreprise.',
-                      'شارك المرسل وحصة 300 رسالة يومياً على مستوى كل المنشآت، أو خصص كل منشأة على حدة.'
-                    )}
-                  </span>
-                </div>
-                <Toggle
-                  aria-label={L(
-                    'Use one connection for all my businesses and branches',
-                    'Utiliser une seule connexion pour toutes mes entreprises',
-                    'استخدام اتصال واحد لجميع منشآتي'
-                  )}
-                  checked={emailState.useOneConnectionForAll}
-                  disabled={effectiveViewOnly || togglingMode}
-                  onCheckedChange={(checked) => {
-                    if (!effectiveViewOnly) setConfirmGlobalToggle(checked);
-                  }}
-                />
+                ))}
               </div>
+            )}
 
-              {!emailState.useOneConnectionForAll && activeConnection && (
-                <div className="flex flex-col gap-2 pt-2 border-t border-[var(--line)]">
-                  <span className="t-cap font-semibold text-[var(--muted)]">
-                    {L('Business & branch assignment', 'Affectation entreprises & agences', 'تخصيص المنشآت والفروع')}
-                  </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {activeBusinesses.map((biz) => {
-                      const assigned =
-                        activeConnection.assignedBusinessIds.includes(biz.id) ||
-                        emailState.assignments.some(
-                          (a) => a.businessId === biz.id && !a.branchId && a.connectionId === activeConnection.id
-                        );
-                      const bizBranches = branches.filter(
-                        (br) => br.businessId === biz.id && br.isActive !== false
-                      );
-                      return (
-                        <div key={biz.id} className="flex flex-col gap-1.5">
-                          <button
-                            type="button"
-                            disabled={effectiveViewOnly}
-                            onClick={() => void handleAssignBusiness(biz.id, null)}
-                            className={`min-h-[44px] px-3 py-2 rounded-xl border text-start flex items-center justify-between gap-2 cursor-pointer disabled:opacity-60 ${
- assigned
- ? 'border-[var(--pri)] bg-[var(--atr-hl)] text-[var(--ink)]'
- : 'border-[var(--line)] bg-[var(--panel)] text-[var(--muted)]'
- }`}
-                          >
-                            <span className="t-small font-medium truncate">{biz.name}</span>
-                            {assigned && <Check size={16} className="text-[var(--pri)] shrink-0" aria-hidden="true" />}
-                          </button>
-                          {bizBranches.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 ps-3">
-                              {bizBranches.map((br) => {
-                                const branchAssigned =
-                                  activeConnection.assignedBranchKeys.includes(`${biz.id}:${br.id}`) ||
-                                  emailState.assignments.some(
-                                    (a) =>
-                                      a.businessId === biz.id &&
-                                      a.branchId === br.id &&
-                                      a.connectionId === activeConnection.id
-                                  );
-                                return (
-                                  <button
-                                    key={br.id}
-                                    type="button"
-                                    disabled={effectiveViewOnly}
-                                    onClick={() => void handleAssignBusiness(biz.id, br.id)}
-                                    className={`min-h-[36px] px-2.5 py-1 rounded-lg border t-small flex items-center gap-1.5 cursor-pointer ${
- branchAssigned
- ? 'border-[var(--pri)] bg-[var(--atr-hl)] text-[var(--ink)] font-semibold'
- : 'border-[var(--line)] bg-[var(--panel)] text-[var(--muted)]'
- }`}
-                                  >
-                                    <span>{br.name}</span>
-                                    {branchAssigned && <Check size={13} className="text-[var(--pri)] shrink-0" aria-hidden="true" />}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Owner Email Delivery Audit Log */}
-          {!loading && activeConnection && (
-            <div className="p-4 rounded-[var(--r-card,16px)] bg-[var(--card)] border border-[var(--line)] flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-col gap-0.5">
-                  <span className="t-small font-semibold text-[var(--ink)]">
-                    {L('Recent email delivery log', 'Journal récent d’envoi d’e-mails', 'سجل إرسال البريد الإلكتروني')}
-                  </span>
-                  <span className="t-cap text-[var(--muted)] tabular-nums">
-                    {L(`${auditTotal} recorded deliveries`, `${auditTotal} envoi(s) journalisé(s)`, `${auditTotal} رسالة مسجلة`)}
-                  </span>
-                </div>
+            {/* Send Test Email + Action Buttons */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 min-w-0">
+                <input
+                  type="email"
+                  value={testEmailAddress}
+                  onChange={(e) => setTestEmailAddress(e.target.value)}
+                  placeholder="name@domain.com"
+                  aria-label={L('Recipient for test email', 'Destinataire du test', 'بريد استلام الرسالة التجريبية')}
+                  className="min-h-[40px] px-3.5 rounded-xl bg-[var(--hover)] t-small text-[var(--ink)] w-full sm:max-w-[260px] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/20"
+                />
                 <button
                   type="button"
-                  disabled={loadingAudit}
-                  onClick={() => void fetchAuditLogs(auditOffset)}
-                  className="min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--panel)] hover:bg-[var(--hover)] t-cap font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  disabled={sendingTestEmail || effectiveViewOnly}
+                  onClick={() => void handleSendTestEmailToMe()}
+                  className="min-h-[40px] px-4 rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn font-medium inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-50"
                 >
-                  <RefreshCw size={14} className={loadingAudit ? 'animate-spin' : ''} aria-hidden="true" />
-                  <span>{L('Refresh', 'Actualiser', 'تحديث')}</span>
+                  {sendingTestEmail ? (
+                    <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Send size={15} aria-hidden="true" />
+                  )}
+                  <span>{L('Send test', 'Envoyer un test', 'إرسال اختبار')}</span>
                 </button>
               </div>
 
-              {auditLogs.length === 0 ? (
-                <p className="t-cap text-[var(--muted)] m-0">
-                  {L('No email deliveries logged yet.', 'Aucun e-mail envoyé pour le moment.', 'لم يتم تسجيل رسائل بريد بعد.')}
-                </p>
-              ) : (
-                <div className="space-y-1.5">
-                  {auditLogs.map((row) => (
-                    <div
-                      key={row.id}
-                      className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--panel)] border border-[var(--line)] t-cap"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-[var(--ink)] truncate">
-                          {row.recipientEmail} · {row.subject}
-                        </div>
-                        <div className="text-[var(--muted)] tabular-nums">
-                          {row.createdAt ? new Date(row.createdAt).toLocaleString() : ''}
-                          {row.errorCode ? ` · ${row.errorCode}` : ''}
-                        </div>
-                      </div>
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold ${
- row.status === 'sent'
- ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
- : row.status === 'queued'
- ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
- : 'bg-[var(--bad-bg)] text-[var(--bad-fg)]'
- }`}
-                      >
-                        {row.status === 'sent' ? (
-                          <CheckCircle2 size={12} aria-hidden="true" />
-                        ) : (
-                          <AlertTriangle size={12} aria-hidden="true" />
-                        )}
-                        <span>{row.status}</span>
-                      </span>
-                    </div>
-                  ))}
-                  {auditTotal > 10 && (
-                    <div className="flex items-center justify-end gap-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={auditOffset === 0 || loadingAudit}
-                        onClick={() => void fetchAuditLogs(Math.max(0, auditOffset - 10))}
-                        className="min-h-[36px] px-3 rounded-lg border border-[var(--line)] bg-[var(--panel)] t-cap font-semibold disabled:opacity-45 cursor-pointer"
-                      >
-                        {L('Previous', 'Précédent', 'السابق')}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={auditOffset + 10 >= auditTotal || loadingAudit}
-                        onClick={() => void fetchAuditLogs(auditOffset + 10)}
-                        className="min-h-[36px] px-3 rounded-lg border border-[var(--line)] bg-[var(--panel)] t-cap font-semibold disabled:opacity-45 cursor-pointer"
-                      >
-                        {L('Next', 'Suivant', 'التالي')}
-                      </button>
-                    </div>
-                  )}
+              {!effectiveViewOnly && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWizardStep(3);
+                      setWizardErrorCode(null);
+                      setWizardSuccessMsg(null);
+                      setWizardOpen(true);
+                    }}
+                    className="min-h-[40px] px-3.5 rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <KeyRound size={14} aria-hidden="true" />
+                    <span>{L('Update key', 'Mettre à jour', 'تحديث المفتاح')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDisconnectConn(activeConnection)}
+                    className="min-h-[40px] px-3.5 rounded-xl bg-[var(--bad-bg)] text-[var(--bad-fg)] t-btn font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                    <span>{L('Disconnect', 'Déconnecter', 'فصل')}</span>
+                  </button>
                 </div>
               )}
             </div>
-          )}
-        </div>
-      </div>
 
-      {/* 3-Step Saved Setup Wizard */}
-      {(wizardOpen || !activeConnection || activeConnection.status === 'not_connected') && (
-        <div className="sq-elev-card">
-          <div
-            data-sq="panel"
-            data-testid="brevo-setup-wizard"
-            className="bg-[var(--panel)] p-[var(--pod-pad,16px)] flex flex-col gap-[var(--s4,16px)]"
-          >
-            {/* Wizard Progress Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
-              <div className="flex items-center gap-2">
-                {wizardStep > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => handleGoStep(wizardStep === 3 ? 2 : 1)}
-                    className="min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn font-medium inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    {isAr ? <ArrowRight size={16} aria-hidden="true" /> : <ArrowLeft size={16} aria-hidden="true" />}
-                    <span>{L('Back', 'Retour', 'رجوع')}</span>
-                  </button>
+            {testEmailStatus && (
+              <div
+                aria-live="polite"
+                className={`p-3 rounded-xl t-small flex items-center gap-2 ${
+                  testEmailStatus.type === 'success'
+                    ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                    : 'bg-[var(--bad-bg)] text-[var(--bad-fg)]'
+                }`}
+              >
+                {testEmailStatus.type === 'success' ? (
+                  <CheckCircle2 size={15} aria-hidden="true" />
+                ) : (
+                  <AlertTriangle size={15} aria-hidden="true" />
                 )}
-                <span className="t-small font-semibold text-[var(--ink)]">
-                  {L(`Step ${wizardStep} of 3`, `Étape ${wizardStep} sur 3`, `الخطوة ${wizardStep} من 3`)}
-                </span>
+                <span>{testEmailStatus.text}</span>
               </div>
-
-              <div className="flex items-center gap-1.5" aria-hidden="true">
-                {[1, 2, 3].map((stepNum) => (
-                  <span
-                    key={stepNum}
-                    className={`h-2 rounded-full transition-all ${
- stepNum === wizardStep
- ? 'w-8 bg-[var(--pri)]'
- : stepNum < wizardStep
- ? 'w-4 bg-[var(--ok-fg)]'
- : 'w-4 bg-[var(--chip)]'
- }`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* Step 1: Benefit + Brevo Account */}
-            {wizardStep === 1 && (
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
-                <div className="md:col-span-7 flex flex-col gap-3">
-                  <h3 className="t-card text-[var(--ink)]">
-                    {L(
-                      'Send up to 300 free emails per day from your own address',
-                      'Envoyez jusqu’à 300 e-mails gratuits/jour depuis votre adresse',
-                      'أرسل حتى 300 رسالة مجانية يومياً من عنوان بريدك'
-                    )}
-                  </h3>
-                  <p className="t-small text-[var(--muted)]">
-                    {L(
-                      'Connect your free Brevo account once so receipts, renewal reminders, and digital client cards land cleanly in your clients’ inbox under your business name.',
-                      'Connectez votre compte Brevo gratuit une seule fois pour envoyer reçus, relances et cartes clients sous le nom de votre entreprise.',
-                      'اربط حساب Brevo المجاني مرة واحدة لإرسال الإيصالات والتذكيرات وبطاقات العملاء باسم منشأتك.'
-                    )}
-                  </p>
-                  <ul className="flex flex-col gap-1.5 t-small text-[var(--ink)]">
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 size={16} className="text-[var(--ok-fg)] shrink-0" aria-hidden="true" />
-                      <span>{L('Free tier: 300 transactional emails / day', 'Gratuit : 300 e-mails transactionnels / jour', 'خطة مجانية: 300 رسالة يومياً')}</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 size={16} className="text-[var(--ok-fg)] shrink-0" aria-hidden="true" />
-                      <span>{L('Encrypted in Supabase Vault — disconnect anytime', 'Chiffré dans Supabase Vault — déconnexion libre', 'تشفير آمن في Vault مع إمكانية الفصل في أي وقت')}</span>
-                    </li>
-                  </ul>
-
-                  <div className="flex flex-wrap items-center gap-2 pt-2">
-                    <a
-                      href="https://app.brevo.com/account/register"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={handleOpenBrevoSignup}
-                      className="min-h-[44px] px-4 rounded-[var(--r-ctl,12px)] bg-[var(--card)] text-[var(--ink)] border border-[color-mix(in_srgb,var(--ink)_18%,transparent)] hover:bg-[var(--hover)] dark:bg-white dark:text-[#0F0F0F] dark:border-transparent dark:hover:bg-white/90 t-btn font-semibold inline-flex items-center justify-center gap-2"
-                    >
-                      <span>{L('Open Brevo', 'Ouvrir Brevo', 'فتح موقع Brevo')}</span>
-                      <ExternalLink size={15} aria-hidden="true" />
-                    </a>
-                    <button
-                      type="button"
-                      onClick={handleAlreadyHaveAccount}
-                      className="min-h-[44px] px-4 rounded-xl border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn font-semibold inline-flex items-center justify-center cursor-pointer"
-                    >
-                      {L('I already have an account', 'J’ai déjà un compte', 'لدي حساب بالفعل')}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Short 3-Step Visual Guide Illustration */}
-                <div className="md:col-span-5 p-4 rounded-2xl bg-[var(--card)] border border-[var(--line)] flex flex-col gap-2">
-                  <svg
-                    viewBox="0 0 320 156"
-                    className="w-full h-auto"
-                    role="img"
-                    aria-label={L('3 step guide: Create account, verify sender, paste API key', 'Guide en 3 étapes : compte, expéditeur, clé API', 'دليل من 3 خطوات: حساب، توثيق المرسل، لصق المفتاح')}
-                  >
-                    <rect x="4" y="8" width="96" height="140" rx="12" fill="var(--panel)" stroke="var(--line)" />
-                    <circle cx="28" cy="34" r="14" fill="var(--atr-hl)" />
-                    <text x="28" y="39" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--brand-text)">1</text>
-                    <text x="16" y="70" fontSize="11" fontWeight="700" fill="var(--ink)">Brevo</text>
-                    <text x="16" y="88" fontSize="9.5" fill="var(--muted)">Free account</text>
-                    <text x="16" y="102" fontSize="9.5" fill="var(--muted)">300 / day</text>
-
-                    <rect x="112" y="8" width="96" height="140" rx="12" fill="var(--panel)" stroke="var(--line)" />
-                    <circle cx="136" cy="34" r="14" fill="var(--atr-hl)" />
-                    <text x="136" y="39" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--brand-text)">2</text>
-                    <text x="124" y="70" fontSize="11" fontWeight="700" fill="var(--ink)">Sender</text>
-                    <text x="124" y="88" fontSize="9.5" fill="var(--muted)">SMTP &amp; API</text>
-                    <text x="124" y="102" fontSize="9.5" fill="var(--muted)">Verify email</text>
-
-                    <rect x="220" y="8" width="96" height="140" rx="12" fill="var(--panel)" stroke="var(--line)" />
-                    <circle cx="244" cy="34" r="14" fill="var(--ok-bg)" />
-                    <text x="244" y="39" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--ok-fg)">3</text>
-                    <text x="232" y="70" fontSize="11" fontWeight="700" fill="var(--ink)">API Key</text>
-                    <text x="232" y="88" fontSize="9.5" fill="var(--muted)">xkeysib-...</text>
-                    <text x="232" y="102" fontSize="9.5" fill="var(--muted)">Test &amp; send</text>
-                  </svg>
-                </div>
-              </div>
-            )}
-
-            {/* Step 2: Sender Name & Verified Sender Email */}
-            {wizardStep === 2 && (
-              <div className="flex flex-col gap-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1.5">
-                    <span className="t-small font-semibold text-[var(--ink)]">
-                      {L('Sender name', 'Nom d’expéditeur', 'اسم المرسل')}
-                    </span>
-                    <input
-                      type="text"
-                      value={senderName}
-                      onChange={(e) => setSenderName(e.target.value)}
-                      placeholder={currentBusiness?.name || 'My Business'}
-                      className="min-h-[44px] px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] t-small text-[var(--ink)]"
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1.5">
-                    <span className="t-small font-semibold text-[var(--ink)]">
-                      {L('Sender email', 'E-mail d’expéditeur', 'البريد الإلكتروني للمرسل')}
-                    </span>
-                    <input
-                      type="email"
-                      value={senderEmail}
-                      onChange={(e) => setSenderEmail(e.target.value)}
-                      placeholder="contact@yourbusiness.dz"
-                      className="min-h-[44px] px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] t-small text-[var(--ink)]"
-                    />
-                  </label>
-
-                  <label className="flex flex-col gap-1.5 sm:col-span-2">
-                    <span className="t-small font-semibold text-[var(--ink)]">
-                      {L('Reply-to email (optional)', 'Adresse de réponse (optionnel)', 'بريد الرد (اختياري)')}
-                    </span>
-                    <input
-                      type="email"
-                      value={replyToEmail}
-                      onChange={(e) => setReplyToEmail(e.target.value)}
-                      placeholder={senderEmail || 'replies@yourbusiness.dz'}
-                      className="min-h-[44px] px-3 rounded-xl bg-[var(--card)] border border-[var(--line)] t-small text-[var(--ink)]"
-                    />
-                  </label>
-                </div>
-
-                {isConsumerWebmailDomain(senderEmail) && (
-                  <div
-                    role="status"
-                    className="p-3.5 rounded-xl bg-[var(--warn-bg)] text-[var(--warn-fg)] t-small flex items-start gap-2.5"
-                  >
-                    <AlertTriangle size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>
-                      {L(
-                        'Gmail and Yahoo addresses often land in spam when sent through Brevo. A business domain email (like contact@yourcompany.com) is strongly recommended.',
-                        'Les adresses Gmail ou Yahoo arrivent souvent en spam via Brevo. Utilisez de préférence une adresse professionnelle (ex. contact@votreentreprise.dz).',
-                        'غالباً ما تصل رسائل Gmail أو Yahoo إلى البريد المزعج عبر Brevo. يُنصح باستخدام بريد بنطاق شركتك الخاص.'
-                      )}
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <a
-                    href="https://app.brevo.com/senders"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <span>{L('Open Brevo Senders page', 'Vérifier l’expéditeur sur Brevo', 'صفحة المرسلين في Brevo')}</span>
-                    <ExternalLink size={15} aria-hidden="true" />
-                  </a>
-
-                  <button
-                    type="button"
-                    disabled={!senderName.trim() || !senderEmail.includes('@')}
-                    onClick={() => handleGoStep(3)}
-                    className="min-h-[44px] px-5 rounded-[var(--r-ctl,12px)] bg-[var(--card)] text-[var(--ink)] border border-[color-mix(in_srgb,var(--ink)_18%,transparent)] hover:bg-[var(--hover)] dark:bg-white dark:text-[#0F0F0F] dark:border-transparent dark:hover:bg-white/90 t-btn font-semibold inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
-                  >
-                    {L('Continue to API key', 'Continuer vers la clé API', 'متابعة إلى مفتاح API')}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Step 3: Paste API Key + Test & Connect */}
-            {wizardStep === 3 && (
-              <form onSubmit={(e) => void handleTestAndConnect(e)} className="flex flex-col gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="brevo-api-key-input" className="t-small font-semibold text-[var(--ink)]">
-                    {L('Brevo v3 API Key', 'Clé API Brevo v3', 'مفتاح Brevo v3 API')}
-                  </label>
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <div className="relative flex-1 flex items-center">
-                      <input
-                        id="brevo-api-key-input"
-                        data-testid="brevo-api-key-input"
-                        type={showKey ? 'text' : 'password'}
-                        value={apiKeyInput}
-                        onChange={(e) => {
-                          setApiKeyInput(e.target.value.replace(/\s+/g, ''));
-                          setWizardErrorCode(null);
-                        }}
-                        onBlur={(e) => setApiKeyInput(e.target.value.trim())}
-                        autoComplete="off"
-                        autoCapitalize="off"
-                        spellCheck={false}
-                        placeholder="xkeysib-..."
-                        className="min-h-[44px] w-full ps-3 pe-12 rounded-xl bg-[var(--card)] border border-[var(--line)] t-small tabular-nums text-[var(--ink)]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowKey((prev) => !prev)}
-                        aria-label={showKey ? L('Hide API key', 'Masquer la clé', 'إخفاء المفتاح') : L('Show API key', 'Afficher la clé', 'إظهار المفتاح')}
-                        className="absolute end-1 min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-                      >
-                        {showKey ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => void handlePasteApiKey()}
-                      className="min-h-[44px] px-4 rounded-xl border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-                    >
-                      <ClipboardPaste size={16} aria-hidden="true" />
-                      <span>{L('Paste', 'Coller', 'لصق')}</span>
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 t-cap text-[var(--muted)]">
-                    <span>Brevo → SMTP &amp; API → API Keys</span>
-                    <span className="inline-flex items-center gap-1 text-[var(--ok-fg)] font-medium">
-                      <ShieldCheck size={14} aria-hidden="true" />
-                      {L('Stored encrypted, disconnect anytime', 'Chiffré en sécurité, révocable à tout moment', 'يحفظ مشفراً، ويمكنك فصله بأي وقت')}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Live status / error / success region */}
-                <div aria-live="polite" className="flex flex-col gap-2">
-                  {wizardErrorCode && (
-                    <div
-                      role="alert"
-                      data-testid="brevo-wizard-error"
-                      className="p-3.5 rounded-xl bg-[var(--bad-bg)] text-[var(--bad-fg)] t-small flex flex-col gap-2"
-                    >
-                      <div className="flex items-start gap-2">
-                        <AlertTriangle size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>{mapErrorCodeToFriendlyText(wizardErrorCode, L)}</span>
-                      </div>
-                      {wizardErrorCode === 'sender_not_verified' && (
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <a
-                            href="https://app.brevo.com/senders"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="min-h-[44px] px-3 rounded-lg border border-current font-semibold inline-flex items-center gap-1.5"
-                          >
-                            <span>{L('Open Brevo Senders', 'Ouvrir Brevo Senders', 'فتح صفحة المرسلين')}</span>
-                            <ExternalLink size={14} aria-hidden="true" />
-                          </a>
-                          <button
-                            type="button"
-                            disabled={testingConnect || !apiKeyInput.trim()}
-                            onClick={() => void handleTestAndConnect()}
-                            className="min-h-[44px] px-3.5 rounded-lg bg-[var(--bad-fg)] text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <RefreshCw size={14} aria-hidden="true" />
-                            <span>{L('Check again', 'Vérifier à nouveau', 'تحقق مرة أخرى')}</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {wizardSuccessMsg && (
-                    <div
-                      data-testid="brevo-wizard-success"
-                      className="p-3.5 rounded-xl bg-[var(--ok-bg)] text-[var(--ok-fg)] t-small flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-2 font-semibold">
-                        <CheckCircle2 size={18} aria-hidden="true" />
-                        <span>{wizardSuccessMsg}</span>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={sendingTestEmail}
-                        onClick={() => void handleSendTestEmailToMe()}
-                        className="min-h-[44px] px-4 rounded-xl bg-[var(--ok-fg)] text-[var(--on-ok)] t-btn font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-                      >
-                        <Send size={15} aria-hidden="true" />
-                        <span>{L('Send a test email to me', 'M’envoyer un e-mail test', 'أرسل بريداً تجريبياً لي')}</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  {activeConnection?.status === 'connected' && (
-                    <button
-                      type="button"
-                      onClick={() => setWizardOpen(false)}
-                      className="min-h-[44px] px-4 rounded-xl border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] t-btn font-semibold cursor-pointer"
-                    >
-                      {L('Done', 'Terminer', 'تم')}
-                    </button>
-                  )}
-                  <button
-                    type="submit"
-                    data-testid="brevo-test-connect-btn"
-                    disabled={testingConnect || !apiKeyInput.trim() || effectiveViewOnly}
-                    className="min-h-[44px] px-5 rounded-[var(--r-ctl,12px)] bg-[var(--card)] text-[var(--ink)] border border-[color-mix(in_srgb,var(--ink)_18%,transparent)] hover:bg-[var(--hover)] dark:bg-white dark:text-[#0F0F0F] dark:border-transparent dark:hover:bg-white/90 t-btn font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                  >
-                    {testingConnect ? (
-                      <>
-                        <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-                        <span>{L('Testing connection...', 'Test en cours...', 'جاري الاختبار...')}</span>
-                      </>
-                    ) : (
-                      <span>{L('Test and connect', 'Tester et connecter', 'اختبار وربط')}</span>
-                    )}
-                  </button>
-                </div>
-              </form>
             )}
           </div>
-        </div>
+        )}
+
+        {/* Multi-business / Multi-branch Sharing Control */}
+        {!loading && emailState && (activeBusinesses.length > 1 || branches.length > 1) && (
+          <div className="flex flex-col gap-4 pt-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex flex-col gap-0.5">
+                <span className="t-small font-semibold text-[var(--ink)]">
+                  {L(
+                    'One connection for all businesses',
+                    'Une connexion pour toutes les entreprises',
+                    'اتصال واحد لجميع المنشآت'
+                  )}
+                </span>
+              </div>
+              <Toggle
+                aria-label={L(
+                  'Use one connection for all my businesses and branches',
+                  'Utiliser une seule connexion pour toutes mes entreprises',
+                  'استخدام اتصال واحد لجميع منشآتي'
+                )}
+                checked={emailState.useOneConnectionForAll}
+                disabled={effectiveViewOnly || togglingMode}
+                onCheckedChange={(checked) => {
+                  if (!effectiveViewOnly) setConfirmGlobalToggle(checked);
+                }}
+              />
+            </div>
+
+            {!emailState.useOneConnectionForAll && activeConnection && (
+              <div className="flex flex-col gap-3">
+                <span className="t-cap font-medium text-[var(--muted)]">
+                  {L('Assignments', 'Affectations', 'التخصيص')}
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {activeBusinesses.map((biz) => {
+                    const assigned =
+                      activeConnection.assignedBusinessIds.includes(biz.id) ||
+                      emailState.assignments.some(
+                        (a) => a.businessId === biz.id && !a.branchId && a.connectionId === activeConnection.id
+                      );
+                    const bizBranches = branches.filter(
+                      (br) => br.businessId === biz.id && br.isActive !== false
+                    );
+                    return (
+                      <div key={biz.id} className="flex flex-col gap-2">
+                        <button
+                          type="button"
+                          disabled={effectiveViewOnly}
+                          onClick={() => void handleAssignBusiness(biz.id, null)}
+                          className={`min-h-[42px] px-3.5 py-2 rounded-xl text-start flex items-center justify-between gap-2 cursor-pointer disabled:opacity-60 transition-colors ${
+                            assigned
+                              ? 'bg-[var(--ink)] text-[var(--card)]'
+                              : 'bg-[var(--hover)] text-[var(--ink)] hover:bg-[var(--chip)]'
+                          }`}
+                        >
+                          <span className="t-small font-medium truncate">{biz.name}</span>
+                          {assigned && <Check size={15} className="shrink-0" aria-hidden="true" />}
+                        </button>
+                        {bizBranches.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 ps-3">
+                            {bizBranches.map((br) => {
+                              const branchAssigned =
+                                activeConnection.assignedBranchKeys.includes(`${biz.id}:${br.id}`) ||
+                                emailState.assignments.some(
+                                  (a) =>
+                                    a.businessId === biz.id &&
+                                    a.branchId === br.id &&
+                                    a.connectionId === activeConnection.id
+                                );
+                              return (
+                                <button
+                                  key={br.id}
+                                  type="button"
+                                  disabled={effectiveViewOnly}
+                                  onClick={() => void handleAssignBusiness(biz.id, br.id)}
+                                  className={`min-h-[34px] px-2.5 py-1 rounded-lg t-cap flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                    branchAssigned
+                                      ? 'bg-[var(--ink)] text-[var(--card)] font-medium'
+                                      : 'bg-[var(--chip)] text-[var(--muted)] hover:text-[var(--ink)]'
+                                  }`}
+                                >
+                                  <span>{br.name}</span>
+                                  {branchAssigned && <Check size={12} className="shrink-0" aria-hidden="true" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Delivery Audit Log */}
+        {!loading && activeConnection && (
+          <div className="flex flex-col gap-4 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-baseline gap-2.5">
+                <h3 className="t-card font-semibold text-[var(--ink)]">
+                  {L('Delivery log', 'Journal d’envoi', 'سجل الإرسال')}
+                </h3>
+                <span className="t-cap text-[var(--muted)] tabular-nums">{auditTotal}</span>
+              </div>
+              <button
+                type="button"
+                disabled={loadingAudit}
+                onClick={() => void fetchAuditLogs(auditOffset)}
+                className="min-h-[36px] px-3 rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-cap font-medium inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw size={13} className={loadingAudit ? 'animate-spin' : ''} aria-hidden="true" />
+                <span>{L('Refresh', 'Actualiser', 'تحديث')}</span>
+              </button>
+            </div>
+
+            {auditLogs.length === 0 ? (
+              <p className="t-small text-[var(--muted)] m-0">
+                {L('No deliveries yet.', 'Aucun envoi pour le moment.', 'لا توجد رسائل بعد.')}
+              </p>
+            ) : (
+              <div className="flex flex-col gap-1">
+                {auditLogs.map((row) => (
+                  <div
+                    key={row.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl hover:bg-[var(--hover)] transition-colors t-small"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium text-[var(--ink)] truncate">
+                        {row.recipientEmail} · {row.subject}
+                      </div>
+                      <div className="t-cap text-[var(--muted)] tabular-nums">
+                        {row.createdAt ? new Date(row.createdAt).toLocaleString() : ''}
+                        {row.errorCode ? ` · ${row.errorCode}` : ''}
+                      </div>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full t-cap font-medium ${
+                        row.status === 'sent'
+                          ? 'bg-[var(--ok-bg)] text-[var(--ok-fg)]'
+                          : row.status === 'queued'
+                          ? 'bg-[var(--warn-bg)] text-[var(--warn-fg)]'
+                          : 'bg-[var(--bad-bg)] text-[var(--bad-fg)]'
+                      }`}
+                    >
+                      {row.status === 'sent' ? (
+                        <CheckCircle2 size={12} aria-hidden="true" />
+                      ) : (
+                        <AlertTriangle size={12} aria-hidden="true" />
+                      )}
+                      <span>{row.status}</span>
+                    </span>
+                  </div>
+                ))}
+                {auditTotal > 10 && (
+                  <div className="flex items-center justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      disabled={auditOffset === 0 || loadingAudit}
+                      onClick={() => void fetchAuditLogs(Math.max(0, auditOffset - 10))}
+                      className="min-h-[34px] px-3 rounded-lg bg-[var(--chip)] text-[var(--ink)] t-cap font-medium disabled:opacity-40 cursor-pointer"
+                    >
+                      {L('Previous', 'Précédent', 'السابق')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={auditOffset + 10 >= auditTotal || loadingAudit}
+                      onClick={() => void fetchAuditLogs(auditOffset + 10)}
+                      className="min-h-[34px] px-3 rounded-lg bg-[var(--chip)] text-[var(--ink)] t-cap font-medium disabled:opacity-40 cursor-pointer"
+                    >
+                      {L('Next', 'Suivant', 'التالي')}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* 3-Step Saved Setup Wizard — calm, borderless surface */}
+      {(wizardOpen || !activeConnection || activeConnection.status === 'not_connected') && (
+        <section
+          data-testid="brevo-setup-wizard"
+          className="rounded-[var(--r-panel,24px)] bg-[var(--card)] p-6 sm:p-8 flex flex-col gap-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              {wizardStep > 1 && (
+                <button
+                  type="button"
+                  onClick={() => handleGoStep(wizardStep === 3 ? 2 : 1)}
+                  className="min-h-[36px] px-3 rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-cap font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {isAr ? <ArrowRight size={14} aria-hidden="true" /> : <ArrowLeft size={14} aria-hidden="true" />}
+                  <span>{L('Back', 'Retour', 'رجوع')}</span>
+                </button>
+              )}
+              <span className="t-small font-semibold text-[var(--ink)] tabular-nums">
+                {L(`Step ${wizardStep} of 3`, `Étape ${wizardStep} sur 3`, `الخطوة ${wizardStep} من 3`)}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5" aria-hidden="true">
+              {[1, 2, 3].map((stepNum) => (
+                <span
+                  key={stepNum}
+                  className={`h-1 rounded-full transition-all ${
+                    stepNum === wizardStep
+                      ? 'w-7 bg-[var(--ink)]'
+                      : stepNum < wizardStep
+                      ? 'w-4 bg-[var(--ink)]/45'
+                      : 'w-4 bg-[var(--chip)]'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Step 1: Calm typographic overview */}
+          {wizardStep === 1 && (
+            <div className="flex flex-col gap-6 max-w-xl">
+              <div className="flex flex-col gap-2">
+                <h3 className="t-pod text-[var(--ink)]">
+                  {L('Connect Brevo', 'Connecter Brevo', 'ربط Brevo')}
+                </h3>
+                <p className="t-small text-[var(--muted)]">
+                  {L(
+                    'Send transactional emails from your own business address.',
+                    'Envoyez vos e-mails transactionnels depuis votre propre adresse.',
+                    'أرسل رسائلك من عنوان بريد منشأتك الخاص.'
+                  )}
+                </p>
+              </div>
+
+              <ol className="flex flex-col gap-3 t-small text-[var(--ink)]">
+                {[
+                  L('1. Create or open your Brevo account', '1. Créez ou ouvrez votre compte Brevo', '1. أنشئ أو افتح حساب Brevo'),
+                  L('2. Verify your sender email', '2. Vérifiez votre adresse d’expéditeur', '2. وثّق بريد المُرسِل'),
+                  L('3. Paste your API key and test', '3. Collez votre clé API et testez', '3. الصق مفتاح API واختبر'),
+                ].map((label) => (
+                  <li key={label} className="text-[var(--ink)] font-medium">
+                    {label}
+                  </li>
+                ))}
+              </ol>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <a
+                  href="https://app.brevo.com/account/register"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleOpenBrevoSignup}
+                  className="min-h-[42px] px-4 rounded-xl bg-[var(--ink)] text-[var(--card)] hover:opacity-90 t-btn font-semibold inline-flex items-center justify-center gap-2"
+                >
+                  <span>{L('Open Brevo', 'Ouvrir Brevo', 'فتح Brevo')}</span>
+                  <ExternalLink size={14} aria-hidden="true" />
+                </a>
+                <button
+                  type="button"
+                  onClick={handleAlreadyHaveAccount}
+                  className="min-h-[42px] px-4 rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn font-medium inline-flex items-center justify-center cursor-pointer"
+                >
+                  {L('I already have an account', 'J’ai déjà un compte', 'لدي حساب بالفعل')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Step 2: Sender Name & Verified Sender Email */}
+          {wizardStep === 2 && (
+            <div className="flex flex-col gap-5 max-w-xl">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="flex flex-col gap-1.5">
+                  <span className="t-cap font-medium text-[var(--muted)]">
+                    {L('Sender name', 'Nom d’expéditeur', 'اسم المرسل')}
+                  </span>
+                  <input
+                    type="text"
+                    value={senderName}
+                    onChange={(e) => setSenderName(e.target.value)}
+                    placeholder={currentBusiness?.name || ''}
+                    className="min-h-[42px] px-3.5 rounded-xl bg-[var(--hover)] t-small text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/20"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5">
+                  <span className="t-cap font-medium text-[var(--muted)]">
+                    {L('Sender email', 'E-mail d’expéditeur', 'البريد الإلكتروني للمرسل')}
+                  </span>
+                  <input
+                    type="email"
+                    value={senderEmail}
+                    onChange={(e) => setSenderEmail(e.target.value)}
+                    placeholder="name@domain.com"
+                    className="min-h-[42px] px-3.5 rounded-xl bg-[var(--hover)] t-small text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/20"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1.5 sm:col-span-2">
+                  <span className="t-cap font-medium text-[var(--muted)]">
+                    {L('Reply-to email (optional)', 'Adresse de réponse (optionnel)', 'بريد الرد (اختياري)')}
+                  </span>
+                  <input
+                    type="email"
+                    value={replyToEmail}
+                    onChange={(e) => setReplyToEmail(e.target.value)}
+                    placeholder={senderEmail || ''}
+                    className="min-h-[42px] px-3.5 rounded-xl bg-[var(--hover)] t-small text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/20"
+                  />
+                </label>
+              </div>
+
+              {isConsumerWebmailDomain(senderEmail) && (
+                <div
+                  role="status"
+                  className="p-3.5 rounded-xl bg-[var(--warn-bg)] text-[var(--warn-fg)] t-small flex items-start gap-2.5"
+                >
+                  <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    {L(
+                      'Business domain emails deliver more reliably than consumer webmail.',
+                      'Un domaine professionnel garantit une meilleure délivrabilité.',
+                      'استخدام بريد بنطاق شركتك يضمن وصولاً أفضل للرسائل.'
+                    )}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <a
+                  href="https://app.brevo.com/senders"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] px-3.5 rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn font-medium inline-flex items-center gap-1.5"
+                >
+                  <span>{L('Brevo Senders', 'Expéditeurs Brevo', 'المرسلون في Brevo')}</span>
+                  <ExternalLink size={14} aria-hidden="true" />
+                </a>
+
+                <button
+                  type="button"
+                  disabled={!senderName.trim() || !senderEmail.includes('@')}
+                  onClick={() => handleGoStep(3)}
+                  className="min-h-[40px] px-5 rounded-xl bg-[var(--ink)] text-[var(--card)] hover:opacity-90 t-btn font-semibold inline-flex items-center justify-center cursor-pointer disabled:opacity-45"
+                >
+                  {L('Continue', 'Continuer', 'متابعة')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Step 3: Paste API Key + Test & Connect */}
+          {wizardStep === 3 && (
+            <form onSubmit={(e) => void handleTestAndConnect(e)} className="flex flex-col gap-5 max-w-xl">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="brevo-api-key-input" className="t-cap font-medium text-[var(--muted)]">
+                  {L('Brevo v3 API Key', 'Clé API Brevo v3', 'مفتاح Brevo v3 API')}
+                </label>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="relative flex-1 flex items-center">
+                    <input
+                      id="brevo-api-key-input"
+                      data-testid="brevo-api-key-input"
+                      type={showKey ? 'text' : 'password'}
+                      value={apiKeyInput}
+                      onChange={(e) => {
+                        setApiKeyInput(e.target.value.replace(/\s+/g, ''));
+                        setWizardErrorCode(null);
+                      }}
+                      onBlur={(e) => setApiKeyInput(e.target.value.trim())}
+                      autoComplete="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      placeholder="xkeysib-..."
+                      className="min-h-[42px] w-full ps-3.5 pe-12 rounded-xl bg-[var(--hover)] t-small tabular-nums text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)]/20"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowKey((prev) => !prev)}
+                      aria-label={showKey ? L('Hide API key', 'Masquer la clé', 'إخفاء المفتاح') : L('Show API key', 'Afficher la clé', 'إظهار المفتاح')}
+                      className="absolute end-1 min-w-[40px] min-h-[40px] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                    >
+                      {showKey ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void handlePasteApiKey()}
+                    className="min-h-[42px] px-4 rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn font-medium inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    <ClipboardPaste size={15} aria-hidden="true" />
+                    <span>{L('Paste', 'Coller', 'لصق')}</span>
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 t-cap text-[var(--muted)]">
+                  <span>Brevo → SMTP &amp; API → API Keys</span>
+                  <span className="inline-flex items-center gap-1">
+                    <ShieldCheck size={13} aria-hidden="true" />
+                    {L('Encrypted', 'Chiffré', 'مشفر')}
+                  </span>
+                </div>
+              </div>
+
+              <div aria-live="polite" className="flex flex-col gap-2">
+                {wizardErrorCode && (
+                  <div
+                    role="alert"
+                    data-testid="brevo-wizard-error"
+                    className="p-3.5 rounded-xl bg-[var(--bad-bg)] text-[var(--bad-fg)] t-small flex flex-col gap-2"
+                  >
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{mapErrorCodeToFriendlyText(wizardErrorCode, L)}</span>
+                    </div>
+                    {wizardErrorCode === 'sender_not_verified' && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <a
+                          href="https://app.brevo.com/senders"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[36px] px-3 rounded-lg bg-[var(--card)] text-[var(--ink)] font-medium inline-flex items-center gap-1.5"
+                        >
+                          <span>{L('Open Brevo Senders', 'Ouvrir Brevo Senders', 'فتح صفحة المرسلين')}</span>
+                          <ExternalLink size={13} aria-hidden="true" />
+                        </a>
+                        <button
+                          type="button"
+                          disabled={testingConnect || !apiKeyInput.trim()}
+                          onClick={() => void handleTestAndConnect()}
+                          className="min-h-[36px] px-3.5 rounded-lg bg-[var(--ink)] text-[var(--card)] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <RefreshCw size={13} aria-hidden="true" />
+                          <span>{L('Check again', 'Vérifier à nouveau', 'تحقق مرة أخرى')}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {wizardSuccessMsg && (
+                  <div
+                    data-testid="brevo-wizard-success"
+                    className="p-3.5 rounded-xl bg-[var(--ok-bg)] text-[var(--ok-fg)] t-small flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-2 font-medium">
+                      <CheckCircle2 size={16} aria-hidden="true" />
+                      <span>{wizardSuccessMsg}</span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={sendingTestEmail}
+                      onClick={() => void handleSendTestEmailToMe()}
+                      className="min-h-[36px] px-3.5 rounded-lg bg-[var(--ink)] text-[var(--card)] t-btn font-medium inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      <Send size={14} aria-hidden="true" />
+                      <span>{L('Send test', 'Envoyer un test', 'إرسال اختبار')}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {activeConnection?.status === 'connected' && (
+                  <button
+                    type="button"
+                    onClick={() => setWizardOpen(false)}
+                    className="min-h-[40px] px-4 rounded-xl bg-[var(--chip)] hover:bg-[var(--hover)] text-[var(--ink)] t-btn font-medium cursor-pointer"
+                  >
+                    {L('Done', 'Terminer', 'تم')}
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  data-testid="brevo-test-connect-btn"
+                  disabled={testingConnect || !apiKeyInput.trim() || effectiveViewOnly}
+                  className="min-h-[40px] px-5 rounded-xl bg-[var(--ink)] text-[var(--card)] hover:opacity-90 t-btn font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45"
+                >
+                  {testingConnect ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin" aria-hidden="true" />
+                      <span>{L('Testing…', 'Test en cours…', 'جاري الاختبار…')}</span>
+                    </>
+                  ) : (
+                    <span>{L('Test and connect', 'Tester et connecter', 'اختبار وربط')}</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
       )}
 
       {/* Confirmation Modal: Global vs Per-Business Mode */}

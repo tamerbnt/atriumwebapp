@@ -1264,36 +1264,43 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {displayTab === 'integrations' && isOwnerSession && (
-        <div className="space-y-4">
-          <div className="inline-flex rounded-xl border border-[var(--line)] bg-[var(--bg)] p-1">
-            <button
-              type="button"
-              onClick={() => setIntegrationsSubTab('email')}
-              className={`min-h-[40px] rounded-lg px-4 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
-                integrationsSubTab === 'email'
-                  ? 'bg-[var(--card)] text-[var(--ink)] shadow-xs'
-                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              {language === 'ar' ? 'البريد الإلكتروني' : language === 'fr' ? 'E-mail (Brevo)' : 'Email'}
-            </button>
-            <button
-              type="button"
-              onMouseEnter={() => preloadTabModule(loadSettingsAiAgentPanel)}
-              onClick={() => setIntegrationsSubTab('ai_agent')}
-              className={`min-h-[40px] rounded-lg px-4 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
-                integrationsSubTab === 'ai_agent'
-                  ? 'bg-[var(--card)] text-[var(--ink)] shadow-xs'
-                  : 'text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              {language === 'ar'
-                ? 'وكلاء الذكاء الاصطناعي'
+        <div className="flex flex-col gap-6 sm:gap-8">
+          <BeadTabs
+            calm
+            variant="compact"
+            value={integrationsSubTab}
+            onValueChange={(val) => setIntegrationsSubTab(val as 'email' | 'ai_agent')}
+            onTabHover={(id) => {
+              if (id === 'ai_agent') preloadTabModule(loadSettingsAiAgentPanel);
+            }}
+            aria-label={
+              language === 'ar'
+                ? 'التكاملات'
                 : language === 'fr'
-                ? 'Agents IA (MCP)'
-                : 'AI Agent Access'}
-            </button>
-          </div>
+                ? 'Intégrations'
+                : 'Integrations'
+            }
+            options={[
+              {
+                id: 'email',
+                label:
+                  language === 'ar'
+                    ? 'البريد الإلكتروني (Brevo)'
+                    : language === 'fr'
+                    ? 'E-mail (Brevo)'
+                    : 'Email (Brevo)',
+              },
+              {
+                id: 'ai_agent',
+                label:
+                  language === 'ar'
+                    ? 'وكلاء الذكاء الاصطناعي'
+                    : language === 'fr'
+                    ? 'Agents IA (MCP)'
+                    : 'AI Agents (MCP)',
+              },
+            ]}
+          />
           {integrationsSubTab === 'email' ? (
             <SettingsEmailIntegrationsTab
               isViewOnly={isSettingsViewOnly}
