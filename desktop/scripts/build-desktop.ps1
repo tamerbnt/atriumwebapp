@@ -118,7 +118,8 @@ try {
     }
 
     $manifestPath = Join-Path $ReleaseDir 'latest.json'
-    $manifest | ConvertTo-Json -Depth 4 | Set-Content -Path $manifestPath -Encoding UTF8
+    $manifestJson = $manifest | ConvertTo-Json -Depth 4
+    [System.IO.File]::WriteAllText($manifestPath, $manifestJson, (New-Object System.Text.UTF8Encoding($false)))
 
     $setupMb = [math]::Round((Get-Item $finalSetup).Length / 1MB, 2)
     $zipMb = [math]::Round($zipSize / 1MB, 2)

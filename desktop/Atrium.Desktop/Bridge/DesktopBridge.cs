@@ -223,6 +223,11 @@ public sealed class DesktopBridge : IDisposable
                 }
                 return (object?)new { phase = "idle", percent = 0 };
             }),
+            "update.checkNow" => RunOnUiAsync(() =>
+            {
+                var ok = _ownerWindow is MainWindow mw && mw.CheckForUpdatesNow();
+                return (object?)new { ok };
+            }),
             "update.install" => RunOnUiAsync(() =>
             {
                 var ok = _ownerWindow is MainWindow mw && mw.InstallPendingUpdate();

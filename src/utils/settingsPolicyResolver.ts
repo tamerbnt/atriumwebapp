@@ -13,6 +13,7 @@ import type {
 import type { ResolvedCategoryCapabilities } from './categoryCapabilities';
 import { getCategoryGovernanceBlueprint } from './organizationGovernanceEngine';
 import { normalizeCategoryKey } from './roleCatalog';
+import { isDesktopRuntime } from '../desktop/bridge';
 
 /**
  * Pure Domain Policy & Category Context Resolver for Settings.
@@ -149,6 +150,8 @@ export function isSettingsTabVisibleForContext(params: {
     case 'cloud_backup':
     case 'guide':
       return true;
+    case 'updates':
+      return isDesktopRuntime();
     case 'reminders':
       return phase2_5On && isRemindersEligibleCategory(category, capabilities);
     case 'security_rbac':

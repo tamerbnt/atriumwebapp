@@ -35,6 +35,8 @@ export interface DesktopUpdateState {
   version?: string | null;
   percent: number;
   releaseNotes?: string | null;
+  lastError?: string | null;
+  lastCheckedAt?: string | null;
 }
 
 export interface DesktopBridgeMethods {
@@ -57,6 +59,7 @@ export interface DesktopBridgeMethods {
   'window.focus': { params: void; result: { ok: true } };
   'window.setTheme': { params: { theme: 'light' | 'dark' }; result: { ok: true } };
   'update.getState': { params: void; result: DesktopUpdateState };
+  'update.checkNow': { params: void; result: { ok: boolean } };
   'update.install': { params: void; result: { ok: boolean } };
   'shell.openExternal': { params: { url: string }; result: { ok: boolean } };
   'print.openDialog': { params: void; result: { ok: boolean } };
@@ -297,6 +300,7 @@ export const desktopBridge = {
   getWindowState: () => invokeDesktop('window.getState'),
   startWindowDrag: () => invokeDesktop('window.startDrag'),
   getUpdateState: () => invokeDesktop('update.getState'),
+  checkForUpdates: () => invokeDesktop('update.checkNow'),
   installUpdate: () => invokeDesktop('update.install'),
   signalAppReady: () => invokeDesktop('app.ready'),
 };

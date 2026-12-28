@@ -22,7 +22,9 @@ public sealed record UpdateStateSnapshot(
     UpdatePhase Phase,
     string? Version = null,
     int Percent = 0,
-    string? ReleaseNotes = null);
+    string? ReleaseNotes = null,
+    string? LastError = null,
+    string? LastCheckedAt = null);
 
 public sealed class UpdateManifest
 {
@@ -75,6 +77,9 @@ public sealed class UpdateService : IDisposable
     private readonly HttpClient _http;
     private readonly CancellationTokenSource _cts = new();
     private int _isRunning;
+    private Timer? _retryTimer;
+    private string? _lastCheckedAt;
+    private string? _lastError;
 
     private string? _stagedFilePath;
     private bool _stagedIsInstaller;
@@ -114,15 +119,20 @@ public sealed class UpdateService : IDisposable
     {
         if (Interlocked.CompareExchange(ref _isRunning, 1, 0) != 0) return;
 
+        // Cancel any pending scheduled retry since a run is starting now.
+        _retryTimer?.Dispose();
+        _retryTimer = null;
+
         _ = Task.Run(async () =>
         {
+            var shouldScheduleRetry = false;
             try
             {
                 if (delayMs > 0)
                 {
                     await Task.Delay(delayMs, _cts.Token);
                 }
-                await CheckAndStageAsync(_cts.Token);
+                shouldScheduleRetry = !await CheckAndStageAsync(_cts.Token);
             }
             catch (OperationCanceledException)
             {
@@ -130,63 +140,164 @@ public sealed class UpdateService : IDisposable
             }
             catch (Exception ex)
             {
-                Log($"Background check failed: {ex.Message}");
-                SetState(new UpdateStateSnapshot(UpdatePhase.Idle));
+                var detail = FormatExceptionChain(ex);
+                Log($"Background check failed: {detail}");
+                _lastError = detail;
+                _lastCheckedAt = DateTimeOffset.UtcNow.ToString("O");
+                shouldScheduleRetry = true;
+                SetState(new UpdateStateSnapshot(
+                    UpdatePhase.Idle,
+                    LastError: detail,
+                    LastCheckedAt: _lastCheckedAt));
             }
             finally
             {
                 Interlocked.Exchange(ref _isRunning, 0);
+                if (shouldScheduleRetry && !_cts.IsCancellationRequested && CurrentState.Phase != UpdatePhase.Ready)
+                {
+                    ScheduleRetry(TimeSpan.FromSeconds(60));
+                }
             }
         }, _cts.Token);
     }
 
-    private async Task CheckAndStageAsync(CancellationToken ct)
+    public bool CheckNow()
     {
-        SetState(new UpdateStateSnapshot(UpdatePhase.Checking));
+        if (CurrentState.Phase == UpdatePhase.Ready) return true;
+        if (Volatile.Read(ref _isRunning) == 1) return true;
+        _lastError = null;
+        StartBackgroundCheck(delayMs: 0);
+        return true;
+    }
+
+    private void ScheduleRetry(TimeSpan delay)
+    {
+        if (_cts.IsCancellationRequested) return;
+        _retryTimer?.Dispose();
+        _retryTimer = new Timer(_ =>
+        {
+            if (!_cts.IsCancellationRequested && CurrentState.Phase == UpdatePhase.Idle)
+            {
+                StartBackgroundCheck(delayMs: 0);
+            }
+        }, null, delay, Timeout.InfiniteTimeSpan);
+    }
+
+    private static string FormatExceptionChain(Exception ex)
+    {
+        var sb = new StringBuilder();
+        var current = ex;
+        var depth = 0;
+        while (current is not null && depth < 4)
+        {
+            if (depth > 0) sb.Append(" -> ");
+            sb.Append(current.Message);
+            current = current.InnerException;
+            depth++;
+        }
+        return sb.ToString();
+    }
+
+    private static bool IsTransientNetworkError(Exception ex, CancellationToken appCt)
+    {
+        if (appCt.IsCancellationRequested) return false;
+        return ex is IOException
+            or HttpRequestException
+            or TaskCanceledException
+            or System.Net.Sockets.SocketException;
+    }
+
+    private async Task<bool> CheckAndStageAsync(CancellationToken ct)
+    {
+        _lastError = null;
+        SetState(new UpdateStateSnapshot(
+            UpdatePhase.Checking,
+            LastCheckedAt: _lastCheckedAt));
 
         if (!NetworkStatusService.IsCurrentlyOnline())
         {
             Log("Offline; skipping update check.");
-            SetState(new UpdateStateSnapshot(UpdatePhase.Idle));
-            return;
+            _lastCheckedAt = DateTimeOffset.UtcNow.ToString("O");
+            SetState(new UpdateStateSnapshot(
+                UpdatePhase.Idle,
+                LastError: "No internet connection.",
+                LastCheckedAt: _lastCheckedAt));
+            return false;
         }
 
-        UpdateManifest? manifest;
-        using (var manifestCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        UpdateManifest? manifest = null;
+        int[] manifestBackoffMs = [0, 2000, 5000];
+        Exception? lastManifestEx = null;
+
+        for (var attempt = 0; attempt < manifestBackoffMs.Length; attempt++)
         {
-            manifestCts.CancelAfter(TimeSpan.FromSeconds(10));
-            using var req = new HttpRequestMessage(HttpMethod.Get, ManifestUrl);
-            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseContentRead, manifestCts.Token);
-            if (!resp.IsSuccessStatusCode)
+            if (manifestBackoffMs[attempt] > 0)
             {
-                Log($"Manifest returned HTTP {(int)resp.StatusCode}; staying idle.");
-                SetState(new UpdateStateSnapshot(UpdatePhase.Idle));
-                return;
+                await Task.Delay(manifestBackoffMs[attempt], ct);
             }
-
-            if (resp.RequestMessage?.RequestUri is Uri finalUri && !IsAllowedHttpsUri(finalUri))
+            try
             {
-                Log($"Rejected manifest redirect to disallowed host: {finalUri.Host}");
-                SetState(new UpdateStateSnapshot(UpdatePhase.Idle));
-                return;
-            }
+                using var manifestCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                manifestCts.CancelAfter(TimeSpan.FromSeconds(12));
+                using var req = new HttpRequestMessage(HttpMethod.Get, ManifestUrl);
+                using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseContentRead, manifestCts.Token);
+                if (!resp.IsSuccessStatusCode)
+                {
+                    Log($"Manifest returned HTTP {(int)resp.StatusCode}; attempt {attempt + 1}/{manifestBackoffMs.Length}.");
+                    if ((int)resp.StatusCode >= 500 && attempt + 1 < manifestBackoffMs.Length)
+                        continue;
+                    _lastCheckedAt = DateTimeOffset.UtcNow.ToString("O");
+                    _lastError = $"Update server returned HTTP {(int)resp.StatusCode}.";
+                    SetState(new UpdateStateSnapshot(UpdatePhase.Idle, LastError: _lastError, LastCheckedAt: _lastCheckedAt));
+                    return false;
+                }
 
-            var json = await resp.Content.ReadAsStringAsync(manifestCts.Token);
-            if (string.IsNullOrWhiteSpace(json) || json.Length > 64 * 1024)
+                if (resp.RequestMessage?.RequestUri is Uri finalUri && !IsAllowedHttpsUri(finalUri))
+                {
+                    Log($"Rejected manifest redirect to disallowed host: {finalUri.Host}");
+                    _lastCheckedAt = DateTimeOffset.UtcNow.ToString("O");
+                    _lastError = "Rejected unsafe redirect.";
+                    SetState(new UpdateStateSnapshot(UpdatePhase.Idle, LastError: _lastError, LastCheckedAt: _lastCheckedAt));
+                    return false;
+                }
+
+                var json = await resp.Content.ReadAsStringAsync(manifestCts.Token);
+                if (string.IsNullOrWhiteSpace(json) || json.Length > 64 * 1024)
+                {
+                    Log("Manifest empty or oversized.");
+                    _lastCheckedAt = DateTimeOffset.UtcNow.ToString("O");
+                    _lastError = "Update manifest was invalid.";
+                    SetState(new UpdateStateSnapshot(UpdatePhase.Idle, LastError: _lastError, LastCheckedAt: _lastCheckedAt));
+                    return false;
+                }
+
+                manifest = JsonSerializer.Deserialize<UpdateManifest>(json.TrimStart('\uFEFF'), JsonOptions);
+                lastManifestEx = null;
+                break;
+            }
+            catch (Exception ex) when (IsTransientNetworkError(ex, ct))
             {
-                Log("Manifest empty or oversized.");
-                SetState(new UpdateStateSnapshot(UpdatePhase.Idle));
-                return;
+                lastManifestEx = ex;
+                Log($"Manifest fetch attempt {attempt + 1}/{manifestBackoffMs.Length} failed: {FormatExceptionChain(ex)}");
             }
-
-            manifest = JsonSerializer.Deserialize<UpdateManifest>(json, JsonOptions);
         }
+
+        if (manifest is null && lastManifestEx is not null)
+        {
+            _lastCheckedAt = DateTimeOffset.UtcNow.ToString("O");
+            _lastError = FormatExceptionChain(lastManifestEx);
+            SetState(new UpdateStateSnapshot(UpdatePhase.Idle, LastError: _lastError, LastCheckedAt: _lastCheckedAt));
+            return false;
+        }
+
+        _lastCheckedAt = DateTimeOffset.UtcNow.ToString("O");
 
         if (manifest is null || !TryParseVersion(manifest.Version, out var remoteVersion))
         {
             Log("Invalid manifest version.");
-            SetState(new UpdateStateSnapshot(UpdatePhase.Idle));
-            return;
+            _lastError = "Update manifest version was invalid.";
+            SetState(new UpdateStateSnapshot(UpdatePhase.Idle, LastError: _lastError, LastCheckedAt: _lastCheckedAt));
+            return false;
         }
 
         var currentVersion = NormalizeVersion(GetCurrentVersion());
@@ -194,8 +305,11 @@ public sealed class UpdateService : IDisposable
         {
             Log($"Up to date (current={currentVersion}, remote={remoteVersion}).");
             CleanupOldDownloads(keepVersion: null);
-            SetState(new UpdateStateSnapshot(UpdatePhase.Idle));
-            return;
+            SetState(new UpdateStateSnapshot(
+                UpdatePhase.Idle,
+                ReleaseNotes: manifest.ReleaseNotes,
+                LastCheckedAt: _lastCheckedAt));
+            return true;
         }
 
         // Option B: prefer lightweight app-update.zip when runtime matches; otherwise fall back to full installer.
@@ -213,8 +327,9 @@ public sealed class UpdateService : IDisposable
             !IsAllowedHttpsUri(artifactUri))
         {
             Log("Update artifact URL or SHA-256 missing/disallowed.");
-            SetState(new UpdateStateSnapshot(UpdatePhase.Idle));
-            return;
+            _lastError = "Update package metadata was invalid.";
+            SetState(new UpdateStateSnapshot(UpdatePhase.Idle, LastError: _lastError, LastCheckedAt: _lastCheckedAt));
+            return false;
         }
 
         var versionText = remoteVersion.ToString(3);
@@ -231,62 +346,42 @@ public sealed class UpdateService : IDisposable
             _stagedIsInstaller = !useAppZip;
             _stagedVersion = versionText;
             _stagedReleaseNotes = manifest.ReleaseNotes;
-            SetState(new UpdateStateSnapshot(UpdatePhase.Ready, versionText, 100, manifest.ReleaseNotes));
-            return;
+            SetState(new UpdateStateSnapshot(
+                UpdatePhase.Ready,
+                versionText,
+                100,
+                manifest.ReleaseNotes,
+                LastCheckedAt: _lastCheckedAt));
+            return true;
         }
 
         CleanupOldDownloads(keepVersion: versionText);
-        SetState(new UpdateStateSnapshot(UpdatePhase.Downloading, versionText, 0, manifest.ReleaseNotes));
 
-        using (var resp = await _http.GetAsync(artifactUri, HttpCompletionOption.ResponseHeadersRead, ct))
+        var downloaded = await DownloadArtifactWithResumeAsync(
+            artifactUri,
+            partPath,
+            versionText,
+            useAppZip ? manifest.UpdateZipSize : 0,
+            manifest.ReleaseNotes,
+            ct);
+
+        if (!downloaded)
         {
-            if (!resp.IsSuccessStatusCode)
-            {
-                Log($"Artifact download returned HTTP {(int)resp.StatusCode}.");
-                SetState(new UpdateStateSnapshot(UpdatePhase.Idle));
-                return;
-            }
-
-            if (resp.RequestMessage?.RequestUri is Uri finalArtifactUri && !IsAllowedHttpsUri(finalArtifactUri))
-            {
-                Log($"Rejected artifact redirect to disallowed host: {finalArtifactUri.Host}");
-                SetState(new UpdateStateSnapshot(UpdatePhase.Idle));
-                return;
-            }
-
-            var totalBytes = resp.Content.Headers.ContentLength ?? (useAppZip ? manifest.UpdateZipSize : 0);
-            var lastReportedPct = -1;
-
-            await using (var remoteStream = await resp.Content.ReadAsStreamAsync(ct))
-            await using (var localStream = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
-            {
-                var buffer = new byte[81920];
-                long readTotal = 0;
-                int read;
-                while ((read = await remoteStream.ReadAsync(buffer, ct)) > 0)
-                {
-                    await localStream.WriteAsync(buffer.AsMemory(0, read), ct);
-                    readTotal += read;
-
-                    if (totalBytes > 0)
-                    {
-                        var pct = Math.Clamp((int)Math.Round(readTotal * 100.0 / totalBytes), 0, 99);
-                        if (pct != lastReportedPct && (pct - lastReportedPct >= 2 || pct >= 99))
-                        {
-                            lastReportedPct = pct;
-                            SetState(new UpdateStateSnapshot(UpdatePhase.Downloading, versionText, pct, manifest.ReleaseNotes));
-                        }
-                    }
-                }
-            }
+            return false;
         }
 
         if (!VerifySha256(partPath, expectedSha))
         {
             Log($"SHA-256 verification failed for {versionText}; deleting staged file.");
             TryDeleteFile(partPath);
-            SetState(new UpdateStateSnapshot(UpdatePhase.Idle));
-            return;
+            _lastError = "Downloaded update failed integrity check.";
+            SetState(new UpdateStateSnapshot(
+                UpdatePhase.Idle,
+                versionText,
+                ReleaseNotes: manifest.ReleaseNotes,
+                LastError: _lastError,
+                LastCheckedAt: _lastCheckedAt));
+            return false;
         }
 
         File.Move(partPath, finalPath, overwrite: true);
@@ -296,7 +391,166 @@ public sealed class UpdateService : IDisposable
         _stagedIsInstaller = !useAppZip;
         _stagedVersion = versionText;
         _stagedReleaseNotes = manifest.ReleaseNotes;
-        SetState(new UpdateStateSnapshot(UpdatePhase.Ready, versionText, 100, manifest.ReleaseNotes));
+        SetState(new UpdateStateSnapshot(
+            UpdatePhase.Ready,
+            versionText,
+            100,
+            manifest.ReleaseNotes,
+            LastCheckedAt: _lastCheckedAt));
+        return true;
+    }
+
+    private async Task<bool> DownloadArtifactWithResumeAsync(
+        Uri artifactUri,
+        string partPath,
+        string versionText,
+        long knownTotalBytes,
+        string? releaseNotes,
+        CancellationToken ct)
+    {
+        int[] retryDelaysMs = [0, 2000, 5000, 10000];
+        var lastReportedPct = -1;
+
+        for (var attempt = 0; attempt < retryDelaysMs.Length; attempt++)
+        {
+            if (retryDelaysMs[attempt] > 0)
+            {
+                Log($"Retrying download for {versionText} (attempt {attempt + 1}/{retryDelaysMs.Length}) in {retryDelaysMs[attempt]}ms...");
+                await Task.Delay(retryDelaysMs[attempt], ct);
+            }
+
+            long existingBytes = 0;
+            try
+            {
+                if (File.Exists(partPath))
+                {
+                    existingBytes = new FileInfo(partPath).Length;
+                }
+            }
+            catch
+            {
+                existingBytes = 0;
+            }
+
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, artifactUri);
+                if (existingBytes > 0)
+                {
+                    req.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(existingBytes, null);
+                }
+
+                using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+
+                if (resp.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable)
+                {
+                    // Existing .part may already be complete or mismatched; verify/restart cleanly.
+                    Log($"Server returned 416 for {existingBytes} bytes; restarting download from 0.");
+                    TryDeleteFile(partPath);
+                    existingBytes = 0;
+                    continue;
+                }
+
+                if (!resp.IsSuccessStatusCode)
+                {
+                    Log($"Artifact download returned HTTP {(int)resp.StatusCode} (attempt {attempt + 1}/{retryDelaysMs.Length}).");
+                    if ((int)resp.StatusCode >= 500 && attempt + 1 < retryDelaysMs.Length)
+                        continue;
+                    _lastError = $"Download server returned HTTP {(int)resp.StatusCode}.";
+                    SetState(new UpdateStateSnapshot(
+                        UpdatePhase.Idle,
+                        versionText,
+                        ReleaseNotes: releaseNotes,
+                        LastError: _lastError,
+                        LastCheckedAt: _lastCheckedAt));
+                    return false;
+                }
+
+                if (resp.RequestMessage?.RequestUri is Uri finalArtifactUri && !IsAllowedHttpsUri(finalArtifactUri))
+                {
+                    Log($"Rejected artifact redirect to disallowed host: {finalArtifactUri.Host}");
+                    _lastError = "Rejected unsafe download redirect.";
+                    SetState(new UpdateStateSnapshot(
+                        UpdatePhase.Idle,
+                        versionText,
+                        ReleaseNotes: releaseNotes,
+                        LastError: _lastError,
+                        LastCheckedAt: _lastCheckedAt));
+                    return false;
+                }
+
+                var isResumed = resp.StatusCode == System.Net.HttpStatusCode.PartialContent && existingBytes > 0;
+                long totalBytes;
+                if (isResumed)
+                {
+                    totalBytes = resp.Content.Headers.ContentRange?.Length
+                        ?? (resp.Content.Headers.ContentLength.HasValue
+                            ? existingBytes + resp.Content.Headers.ContentLength.Value
+                            : knownTotalBytes);
+                }
+                else
+                {
+                    existingBytes = 0;
+                    totalBytes = resp.Content.Headers.ContentLength ?? knownTotalBytes;
+                }
+
+                var initialPct = totalBytes > 0
+                    ? Math.Clamp((int)Math.Round(existingBytes * 100.0 / totalBytes), 0, 99)
+                    : 0;
+                lastReportedPct = initialPct;
+                SetState(new UpdateStateSnapshot(
+                    UpdatePhase.Downloading,
+                    versionText,
+                    initialPct,
+                    releaseNotes,
+                    LastCheckedAt: _lastCheckedAt));
+
+                var fileMode = isResumed ? FileMode.Append : FileMode.Create;
+                await using (var remoteStream = await resp.Content.ReadAsStreamAsync(ct))
+                await using (var localStream = new FileStream(partPath, fileMode, FileAccess.Write, FileShare.None, 81920, true))
+                {
+                    var buffer = new byte[81920];
+                    long readTotal = existingBytes;
+                    int read;
+                    while ((read = await remoteStream.ReadAsync(buffer, ct)) > 0)
+                    {
+                        await localStream.WriteAsync(buffer.AsMemory(0, read), ct);
+                        readTotal += read;
+
+                        if (totalBytes > 0)
+                        {
+                            var pct = Math.Clamp((int)Math.Round(readTotal * 100.0 / totalBytes), 0, 99);
+                            if (pct != lastReportedPct && (pct - lastReportedPct >= 2 || pct >= 99))
+                            {
+                                lastReportedPct = pct;
+                                SetState(new UpdateStateSnapshot(
+                                    UpdatePhase.Downloading,
+                                    versionText,
+                                    pct,
+                                    releaseNotes,
+                                    LastCheckedAt: _lastCheckedAt));
+                            }
+                        }
+                    }
+                }
+
+                return true;
+            }
+            catch (Exception ex) when (IsTransientNetworkError(ex, ct))
+            {
+                var detail = FormatExceptionChain(ex);
+                Log($"Download attempt {attempt + 1}/{retryDelaysMs.Length} failed: {detail}");
+                _lastError = detail;
+            }
+        }
+
+        SetState(new UpdateStateSnapshot(
+            UpdatePhase.Idle,
+            versionText,
+            ReleaseNotes: releaseNotes,
+            LastError: _lastError ?? "Download interrupted.",
+            LastCheckedAt: _lastCheckedAt));
+        return false;
     }
 
     public bool ApplyAndRestart()
@@ -567,6 +821,8 @@ try {
 
     public void Dispose()
     {
+        _retryTimer?.Dispose();
+        _retryTimer = null;
         _cts.Cancel();
         _cts.Dispose();
         _http.Dispose();

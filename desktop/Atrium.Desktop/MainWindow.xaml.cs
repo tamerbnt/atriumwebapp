@@ -475,9 +475,13 @@ public partial class MainWindow : Window
         version = state.Version,
         percent = state.Percent,
         releaseNotes = state.ReleaseNotes,
+        lastError = state.LastError,
+        lastCheckedAt = state.LastCheckedAt,
     };
 
     public object GetUpdateStatePayload() => ToUpdatePayload(_lastUpdateState);
+
+    public bool CheckForUpdatesNow() => _updateService?.CheckNow() == true;
 
     public bool InstallPendingUpdate() => _updateService?.ApplyAndRestart() == true;
 

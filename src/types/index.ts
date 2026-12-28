@@ -6748,6 +6748,7 @@ export type SettingsTabId =
   | 'branches_devices'
   | 'license'
   | 'cloud_backup'
+  | 'updates'
   | 'guide';
 
 export type BusinessProfileType =

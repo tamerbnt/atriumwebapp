@@ -103,6 +103,7 @@ const loadAutoIdPeripheralsPod = () => import('./settings/AutoIdPeripheralsPod')
 const loadReminderEngineWorkspace = () => import('../common/reminders/ReminderEngineWorkspace');
 const loadSecurityRbacWorkspace = () => import('../common/security/SecurityRbacWorkspace');
 const loadSettingsGuideDocsTab = () => import('./settings/SettingsGuideDocsTab');
+const loadSettingsUpdatesTab = () => import('./settings/SettingsUpdatesTab');
 const loadSettingsModulesTab = () => import('./settings/SettingsModulesTab');
 const loadSettingsRolesAccessTab = () => import('./settings/SettingsRolesAccessTab');
 const loadSettingsEmailIntegrationsTab = () => import('./settings/SettingsEmailIntegrationsTab');
@@ -131,6 +132,9 @@ const SettingsPlanTab = React.lazy(() =>
 );
 const SettingsGuideDocsTab = React.lazy(() =>
   loadSettingsGuideDocsTab().then((m) => ({ default: m.SettingsGuideDocsTab }))
+);
+const SettingsUpdatesTab = React.lazy(() =>
+  loadSettingsUpdatesTab().then((m) => ({ default: m.SettingsUpdatesTab }))
 );
 const SettingsModulesTab = React.lazy(() =>
   loadSettingsModulesTab().then((m) => ({ default: m.SettingsModulesTab }))
@@ -163,6 +167,7 @@ const SETTINGS_TAB_LOADERS: Partial<Record<SettingsTabId, () => Promise<unknown>
   security_rbac: loadSecurityRbacWorkspace,
   license: loadSettingsPlanTab,
   branches_devices: loadAutoIdPeripheralsPod,
+  updates: loadSettingsUpdatesTab,
   guide: loadSettingsGuideDocsTab,
 };
 import {
@@ -630,6 +635,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         value: 'cloud_backup',
         label: language === 'ar' ? 'السحابة والنسخ' : language === 'fr' ? 'Cloud & Sauvegardes' : 'Cloud & Backup',
         icon: <Cloud size={20} strokeWidth={1.8} aria-hidden="true" />,
+      },
+      {
+        value: 'updates',
+        label: language === 'ar' ? 'التحديثات' : language === 'fr' ? 'Mises à jour' : 'Updates',
+        icon: <Download size={20} strokeWidth={1.8} aria-hidden="true" />,
       },
       {
         value: 'guide',
@@ -1328,6 +1338,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           focusSection={settingsFocusSection}
           onClearFocus={clearSettingsFocusSection}
         />
+      )}
+
+      {displayTab === 'updates' && isDesktopRuntime() && (
+        <SettingsUpdatesTab language={language} />
       )}
 
       {displayTab === 'guide' && (
