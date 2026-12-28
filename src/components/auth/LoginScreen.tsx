@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Gift,
   X,
 } from 'lucide-react';
 import {
@@ -38,6 +39,10 @@ import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { LoginSpaceSelectorModal } from './LoginSpaceSelectorModal';
 import { OnbFormRow, OnbNoticeRow, OnbRowGroup } from './OnboardingRowSystem';
 import { AtriumBrandMark } from '../modals/DesktopUpgradeModal';
+
+const LANDING_PAGE_URL =
+  ((import.meta.env.VITE_LANDING_PAGE_URL as string | undefined) || '').trim() ||
+  'https://atrium.bentouatitamer.workers.dev/';
 
 interface LoginScreenProps {
   onStartOnboarding: () => void;
@@ -87,9 +92,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   };
   const [rememberDevice, setRememberDevice] = useState(true);
   const [validReferralCode, setValidReferralCode] = useState<string | null>(null);
-  const [showReferralInput, setShowReferralInput] = useState(false);
+  const [referralModalOpen, setReferralModalOpen] = useState(false);
   const [manualReferralInput, setManualReferralInput] = useState('');
   const [manualReferralFeedback, setManualReferralFeedback] = useState<'ok' | 'invalid' | null>(null);
+  const [isApplyingReferral, setIsApplyingReferral] = useState(false);
+  const [referralErrorShakeKey, setReferralErrorShakeKey] = useState(0);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isGoogleConnected, setIsGoogleConnected] = useState(false);
 
@@ -107,20 +114,35 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     };
   }, []);
 
-  const handleApplyManualReferral = async () => {
+  const handleOpenReferralModal = () => {
+    setManualReferralFeedback(null);
+    setReferralModalOpen(true);
+  };
+
+  const handleApplyManualReferral = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     const trimmed = manualReferralInput.trim();
-    if (!trimmed) return;
-    const check = await referralService.validateCode(trimmed);
-    if (check.programEnabled && check.valid) {
-      const saved = savePendingReferralCode(trimmed, 'manual');
-      if (saved) {
-        setValidReferralCode(saved.code);
-        setManualReferralFeedback('ok');
-        setShowReferralInput(false);
-        return;
-      }
+    if (!trimmed) {
+      setManualReferralFeedback('invalid');
+      setReferralErrorShakeKey((k) => k + 1);
+      return;
     }
-    setManualReferralFeedback('invalid');
+    setIsApplyingReferral(true);
+    try {
+      const check = await referralService.validateCode(trimmed);
+      if (check.programEnabled && check.valid) {
+        const saved = savePendingReferralCode(trimmed, 'manual');
+        if (saved) {
+          setValidReferralCode(saved.code);
+          setManualReferralFeedback('ok');
+          return;
+        }
+      }
+      setManualReferralFeedback('invalid');
+      setReferralErrorShakeKey((k) => k + 1);
+    } finally {
+      setIsApplyingReferral(false);
+    }
   };
   const googleHandoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const googleStuckWatchdogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1000,7 +1022,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         data-auth-logo-anchor="true"
         className="pointer-events-none fixed top-[clamp(18px,2.8dvh,30px)] left-1/2 -translate-x-1/2 z-30 hidden lg:flex items-center justify-center"
       >
-        <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 38 : 46} />
+        <a
+          href={LANDING_PAGE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
+          className="pointer-events-auto inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]"
+        >
+          <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 38 : 46} />
+        </a>
       </div>
 
       <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col">
@@ -1022,7 +1052,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   style={{ '--cascade-idx': 0, '--cascade-step': '24ms' } as React.CSSProperties}
                   className="onb-cascade-item flex lg:hidden items-center justify-center shrink-0"
                 >
-                  <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 34 : 40} />
+                  <a
+                    href={LANDING_PAGE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
+                    className="inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]"
+                  >
+                    <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 34 : 40} />
+                  </a>
                 </div>
 
                 <div className="w-full flex flex-col justify-center gap-8 shrink-0">
@@ -1039,7 +1077,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     </h1>
                   </div>
 
-                  <div className="flex flex-col gap-6 w-full">
+                  <div className="flex flex-col gap-3 w-full">
                     {/* Single 48px monochrome Google SSO button matching primary CTA geometry */}
                     <button
                       type="button"
@@ -1077,6 +1115,37 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                           : t('login_with_google', language)}
                       </span>
                     </button>
+
+                    {/* Referral code trigger button matching Google SSO button geometry */}
+                    <button
+                      type="button"
+                      data-ob-btn="referral"
+                      onClick={handleOpenReferralModal}
+                      style={{ '--cascade-idx': 2, '--cascade-step': '24ms' } as React.CSSProperties}
+                      className="onb-cascade-item w-full h-[48px] px-5 rounded-[12px] text-[15px] leading-[22px] tracking-[-0.01em] font-medium text-[var(--onb-ink)] flex items-center justify-center gap-2.5 cursor-pointer"
+                    >
+                      {validReferralCode ? (
+                        <Check size={16} strokeWidth={2.1} className="shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Gift size={16} strokeWidth={1.9} className="shrink-0" aria-hidden="true" />
+                      )}
+                      <span>
+                        {validReferralCode
+                          ? isAr
+                            ? `تم تطبيق رمز الدعوة (${validReferralCode})`
+                            : isFr
+                            ? `Code appliqué (${validReferralCode})`
+                            : `Referral applied (${validReferralCode})`
+                          : isAr
+                          ? 'هل لديك رمز دعوة؟'
+                          : isFr
+                          ? 'Code de parrainage ?'
+                          : 'Have a referral code?'}
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col gap-6 w-full">
 
                     {validReferralCode && (
                       <OnbNoticeRow role="status" testId="login-referral-banner">
@@ -1381,7 +1450,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   style={{ '--cascade-idx': 6, '--cascade-step': '24ms' } as React.CSSProperties}
                   className="onb-cascade-item pt-3 flex flex-col gap-3 shrink-0 w-full"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+                  <div className="flex flex-wrap items-center justify-center gap-3 w-full">
                     <button
                       type="button"
                       onClick={onStartOnboarding}
@@ -1389,85 +1458,198 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     >
                       {isAr ? 'إنشاء مساحة عمل' : isFr ? 'Créer un espace' : 'Create a workspace'}
                     </button>
-
-                    {!validReferralCode && !showReferralInput && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowReferralInput(true);
-                          setManualReferralFeedback(null);
-                        }}
-                        className="text-[14px] leading-[20px] font-medium text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] transition-colors cursor-pointer shrink-0"
-                      >
-                        {isAr
-                          ? 'هل لديك رمز دعوة؟'
-                          : isFr
-                          ? 'Code de parrainage ?'
-                          : 'Have a referral code?'}
-                      </button>
-                    )}
                   </div>
-
-                  {!validReferralCode && showReferralInput && (
-                    <div className="flex flex-col gap-2">
-                      <OnbRowGroup>
-                        <OnbFormRow
-                          htmlFor="login-referral-code"
-                          label={isAr ? 'رمز الدعوة' : isFr ? 'Code' : 'Referral code'}
-                          divider={false}
-                        >
-                          <div className="flex items-center gap-2 w-full">
-                            <input
-                              id="login-referral-code"
-                              type="text"
-                              dir="ltr"
-                              value={manualReferralInput}
-                              onChange={(e) => {
-                                setManualReferralInput(e.target.value.toUpperCase());
-                                setManualReferralFeedback(null);
-                              }}
-                              placeholder="ATR8K9M2"
-                              maxLength={16}
-                              className="onb-form-input font-mono text-[14px]"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => void handleApplyManualReferral()}
-                              className="onb-btn-primary !h-[32px] !px-3.5 !text-[13px] shrink-0"
-                            >
-                              {isAr ? 'تطبيق' : isFr ? 'Appliquer' : 'Apply'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setShowReferralInput(false);
-                                setManualReferralFeedback(null);
-                              }}
-                              className="w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] cursor-pointer shrink-0"
-                              aria-label="Close"
-                            >
-                              <X size={14} strokeWidth={1.8} />
-                            </button>
-                          </div>
-                        </OnbFormRow>
-                      </OnbRowGroup>
-                      {manualReferralFeedback === 'invalid' && (
-                        <OnbNoticeRow role="alert">
-                          {isAr
-                            ? 'رمز الدعوة غير صالح أو البرنامج متوقف حالياً.'
-                            : isFr
-                            ? 'Code de parrainage invalide ou programme inactif.'
-                            : 'Invalid referral code or program is not active.'}
-                        </OnbNoticeRow>
-                      )}
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
           </div>
         </main>
       </div>
+
+      {/* Referral Code Modal (matching Forgot Password modal pixel-for-pixel) */}
+      <KineticModalShell
+        isOpen={referralModalOpen}
+        onClose={() => {
+          if (!isApplyingReferral) setReferralModalOpen(false);
+        }}
+        closeOnScrimClick={!isApplyingReferral}
+        closeOnEscape={!isApplyingReferral}
+        maxWidthClass="max-w-[460px]"
+        zIndexClass="z-[9992]"
+        ariaLabelledBy="login-referral-title"
+        dir={isAr ? 'rtl' : 'ltr'}
+        scrimClassName="bg-[#14110F]/30 backdrop-blur-[8px]"
+      >
+        <div
+          data-pal="default"
+          data-theme="light"
+          data-mode="light"
+          dir={isAr ? 'rtl' : 'ltr'}
+          style={{
+            backgroundColor: '#FFFFFF',
+            fontFamily: isAr ? "'Cairo', var(--font-ui)" : 'var(--font-ui)',
+          }}
+          className="relative w-full rounded-[24px] border border-[rgba(20,17,15,0.08)] p-7 sm:p-8 text-[#14110F] shadow-[0_32px_80px_-20px_rgba(20,17,15,0.22),0_6px_20px_-6px_rgba(20,17,15,0.07)] flex flex-col gap-6 antialiased"
+        >
+          <button
+            type="button"
+            data-no-liquid="true"
+            disabled={isApplyingReferral}
+            onClick={() => setReferralModalOpen(false)}
+            className="absolute top-4 end-4 w-8 h-8 rounded-full flex items-center justify-center bg-[#FAF9F7] hover:bg-[#F0EDE8] text-[#14110F] border border-black/[0.06] cursor-pointer transition-colors disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-[#14110F] focus-visible:outline-offset-2"
+            aria-label={isAr ? 'إغلاق' : isFr ? 'Fermer' : 'Close'}
+          >
+            <X size={15} strokeWidth={2} aria-hidden="true" />
+          </button>
+
+          <div className="flex flex-col items-center text-center gap-2.5 pt-1">
+            <div className="mb-0.5">
+              {manualReferralFeedback === 'ok' && validReferralCode ? (
+                <span className="w-11 h-11 rounded-full bg-[#EEF6F2] text-[#1F6E4A] border border-[#1F6E4A]/20 grid place-items-center">
+                  <CheckCircle2 size={22} strokeWidth={2} aria-hidden="true" />
+                </span>
+              ) : (
+                <AtriumBrandMark size={26} />
+              )}
+            </div>
+
+            <h2
+              id="login-referral-title"
+              style={{
+                fontFamily: isAr ? "'Cairo', var(--font-ui)" : 'var(--font-ui)',
+                textWrap: 'balance',
+              }}
+              className="normal-case text-[22px] sm:text-[24px] leading-[1.2] font-semibold tracking-[-0.016em] rtl:tracking-normal text-[#14110F]"
+            >
+              {manualReferralFeedback === 'ok' && validReferralCode
+                ? isAr
+                  ? 'تم تطبيق رمز الدعوة'
+                  : isFr
+                  ? 'Code appliqué'
+                  : 'Referral code applied'
+                : isAr
+                ? 'أدخل رمز الدعوة'
+                : isFr
+                ? 'Code de parrainage'
+                : 'Enter referral code'}
+            </h2>
+
+            <p className="text-[13.5px] leading-[1.52] text-[#6E6A65] max-w-[36ch]">
+              {manualReferralFeedback === 'ok' && validReferralCode
+                ? isAr
+                  ? `تم حفظ الرمز ${validReferralCode} وسيتم تفعيله عند إكمال إنشاء عملك الجديد.`
+                  : isFr
+                  ? `Le code ${validReferralCode} est enregistré pour la création de votre nouvel espace.`
+                  : `Code ${validReferralCode} is saved and will apply when you complete setup.`
+                : isAr
+                ? 'إذا دعاك شريك Atrium، أدخل الرمز هنا لتفعيل مزايا الدعوة.'
+                : isFr
+                ? 'Si un partenaire Atrium vous a invité, saisissez son code ici.'
+                : 'If an Atrium partner invited you, enter their code below.'}
+            </p>
+          </div>
+
+          {manualReferralFeedback === 'ok' && validReferralCode ? (
+            <button
+              type="button"
+              data-no-liquid="true"
+              onClick={() => setReferralModalOpen(false)}
+              className="w-full min-h-[48px] px-5 rounded-[13px] bg-[#14110F] hover:bg-[#26221F] active:scale-[0.99] text-[#FFFFFF] text-[14px] leading-[18px] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_20px_-8px_rgba(20,17,15,0.40)] inline-flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#14110F] focus-visible:outline-offset-2"
+            >
+              <span>
+                {isAr ? 'العودة لتسجيل الدخول' : isFr ? 'Retour à la connexion' : 'Back to Sign In'}
+              </span>
+            </button>
+          ) : (
+            <form onSubmit={(e) => void handleApplyManualReferral(e)} className="flex flex-col gap-4">
+              {manualReferralFeedback === 'invalid' && (
+                <div
+                  key={referralErrorShakeKey}
+                  role="alert"
+                  className="p-3.5 rounded-[12px] bg-[#FDF4F2] border border-[#9E2610]/20 text-[#9E2610] text-[13px] leading-[1.48] flex items-start gap-2.5"
+                >
+                  <AlertCircle size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 mt-0.5" />
+                  <span>
+                    {isAr
+                      ? 'رمز الدعوة غير صالح أو البرنامج متوقف حالياً.'
+                      : isFr
+                      ? 'Code de parrainage invalide ou programme inactif.'
+                      : 'Invalid referral code or program is not active.'}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="login-referral-code"
+                  className="text-[12.5px] leading-[18px] font-medium text-[#4E4A46] px-0.5"
+                >
+                  {isAr ? 'رمز الدعوة' : isFr ? 'Code de parrainage' : 'Referral code'}
+                </label>
+                <input
+                  id="login-referral-code"
+                  type="text"
+                  autoFocus
+                  dir="ltr"
+                  maxLength={16}
+                  value={manualReferralInput}
+                  onChange={(e) => {
+                    setManualReferralInput(e.target.value.toUpperCase());
+                    if (manualReferralFeedback) setManualReferralFeedback(null);
+                  }}
+                  placeholder="ATR8K9M2"
+                  className={`w-full h-12 px-4 rounded-[12px] font-mono text-[15px] leading-[22px] tracking-[0.06em] text-[#14110F] placeholder:text-[#9A948D] outline-none border transition-colors ${
+                    manualReferralFeedback === 'invalid'
+                      ? 'bg-[#FDF7F5] border-[#C94114]/45 focus:border-[#C94114] focus:bg-[#FFFFFF]'
+                      : 'bg-[#FAF9F7] border-[rgba(20,17,15,0.10)] hover:border-[rgba(20,17,15,0.20)] focus:border-[#14110F] focus:bg-[#FFFFFF]'
+                  }`}
+                />
+              </div>
+
+              <div className="flex flex-col items-center gap-1.5 pt-1">
+                <button
+                  type="submit"
+                  data-no-liquid="true"
+                  disabled={isApplyingReferral}
+                  className="group w-full min-h-[48px] px-5 rounded-[13px] bg-[#14110F] hover:bg-[#26221F] active:scale-[0.99] disabled:opacity-45 disabled:cursor-not-allowed text-[#FFFFFF] text-[14.5px] leading-[18px] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_20px_-8px_rgba(20,17,15,0.40)] inline-flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#14110F] focus-visible:outline-offset-2"
+                >
+                  <span>
+                    {isApplyingReferral
+                      ? isAr
+                        ? 'جارٍ التحقق...'
+                        : isFr
+                        ? 'Vérification...'
+                        : 'Checking...'
+                      : isAr
+                      ? 'تطبيق الرمز'
+                      : isFr
+                      ? 'Appliquer le code'
+                      : 'Apply code'}
+                  </span>
+                  {!isApplyingReferral && (
+                    <ArrowRight
+                      size={16}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                      className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                    />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  data-no-liquid="true"
+                  disabled={isApplyingReferral}
+                  onClick={() => setReferralModalOpen(false)}
+                  className="w-full min-h-[38px] px-3 rounded-[10px] text-[13px] font-medium text-[#6E6A65] hover:text-[#14110F] hover:bg-[rgba(20,17,15,0.035)] transition-colors cursor-pointer disabled:opacity-40"
+                >
+                  {isAr ? 'إلغاء' : isFr ? 'Annuler' : 'Cancel'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </KineticModalShell>
 
       {/* Password Recovery Modal (matching pure-white warm-monochrome modal system) */}
       <KineticModalShell

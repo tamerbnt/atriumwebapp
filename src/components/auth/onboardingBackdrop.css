@@ -1922,7 +1922,8 @@ input:focus-visible + .onb-checkbox {
   filter: none !important;
 }
 
-.onb-pure-white-shell button[data-ob-btn="google"] {
+.onb-pure-white-shell button[data-ob-btn="google"],
+.onb-pure-white-shell button[data-ob-btn="referral"] {
   background: #FFFFFF !important;
   border: 1px solid rgba(20, 17, 15, 0.12) !important;
   box-shadow: none !important;
@@ -1931,14 +1932,16 @@ input:focus-visible + .onb-checkbox {
   transform: none;
 }
 
-.onb-pure-white-shell button[data-ob-btn="google"]:hover:not(:disabled) {
+.onb-pure-white-shell button[data-ob-btn="google"]:hover:not(:disabled),
+.onb-pure-white-shell button[data-ob-btn="referral"]:hover:not(:disabled) {
   background: rgba(20, 17, 15, 0.025) !important;
   border-color: rgba(20, 17, 15, 0.16) !important;
   box-shadow: none !important;
   transform: none;
 }
 
-.onb-pure-white-shell button[data-ob-btn="google"]:active:not(:disabled) {
+.onb-pure-white-shell button[data-ob-btn="google"]:active:not(:disabled),
+.onb-pure-white-shell button[data-ob-btn="referral"]:active:not(:disabled) {
   background: rgba(20, 17, 15, 0.055) !important;
   box-shadow: none !important;
   transform: none;

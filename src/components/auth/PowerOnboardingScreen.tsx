@@ -198,6 +198,10 @@ const ONB_PETAL_OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [-14, -14],
 ];
 
+const LANDING_PAGE_URL =
+  ((import.meta.env.VITE_LANDING_PAGE_URL as string | undefined) || '').trim() ||
+  'https://atrium.bentouatitamer.workers.dev/';
+
 const OnboardingBrandLockup: React.FC<{
   variant: 'horizontal' | 'mark';
   height: number;
@@ -3234,12 +3238,20 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             : 'transition-opacity duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
         }`}
       >
-        <OnboardingBrandLockup
-          variant="horizontal"
-          height={isCompactHeight ? 38 : 46}
-          stepKey={isAuthStage ? undefined : currentStep}
-          isReducedMotion={isReducedMotion}
-        />
+        <a
+          href={LANDING_PAGE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
+          className={`${isLaunchingToDashboard ? 'pointer-events-none' : 'pointer-events-auto'} inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]`}
+        >
+          <OnboardingBrandLockup
+            variant="horizontal"
+            height={isCompactHeight ? 38 : 46}
+            stepKey={isAuthStage ? undefined : currentStep}
+            isReducedMotion={isReducedMotion}
+          />
+        </a>
       </div>
 
       {/* Right Onboarding Steps Canvas (fades calmly away on Launch so the real Step 11 ball takes center stage) */}
@@ -3346,11 +3358,19 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                     style={{ '--cascade-idx': 0, '--cascade-step': '24ms' } as React.CSSProperties}
                     className="onb-cascade-item flex lg:hidden items-center justify-center shrink-0"
                   >
-                    <OnboardingBrandLockup
-                      variant="horizontal"
-                      height={isCompactHeight ? 34 : 40}
-                      isReducedMotion={isReducedMotion}
-                    />
+                    <a
+                      href={LANDING_PAGE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
+                      className="inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]"
+                    >
+                      <OnboardingBrandLockup
+                        variant="horizontal"
+                        height={isCompactHeight ? 34 : 40}
+                        isReducedMotion={isReducedMotion}
+                      />
+                    </a>
                   </div>
 
                   <div className="w-full flex flex-col items-center text-center gap-4 shrink-0">
@@ -3521,11 +3541,19 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   style={{ '--cascade-idx': 0, '--cascade-step': '24ms' } as React.CSSProperties}
                   className="onb-cascade-item flex lg:hidden items-center justify-center shrink-0"
                 >
-                  <OnboardingBrandLockup
-                    variant="horizontal"
-                    height={isCompactHeight ? 34 : 40}
-                    isReducedMotion={isReducedMotion}
-                  />
+                  <a
+                    href={LANDING_PAGE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
+                    className="inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]"
+                  >
+                    <OnboardingBrandLockup
+                      variant="horizontal"
+                      height={isCompactHeight ? 34 : 40}
+                      isReducedMotion={isReducedMotion}
+                    />
+                  </a>
                 </div>
 
                 <div className="w-full flex flex-col justify-center gap-8 shrink-0">
@@ -3844,12 +3872,20 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               <div className="flex flex-col items-center gap-[clamp(10px,1.7dvh,18px)] shrink-0 w-full">
                 <div className="flex lg:hidden flex-col items-center gap-[var(--s2,8px)] w-full max-w-[780px]">
                   <div className="flex items-center justify-center">
-                    <OnboardingBrandLockup
-                      variant="horizontal"
-                      height={isCompactHeight ? 34 : 40}
-                      stepKey={currentStep}
-                      isReducedMotion={isReducedMotion}
-                    />
+                    <a
+                      href={LANDING_PAGE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
+                      className="inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]"
+                    >
+                      <OnboardingBrandLockup
+                        variant="horizontal"
+                        height={isCompactHeight ? 34 : 40}
+                        stepKey={currentStep}
+                        isReducedMotion={isReducedMotion}
+                      />
+                    </a>
                   </div>
                 </div>
                 {renderQuestionHeader(true, false, false)}
