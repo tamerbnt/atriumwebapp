@@ -945,10 +945,11 @@ html[data-atr-motion='off']::view-transition-new(*) {
 }
 
 /* ============================================================
-   Deezer-Style Orange Accent Overlay Scrollbar Architecture
+   Neutral Overlay Scrollbar Architecture
    Native scrollbars are hidden cleanly (zero layout gutter);
-   only the moving orange accent pill renders during scroll and
-   lights up brighter with velocity via GPU opacity + transform.
+   only the moving neutral pill renders during scroll (never
+   on the sidebar) and deepens subtly with velocity via GPU
+   opacity + transform.
    ============================================================ */
 
 *,
@@ -997,9 +998,9 @@ html {
 
 .atr-sb-rail,
 .atr-sb-rail-x {
-  --atr-sb-base: var(--bar, #C9461F);
-  --atr-sb-lit: var(--bar, #C9461F);
-  --atr-sb-shadow: 0 0 10px color-mix(in srgb, var(--logo, #C9461F) 55%, transparent);
+  --atr-sb-base: color-mix(in srgb, var(--ink, #17130F) 52%, transparent);
+  --atr-sb-lit: color-mix(in srgb, var(--ink, #17130F) 76%, transparent);
+  --atr-sb-shadow: 0 0 8px color-mix(in srgb, var(--ink, #17130F) 18%, transparent);
   position: fixed;
   top: 0;
   left: 0;
@@ -1024,9 +1025,9 @@ html {
 [data-theme="dark"] .atr-sb-rail-x,
 [data-atrium-theme="dark"] .atr-sb-rail,
 [data-atrium-theme="dark"] .atr-sb-rail-x {
-  --atr-sb-base: var(--bar, #E8643F);
-  --atr-sb-lit: var(--bar, #E8643F);
-  --atr-sb-shadow: 0 0 14px color-mix(in srgb, var(--logo, #FF8F63) 70%, transparent);
+  --atr-sb-base: color-mix(in srgb, var(--ink, #FFFFFF) 36%, transparent);
+  --atr-sb-lit: color-mix(in srgb, var(--ink, #FFFFFF) 60%, transparent);
+  --atr-sb-shadow: 0 0 8px color-mix(in srgb, var(--ink, #FFFFFF) 20%, transparent);
 }
 
 .atr-sb-rail[data-visible="true"],

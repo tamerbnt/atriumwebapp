@@ -1,7 +1,7 @@
 import fs, { readFileSync } from 'node:fs';
 import path, { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getGlobalState, setPaletteAction, setThemeAction, setThemeModeAction, switchFacilityAction, syncSystemThemeAction, atriumActions, clearPersonalMotionOverrideAction, logoutAction, setActingStaffSessionAction, setMotionTierAction, addNotification, clearActingStaffSessionAction, setSoundMutedAction, setSoundVolumeAction, showToastAction } from '../../services/store';
+import { getGlobalState, setPaletteAction, setThemeAction, setThemeModeAction, switchFacilityAction, syncSystemThemeAction, atriumActions, clearPersonalMotionOverrideAction, logoutAction, setActingStaffSessionAction, setMotionTierAction, addNotification, clearActingStaffSessionAction, setSoundMutedAction, setSoundVolumeAction, showToastAction, dismissToast } from '../../services/store';
 import { applyFacilityAccentCssVars } from '../../services/undoEngine';
 import type { AppPalette } from '../../types/index';
 import { applyUnifiedMotionTier, MOTION_FAST_BOOT_KEY, USER_MOTION_PREFS_KEY, WORKSPACE_MOTION_DEFAULTS_KEY, clearUserMotionOverride, getAppliedMotionTier, getNextMotionTier, initUnifiedMotionFromStorage, resolveEffectiveMotionTier, subscribeMotionTierChange, writeCachedWorkspaceMotionDefault, writeUserMotionOverride } from '../../utils/motionCoordinator';
@@ -1313,36 +1313,80 @@ describe('Unified End-to-End Motion & Instant Mode System', () => {
     expect(getGlobalState().motionTier).toBe('off');
     expect(mockDom.doc.documentElement.getAttribute('data-atr-motion')).toBe('off');
 
-    // Configure workspace default to 'lite', verify clearing personal override inherits 'lite'
-    atriumActions.setWorkspaceDefaultMotionTier('lite');
-    expect(getGlobalState().motionTier).toBe('off'); // personal override still wins
+    // Clear the undo toast created by resetAllData() so it does not leak into later tests
+    for (const t of [...(getGlobalState().toasts || [])]) {
+      dismissToast(t.id);
+    }
 
-    clearPersonalMotionOverrideAction();
-    expect(getGlobalState().motionTier).toBe('lite');
-    expect(mockDom.doc.documentElement.getAttribute('data-atr-motion')).toBe('lite');
+    // Seed an active workspace so workspace-default inheritance can be exercised without seed data
+    const stateRef = getGlobalState();
+    const prevBusinesses = stateRef.businesses;
+    const prevBusinessId = stateRef.currentBusinessId;
+    const prevBranchId = stateRef.currentBranchId;
+    const prevBusinessConfigs = stateRef.businessConfigs;
+    const prevIsAuthenticated = stateRef.isAuthenticated;
+    const prevCurrentUser = stateRef.currentUser;
+    const testBizId = 'biz_motion_test';
+    const testBranchId = 'branch_motion_test';
+    stateRef.businesses = [
+      {
+        id: testBizId,
+        name: 'Motion Test Workspace',
+        category: 'membership_session',
+        createdAt: new Date().toISOString(),
+      } as (typeof stateRef.businesses)[number],
+    ];
+    stateRef.currentBusinessId = testBizId;
+    stateRef.currentBranchId = testBranchId;
+    stateRef.isAuthenticated = true;
+    stateRef.currentUser = prevCurrentUser || ({ id: 'owner_motion_test', role: 'owner', name: 'Owner' } as typeof stateRef.currentUser);
+    stateRef.businessConfigs = {
+      ...(prevBusinessConfigs || {}),
+    };
 
-    // Staff session override isolates from owner workspace default cleanly
-    setActingStaffSessionAction({
-      staffId: 'staff_99',
-      staffName: 'Cashier',
-      role: 'Cashier',
-      roleRank: 2,
-      businessId: getGlobalState().currentBusinessId,
-      branchId: getGlobalState().currentBranchId,
-      token: 'tok',
-      issuedAt: Date.now(),
-      lastActivityAt: Date.now(),
-      expiresAt: Date.now() + 60_000,
-    });
-    expect(getGlobalState().motionTier).toBe('lite');
-    setMotionTierAction('off', { syncCloud: false });
-    expect(getGlobalState().motionTier).toBe('off');
+    try {
+      // Configure workspace default to 'lite', verify clearing personal override inherits 'lite'
+      atriumActions.setWorkspaceDefaultMotionTier('lite');
+      expect(getGlobalState().motionTier).toBe('off'); // personal override still wins
 
-    // Clean up test state
-    clearUserMotionOverride({ staffId: 'staff_99' });
-    setActingStaffSessionAction(null);
-    atriumActions.setWorkspaceDefaultMotionTier(null);
-    setMotionTierAction('full', { syncCloud: false });
+      clearPersonalMotionOverrideAction();
+      expect(getGlobalState().motionTier).toBe('lite');
+      expect(mockDom.doc.documentElement.getAttribute('data-atr-motion')).toBe('lite');
+
+      // Staff session override isolates from owner workspace default cleanly
+      setActingStaffSessionAction({
+        staffId: 'staff_99',
+        staffName: 'Cashier',
+        role: 'Cashier',
+        roleRank: 2,
+        businessId: getGlobalState().currentBusinessId,
+        branchId: getGlobalState().currentBranchId,
+        token: 'tok',
+        issuedAt: Date.now(),
+        lastActivityAt: Date.now(),
+        expiresAt: Date.now() + 60_000,
+      });
+      expect(getGlobalState().motionTier).toBe('lite');
+      setMotionTierAction('off', { syncCloud: false });
+      expect(getGlobalState().motionTier).toBe('off');
+
+      // Clean up test state
+      clearUserMotionOverride({ staffId: 'staff_99' });
+      setActingStaffSessionAction(null);
+      atriumActions.setWorkspaceDefaultMotionTier(null);
+      setMotionTierAction('full', { syncCloud: false });
+    } finally {
+      const currentRef = getGlobalState();
+      currentRef.businesses = prevBusinesses;
+      currentRef.currentBusinessId = prevBusinessId;
+      currentRef.currentBranchId = prevBranchId;
+      currentRef.businessConfigs = prevBusinessConfigs;
+      currentRef.isAuthenticated = prevIsAuthenticated;
+      currentRef.currentUser = prevCurrentUser;
+      for (const t of [...(currentRef.toasts || [])]) {
+        dismissToast(t.id);
+      }
+    }
   });
 
   it('resolves cloud user metadata freshness vs local override and handles cross-tab storage sync', () => {
@@ -2328,7 +2372,7 @@ describe('Scroll Performance & Fluid Physics Verification', () => {
     });
   });
 
-  describe('Fluid scrollbar event listeners & Deezer-style orange overlay', () => {
+  describe('Fluid scrollbar event listeners & neutral overlay', () => {
     const fluidPath = path.resolve(__dirname, '../../utils/fluidScrollbar.ts');
     const fluidCode = fs.readFileSync(fluidPath, 'utf8');
     const indexCssPath = path.resolve(__dirname, '../../index.css');
@@ -2346,15 +2390,15 @@ describe('Scroll Performance & Fluid Physics Verification', () => {
       expect(fluidCode).not.toContain("classList.add('is-scrolling')");
     });
 
-    it('uses thicker GPU-composited orange accent overlay pills on top of modals and hides native scrollbars globally', () => {
+    it('uses neutral GPU-composited overlay pills (dark neutral in light theme) on top of modals and hides native scrollbars globally', () => {
       expect(indexCss).toContain('.atr-sb-rail');
       expect(indexCss).toContain('.atr-sb-thumb');
       expect(indexCss).toContain('.atr-sb-rail-x');
       expect(indexCss).toContain('.atr-sb-thumb-x');
       expect(indexCss).toContain('.atr-sb-glow');
       expect(indexCss).toContain('scrollbar-width: none;');
-      expect(indexCss).toContain('var(--pri)');
-      expect(indexCss).toContain('var(--pri-h)');
+      expect(indexCss).toContain('--atr-sb-base: color-mix(in srgb, var(--ink, #17130F)');
+      expect(indexCss).toContain('--atr-sb-base: color-mix(in srgb, var(--ink, #FFFFFF)');
 
       // Global wildcard hides native Chrome/Firefox scrollbars on CSS modules & modals too
       expect(indexCss).toMatch(/\*\s*,\s*\*::before\s*,\s*\*::after\s*\{[^}]*scrollbar-width:\s*none;/);
@@ -2600,7 +2644,7 @@ describe('Scroll Performance & Fluid Physics Verification', () => {
         expect(horizRail).toBeDefined();
         expect(horizRail!.getAttribute('data-visible')).toBe('true');
 
-        // 3. Collapsed Sidebar (68px root clamps internal 236px list)
+        // 3. Sidebar scrolling (collapsed or open) must NEVER render a scrollbar rail
         const sbRoot = new MockElement('nav');
         sbRoot.setAttribute('data-sb-root', 'true');
         sbRoot.rect = { top: 10, left: 10, right: 78, bottom: 790, width: 68, height: 780 };
@@ -2613,28 +2657,21 @@ describe('Scroll Performance & Fluid Physics Verification', () => {
         sbList.scrollTop = 40;
         sbList.rect = { top: 70, left: 22, right: 234, bottom: 570, width: 212, height: 500 };
 
+        const railCountBeforeCollapsedSb = host!.children.length;
         fakeWindow.dispatchEvent({ type: 'scroll', target: sbList });
         await new Promise((r) => setTimeout(r, 25));
-
-        const sbRail = host!.children[host!.children.length - 1];
-        // Rail X must clamp to nav right (78 - 18 = 60.0px), NOT internal list right (234 - 18 = 216.0px)
-        expect(sbRail.style.transform).toContain('translate3d(60.0px,');
+        expect(host!.children.length).toBe(railCountBeforeCollapsedSb);
 
         // 4. After idle timeout (~750ms), rails hide cleanly instead of staying permanently visible
         await new Promise((r) => setTimeout(r, 820));
         expect(modalRail!.getAttribute('data-visible')).toBe('false');
         expect(horizRail!.getAttribute('data-visible')).toBe('false');
 
-        // 5. Open sidebar collapses: scrollbar tracks live panelCapR rail edge, does not resurrect on momentum scroll, and detaches in ~180ms
+        // 5. Open sidebar scrolling must also never render a scrollbar rail
         const openSbRoot = new MockElement('nav');
         openSbRoot.setAttribute('data-sb-root', 'true');
         openSbRoot.setAttribute('data-open', '');
         openSbRoot.rect = { top: 10, left: 10, right: 78, bottom: 790, width: 68, height: 780 };
-        const capR = new MockElement('span');
-        capR.setAttribute('data-sq-cap', 'sidebar-r');
-        capR.rect = { top: 10, left: 212, right: 246, bottom: 790, width: 34, height: 780 };
-        openSbRoot.appendChild(capR);
-
         const openSbList = new MockElement('ul');
         openSbList.setAttribute('data-sb-list', 'true');
         openSbList.overflowY = 'auto';
@@ -2644,39 +2681,11 @@ describe('Scroll Performance & Fluid Physics Verification', () => {
         openSbList.rect = { top: 70, left: 22, right: 234, bottom: 570, width: 212, height: 500 };
         openSbRoot.appendChild(openSbList);
 
+        const railCountBeforeOpenSb = host!.children.length;
         fakeWindow.dispatchEvent({ type: 'scroll', target: openSbList });
         await new Promise((r) => setTimeout(r, 25));
-
-        const collapsingRail = host!.children.find((c) => c.className === 'atr-sb-rail' && c.getAttribute('data-visible') === 'true');
-        expect(collapsingRail).toBeDefined();
-        expect(collapsingRail!.style.transform).toContain('translate3d(216.0px,');
-
-        // Begin collapse: data-open removed, data-sb-moving set, capR glides inward to 160px then 78px
-        openSbRoot.removeAttribute('data-open');
-        openSbRoot.setAttribute('data-sb-moving', '');
-        capR.rect = { top: 10, left: 126, right: 160, bottom: 790, width: 34, height: 780 };
-        fakeWindow.dispatchEvent({
-          type: 'atrium:sidebar-motion',
-          detail: { root: openSbRoot, open: false, moving: true },
-        });
-
-        expect(collapsingRail!.getAttribute('data-sb-collapsing')).toBe('true');
-        expect(collapsingRail!.getAttribute('data-visible')).toBe('false');
-        expect(collapsingRail!.style.transform).toContain('translate3d(142.0px,');
-
-        // Momentum scroll mid-collapse must follow capR and NOT resurrect data-visible="true"
-        capR.rect = { top: 10, left: 44, right: 78, bottom: 790, width: 34, height: 780 };
-        openSbList.scrollTop = 95;
-        fakeWindow.dispatchEvent({ type: 'scroll', target: openSbList });
-        await new Promise((r) => setTimeout(r, 25));
-
-        expect(collapsingRail!.getAttribute('data-visible')).toBe('false');
-        expect(collapsingRail!.getAttribute('data-sb-collapsing')).toBe('true');
-        expect(collapsingRail!.style.transform).toContain('translate3d(60.0px,');
-
-        // Finishes detaching in ~180ms (well before the 750ms idle timeout)
-        await new Promise((r) => setTimeout(r, 190));
-        expect(collapsingRail!.isConnected).toBe(false);
+        expect(host!.children.length).toBe(railCountBeforeOpenSb);
+        expect(host!.children.find((c) => c.className === 'atr-sb-rail' && c.getAttribute('data-visible') === 'true')).toBeUndefined();
 
         cleanup();
         expect(bodyEl.children.find((c) => c.id === 'atr-sb-host')).toBeUndefined();
@@ -3004,6 +3013,9 @@ describe('Water & Fluid Sound System — End-to-End', () => {
     (globalThis as { document?: unknown }).document = mockDom.doc;
     (globalThis as { window?: unknown }).window = mockDom.win;
     resetTabSyncBridgeForTests();
+    for (const t of [...(getGlobalState().toasts || [])]) {
+      dismissToast(t.id);
+    }
     applySoundPref({ muted: false, volume: DEFAULT_SOUND_VOLUME });
   });
 

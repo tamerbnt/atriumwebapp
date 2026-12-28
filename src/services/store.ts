@@ -46193,6 +46193,7 @@ function createAtriumActions() {
     if (!ensureExecutiveGuard()) return null;
     const before = captureStoreSlices(['businessConfigs']);
     const biz = selectCurrentBusinessFromState(globalState);
+    if (!biz) return null;
     const current = selectCurrentBusinessConfigFromState(globalState);
     const mergedOnboarding = {
       ...(current.onboardingContext || {}),

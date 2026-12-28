@@ -1,14 +1,15 @@
 /**
- * Deezer-Inspired Orange Accent Overlay Scrollbar Controller
+ * Neutral Overlay Scrollbar Controller
  *
  * Architecture:
  * 1. Native scrollbars are hidden cleanly (zero layout shift / zero gutter).
  * 2. Only the moving pill is visible — no static track background.
  * 3. Renders GPU-composited floating vertical & horizontal thumbs per active
- *    scroll container (content area, sidebar, modals, drawers, popovers, tables)
+ *    scroll container (content area, modals, drawers, popovers, tables)
  *    using strictly `transform` and `opacity` (zero DOM subtree class thrashing).
- * 4. Lights up in luminous Atrium orange proportionally to scroll velocity / drag,
- *    then smoothly dims and fades out when scrolling stops.
+ *    Sidebar scrolling never shows a scrollbar pill.
+ * 4. Uses a neutral color (dark neutral in light theme, light neutral in dark theme)
+ *    that subtly deepens with scroll velocity / drag, then smoothly fades out.
  */
 import { getAppliedMotionTier, subscribeMotionTierChange } from './motionCoordinator';
 
@@ -50,7 +51,7 @@ interface ThumbRecord {
   isCollapsing?: boolean;
 }
 
-const SKIP_SELECTOR = '.no-scrollbar, .scrollbar-none, .atr-bead-scroll, .ax-head-actions, [data-no-scrollbar]';
+const SKIP_SELECTOR = '.no-scrollbar, .scrollbar-none, .atr-bead-scroll, .ax-head-actions, [data-no-scrollbar], [data-sb-list], [data-sb-root]';
 const IDLE_HIDE_DELAY_MS = 750;
 const CLEANUP_DETACH_DELAY_MS = 380;
 const SIDEBAR_COLLAPSE_CLEANUP_MS = 180;
@@ -724,7 +725,7 @@ export function initFluidScrollbar(): () => void {
     }
 
     if (!el) return;
-    if (el.matches?.(SKIP_SELECTOR)) return;
+    if (el.matches?.(SKIP_SELECTOR) || el.closest?.('[data-sb-root], [data-sb-list]')) return;
 
     pendingScrollTargets.add(el);
     if (scrollRafId === null) {
