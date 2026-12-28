@@ -200,7 +200,7 @@ const ONB_PETAL_OFFSETS: ReadonlyArray<readonly [number, number]> = [
 
 const LANDING_PAGE_URL =
   ((import.meta.env.VITE_LANDING_PAGE_URL as string | undefined) || '').trim() ||
-  'https://atrium.bentouatitamer.workers.dev/';
+  'https://atrium.atriumdz.workers.dev/';
 
 const OnboardingBrandLockup: React.FC<{
   variant: 'horizontal' | 'mark';

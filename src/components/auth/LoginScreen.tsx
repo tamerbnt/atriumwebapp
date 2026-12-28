@@ -42,7 +42,7 @@ import { AtriumBrandMark } from '../modals/DesktopUpgradeModal';
 
 const LANDING_PAGE_URL =
   ((import.meta.env.VITE_LANDING_PAGE_URL as string | undefined) || '').trim() ||
-  'https://atrium.bentouatitamer.workers.dev/';
+  'https://atrium.atriumdz.workers.dev/';
 
 interface LoginScreenProps {
   onStartOnboarding: () => void;
