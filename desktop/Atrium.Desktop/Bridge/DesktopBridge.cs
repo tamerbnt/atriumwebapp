@@ -178,6 +178,24 @@ public sealed class DesktopBridge : IDisposable
                 return (object?)new { ok = true };
             }),
             "window.close" => RunOnUiAsync(() => { _ownerWindow.Close(); return (object?)new { ok = true }; }),
+            "window.getState" => RunOnUiAsync(() =>
+            {
+                var state = _ownerWindow.WindowState switch
+                {
+                    WindowState.Minimized => "minimized",
+                    WindowState.Maximized => "maximized",
+                    _ => "normal",
+                };
+                return (object?)new { state };
+            }),
+            "window.startDrag" => RunOnUiAsync(() =>
+            {
+                if (_ownerWindow is MainWindow mw)
+                {
+                    mw.StartNativeDrag();
+                }
+                return (object?)new { ok = true };
+            }),
             "window.focus" => RunOnUiAsync(() =>
             {
                 if (_ownerWindow.WindowState == WindowState.Minimized)
@@ -196,6 +214,19 @@ public sealed class DesktopBridge : IDisposable
                     mw.ApplyTheme(isDark);
                 }
                 return (object?)new { ok = true };
+            }),
+            "update.getState" => RunOnUiAsync(() =>
+            {
+                if (_ownerWindow is MainWindow mw)
+                {
+                    return (object?)mw.GetUpdateStatePayload();
+                }
+                return (object?)new { phase = "idle", percent = 0 };
+            }),
+            "update.install" => RunOnUiAsync(() =>
+            {
+                var ok = _ownerWindow is MainWindow mw && mw.InstallPendingUpdate();
+                return (object?)new { ok };
             }),
             "shell.openExternal" => Task.FromResult<object?>(HandleOpenExternal(Deserialize<OpenExternalParams>(rawParams))),
             "print.openDialog" => RunOnUiAsync(() =>

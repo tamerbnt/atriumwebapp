@@ -17,6 +17,8 @@ public partial class MainWindow : Window
     private const string AppOrigin = "https://app.local";
     private const string AppEntryUrl = "https://app.local/index.html";
     private const int WmGetMinMaxInfo = 0x0024;
+    private const int WmNcLButtonDown = 0x00A1;
+    private const int HtCaption = 0x0002;
     private const uint MonitorDefaultToNearest = 0x00000002;
 
     private readonly string _userDataFolder;
@@ -25,10 +27,9 @@ public partial class MainWindow : Window
     private DesktopBridge? _bridge;
     private NetworkStatusService? _networkStatus;
     private UpdateService? _updateService;
-    private Storyboard? _updateSpinnerSb;
+    private UpdateStateSnapshot _lastUpdateState = new(UpdatePhase.Idle);
     private bool _isInitializing;
     private bool _splashDismissed;
-    private bool _isDarkTheme;
     private string _activeOrigin = AppOrigin;
 
     public MainWindow()
@@ -43,7 +44,6 @@ public partial class MainWindow : Window
         _distPath = Path.Combine(AppContext.BaseDirectory, "dist");
 
         ApplyTheme(DetectSystemPrefersDark());
-        UpdateNetworkPill(NetworkStatusService.IsCurrentlyOnline());
 
         SourceInitialized += MainWindow_SourceInitialized;
         Loaded += MainWindow_Loaded;
@@ -119,6 +119,28 @@ public partial class MainWindow : Window
     [DllImport("user32.dll")]
     private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
 
+    [DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    public void StartNativeDrag()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero) return;
+        ReleaseCapture();
+        SendMessage(handle, WmNcLButtonDown, new IntPtr(HtCaption), IntPtr.Zero);
+    }
+
+    private void SplashOverlay_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == System.Windows.Input.MouseButton.Left)
+        {
+            DragMove();
+        }
+    }
+
     public void BringToFront()
     {
         if (WindowState == WindowState.Minimized)
@@ -150,28 +172,19 @@ public partial class MainWindow : Window
 
     public void ApplyTheme(bool isDark)
     {
-        _isDarkTheme = isDark;
-        // Seamless: title bar matches Atrium --app directly (zero seam above sidebar/content).
+        // Window background & splash match Atrium --app directly so there is never a white/black flash.
         if (isDark)
         {
             var appBg = new SolidColorBrush(Color.FromRgb(0x00, 0x00, 0x00));
-            var ink = new SolidColorBrush(Color.FromRgb(0xEA, 0xE4, 0xDE));
             var muted = new SolidColorBrush(Color.FromRgb(0xA8, 0xA0, 0x98));
 
             Background = appBg;
             RootGrid.Background = appBg;
-            TitleBarBorder.Background = appBg;
-            TitleBarAppText.Foreground = ink;
-            MinBtn.Style = (Style)FindResource("CaptionBtnDark");
-            MaxBtn.Style = (Style)FindResource("CaptionBtnDark");
             SplashOverlay.Background = appBg;
             SplashTitleText.Foreground = Brushes.White;
             SplashStatusText.Foreground = muted;
             SplashProgress.Background = new SolidColorBrush(Color.FromRgb(0x22, 0x22, 0x22));
             SplashProgress.Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0x64, 0x3F));
-            UpdateStatusPill.Background = new SolidColorBrush(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
-            UpdateStatusText.Foreground = new SolidColorBrush(Color.FromRgb(0xD6, 0xCE, 0xC6));
-            UpdateSpinnerTrack.Stroke = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF));
             WebView.DefaultBackgroundColor = System.Drawing.Color.Black;
         }
         else
@@ -182,46 +195,13 @@ public partial class MainWindow : Window
 
             Background = appBg;
             RootGrid.Background = appBg;
-            TitleBarBorder.Background = appBg;
-            TitleBarAppText.Foreground = ink;
-            MinBtn.Style = (Style)FindResource("CaptionBtn");
-            MaxBtn.Style = (Style)FindResource("CaptionBtn");
             SplashOverlay.Background = appBg;
             SplashTitleText.Foreground = ink;
             SplashStatusText.Foreground = muted;
             SplashProgress.Background = new SolidColorBrush(Color.FromRgb(0xE5, 0xDD, 0xD5));
             SplashProgress.Foreground = new SolidColorBrush(Color.FromRgb(0xC9, 0x46, 0x1F));
-            UpdateStatusPill.Background = new SolidColorBrush(Color.FromArgb(0x12, 0x17, 0x13, 0x0F));
-            UpdateStatusText.Foreground = muted;
-            UpdateSpinnerTrack.Stroke = new SolidColorBrush(Color.FromArgb(0x33, 0x17, 0x13, 0x0F));
             WebView.DefaultBackgroundColor = System.Drawing.Color.FromArgb(0xF3, 0xED, 0xE7);
         }
-        UpdateNetworkPill(NetworkStatusService.IsCurrentlyOnline());
-    }
-
-    private void UpdateNetworkPill(bool isOnline)
-    {
-        Dispatcher.InvokeAsync(() =>
-        {
-            if (isOnline)
-            {
-                NetworkDot.Fill = new SolidColorBrush(Color.FromRgb(0x10, 0xB9, 0x81));
-                NetworkPill.Background = new SolidColorBrush(Color.FromArgb(0x18, 0x10, 0xB9, 0x81));
-                NetworkText.Foreground = _isDarkTheme
-                    ? new SolidColorBrush(Color.FromRgb(0x6E, 0xE7, 0xB7))
-                    : new SolidColorBrush(Color.FromRgb(0x09, 0x6B, 0x40));
-                NetworkText.Text = "Online";
-            }
-            else
-            {
-                NetworkDot.Fill = new SolidColorBrush(Color.FromRgb(0xF5, 0x9E, 0x0B));
-                NetworkPill.Background = new SolidColorBrush(Color.FromArgb(0x1F, 0xF5, 0x9E, 0x0B));
-                NetworkText.Foreground = _isDarkTheme
-                    ? new SolidColorBrush(Color.FromRgb(0xFC, 0xD3, 0x4D))
-                    : new SolidColorBrush(Color.FromRgb(0x92, 0x40, 0x0E));
-                NetworkText.Text = "Offline";
-            }
-        });
     }
 
     private static bool DetectSystemPrefersDark()
@@ -277,7 +257,6 @@ public partial class MainWindow : Window
             _bridge = new DesktopBridge(this, WebView.CoreWebView2, _userDataFolder, _activeOrigin);
             _networkStatus = new NetworkStatusService(isOnline =>
             {
-                UpdateNetworkPill(isOnline);
                 _bridge?.EmitEvent("network:status-changed", new { isOnline });
             });
 
@@ -484,99 +463,36 @@ public partial class MainWindow : Window
                h == VirtualHost;
     }
 
+    private static object ToUpdatePayload(UpdateStateSnapshot state) => new
+    {
+        phase = state.Phase switch
+        {
+            UpdatePhase.Checking => "checking",
+            UpdatePhase.Downloading => "downloading",
+            UpdatePhase.Ready => "ready",
+            _ => "idle",
+        },
+        version = state.Version,
+        percent = state.Percent,
+        releaseNotes = state.ReleaseNotes,
+    };
+
+    public object GetUpdateStatePayload() => ToUpdatePayload(_lastUpdateState);
+
+    public bool InstallPendingUpdate() => _updateService?.ApplyAndRestart() == true;
+
     private void OnUpdateStateChanged(UpdateStateSnapshot state)
     {
-        Dispatcher.InvokeAsync(() =>
-        {
-            switch (state.Phase)
-            {
-                case UpdatePhase.Checking:
-                    UpdateInstallBtn.Visibility = Visibility.Collapsed;
-                    UpdateStatusPill.Visibility = Visibility.Visible;
-                    UpdateStatusText.Text = "Checking for updates…";
-                    StartUpdateSpinner();
-                    break;
-
-                case UpdatePhase.Downloading:
-                    UpdateInstallBtn.Visibility = Visibility.Collapsed;
-                    UpdateStatusPill.Visibility = Visibility.Visible;
-                    UpdateStatusText.Text = state.Percent > 0
-                        ? $"Downloading {state.Percent}%…"
-                        : "Downloading update…";
-                    StartUpdateSpinner();
-                    break;
-
-                case UpdatePhase.Ready:
-                    StopUpdateSpinner();
-                    UpdateStatusPill.Visibility = Visibility.Collapsed;
-                    UpdateInstallBtnText.Text = string.IsNullOrWhiteSpace(state.Version)
-                        ? "Install"
-                        : $"Install v{state.Version}";
-                    UpdateInstallBtn.ToolTip = string.IsNullOrWhiteSpace(state.Version)
-                        ? "Install update and reload Atrium"
-                        : $"Install Atrium v{state.Version} and reload";
-                    UpdateInstallBtn.Visibility = Visibility.Visible;
-                    break;
-
-                case UpdatePhase.Idle:
-                default:
-                    StopUpdateSpinner();
-                    UpdateStatusPill.Visibility = Visibility.Collapsed;
-                    UpdateInstallBtn.Visibility = Visibility.Collapsed;
-                    break;
-            }
-        });
-    }
-
-    private void StartUpdateSpinner()
-    {
-        if (_updateSpinnerSb is not null) return;
-        var anim = new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(900))
-        {
-            RepeatBehavior = RepeatBehavior.Forever,
-        };
-        Storyboard.SetTarget(anim, UpdateSpinnerRotate);
-        Storyboard.SetTargetProperty(anim, new PropertyPath(RotateTransform.AngleProperty));
-        _updateSpinnerSb = new Storyboard();
-        _updateSpinnerSb.Children.Add(anim);
-        _updateSpinnerSb.Begin();
-    }
-
-    private void StopUpdateSpinner()
-    {
-        _updateSpinnerSb?.Stop();
-        _updateSpinnerSb = null;
-        UpdateSpinnerRotate.Angle = 0;
-    }
-
-    private void UpdateInstallBtn_Click(object sender, RoutedEventArgs e)
-    {
-        UpdateInstallBtn.IsEnabled = false;
-        UpdateInstallBtnText.Text = "Installing…";
-        if (_updateService?.ApplyAndRestart() != true)
-        {
-            UpdateInstallBtn.IsEnabled = true;
-            UpdateInstallBtnText.Text = "Install";
-        }
-    }
-
-    private void MinBtn_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-
-    private void MaxBtn_Click(object sender, RoutedEventArgs e)
-    {
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        _lastUpdateState = state;
+        _bridge?.EmitEvent("update:state-changed", ToUpdatePayload(state));
     }
 
     private void CloseBtn_Click(object sender, RoutedEventArgs e) => Close();
 
     private void MainWindow_StateChanged(object? sender, EventArgs e)
     {
-        var isMax = WindowState == WindowState.Maximized;
-        // WM_GETMINMAXINFO now keeps maximized bounds strictly above the taskbar with zero overflow.
+        // WM_GETMINMAXINFO keeps maximized bounds strictly above the taskbar with zero overflow.
         RootGrid.Margin = new Thickness(0);
-        MaxGlyphSingle.Visibility = isMax ? Visibility.Collapsed : Visibility.Visible;
-        MaxGlyphRestore.Visibility = isMax ? Visibility.Visible : Visibility.Collapsed;
-        MaxBtn.ToolTip = isMax ? "Restore" : "Maximize";
 
         var state = WindowState switch
         {
@@ -589,7 +505,6 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
-        StopUpdateSpinner();
         _updateService?.Dispose();
         _networkStatus?.Dispose();
         _bridge?.Dispose();

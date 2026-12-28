@@ -69,6 +69,12 @@ import {
 } from './TopBarSearchDropdown';
 import { installLiquid } from '../../atrium/motion/liquid';
 import { useDissolveClear } from '../../hooks/useDissolveClear';
+import {
+  DesktopWindowControls,
+  handleDesktopBarMouseDown,
+  handleDesktopBarDoubleClick,
+} from '../desktop/DesktopWindowControls';
+import { DesktopUpdateIndicator } from '../desktop/DesktopUpdateIndicator';
 
 const NON_ORANGE_AVATAR_COLORS = [
   'bg-indigo-600',
@@ -530,6 +536,8 @@ const TopBarInner: React.FC<TopBarProps> = ({
     <>
     <header
       data-guide-target="topbar-root"
+      onMouseDown={handleDesktopBarMouseDown}
+      onDoubleClick={handleDesktopBarDoubleClick}
       className="w-full h-full flex items-center justify-between gap-[var(--top-gap,8px)] shrink-0 select-none"
     >
       {/* Left: Mobile Toggle & Always-Open Search Bar */}
@@ -812,6 +820,9 @@ const TopBarInner: React.FC<TopBarProps> = ({
           />
         </div>
 
+        {/* Desktop-only auto-update spinner / Install button right after the Notification Bell */}
+        <DesktopUpdateIndicator />
+
         <PWAInstallButton />
 
         {/* User Identity Menu using Atrium Menu with liquid blooming panel */}
@@ -1003,6 +1014,7 @@ const TopBarInner: React.FC<TopBarProps> = ({
           />
         </div>
         </div>
+        <DesktopWindowControls variant="inline" showSeparator />
       </div>
 
     </header>

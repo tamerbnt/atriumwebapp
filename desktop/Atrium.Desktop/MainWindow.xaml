@@ -13,7 +13,7 @@
         Icon="Assets/atrium.ico"
         FontFamily="Segoe UI Variable Text, Segoe UI">
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="36"
+        <WindowChrome CaptionHeight="0"
                       GlassFrameThickness="0"
                       ResizeBorderThickness="6"
                       CornerRadius="0"
@@ -120,235 +120,64 @@
     </Window.Resources>
 
     <Grid x:Name="RootGrid" Background="#F3EDE7">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="36" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+        <!-- Content Area: WebView2 fills 100% of the window; window controls & update indicator live inside the React TopBar -->
+        <wv2:WebView2 x:Name="WebView"
+                      DefaultBackgroundColor="#F3EDE7" />
 
-        <!-- Seamless Atrium Title Bar: blends directly into app background (zero divider line) -->
-        <Border x:Name="TitleBarBorder"
-                Grid.Row="0"
-                Background="#F3EDE7"
-                BorderThickness="0">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+        <!-- Splash stays up until React signals app.ready after first 2 painted frames -->
+        <Grid x:Name="SplashOverlay"
+              Background="#F3EDE7"
+              IsHitTestVisible="True"
+              MouseLeftButtonDown="SplashOverlay_MouseLeftButtonDown">
+            <Button x:Name="SplashCloseBtn"
+                    Style="{StaticResource CaptionCloseBtn}"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    ToolTip="Close"
+                    Click="CloseBtn_Click">
+                <Grid Width="10" Height="10">
+                    <Line X1="0.5" Y1="0.5" X2="9.5" Y2="9.5"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.2"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round" />
+                    <Line X1="9.5" Y1="0.5" X2="0.5" Y2="9.5"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.2"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round" />
+                </Grid>
+            </Button>
 
-                <!-- Left: Real Atrium Vector Logo + Wordmark + Live Status Pill -->
-                <StackPanel Grid.Column="0"
-                            Orientation="Horizontal"
-                            VerticalAlignment="Center"
-                            Margin="14,0,10,0">
-                    <Image Source="{StaticResource AtriumLogoMark}"
-                           Width="20"
-                           Height="20"
-                           RenderOptions.BitmapScalingMode="HighQuality"
-                           Margin="0,0,8,0"
-                           VerticalAlignment="Center" />
-                    <TextBlock x:Name="TitleBarAppText"
-                               Text="Atrium"
-                               FontSize="12.5"
-                               FontWeight="SemiBold"
-                               Foreground="#17130F"
-                               VerticalAlignment="Center" />
-                    <Border x:Name="NetworkPill"
-                            Margin="10,0,0,0"
-                            Padding="7,2"
-                            CornerRadius="999"
-                            Background="#1410B981"
-                            VerticalAlignment="Center"
-                            WindowChrome.IsHitTestVisibleInChrome="True">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse x:Name="NetworkDot"
-                                     Width="6"
-                                     Height="6"
-                                     Fill="#10B981"
-                                     Margin="0,0,5,0"
-                                     VerticalAlignment="Center" />
-                            <TextBlock x:Name="NetworkText"
-                                       Text="Online"
-                                       FontSize="10.5"
-                                       FontWeight="Medium"
-                                       Foreground="#096B40"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-
-                <!-- Center: Reserved slot for future desktop controls -->
-                <StackPanel x:Name="TitleBarSlot"
-                            Grid.Column="1"
-                            Orientation="Horizontal"
-                            VerticalAlignment="Center"
-                            HorizontalAlignment="Left"
-                            Margin="8,0"
-                            WindowChrome.IsHitTestVisibleInChrome="True" />
-
-                <!-- Right: Update Status Pill + Minimal Custom Window Controls -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <!-- Non-blocking update indicator: hidden when idle/offline, spinner when checking/downloading, clickable Install button when ready -->
-                    <Border x:Name="UpdateStatusPill"
-                            Visibility="Collapsed"
-                            Margin="0,0,8,0"
-                            Padding="9,3"
-                            CornerRadius="999"
-                            Background="#1217130F"
-                            VerticalAlignment="Center"
-                            WindowChrome.IsHitTestVisibleInChrome="True">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Grid x:Name="UpdateSpinner"
-                                  Width="11"
-                                  Height="11"
-                                  Margin="0,0,6,0"
-                                  VerticalAlignment="Center"
-                                  RenderTransformOrigin="0.5,0.5">
-                                <Grid.RenderTransform>
-                                    <RotateTransform x:Name="UpdateSpinnerRotate" Angle="0" />
-                                </Grid.RenderTransform>
-                                <Ellipse Width="11"
-                                         Height="11"
-                                         Stroke="#3317130F"
-                                         StrokeThickness="1.8"
-                                         x:Name="UpdateSpinnerTrack" />
-                                <Path Data="M5.5,0.9 A4.6,4.6 0 0 1 10.1,5.5"
-                                      Stroke="#CF5A2E"
-                                      StrokeThickness="1.8"
-                                      StrokeStartLineCap="Round"
-                                      StrokeEndLineCap="Round" />
-                            </Grid>
-                            <TextBlock x:Name="UpdateStatusText"
-                                       Text="Checking for updates…"
-                                       FontSize="10.5"
-                                       FontWeight="Medium"
-                                       Foreground="#5A5047"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Border>
-
-                    <Button x:Name="UpdateInstallBtn"
-                            Visibility="Collapsed"
-                            Margin="0,0,8,0"
-                            Padding="11,4"
-                            Background="#CF5A2E"
-                            Foreground="White"
-                            FontSize="10.5"
-                            FontWeight="SemiBold"
-                            BorderThickness="0"
-                            Cursor="Hand"
-                            VerticalAlignment="Center"
-                            WindowChrome.IsHitTestVisibleInChrome="True"
-                            ToolTip="Install update and reload Atrium"
-                            Click="UpdateInstallBtn_Click">
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border x:Name="Bd"
-                                        Background="{TemplateBinding Background}"
-                                        CornerRadius="999"
-                                        Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Bd" Property="Background" Value="#B94B22" />
-                                    </Trigger>
-                                    <Trigger Property="IsPressed" Value="True">
-                                        <Setter TargetName="Bd" Property="Background" Value="#A3401B" />
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </Button.Template>
-                        <TextBlock x:Name="UpdateInstallBtnText" Text="Install" />
-                    </Button>
-
-                    <Button x:Name="MinBtn"
-                            Style="{StaticResource CaptionBtn}"
-                            ToolTip="Minimize"
-                            Click="MinBtn_Click">
-                        <Rectangle Width="10" Height="1.2" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                    </Button>
-                    <Button x:Name="MaxBtn"
-                            Style="{StaticResource CaptionBtn}"
-                            ToolTip="Maximize"
-                            Click="MaxBtn_Click">
-                        <Grid Width="10" Height="10">
-                            <Border x:Name="MaxGlyphSingle"
-                                    BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                    BorderThickness="1.2"
-                                    CornerRadius="1.5" />
-                            <Grid x:Name="MaxGlyphRestore" Visibility="Collapsed">
-                                <Border BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                        BorderThickness="1.1"
-                                        CornerRadius="1"
-                                        Margin="2,0,0,2" />
-                                <Border BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                        BorderThickness="1.1"
-                                        CornerRadius="1"
-                                        Background="{Binding Background, ElementName=TitleBarBorder}"
-                                        Margin="0,2,2,0" />
-                            </Grid>
-                        </Grid>
-                    </Button>
-                    <Button x:Name="CloseBtn"
-                            Style="{StaticResource CaptionCloseBtn}"
-                            ToolTip="Close"
-                            Click="CloseBtn_Click">
-                        <Grid Width="10" Height="10">
-                            <Line X1="0.5" Y1="0.5" X2="9.5" Y2="9.5"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1.2"
-                                  StrokeStartLineCap="Round"
-                                  StrokeEndLineCap="Round" />
-                            <Line X1="9.5" Y1="0.5" X2="0.5" Y2="9.5"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1.2"
-                                  StrokeStartLineCap="Round"
-                                  StrokeEndLineCap="Round" />
-                        </Grid>
-                    </Button>
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- Content Area: WebView2 stays visible underneath splash for GPU pre-warming -->
-        <Grid Grid.Row="1">
-            <wv2:WebView2 x:Name="WebView"
-                          DefaultBackgroundColor="#F3EDE7" />
-
-            <!-- Splash stays up until React signals app.ready after first 2 painted frames -->
-            <Grid x:Name="SplashOverlay" Background="#F3EDE7" IsHitTestVisible="True">
-                <StackPanel HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Width="280">
-                    <Image Source="{StaticResource AtriumLogoMark}"
-                           Width="56"
-                           Height="56"
-                           RenderOptions.BitmapScalingMode="HighQuality"
+            <StackPanel HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Width="280">
+                <Image Source="{StaticResource AtriumLogoMark}"
+                       Width="56"
+                       Height="56"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       HorizontalAlignment="Center"
+                       Margin="0,0,0,18" />
+                <TextBlock x:Name="SplashTitleText"
+                           Text="Atrium Management"
+                           FontSize="18"
+                           FontWeight="SemiBold"
+                           Foreground="#17130F"
                            HorizontalAlignment="Center"
-                           Margin="0,0,0,18" />
-                    <TextBlock x:Name="SplashTitleText"
-                               Text="Atrium Management"
-                               FontSize="18"
-                               FontWeight="SemiBold"
-                               Foreground="#17130F"
-                               HorizontalAlignment="Center"
-                               Margin="0,0,0,6" />
-                    <TextBlock x:Name="SplashStatusText"
-                               Text="Starting workspace..."
-                               FontSize="12.5"
-                               Foreground="#5A5047"
-                               HorizontalAlignment="Center"
-                               Margin="0,0,0,16" />
-                    <ProgressBar x:Name="SplashProgress"
-                                 IsIndeterminate="True"
-                                 Height="3"
-                                 Foreground="#C9461F"
-                                 Background="#E5DDD5"
-                                 BorderThickness="0" />
-                </StackPanel>
-            </Grid>
+                           Margin="0,0,0,6" />
+                <TextBlock x:Name="SplashStatusText"
+                           Text="Starting workspace..."
+                           FontSize="12.5"
+                           Foreground="#5A5047"
+                           HorizontalAlignment="Center"
+                           Margin="0,0,0,16" />
+                <ProgressBar x:Name="SplashProgress"
+                             IsIndeterminate="True"
+                             Height="3"
+                             Foreground="#C9461F"
+                             Background="#E5DDD5"
+                             BorderThickness="0" />
+            </StackPanel>
         </Grid>
     </Grid>
 </Window>

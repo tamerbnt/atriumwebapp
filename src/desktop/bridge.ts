@@ -26,6 +26,17 @@ export interface DesktopNetworkStatus {
   isOnline: boolean;
 }
 
+export type DesktopWindowState = 'normal' | 'minimized' | 'maximized';
+
+export type DesktopUpdatePhase = 'idle' | 'checking' | 'downloading' | 'ready';
+
+export interface DesktopUpdateState {
+  phase: DesktopUpdatePhase;
+  version?: string | null;
+  percent: number;
+  releaseNotes?: string | null;
+}
+
 export interface DesktopBridgeMethods {
   'app.getInfo': { params: void; result: DesktopAppInfo };
   'app.ready': { params: void; result: { ok: true } };
@@ -41,15 +52,20 @@ export interface DesktopBridgeMethods {
   'window.minimize': { params: void; result: { ok: true } };
   'window.maximize': { params: void; result: { ok: true } };
   'window.close': { params: void; result: { ok: true } };
+  'window.getState': { params: void; result: { state: DesktopWindowState } };
+  'window.startDrag': { params: void; result: { ok: true } };
   'window.focus': { params: void; result: { ok: true } };
   'window.setTheme': { params: { theme: 'light' | 'dark' }; result: { ok: true } };
+  'update.getState': { params: void; result: DesktopUpdateState };
+  'update.install': { params: void; result: { ok: boolean } };
   'shell.openExternal': { params: { url: string }; result: { ok: boolean } };
   'print.openDialog': { params: void; result: { ok: boolean } };
 }
 
 export interface DesktopBridgeEvents {
   'network:status-changed': DesktopNetworkStatus;
-  'window:state-changed': { state: 'normal' | 'minimized' | 'maximized' };
+  'window:state-changed': { state: DesktopWindowState };
+  'update:state-changed': DesktopUpdateState;
 }
 
 interface WebView2MessageEnvelope {
@@ -275,5 +291,12 @@ export const desktopBridge = {
   },
   openPrintDialog: () => invokeDesktop('print.openDialog'),
   setTheme: (theme: 'light' | 'dark') => invokeDesktop('window.setTheme', { theme }),
+  minimizeWindow: () => invokeDesktop('window.minimize'),
+  maximizeWindow: () => invokeDesktop('window.maximize'),
+  closeWindow: () => invokeDesktop('window.close'),
+  getWindowState: () => invokeDesktop('window.getState'),
+  startWindowDrag: () => invokeDesktop('window.startDrag'),
+  getUpdateState: () => invokeDesktop('update.getState'),
+  installUpdate: () => invokeDesktop('update.install'),
   signalAppReady: () => invokeDesktop('app.ready'),
 };

@@ -54,6 +54,12 @@ import { BusinessCategory, Member, MeshThemeId } from './types/index';
 import { AppShell } from '@/atrium/core';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopBar } from './components/layout/TopBar';
+import {
+  DesktopWindowControls,
+  handleDesktopBarMouseDown,
+  handleDesktopBarDoubleClick,
+} from './components/desktop/DesktopWindowControls';
+import { isDesktopRuntime } from './desktop/bridge';
 const loadLoginScreen = () =>
   import('./components/auth/LoginScreen').then((m) => ({ default: m.LoginScreen }));
 const LoginScreen = React.lazy(loadLoginScreen);
@@ -3370,7 +3376,21 @@ export default function App() {
           />
         </React.Suspense>
       ) : !isAuthenticated ? (
-        <div className="min-h-dvh w-full bg-[#FFFFFF]">
+        <div className="relative min-h-dvh w-full bg-[#FFFFFF]">
+          {isDesktopRuntime() && (
+            <>
+              <div
+                onMouseDown={handleDesktopBarMouseDown}
+                onDoubleClick={handleDesktopBarDoubleClick}
+                className="fixed top-0 inset-x-0 h-[44px] z-[9998] pointer-events-auto"
+                aria-hidden="true"
+              />
+              <DesktopWindowControls
+                variant="floating"
+                className="fixed top-[10px] right-[10px] z-[9999]"
+              />
+            </>
+          )}
           <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#FFFFFF]" />}>
             <LoginScreen
               onStartOnboarding={handleStartOnboardingFromLogin}
@@ -3426,6 +3446,12 @@ export default function App() {
                 )}
                 <ScrollJumpPill targetContainerId="main-content-scroll" />
                 <DesktopViewportBanner language={language} hidden={isFocusMode} />
+                {(isFocusMode || isTopBarCollapsed) && (
+                  <DesktopWindowControls
+                    variant="floating"
+                    className="fixed top-[12px] right-[12px] z-[9990] pointer-events-auto print:hidden"
+                  />
+                )}
               </>
             }
           >
