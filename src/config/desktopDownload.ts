@@ -9,12 +9,12 @@ const metaEnv = typeof import.meta !== 'undefined' ? (import.meta as any).env : 
 
 export const DESKTOP_DOWNLOAD_CONFIG = {
   appName: 'Atrium Desktop',
-  version: '1.0.4',
+  version: '1.0.5',
   platform: 'Windows 10/11 (64-bit)',
   fileName: 'AtriumSetup-win-x64.exe',
-  sizeBytes: 192774903,
+  sizeBytes: 192778999,
   sizeLabel: '184 MB',
-  sha256: '24464AD1FA52A643A89537F602CDC906970CCE31C48023C538112D11D843C49C',
+  sha256: 'DAF0F08E610554C326D425F3D7AAC8DD95515883F0A64E8465B090FBA02E0124',
   releasePageUrl: 'https://github.com/tamerbnt/atriumdesktopapp/releases/latest',
   downloadUrl:
     (typeof metaEnv?.VITE_DESKTOP_DOWNLOAD_URL === 'string' &&

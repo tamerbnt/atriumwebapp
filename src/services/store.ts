@@ -615,6 +615,7 @@ import {
 
 import {
   clearAuthContextCache,
+  getPersistedAuthContext,
   isOAuthPopupHandoffActive,
   markOAuthPopupNeedsOnboarding,
   type LoginSpaceOption,
@@ -2659,7 +2660,7 @@ let globalState: AppState = backfillTraceability((() => {
           posKitchenOrders: Array.isArray(parsed.posKitchenOrders) ? parsed.posKitchenOrders : [],
           posCustomerCreditEntries: Array.isArray(parsed.posCustomerCreditEntries) ? parsed.posCustomerCreditEntries : [],
           posOpticalPrescriptions: Array.isArray(parsed.posOpticalPrescriptions) ? parsed.posOpticalPrescriptions : [],
-          isAuthenticated: false,
+          isAuthenticated: Boolean(import.meta.env.DEV && parsed.__localDemo === true),
           isOnboardingOpen: false,
           isFastSwitchOpen: false,
           isDesktopUpgradeModalOpen: false,
@@ -11805,8 +11806,36 @@ export function useAtriumStoreLifecycle() {
               activeTargetLock?.branchId ||
               globalState.pendingFacilitySwitch?.branchId ||
               globalState.currentBranchId;
-            const authCtx = await authService.resolveAuthContext(targetBranchForAuth);
+            let authCtx = await authService.resolveAuthContext(targetBranchForAuth);
             if (myEpoch !== authTransitionEpoch) return;
+
+            if (authCtx.state === 'error') {
+              const errCode = String(authCtx.errorCode || '').toUpperCase();
+              const errMsg = String(authCtx.reason || '').toLowerCase();
+              const isOfflineOrTransient =
+                (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+                errCode === 'TIMEOUT' ||
+                errCode === '502' ||
+                errCode === '503' ||
+                errCode === '504' ||
+                errCode === 'NETWORK_ERROR' ||
+                errMsg.includes('failed to fetch') ||
+                errMsg.includes('networkerror') ||
+                errMsg.includes('network request failed') ||
+                errMsg.includes('timed out') ||
+                errMsg.includes('offline') ||
+                errMsg.includes('load failed');
+              const cachedAuthCtx = isOfflineOrTransient
+                ? getPersistedAuthContext(userId)
+                : null;
+              if (cachedAuthCtx) {
+                console.warn(
+                  '[store] Entering workspace using last verified offline auth context:',
+                  userId
+                );
+                authCtx = cachedAuthCtx;
+              }
+            }
 
             if (authCtx.state === 'error') {
               console.warn(

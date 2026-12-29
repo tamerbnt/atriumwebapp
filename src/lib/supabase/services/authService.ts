@@ -12,10 +12,44 @@ import {
 } from '../backendCircuitBreaker';
 
 const AUTH_CONTEXT_CACHE_TTL_MS = 3_000;
+const LAST_VERIFIED_AUTH_CTX_KEY = 'atrium_last_auth_ctx_v1';
 const UUID_RE_AUTH = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const inFlightAuthContextPromises = new Map<string, Promise<any>>();
 const authContextResultCache = new Map<string, { value: any; expiresAt: number }>();
+
+function persistVerifiedAuthContext(userId: string, ctx: any): void {
+  if (typeof localStorage === 'undefined' || !userId || !ctx) return;
+  if (ctx.state !== 'owner' && ctx.state !== 'staff') return;
+  if (!ctx.accountId) return;
+  try {
+    localStorage.setItem(
+      LAST_VERIFIED_AUTH_CTX_KEY,
+      JSON.stringify({
+        userId,
+        savedAt: Date.now(),
+        ctx,
+      })
+    );
+  } catch {
+    // Non-fatal if storage quota is full
+  }
+}
+
+export function getPersistedAuthContext(userId: string | null | undefined): any | null {
+  if (typeof localStorage === 'undefined' || !userId) return null;
+  try {
+    const raw = localStorage.getItem(LAST_VERIFIED_AUTH_CTX_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || parsed.userId !== userId || !parsed.ctx) return null;
+    if (parsed.ctx.state !== 'owner' && parsed.ctx.state !== 'staff') return null;
+    if (!parsed.ctx.accountId) return null;
+    return parsed.ctx;
+  } catch {
+    return null;
+  }
+}
 
 export function buildAuthContextCacheKey(
   userId: string | null | undefined,
@@ -30,6 +64,13 @@ export function buildAuthContextCacheKey(
 export function clearAuthContextCache(): void {
   inFlightAuthContextPromises.clear();
   authContextResultCache.clear();
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.removeItem(LAST_VERIFIED_AUTH_CTX_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
 }
 
 export interface LoginSpaceOption {
@@ -795,6 +836,7 @@ export const authService = {
             value: resolved,
             expiresAt: Date.now() + AUTH_CONTEXT_CACHE_TTL_MS,
           });
+          persistVerifiedAuthContext(sessionUserId, resolved);
         }
         return resolved;
       } catch (err) {

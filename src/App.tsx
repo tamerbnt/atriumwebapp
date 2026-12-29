@@ -3316,65 +3316,109 @@ export default function App() {
       {isIntroActive && isBootIntroPending && isAuthenticated && !showPowerOnboarding && !requiresPasswordSetup && !pendingInvite && !hasRootSpaceSelection ? (
         <div className="min-h-dvh w-full bg-[#FFFFFF]" />
       ) : isSupabaseConfigured() && requiresPasswordSetup ? (
-        <div className="min-h-dvh w-full bg-[#FFFFFF]">
+        <div className="relative min-h-dvh w-full bg-[#FFFFFF]">
+          {isDesktopRuntime() && (
+            <>
+              <div
+                onMouseDown={handleDesktopBarMouseDown}
+                onDoubleClick={handleDesktopBarDoubleClick}
+                className="fixed top-0 inset-x-0 h-[44px] z-[9998] pointer-events-auto"
+                aria-hidden="true"
+              />
+              <DesktopWindowControls
+                variant="floating"
+                className="fixed top-[10px] right-[10px] z-[9999]"
+              />
+            </>
+          )}
           <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#FFFFFF]" />}>
             <CreatePasswordScreen />
           </React.Suspense>
         </div>
       ) : pendingInvite ? (
-        <div className="min-h-dvh w-full bg-[#FFFFFF]">
+        <div className="relative min-h-dvh w-full bg-[#FFFFFF]">
+          {isDesktopRuntime() && (
+            <>
+              <div
+                onMouseDown={handleDesktopBarMouseDown}
+                onDoubleClick={handleDesktopBarDoubleClick}
+                className="fixed top-0 inset-x-0 h-[44px] z-[9998] pointer-events-auto"
+                aria-hidden="true"
+              />
+              <DesktopWindowControls
+                variant="floating"
+                className="fixed top-[10px] right-[10px] z-[9999]"
+              />
+            </>
+          )}
           <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#FFFFFF]" />}>
             <AcceptInviteScreen onAccepted={() => setHasEnteredWorkspace(true)} />
           </React.Suspense>
         </div>
       ) : showPowerOnboarding ? (
-        <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#FFFFFF]" />}>
-          <PowerOnboardingScreen
-            key={
-              authPreviewView
-                ? `auth-preview-${authPreviewView}`
-                : showDevPreview
-                ? 'dev-step-0-preview'
-                : 'onboarding-main'
-            }
-            initialStep={0}
-            initialPreviewView={authPreviewView}
-            onExitPreview={() => setAuthPreviewView(null)}
-            authLandingMode={
-              showReturningPlayScreen ? 'returning_play' : 'onboarding'
-            }
-            onComplete={() => {
-              if (showDevPreview) {
-                setIsDevCategoryPreview(false);
-                return;
+        <div className="relative min-h-dvh w-full">
+          {isDesktopRuntime() && (
+            <>
+              <div
+                onMouseDown={handleDesktopBarMouseDown}
+                onDoubleClick={handleDesktopBarDoubleClick}
+                className="fixed top-0 inset-x-0 h-[44px] z-[9998] pointer-events-auto"
+                aria-hidden="true"
+              />
+              <DesktopWindowControls
+                variant="floating"
+                className="fixed top-[10px] right-[10px] z-[9999]"
+              />
+            </>
+          )}
+          <React.Suspense fallback={<div className="min-h-dvh w-full bg-[#FFFFFF]" />}>
+            <PowerOnboardingScreen
+              key={
+                authPreviewView
+                  ? `auth-preview-${authPreviewView}`
+                  : showDevPreview
+                  ? 'dev-step-0-preview'
+                  : 'onboarding-main'
               }
-              handleCompleteOrSkipOnboarding();
-            }}
-            onSkipToDashboard={() => {
-              if (showDevPreview) {
-                setIsDevCategoryPreview(false);
-                return;
+              initialStep={0}
+              initialPreviewView={authPreviewView}
+              onExitPreview={() => setAuthPreviewView(null)}
+              authLandingMode={
+                showReturningPlayScreen ? 'returning_play' : 'onboarding'
               }
-              handleCompleteOrSkipOnboarding();
-            }}
-            onSwitchAccount={() => {
-              if (showDevPreview) {
-                setIsDevCategoryPreview(false);
-                return;
-              }
-              handleSwitchAccountFromOnboarding();
-            }}
-            onSwitchToLogin={(emailToPrefill) => {
-              if (showDevPreview) {
-                setIsDevCategoryPreview(false);
-                return;
-              }
-              handleSwitchAccountFromOnboarding(emailToPrefill);
-            }}
-            onRequestDashboardTransition={handleRequestDashboardTransition}
-            onRequestBackToAuth={handleReturnToAuthTransition}
-          />
-        </React.Suspense>
+              onComplete={() => {
+                if (showDevPreview) {
+                  setIsDevCategoryPreview(false);
+                  return;
+                }
+                handleCompleteOrSkipOnboarding();
+              }}
+              onSkipToDashboard={() => {
+                if (showDevPreview) {
+                  setIsDevCategoryPreview(false);
+                  return;
+                }
+                handleCompleteOrSkipOnboarding();
+              }}
+              onSwitchAccount={() => {
+                if (showDevPreview) {
+                  setIsDevCategoryPreview(false);
+                  return;
+                }
+                handleSwitchAccountFromOnboarding();
+              }}
+              onSwitchToLogin={(emailToPrefill) => {
+                if (showDevPreview) {
+                  setIsDevCategoryPreview(false);
+                  return;
+                }
+                handleSwitchAccountFromOnboarding(emailToPrefill);
+              }}
+              onRequestDashboardTransition={handleRequestDashboardTransition}
+              onRequestBackToAuth={handleReturnToAuthTransition}
+            />
+          </React.Suspense>
+        </div>
       ) : !isAuthenticated ? (
         <div className="relative min-h-dvh w-full bg-[#FFFFFF]">
           {isDesktopRuntime() && (

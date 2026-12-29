@@ -1,12 +1,14 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Download, RefreshCw } from 'lucide-react';
 import { AtriumButton } from '../../ui/AtriumButton';
+import { SettingsAccordionRow, useSettingsExpandGroup } from './SettingsAccordionRow';
 import {
   desktopBridge,
   isDesktopRuntime,
   type DesktopAppInfo,
   type DesktopUpdateState,
 } from '../../../desktop/bridge';
+import { DESKTOP_DOWNLOAD_CONFIG } from '../../../config/desktopDownload';
 import type { SupportedLanguage } from '../../../types/index';
 
 interface SettingsUpdatesTabProps {
@@ -20,6 +22,27 @@ interface ChangelogEntry {
 }
 
 const DESKTOP_CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.5',
+    date: '2026-12-29',
+    notes: {
+      en: [
+        'Added offline startup auth fallback so signed-in users can reopen the app without internet.',
+        'Restored floating window controls and drag strip on Onboarding, Create Password, and Accept Invite.',
+        'Updated the Settings → Updates tab to full-width layout using native expandable rows and live version sync.',
+      ],
+      fr: [
+        'Ajout du démarrage hors ligne pour les comptes déjà connectés sans reconnexion.',
+        'Restauration des contrôles de fenêtre flottants sur l’accueil de configuration et les écrans d’invitation.',
+        'Passage de l’onglet Mises à jour en pleine largeur avec lignes déroulantes et version en direct.',
+      ],
+      ar: [
+        'إضافة الدخول دون إنترنت للحسابات المسجلة مسبقًا دون الحاجة لإعادة تسجيل الدخول.',
+        'إظهار أزرار النافذة العائمة على شاشات الإعداد الأولي وإنشاء كلمة المرور وقبول الدعوة.',
+        'تحسين تخطيط تبويب التحديثات ليشغل العرض الكامل مع صفوف منسدلة ومزامنة رقم الإصدار.',
+      ],
+    },
+  },
   {
     version: '1.0.4',
     date: '2026-12-29',
@@ -136,6 +159,10 @@ export const SettingsUpdatesTab: React.FC<SettingsUpdatesTabProps> = ({ language
   const [updateState, setUpdateState] = useState<DesktopUpdateState>(IDLE_STATE);
   const [isInstalling, setIsInstalling] = useState(false);
 
+  const { isExpanded, toggle } = useSettingsExpandGroup({
+    defaultExpandedId: `changelog_${DESKTOP_CHANGELOG[0].version}`,
+  });
+
   useEffect(() => {
     if (!isDesktop) return;
     let mounted = true;
@@ -179,7 +206,7 @@ export const SettingsUpdatesTab: React.FC<SettingsUpdatesTabProps> = ({ language
   const isDownloading = updateState.phase === 'downloading';
   const isReady = updateState.phase === 'ready';
   const hasError = !isChecking && !isDownloading && !isReady && Boolean(updateState.lastError);
-  const currentVersion = appInfo?.version || '1.0.4';
+  const currentVersion = appInfo?.version || DESKTOP_DOWNLOAD_CONFIG.version;
   const formattedLastChecked = formatLastChecked(updateState.lastCheckedAt, language);
 
   let statusHeadline: string;
@@ -266,13 +293,18 @@ export const SettingsUpdatesTab: React.FC<SettingsUpdatesTabProps> = ({ language
     !DESKTOP_CHANGELOG.some((entry) => entry.version === updateState.version);
 
   return (
-    <div className="flex flex-col gap-6 max-w-[760px]">
-      {/* Current version & update action */}
-      <section className="rounded-[var(--r-card,20px)] bg-[var(--card)] p-6 flex flex-col gap-5">
+    <div className="w-full flex flex-col gap-[var(--card-gap,12px)]">
+      {/* Status & primary action card (full width, matching other Settings tabs) */}
+      <section
+        data-sq="card"
+        data-sq-border="none"
+        data-sq-mask="css"
+        className="w-full rounded-[var(--r-card,20px)] bg-[var(--card)] px-4 sm:px-5 py-4 sm:py-5 flex flex-col gap-4"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex flex-col gap-2 min-w-0">
+          <div className="flex flex-col gap-1.5 min-w-0">
             <div className="flex items-center gap-3 flex-wrap">
-              <h2 className="t-card font-semibold text-[var(--ink)]">
+              <h2 className="t-card font-semibold text-[var(--ink)] tabular-nums">
                 {`Atrium Desktop v${currentVersion}`}
               </h2>
               <span className={`px-2.5 py-1 rounded-full t-cap font-medium ${badgeClass}`}>
@@ -339,59 +371,60 @@ export const SettingsUpdatesTab: React.FC<SettingsUpdatesTabProps> = ({ language
         )}
       </section>
 
-      {/* Changelog */}
-      <section className="rounded-[var(--r-card,20px)] bg-[var(--card)] p-6 flex flex-col gap-6">
-        <h3 className="t-card font-semibold text-[var(--ink)]">
-          {isAr ? 'سجل التغييرات' : isFr ? 'Journal des modifications' : 'Changelog'}
-        </h3>
+      {/* Remote version row (when a newer version exists on GitHub than local changelog) */}
+      {showRemoteNotes && updateState.version && (
+        <SettingsAccordionRow
+          id={`changelog_${updateState.version}`}
+          title={`v${updateState.version}`}
+          meta={
+            <span className="px-2 py-0.5 rounded-full bg-[var(--brand-soft,rgba(207,90,46,0.12))] text-[var(--brand-text,#B94B22)] t-cap font-medium">
+              {isAr ? 'جديد' : isFr ? 'Disponible' : 'Available'}
+            </span>
+          }
+          isExpanded={isExpanded(`changelog_${updateState.version}`)}
+          onToggle={toggle}
+        >
+          <p className="t-small text-[var(--text-2)] leading-relaxed px-4 sm:px-5 pb-4 pt-2">
+            {updateState.releaseNotes}
+          </p>
+        </SettingsAccordionRow>
+      )}
 
-        <div className="flex flex-col gap-7">
-          {showRemoteNotes && updateState.version && (
-            <div className="flex flex-col gap-2.5">
-              <div className="flex items-center gap-3 flex-wrap">
-                <span className="t-body font-semibold text-[var(--ink)] tabular-nums">
-                  {`v${updateState.version}`}
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-[var(--brand-soft,rgba(207,90,46,0.12))] text-[var(--brand-text,#B94B22)] t-cap font-medium">
-                  {isAr ? 'جديد' : isFr ? 'Nouveau' : 'Available'}
+      {/* Version changelog rows using native SettingsAccordionRow */}
+      {DESKTOP_CHANGELOG.map((entry) => {
+        const rowId = `changelog_${entry.version}`;
+        const isCurrent = entry.version === currentVersion;
+        const items = entry.notes[language] || entry.notes.en;
+        return (
+          <SettingsAccordionRow
+            key={entry.version}
+            id={rowId}
+            title={`v${entry.version}`}
+            meta={
+              <div className="flex items-center gap-2.5">
+                {isCurrent && (
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--chip)] text-[var(--ink)] t-cap font-medium">
+                    {isAr ? 'الحالي' : isFr ? 'Installée' : 'Current'}
+                  </span>
+                )}
+                <span className="t-cap text-[var(--muted)] tabular-nums">
+                  {entry.date}
                 </span>
               </div>
-              <p className="t-small text-[var(--text-2)] leading-relaxed">
-                {updateState.releaseNotes}
-              </p>
-            </div>
-          )}
-
-          {DESKTOP_CHANGELOG.map((entry) => {
-            const isCurrent = entry.version === currentVersion;
-            const items = entry.notes[language] || entry.notes.en;
-            return (
-              <div key={entry.version} className="flex flex-col gap-2.5">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <span className="t-body font-semibold text-[var(--ink)] tabular-nums">
-                    {`v${entry.version}`}
-                  </span>
-                  <span className="t-cap text-[var(--muted)] tabular-nums">
-                    {entry.date}
-                  </span>
-                  {isCurrent && (
-                    <span className="px-2 py-0.5 rounded-full bg-[var(--chip)] text-[var(--ink)] t-cap font-medium">
-                      {isAr ? 'الحالي' : isFr ? 'Installée' : 'Current'}
-                    </span>
-                  )}
-                </div>
-                <ul className="flex flex-col gap-1.5 ps-4 list-disc marker:text-[var(--muted)]">
-                  {items.map((line, idx) => (
-                    <li key={idx} className="t-small text-[var(--text-2)] leading-relaxed">
-                      {line}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+            }
+            isExpanded={isExpanded(rowId)}
+            onToggle={toggle}
+          >
+            <ul className="flex flex-col gap-2 px-4 sm:px-5 pb-4 pt-2 ps-8 sm:ps-9 list-disc marker:text-[var(--muted)]">
+              {items.map((line, idx) => (
+                <li key={idx} className="t-small text-[var(--text-2)] leading-relaxed">
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </SettingsAccordionRow>
+        );
+      })}
     </div>
   );
 };

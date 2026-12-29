@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
-import { isDesktopRuntime } from '../../desktop/bridge';
+import { desktopBridge, isDesktopRuntime } from '../../desktop/bridge';
 import {
   DESKTOP_DOWNLOAD_CONFIG,
   triggerDesktopInstallerDownload,
@@ -366,6 +366,22 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     shallowEqualObjects
   );
   const canonicalCat = normalizeBusinessCategory(currentBusiness?.category) as BusinessCategory;
+  const [liveDesktopVersion, setLiveDesktopVersion] = useState<string>(
+    DESKTOP_DOWNLOAD_CONFIG.version
+  );
+
+  useEffect(() => {
+    if (!isDesktopRuntime()) return;
+    let mounted = true;
+    void desktopBridge.getAppInfo().then((info) => {
+      if (mounted && info?.version) {
+        setLiveDesktopVersion(info.version);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
   const rolePermState = {
     accountId: account?.id || null,
     currentUser,
@@ -1139,11 +1155,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <div
                   data-sq="ctl"
                   className="h-[var(--btn-h,40px)] px-[var(--btn-px,14px)] bg-[var(--chip)] text-[var(--ink)] t-btn flex items-center gap-[var(--btn-icon-gap,8px)] select-none"
-                  title={`${DESKTOP_DOWNLOAD_CONFIG.appName} v${DESKTOP_DOWNLOAD_CONFIG.version}`}
+                  title={`${DESKTOP_DOWNLOAD_CONFIG.appName} v${liveDesktopVersion}`}
                 >
                   <Laptop size={16} strokeWidth={2} aria-hidden="true" />
                   <span className="hidden md:inline">
-                    v{DESKTOP_DOWNLOAD_CONFIG.version}
+                    v{liveDesktopVersion}
                   </span>
                 </div>
               ) : (
